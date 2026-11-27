@@ -1,2 +1,47 @@
-# Model-Vault
-3d Print file organizer
+# ModelVault v0.1.0 — Phase 1 Foundation
+
+Local-first Windows 3D model library manager, using Tauri 2, React, TypeScript, Rust, and SQLite.
+
+## Implemented
+- Responsive Windows desktop shell with navigation, dashboard placeholders and dark/light themes
+- Persistent theme setting and source folder configuration
+- Validated folder paths, including UNC paths when reachable
+- SQLite database initialization, WAL, foreign keys and tracked schema migration v1
+- Non-destructive source removal (removes catalog source only; never touches model files)
+- Source code and initial TypeScript test/build setup
+
+## Explicitly not implemented yet
+- File scanning/indexing (Phase 2)
+- Thumbnails, 3D rendering (Phase 3)
+- Search, collections, favorites (Phase 4)
+- Archive parsing, duplicates, printer integrations, installers verified on Windows (later phases)
+
+## Windows development prerequisites
+- Node.js 22 LTS, Rust stable (MSVC toolchain), Visual Studio C++ Build Tools with Windows SDK, Microsoft Edge WebView2 runtime
+- For MSI packaging, Windows Installer tooling required by Tauri/WiX
+
+## Run on Windows
+```powershell
+npm install
+npm run tauri dev
+```
+
+## Compile and package on Windows
+```powershell
+npm run build
+npm run tauri build
+```
+The output will appear under `src-tauri/target/release/bundle/` if packaging succeeds.
+
+## UI-only preview
+```powershell
+npm install
+npm run dev
+```
+The browser UI preview cannot call Rust commands or save sources.
+
+## Design notes
+- Database: `%APPDATA%\\app.modelvault.desktop\\modelvault.db` (actual location is resolved by Tauri OS app-data API)
+- Original files are never modified by any Phase 1 command.
+- The source picker is currently a path-entry control; native folder browsing is planned.
+- This code was generated in a Linux environment without a Rust compiler; Rust compilation and Windows installer validation remain outstanding.

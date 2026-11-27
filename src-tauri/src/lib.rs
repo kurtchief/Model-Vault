@@ -1,0 +1,75 @@
+use rusqlite::{params, Connection};
+use serde::Serialize;
+use std::{fs, path::PathBuf, sync::Mutex};
+use tauri::{Manager, State};
+
+struct Database(Mutex<Connection>);
+#[derive(Serialize)]
+struct Source { id: i64, path: String, enabled: bool, created_at: String }
+#[derive(Serialize)]
+struct Settings { theme: String, thumbnail_cache_mb: u32 }
+
+fn db_err(e: impl std::fmt::Display) -> String { e.to_string() }
+fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(db_err)?; }
+    let mut conn = Connection::open(path).map_err(db_err)?;
+    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
+    if version < 1 {
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/001_initial.sql")).map_err(db_err)?;
+        tx.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES(1)", []).map_err(db_err)?;
+        tx.execute_batch("PRAGMA user_version=1;").map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    Ok(conn)
+}
+#[tauri::command]
+fn list_sources(db: State<'_, Database>) -> Result<Vec<Source>, String> {
+    let conn = db.0.lock().map_err(db_err)?;
+    let mut stmt = conn.prepare("SELECT id,path,enabled,created_at FROM sources ORDER BY path COLLATE NOCASE").map_err(db_err)?;
+    let rows = stmt.query_map([], |r| Ok(Source {id:r.get(0)?,path:r.get(1)?,enabled:r.get::<_,i64>(2)? != 0,created_at:r.get(3)?})).map_err(db_err)?;
+    rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+}
+#[tauri::command]
+fn add_source(path: String, db: State<'_, Database>) -> Result<(), String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() || trimmed.len()>4096 { return Err("Provide a valid folder path".into()); }
+    let folder=std::path::Path::new(trimmed);
+    if !folder.is_dir() {return Err("Folder does not exist or is currently unavailable".into());}
+    let normalized=fs::canonicalize(folder).map_err(db_err)?.to_string_lossy().to_string();
+    let conn=db.0.lock().map_err(db_err)?;
+    conn.execute("INSERT OR IGNORE INTO sources(path) VALUES(?1)",params![normalized]).map_err(db_err)?;
+    Ok(())
+}
+#[tauri::command]
+fn remove_source(id:i64, db: State<'_,Database>) -> Result<(),String> {
+    let conn=db.0.lock().map_err(db_err)?;
+    conn.execute("DELETE FROM sources WHERE id=?1",params![id]).map_err(db_err)?;
+    Ok(())
+}
+#[tauri::command]
+fn get_settings(db: State<'_,Database>) -> Result<Settings,String> {
+    let conn=db.0.lock().map_err(db_err)?;
+    let theme: String=conn.query_row("SELECT value FROM app_settings WHERE key='theme'",[],|r|r.get(0)).unwrap_or_else(|_|"dark".into());
+    Ok(Settings{theme,thumbnail_cache_mb:2048})
+}
+#[tauri::command]
+fn set_theme(theme:String,db:State<'_,Database>)->Result<(),String>{
+    if theme!="dark" && theme!="light" {return Err("Unsupported theme".into());}
+    let conn=db.0.lock().map_err(db_err)?;
+    conn.execute("INSERT INTO app_settings(key,value) VALUES('theme',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",params![theme]).map_err(db_err)?;
+    Ok(())
+}
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let path=app.path().app_data_dir().map_err(|e|e.to_string())?.join("modelvault.db");
+            let conn=initialize_db(&path).map_err(|e|format!("Database initialization failed: {e}"))?;
+            app.manage(Database(Mutex::new(conn)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme])
+        .run(tauri::generate_context!())
+        .expect("ModelVault failed to start");
+}
