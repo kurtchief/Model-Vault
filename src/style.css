@@ -10,3 +10,5 @@ html,body,#root{height:100%;overflow:hidden}.app{height:100%;min-height:0;color-
 .source-scope{display:flex;align-items:center;gap:8px;margin:12px 0;flex-wrap:wrap}.source-scope small{color:var(--muted)}.source-card>.existing-scope{grid-column:2/-1;margin:0}
 
 .view-angles{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}.view-angles label{display:flex;align-items:center;gap:6px}.viewer-expanded{position:fixed;inset:12px;z-index:1000;overflow:auto}.viewer-expanded .viewer{height:calc(100vh - 220px)}.archive-preview.three>.thumbnail:first-child{grid-row:span 2}.archive-gallery .model-card strong{overflow-wrap:anywhere}.app .add-source button:not(:disabled),.app .scan-controls>button:first-child:not(:disabled){background:#4167d5;color:white}.sidebar{position:sticky;top:0}.archive-preview{grid-auto-rows:minmax(0,1fr)}
+
+.sticky-filters{position:sticky;top:0;z-index:5;background:var(--panel);padding:6px 0}.sticky-filters .filter-panel{margin:4px 0}.archive-gallery .thumbnail-button{width:100%}.archive-gallery .thumbnail{height:170px}

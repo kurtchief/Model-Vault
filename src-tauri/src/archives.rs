@@ -48,11 +48,12 @@ pub(crate) fn cache_destination(app:&AppHandle,id:i64,index:usize,name:&str)->Re
 #[tauri::command]
 pub async fn archive_stl_bytes(id:i64,index:usize,app:AppHandle)->Result<tauri::ipc::Response,String>{
  tauri::async_runtime::spawn_blocking(move||{
- let path=archive_path(&app,id)?;let before=super::file_safety::regular(Path::new(&path))?;
+ let (path,format):(String,String)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?};let before=super::file_safety::regular(Path::new(&path))?;
+ if format!="zip"{let members=super::archive_catalog::list_external(&path)?;let m=members.iter().find(|m|m.index==index).ok_or("Missing entry")?;if !m.safe||!m.model||m.size>64*1024*1024||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or oversized entry".into())}let bytes=super::archive_catalog::run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",&path,&m.name],64*1024*1024)?;if bytes.len() as u64!=m.size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}return Ok(tauri::ipc::Response::new(bytes))}
  let mut z=zip::ZipArchive::new(File::open(&path).map_err(db_err)?).map_err(db_err)?;
  if z.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
  let mut f=z.by_index(index).map_err(db_err)?;let size=f.size();let name=f.name();
- if !safe_name(name)||!name.to_ascii_lowercase().ends_with(".stl")||f.is_dir()||size>64*1024*1024||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or oversized STL entry".into())}
+ if !safe_name(name)||!is_model(name)||f.is_dir()||size>64*1024*1024||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or oversized STL entry".into())}
  let mut bytes=Vec::new();(&mut f).take(64*1024*1024+1).read_to_end(&mut bytes).map_err(db_err)?;
  if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?

@@ -3,14 +3,14 @@ use serde::{Serialize,Deserialize};
 use tauri::{AppHandle,Manager,State};
 use rusqlite::params;
 use std::{fs,path::Path,process::{Command,Stdio},io::Read};
-#[derive(Serialize,Deserialize)]pub struct Member{index:usize,name:String,size:u64,safe:bool,model:bool}
+#[derive(Serialize,Deserialize)]pub struct Member{pub(crate) index:usize,pub(crate) name:String,pub(crate) size:u64,pub(crate) safe:bool,pub(crate) model:bool}
 fn model(name:&str)->bool{Path::new(name).extension().and_then(|s|s.to_str()).map(|s|matches!(s.to_ascii_lowercase().as_str(),"stl"|"obj"|"3mf"|"step"|"stp"|"ply"|"glb"|"gltf"|"fbx"|"amf"|"off"|"iges"|"igs")).unwrap_or(false)}
 fn safe(name:&str)->bool{!name.is_empty()&&!name.starts_with('/')&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all(|p|!p.is_empty()&&p!="."&&p!=".."&&!p.ends_with('.')&&!p.ends_with(' ')&&!p.chars().any(|c|c.is_control()))}
 fn seven_zip()->Result<std::path::PathBuf,String>{
  #[cfg(windows)] {for key in ["ProgramFiles","ProgramFiles(x86)"]{if let Some(p)=std::env::var_os(key){let exe=std::path::PathBuf::from(p).join("7-Zip").join("7z.exe");if exe.is_file(){return Ok(exe)}}}}
  Err("Install 7-Zip in its standard Program Files directory to inspect 7Z/RAR archives".into())
 }
-fn list_external(path:&str)->Result<Vec<Member>,String>{
+pub(crate) fn list_external(path:&str)->Result<Vec<Member>,String>{
  let bytes=run_external(&["l","-slt","-ba","-sccUTF-8","-pMODELVAULT_NO_PASSWORD","--",path],8*1024*1024)?;
  let text=String::from_utf8(bytes).map_err(db_err)?;let mut result=Vec::new();
  for block in text.replace("\r\n","\n").split("\n\n"){
@@ -21,7 +21,7 @@ fn list_external(path:&str)->Result<Vec<Member>,String>{
  result.push(Member{index:result.len(),name:(*name).into(),size,safe:safe(name)&&size<=128*1024*1024&&!name.contains('*')&&!name.contains('?')&&!name.starts_with('@')&&fields.get("Encrypted")!=Some(&"+")&&!fields.contains_key("Symbolic Link")&&!fields.contains_key("Hard Link"),model:model(name)});
  }Ok(result)
 }
-fn run_external(args:&[&str],limit:usize)->Result<Vec<u8>,String>{
+pub(crate) fn run_external(args:&[&str],limit:usize)->Result<Vec<u8>,String>{
  use std::{time::{Instant,Duration},thread,sync::mpsc};
  let mut child=Command::new(seven_zip()?).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(db_err)?;
  let stdout=child.stdout.take().ok_or("Missing output")?;
