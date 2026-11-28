@@ -75,3 +75,6 @@ Printing workspace includes editable printer profiles, rectangular build volume,
 
 ### Phase 7 follow-up — v0.7.1
 Adds editable printer presets, best-effort discovery of common slicer paths, six axis-aligned build orientations, material temperature reference ranges, configurable low-stock thresholds, manually entered estimates, paginated searchable history, multi-spool finalization and transactional corrections with audit records. Corrections are blocked when original spool records are unavailable; historical rates retained for previously used spools. No arbitrary-angle packing, automatic slicer estimates, live printer telemetry or automatic print submission. Presets and discovery paths require verification. Tests and compilation not executed.
+
+### v0.7.2 — Additional printer presets
+Added Kobra 3 Combo (ACE Pro), 250 × 250 × 260 mm; Kobra X, 260 × 260 × 260 mm; SPARKX i7, 260 × 260 × 255 mm. Manufacturer references: https://store.anycubic.com/products/kobra-3-combo ; https://store.anycubic.com/products/kobra-x/ ; https://www.creality.com/support/sparkx-i7 . Presets remain editable; no changes to existing saved profiles. Build testing deferred.

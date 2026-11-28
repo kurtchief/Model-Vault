@@ -1,1 +1,3 @@
 import {describe,it,expect} from 'vitest';import {fitsAxis} from '../src/PrintDetails';describe('build volume',()=>{it('checks alternate axes',()=>expect(fitsAxis([250,100,100],[100,100,250])).toBe(true));it('rejects oversize',()=>expect(fitsAxis([300,100,100],[250,250,250])).toBe(false))});
+import {presets} from '../src/PrintDetails';
+it('includes verified additional printer dimensions',()=>{for(const [name,x,y,z] of [['Anycubic Kobra 3 Combo (ACE Pro)',250,250,260],['Anycubic Kobra X',260,260,260],['Creality SPARKX i7',260,260,255]])expect(presets.find(p=>p.name===name)).toMatchObject({x,y,z})});
