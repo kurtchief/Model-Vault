@@ -1,3 +1,4 @@
+import {invoke} from '@tauri-apps/api/core';
 import {useEffect,useRef,useState} from 'react';
 import {formats,loadModel,packageMetadata} from './Formats';
 import * as THREE from 'three';
@@ -18,16 +19,18 @@ function sceneFor(obj:THREE.Object3D,w:number,h:number){
  return {scene,camera,size,triangles:Math.floor(triangles)};
 }
 const cache=new Map<string,string>();let queue=Promise.resolve();
-function thumbnail(m:PreviewModel){const key=JSON.stringify([m.id,m.modified_at,m.size_bytes]);const work=queue.then(async()=>{
+function thumbnail(m:PreviewModel,live:()=>boolean){const key=JSON.stringify(['v1',m.id,m.format,m.modified_at,m.size_bytes]);const work=queue.then(async()=>{
+ if(!live())throw Error('Thumbnail cancelled');
  if(cache.has(key))return cache.get(key)!;
+ const stored=await invoke<string|null>('cached_thumbnail',{id:m.id,key}).catch(()=>null);if(stored)return stored;if(!live())throw Error('Thumbnail cancelled');
  const obj=await geometry(m);let renderer:THREE.WebGLRenderer|undefined;
- try{const {scene,camera}=sceneFor(obj,192,144);renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(192,144);renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');cache.set(key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);return url}
+ try{const {scene,camera}=sceneFor(obj,192,144);renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(192,144);renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');void invoke('cache_thumbnail',{id:m.id,key,data:url}).catch(()=>{});cache.set(key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);return url}
  finally{dispose(obj);renderer?.dispose();renderer?.forceContextLoss()}
  });queue=work.then(()=>{},()=>{});return work}
 export function Thumbnail({model}:{model:PreviewModel}){
  const host=useRef<HTMLDivElement>(null);const [url,setUrl]=useState('');const [failed,setFailed]=useState(false);
  useEffect(()=>{let live=true;setUrl('');setFailed(false);if(!supported(model)||!host.current)return;
- const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void thumbnail(model).then(v=>{if(live)setUrl(v)}).catch(()=>{if(live)setFailed(true)})} });observer.observe(host.current);return()=>{live=false;observer.disconnect()}},[model.id,model.modified_at,model.size_bytes,model.available,model.format]);
+ const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void thumbnail(model,()=>live).then(v=>{if(live)setUrl(v)}).catch(()=>{if(live)setFailed(true)})} });observer.observe(host.current);return()=>{live=false;observer.disconnect()}},[model.id,model.modified_at,model.size_bytes,model.available,model.format]);
  return <div ref={host} className="thumbnail">{url?<img src={url} alt="Model thumbnail"/>:<span>{failed?'Preview unavailable':model.format.toUpperCase()}</span>}</div>
 }
 export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){

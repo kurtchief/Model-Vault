@@ -1,3 +1,4 @@
+mod cache;
 mod portability;
 mod local_ai;
 mod power;
@@ -26,7 +27,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let mut conn = Connection::open(path).map_err(db_err)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
-    if version > 9 {return Err("Catalog belongs to a newer ModelVault version".into());}
+    if version > 10 {return Err("Catalog belongs to a newer ModelVault version".into());}
     if version < 1 {
         let tx = conn.transaction().map_err(db_err)?;
         tx.execute_batch(include_str!("../migrations/001_initial.sql")).map_err(db_err)?;
@@ -62,6 +63,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(9); PRAGMA user_version=9;").map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
+    if version < 10 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/010_cache.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(10); PRAGMA user_version=10;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }
@@ -95,7 +97,7 @@ fn remove_source(id:i64, db: State<'_,Database>) -> Result<(),String> {
 fn get_settings(db: State<'_,Database>) -> Result<Settings,String> {
     let conn=db.0.lock().map_err(db_err)?;
     let theme: String=conn.query_row("SELECT value FROM app_settings WHERE key='theme'",[],|r|r.get(0)).unwrap_or_else(|_|"dark".into());
-    Ok(Settings{theme,thumbnail_cache_mb:2048})
+    Ok(Settings{theme,thumbnail_cache_mb:128})
 }
 #[tauri::command]
 fn set_theme(theme:String,db:State<'_,Database>)->Result<(),String>{
@@ -114,7 +116,7 @@ pub fn run() {
             app.manage(duplicates::HashState::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings,print_details::print_history_page,print_details::set_print_estimates,print_details::reconcile_print,print_details::set_low_stock,print_details::low_stock_spools,print_details::discover_slicers,power::model_extras,power::add_companion,power::remove_companion,power::link_version,power::unlink_version,power::set_custom_thumbnail,power::custom_thumbnail,power::clear_custom_thumbnail,power::batch_metadata,power::library_statistics,power::backup_catalog,power::export_metadata,portability::export_portable,portability::import_portable,portability::restore_catalog,portability::companion_bytes,portability::find_versions,local_ai::ai_suggest,local_ai::apply_ai_suggestion,local_ai::semantic_search,local_ai::build_semantic_index,local_ai::cancel_semantic_index,portability::cancel_restore,portability::batch_text,portability::catalog_counts])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings,print_details::print_history_page,print_details::set_print_estimates,print_details::reconcile_print,print_details::set_low_stock,print_details::low_stock_spools,print_details::discover_slicers,power::model_extras,power::add_companion,power::remove_companion,power::link_version,power::unlink_version,power::set_custom_thumbnail,power::custom_thumbnail,power::clear_custom_thumbnail,power::batch_metadata,power::library_statistics,power::backup_catalog,power::export_metadata,portability::export_portable,portability::import_portable,portability::restore_catalog,portability::companion_bytes,portability::find_versions,local_ai::ai_suggest,local_ai::apply_ai_suggestion,local_ai::semantic_search,local_ai::build_semantic_index,local_ai::cancel_semantic_index,portability::cancel_restore,portability::batch_text,portability::catalog_counts,cache::cached_thumbnail,cache::cache_thumbnail,cache::clear_thumbnail_cache,cache::catalog_health])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }

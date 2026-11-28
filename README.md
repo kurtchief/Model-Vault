@@ -90,3 +90,6 @@ Persistent full-catalog semantic embeddings with incremental refresh, stale meta
 
 ### Phase 9 initial — v0.9.0
 Adds database indexes, single active scan protection, future-schema rejection and Windows CI build/test checks. Restore accepts schema 7–9. CI results not yet verified. Remaining Phase 9 scope includes cache, diagnostics, scheduling, recovery and security hardening.
+
+### v0.9.1
+Persistent generated thumbnail cache, 128 MiB payload threshold with pruning to 100 MiB, cancellation of queued offscreen thumbnail work, cache clearing and catalog integrity checks. Schema 10. Physical SQLite file size may exceed cache payload size. Runtime validation pending.
