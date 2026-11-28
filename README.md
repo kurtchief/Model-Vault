@@ -105,3 +105,6 @@ Adds production CSP, AI request serialization, request/embedding limits, sanitiz
 
 ### v0.9.5
 Adds best-effort rollback to startup safety snapshot on restore copy/validation failure, quarantine of invalid staged restores when existing catalog validates, scan history and paginated errors, non-overlapping library polling at five-second intervals, synthetic SQLite benchmark and dependency audit workflow. Recovery failures still stop startup rather than risk further writes. Benchmark is SQL-only and has not been executed; audits and Windows builds remain unverified.
+
+### v0.9.6 — Phase 9 source milestone
+Fixes AI HTTP result propagation and explicit vector typing, invalidates archive index state when files change, caps retained per-scan error details at 10,000 (total error count remains accurate), skips hidden-window rendering, adds migration/reopen and future-schema regression tests, and documents post-implementation validation in docs/validation-plan.md. All execution and comprehensive integration testing deferred until after implementation. No claim of production readiness.

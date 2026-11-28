@@ -51,7 +51,7 @@ pub fn start_scan(source_id:i64,app:AppHandle,db:State<'_,Database>)->Result<i64
  });Ok(id)
 }
 fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
- c.execute("INSERT INTO scan_errors(job_id,path,message) VALUES(?1,?2,?3)",params![id,path,message]).map_err(db_err)?;
+ c.execute("INSERT INTO scan_errors(job_id,path,message) SELECT ?1,?2,?3 WHERE (SELECT errors FROM scan_jobs WHERE id=?1)<10000",params![id,path,message]).map_err(db_err)?;
  c.execute("UPDATE scan_jobs SET errors=errors+1 WHERE id=?1",[id]).map_err(db_err)?;Ok(())
 }
 fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs::Metadata)->Result<(),String>{
@@ -63,6 +63,7 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
  let existing:Option<(i64,Option<i64>)>=tx.query_row("SELECT asset_id,source_id FROM file_locations WHERE path=?1",[p],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_err)?;
  if let Some((asset,owner))=existing {
  if owner.is_some() && owner!=Some(source){return Ok(());}
+ tx.execute("DELETE FROM archive_index_state WHERE asset_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
  tx.execute("DELETE FROM archive_members WHERE archive_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
  tx.execute("UPDATE file_locations SET sha256=CASE WHEN size_bytes IS ?1 AND modified_at IS ?2 THEN sha256 ELSE NULL END,size_bytes=?1,modified_at=?2,format=?3,available=1,seen_job=?4,source_id=?5 WHERE path=?6",params![size,modified,ext,job,source,p]).map_err(db_err)?;
  }else{

@@ -40,7 +40,7 @@ export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.setSize(w,h);el.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.saveState();reset.current=()=>controls?.reset();
  resize=new ResizeObserver(()=>{if(!renderer)return;const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)});resize.observe(el);
  setInfo(size.toArray().map(v=>v.toFixed(2)).join(' × ')+( ['step','stp','iges','igs'].includes(model.format)?' mm · ':' model units · ')+triangles.toLocaleString()+' triangles');
- const tick=()=>{if(!live)return;controls?.update();renderer?.render(scene,camera);frame=requestAnimationFrame(tick)};tick();
+ const tick=()=>{if(!live)return;if(!document.hidden){controls?.update();renderer?.render(scene,camera)}frame=requestAnimationFrame(tick)};tick();
  }catch(e){if(live)setInfo(String(e))}})();
  return()=>{live=false;cancelAnimationFrame(frame);resize?.disconnect();controls?.dispose();if(obj)dispose(obj);renderer?.domElement.remove();renderer?.dispose();renderer?.forceContextLoss();reset.current=()=>{}}
  },[model.id,model.modified_at,model.size_bytes]);

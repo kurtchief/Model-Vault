@@ -128,3 +128,24 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }
+
+#[cfg(test)]
+mod hardening_tests {
+ use super::*;
+ #[test] fn migrations_and_reopen(){
+ let dir=std::env::temp_dir().join(format!("modelvault-test-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+ let path=dir.join("catalog.db");
+ let c=initialize_db(&path).unwrap();
+ assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),12);
+ c.execute("INSERT INTO assets(display_name) VALUES('test model')",[]).unwrap();drop(c);
+ let c=initialize_db(&path).unwrap();assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+ assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");drop(c);
+ std::fs::remove_dir_all(dir).unwrap();
+ }
+ #[test] fn rejects_future_schema(){
+ let dir=std::env::temp_dir().join(format!("modelvault-future-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+ std::fs::create_dir_all(&dir).unwrap();let path=dir.join("catalog.db");
+ let c=Connection::open(&path).unwrap();c.execute_batch("PRAGMA user_version=999").unwrap();drop(c);
+ assert!(initialize_db(&path).is_err());std::fs::remove_dir_all(dir).unwrap();
+ }
+}
