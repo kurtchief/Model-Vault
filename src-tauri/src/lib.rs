@@ -120,11 +120,13 @@ fn app_information(app:tauri::AppHandle)->Result<(String,String),String>{
  Ok((app.package_info().version.to_string(),app.path().app_data_dir().map_err(db_err)?.to_string_lossy().into_owned()))
 }
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app,_,_|{if let Some(w)=app.get_webview_window("main"){let _=w.unminimize();let _=w.show();let _=w.set_focus();}}))
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
+        .plugin(tauri_plugin_dialog::init());
+    let builder = if matches!(option_env!("MODELVAULT_UPDATES_ENABLED"), Some("1")) {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else { builder };
+    builder.setup(|app| {
             let path=app.path().app_data_dir().map_err(|e|e.to_string())?.join("modelvault.db");
             let restore_event=portability::apply_pending(&path).map_err(|e|format!("Restore failed: {e}"))?;
             let conn=initialize_db(&path).map_err(|e|format!("Database initialization failed: {e}"))?;
