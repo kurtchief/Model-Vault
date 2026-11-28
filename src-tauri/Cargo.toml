@@ -1,6 +1,6 @@
 [package]
 name = "modelvault"
-version = "0.8.0"
+version = "0.8.1"
 description = "Local-first 3D model library manager"
 authors = ["ModelVault Contributors"]
 edition = "2021"
@@ -16,9 +16,11 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 chrono = "0.4"
 thiserror = "2"
 
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }

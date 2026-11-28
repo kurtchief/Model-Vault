@@ -81,3 +81,6 @@ Added Kobra 3 Combo (ACE Pro), 250 × 250 × 260 mm; Kobra X, 260 × 260 × 260 
 
 ## Phase 8 — v0.8.0
 Adds linked companion files, related model versions, custom PNG/JPEG thumbnails, batch favorites, format statistics, SQLite snapshot backups and JSON metadata export. Original files remain untouched. Companion viewing, batch tag/collection UI, restore/import, AI and semantic search remain outstanding. Build and runtime validation deferred.
+
+### Phase 8 follow-up — v0.8.1
+Adds companion previews (PDF depends on WebView support), version name picker, batch tag/collection UI, portable metadata import/export with exact path matching and preview, schema-7 validated staged SQLite restore with safety snapshot, opt-in loopback Ollama/OpenAI-compatible metadata suggestions and embedding search. Semantic search is experimental, limited to first 500 records, computes embeddings per search, and does not inspect geometry. AI settings are session-only; no remote endpoints or API keys. Restore requires restart and exclusive application use; Windows validation and compilation deferred. Batch free-text editing, full-library persistent embedding indexing, path remapping and richer statistics remain future improvements.

@@ -1,3 +1,5 @@
+mod portability;
+mod local_ai;
 mod power;
 mod print_details;
 mod printing;
@@ -98,12 +100,13 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let path=app.path().app_data_dir().map_err(|e|e.to_string())?.join("modelvault.db");
+            portability::apply_pending(&path).map_err(|e|format!("Restore failed: {e}"))?;
             let conn=initialize_db(&path).map_err(|e|format!("Database initialization failed: {e}"))?;
             app.manage(Database(Mutex::new(conn)));
             app.manage(duplicates::HashState::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings,print_details::print_history_page,print_details::set_print_estimates,print_details::reconcile_print,print_details::set_low_stock,print_details::low_stock_spools,print_details::discover_slicers,power::model_extras,power::add_companion,power::remove_companion,power::link_version,power::unlink_version,power::set_custom_thumbnail,power::custom_thumbnail,power::clear_custom_thumbnail,power::batch_metadata,power::library_statistics,power::backup_catalog,power::export_metadata])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings,print_details::print_history_page,print_details::set_print_estimates,print_details::reconcile_print,print_details::set_low_stock,print_details::low_stock_spools,print_details::discover_slicers,power::model_extras,power::add_companion,power::remove_companion,power::link_version,power::unlink_version,power::set_custom_thumbnail,power::custom_thumbnail,power::clear_custom_thumbnail,power::batch_metadata,power::library_statistics,power::backup_catalog,power::export_metadata,portability::export_portable,portability::import_portable,portability::restore_catalog,portability::companion_bytes,portability::find_versions,local_ai::ai_suggest,local_ai::apply_ai_suggestion,local_ai::semantic_search])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }
