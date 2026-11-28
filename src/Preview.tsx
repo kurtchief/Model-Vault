@@ -18,19 +18,18 @@ function sceneFor(obj:THREE.Object3D,w:number,h:number,format:string){
  let triangles=0;obj.traverse(o=>{if(o instanceof THREE.Mesh){const g=o.geometry;triangles+=(g.index?.count??g.attributes.position?.count??0)/3}});
  return {scene,camera,size,triangles:Math.floor(triangles)};
 }
-const cache=new Map<string,string>();let queue=Promise.resolve();let sharedRenderer:THREE.WebGLRenderer|undefined;
-function thumbnail(m:PreviewModel,live:()=>boolean){const key=JSON.stringify(['v2',m.id,m.format,m.modified_at,m.size_bytes,m.archiveIndex]);const work=queue.then(async()=>{
- if(!live())throw Error('Thumbnail cancelled');
- if(cache.has(key))return cache.get(key)!;
- const stored=await invoke<string|null>('cached_thumbnail',{id:m.id,key}).catch(()=>null);if(stored)return stored;if(!live())throw Error('Thumbnail cancelled');
- await new Promise(r=>setTimeout(r,16));if(!live())throw Error('Thumbnail cancelled');const obj=await geometry(m);
- try{const {scene,camera}=sceneFor(obj,192,144,m.format);const renderer=sharedRenderer??(sharedRenderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}));renderer.setSize(192,144);renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');void invoke('cache_thumbnail',{id:m.id,key,data:url}).catch(()=>{});cache.set(key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);return url}
- finally{dispose(obj)}
- });queue=work.then(()=>{},()=>{});return work}
+const cache=new Map<string,string>();let sharedRenderer:THREE.WebGLRenderer|undefined;
+type Task={key:string;model:PreviewModel;clients:{live:()=>boolean;visible:()=>boolean;resolve:(s:string)=>void;reject:(e:unknown)=>void}[]};
+const pending=new Map<string,Task>();let running=false;let paused=false;let active=0;const listeners=new Set<()=>void>();
+function notify(){for(const fn of listeners)fn()}
+function schedule(){if(running||paused)return;running=true;setTimeout(()=>void drain(),16)}
+async function drain(){try{while(!paused&&pending.size){const tasks=[...pending.values()];const t=tasks.find(t=>t.clients.some(c=>c.live()&&c.visible()))??tasks[0];pending.delete(t.key);if(!t.clients.some(c=>c.live())){t.clients.forEach(c=>c.reject(Error('Thumbnail cancelled')));continue}active=1;notify();try{let url=cache.get(t.key)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:t.key}).catch(()=>null);if(!url){await new Promise(r=>setTimeout(r,16));if(!t.clients.some(c=>c.live()))throw Error('Thumbnail cancelled');const obj=await geometry(t.model);try{const {scene,camera}=sceneFor(obj,192,144,t.model.format);const renderer=sharedRenderer??(sharedRenderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}));renderer.setSize(192,144);renderer.render(scene,camera);url=renderer.domElement.toDataURL('image/png');void invoke('cache_thumbnail',{id:t.model.id,key:t.key,data:url}).catch(()=>{})}finally{dispose(obj)}}cache.set(t.key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);t.clients.forEach(c=>c.resolve(url!))}catch(e){t.clients.forEach(c=>c.reject(e))}finally{active=0;notify()}await new Promise(r=>setTimeout(r,16))}}finally{running=false;notify();if(!paused&&pending.size)schedule()}}
+function thumbnail(m:PreviewModel,live:()=>boolean,visible:()=>boolean){const key=JSON.stringify(['v2',m.id,m.format,m.modified_at,m.size_bytes,m.archiveIndex]);if(cache.has(key))return Promise.resolve(cache.get(key)!);return new Promise<string>((resolve,reject)=>{let t=pending.get(key);if(!t){t={key,model:m,clients:[]};pending.set(key,t)}t.clients.push({live,visible,resolve,reject});notify();schedule()})}
+export function ThumbnailProgress(){const [,update]=useState(0);useEffect(()=>{const fn=()=>update(v=>v+1);listeners.add(fn);return()=>{listeners.delete(fn)}},[]);const count=pending.size+active;return <div className="thumbnail-status" role="status"><span>{count?count+' thumbnails queued or processing':'Thumbnail queue idle'}{paused?' · Paused':''}</span><button onClick={()=>{paused=!paused;notify();schedule()}}>{paused?'Resume':'Pause'}</button></div>}
 export function Thumbnail({model}:{model:PreviewModel}){
  const host=useRef<HTMLDivElement>(null);const [url,setUrl]=useState('');const [failed,setFailed]=useState('');
- useEffect(()=>{let live=true;setUrl('');setFailed('');if(!supported(model)||!host.current)return;
- void thumbnail(model,()=>live).then(v=>{if(live)setUrl(v)}).catch(e=>{if(live)setFailed(String(e))});return()=>{live=false}},[model.id,model.modified_at,model.size_bytes,model.available,model.format,model.archiveIndex]);
+ useEffect(()=>{let live=true;let visible=false;setUrl('');setFailed('');if(!supported(model)||!host.current)return;const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting)});observer.observe(host.current);
+ void thumbnail(model,()=>live,()=>visible).then(v=>{if(live)setUrl(v)}).catch(e=>{if(live)setFailed(String(e))});return()=>{live=false;observer.disconnect()}},[model.id,model.modified_at,model.size_bytes,model.available,model.format,model.archiveIndex]);
  return <div ref={host} className="thumbnail" title={failed||undefined}>{url?<img src={url} alt="Model thumbnail"/>:<span>{failed?'Preview unavailable':model.format.toUpperCase()}</span>}</div>
 }
 export function Viewer({model,onClose,onPrint}:{model:PreviewModel;onClose:()=>void;onPrint?:()=>void}){
