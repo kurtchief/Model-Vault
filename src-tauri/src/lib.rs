@@ -1,3 +1,4 @@
+mod printing;
 mod archive_catalog;
 mod duplicates;
 mod archives;
@@ -46,6 +47,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(4); PRAGMA user_version=4;").map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
+    if version < 5 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/005_printing.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(5); PRAGMA user_version=5;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }
@@ -97,7 +99,7 @@ pub fn run() {
             app.manage(duplicates::HashState::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }
