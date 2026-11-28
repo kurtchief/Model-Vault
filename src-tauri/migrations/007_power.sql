@@ -1,0 +1,3 @@
+CREATE TABLE companions(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,path TEXT NOT NULL,label TEXT NOT NULL,UNIQUE(asset_id,path));
+CREATE TABLE model_versions(asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,related_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,label TEXT NOT NULL,PRIMARY KEY(asset_id,related_id),CHECK(asset_id<>related_id));
+CREATE TABLE custom_thumbnails(asset_id INTEGER PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,mime TEXT NOT NULL,data BLOB NOT NULL);

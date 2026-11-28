@@ -78,3 +78,6 @@ Adds editable printer presets, best-effort discovery of common slicer paths, six
 
 ### v0.7.2 — Additional printer presets
 Added Kobra 3 Combo (ACE Pro), 250 × 250 × 260 mm; Kobra X, 260 × 260 × 260 mm; SPARKX i7, 260 × 260 × 255 mm. Manufacturer references: https://store.anycubic.com/products/kobra-3-combo ; https://store.anycubic.com/products/kobra-x/ ; https://www.creality.com/support/sparkx-i7 . Presets remain editable; no changes to existing saved profiles. Build testing deferred.
+
+## Phase 8 — v0.8.0
+Adds linked companion files, related model versions, custom PNG/JPEG thumbnails, batch favorites, format statistics, SQLite snapshot backups and JSON metadata export. Original files remain untouched. Companion viewing, batch tag/collection UI, restore/import, AI and semantic search remain outstanding. Build and runtime validation deferred.
