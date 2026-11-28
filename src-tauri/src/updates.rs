@@ -32,5 +32,7 @@ pub async fn install_update(version:String,app:AppHandle)->Result<(),String>{
  c.execute("VACUUM INTO ?1",[snapshot.to_string_lossy().as_ref()]).map_err(db_err)?;
  update.install(bytes).map_err(db_err)?;
  drop(c);
- app.restart()
+ app.restart();
+ #[allow(unreachable_code)]
+ Ok(())
 }

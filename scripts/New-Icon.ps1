@@ -15,4 +15,4 @@ $g.DrawLine($pen,128,134,128,226)
 $bmp.Save((Join-Path $dir 'source.png'),[System.Drawing.Imaging.ImageFormat]::Png)
 $pen.Dispose();$g.Dispose();$bmp.Dispose()
 Push-Location (Join-Path $PSScriptRoot '..')
-try { npm run tauri -- icon src-tauri/icons/source.png; if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' } } finally { Pop-Location }
+try { npm run tauri -- icon src-tauri/icons/source.png --output src-tauri/icons; if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' } } finally { Pop-Location }

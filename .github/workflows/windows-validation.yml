@@ -7,7 +7,19 @@ on:
 permissions:
   contents: read
 jobs:
-  validate:
+  frontend:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+        if: success() || failure()
+  backend:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -17,6 +29,11 @@ jobs:
           node-version: '22'
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install --no-audit --no-fund
-      - run: npm run build
-      - run: npm test
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - shell: pwsh
+        run: ./scripts/New-Icon.ps1
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Set-Content dist/index.html '<html><body>Backend test fixture</body></html>'
+          cargo test --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
