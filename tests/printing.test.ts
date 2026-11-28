@@ -1,0 +1,1 @@
+import {describe,it,expect} from 'vitest';import {fitsAxis} from '../src/PrintDetails';describe('build volume',()=>{it('checks alternate axes',()=>expect(fitsAxis([250,100,100],[100,100,250])).toBe(true));it('rejects oversize',()=>expect(fitsAxis([300,100,100],[250,250,250])).toBe(false))});
