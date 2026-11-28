@@ -10,13 +10,14 @@ pub struct Model{id:i64,name:String,path:String,format:String,size_bytes:Option<
 #[derive(Serialize)]
 pub struct Page{total:i64,models:Vec<Model>}
 #[tauri::command]
-pub fn search_library(filters:Filters,offset:u32,db:State<'_,Database>)->Result<Page,String>{
+pub fn search_library(filters:Filters,offset:u32,page_size:Option<u32>,db:State<'_,Database>)->Result<Page,String>{
  let c=db.0.lock().map_err(db_err)?;
  let predicate=" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND (?1='' OR instr(lower(a.display_name),lower(?1))>0 OR instr(lower(f.path),lower(?1))>0 OR instr(lower(a.notes),lower(?1))>0 OR instr(lower(a.description),lower(?1))>0 OR EXISTS(SELECT 1 FROM asset_tags at JOIN tags t ON t.id=at.tag_id WHERE at.asset_id=a.id AND instr(lower(t.name),lower(?1))>0)) AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9)) AND (?10='all' OR (f.format NOT IN ('zip','7z','rar')) OR (?10<>'hide' AND (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) OR EXISTS(SELECT 1 FROM archive_members m WHERE m.archive_id=a.id AND m.model=1))))";
  let args=params![filters.query,filters.format,filters.source_id,filters.availability,filters.min_bytes,filters.max_bytes,filters.favorite,filters.tag_id,filters.collection_id,filters.archives];
  let total=c.query_row(&format!("SELECT count(*){predicate}"),args,|r|r.get(0)).map_err(db_err)?;
  let order=match filters.sort.as_str(){"name_desc"=>"a.display_name COLLATE NOCASE DESC","size_desc"=>"f.size_bytes DESC","size_asc"=>"f.size_bytes ASC","modified"=>"f.modified_at DESC",_=>"a.display_name COLLATE NOCASE ASC"};
- let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite{predicate} ORDER BY {order},f.id LIMIT 100 OFFSET {offset}");
+ let limit=page_size.unwrap_or(100).clamp(25,200);
+ let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite{predicate} ORDER BY {order},f.id LIMIT {limit} OFFSET {offset}");
  let mut s=c.prepare(&sql).map_err(db_err)?;
  let models=s.query_map(args,|r|Ok(Model{id:r.get(0)?,name:r.get(1)?,path:r.get(2)?,format:r.get(3)?,size_bytes:r.get(4)?,modified_at:r.get(5)?,available:r.get(6)?,favorite:r.get(7)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
  Ok(Page{total,models})
