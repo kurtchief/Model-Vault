@@ -26,6 +26,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let mut conn = Connection::open(path).map_err(db_err)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
+    if version > 9 {return Err("Catalog belongs to a newer ModelVault version".into());}
     if version < 1 {
         let tx = conn.transaction().map_err(db_err)?;
         tx.execute_batch(include_str!("../migrations/001_initial.sql")).map_err(db_err)?;
@@ -55,6 +56,12 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     if version < 6 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/006_print_details.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(6); PRAGMA user_version=6;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 7 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/007_power.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(7); PRAGMA user_version=7;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 8 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/008_embeddings.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(8); PRAGMA user_version=8;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
+    if version < 9 {
+        let tx=conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/009_hardening.sql")).map_err(db_err)?;
+        tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(9); PRAGMA user_version=9;").map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }

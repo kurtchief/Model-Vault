@@ -87,3 +87,6 @@ Adds companion previews (PDF depends on WebView support), version name picker, b
 
 ### Phase 8 completion — v0.8.2
 Persistent full-catalog semantic embeddings with incremental refresh, stale metadata exclusion, cancellation between batches, remote HTTP(S) AI endpoints with session-only bearer tokens (remote tokens require HTTPS), saved non-secret configuration, prefix-remapped metadata import, batch append/replace text, expanded counts and staged restore cancellation. Schema 8. Index refresh is manual; metadata only, not geometry. Restore still requires exclusive use and restart; safety snapshots retained. Remote endpoints receive metadata only after user initiation. Compilation and integration testing deferred; recovery failure paths and large-library performance require Phase 9 validation.
+
+### Phase 9 initial — v0.9.0
+Adds database indexes, single active scan protection, future-schema rejection and Windows CI build/test checks. Restore accepts schema 7–9. CI results not yet verified. Remaining Phase 9 scope includes cache, diagnostics, scheduling, recovery and security hardening.

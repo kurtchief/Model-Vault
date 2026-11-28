@@ -36,6 +36,8 @@ pub fn cancel_scan(id:i64,db:State<'_,Database>)->Result<(),String>{
 #[tauri::command]
 pub fn start_scan(source_id:i64,app:AppHandle,db:State<'_,Database>)->Result<i64,String>{
  let c=db.0.lock().map_err(db_err)?;
+ let active:i64=c.query_row("SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",[],|r|r.get(0)).map_err(db_err)?;
+ if active>0{return Err("Another scan is already active".into());}
  let root:String=c.query_row("SELECT path FROM sources WHERE id=?1 AND enabled=1",[source_id],|r|r.get(0)).map_err(db_err)?;
  c.execute("INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",[source_id]).map_err(db_err)?;
  let id=c.last_insert_rowid();drop(c);
@@ -75,7 +77,7 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String
  while let Some(dir)=dirs.pop(){
  let status:String=db.lock().map_err(db_err)?.query_row("SELECT status FROM scan_jobs WHERE id=?1",[job],|r|r.get(0)).map_err(db_err)?;
  if status!="running"{break;}
- let entries=match fs::read_dir(&dir){Ok(e)=>e,Err(e)=>{record_error(&db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e.to_string())?;continue;}};
+ let entries=match fs::read_dir(&dir){Ok(e)=>e,Err(e)=>{record_error(&*db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e.to_string())?;continue;}};
  for entry in entries{
  let status:String=db.lock().map_err(db_err)?.query_row("SELECT status FROM scan_jobs WHERE id=?1",[job],|r|r.get(0)).map_err(db_err)?;
  if status!="running"{break;}
@@ -86,10 +88,10 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String
  if meta.is_dir(){dirs.push(path);}else if meta.is_file(){if let Some(ext)=format(&path){{let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta)?;}
  if matches!(ext.as_str(),"zip"|"7z"|"rar"){
  let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
- if let Some(id)=id{if let Err(e)=super::archive_catalog::index_sync(db,id){record_error(&db.lock().map_err(db_err)?,job,&path.to_string_lossy(),&e)?;}}
+ if let Some(id)=id{if let Err(e)=super::archive_catalog::index_sync(db,id){record_error(&*db.lock().map_err(db_err)?,job,&path.to_string_lossy(),&e)?;}}
  }}}
  Ok(())})();
- if let Err(e)=result{record_error(&db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e)?;}
+ if let Err(e)=result{record_error(&*db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e)?;}
  }
  }
  let mut c=db.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
