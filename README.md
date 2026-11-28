@@ -112,3 +112,6 @@ Adds best-effort rollback to startup safety snapshot on restore copy/validation 
 
 ### v0.9.6 — Phase 9 source milestone
 Fixes AI HTTP result propagation and explicit vector typing, invalidates archive index state when files change, caps retained per-scan error details at 10,000 (total error count remains accurate), skips hidden-window rendering, adds migration/reopen and future-schema regression tests, and documents post-implementation validation in docs/validation-plan.md. All execution and comprehensive integration testing deferred until after implementation. No claim of production readiness.
+
+## Phase 10 continuation
+Native source folder picker, About/version and catalog path, pre-migration snapshots, manual draft release workflow with checksums, silent deployment instructions. Signing and private update distribution configuration remain outstanding. No build or tests executed in this pass.

@@ -1,0 +1,12 @@
+{
+  "identifier": "main",
+  "description": "Main window local application and native picker",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ]
+}
