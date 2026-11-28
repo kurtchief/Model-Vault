@@ -9,6 +9,8 @@ try {
  if (-not $SkipTests) {
   npm test
   if ($LASTEXITCODE -ne 0) { throw 'Frontend tests failed' }
+  npm run build
+  if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
   cargo test --manifest-path src-tauri/Cargo.toml
   if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
  }

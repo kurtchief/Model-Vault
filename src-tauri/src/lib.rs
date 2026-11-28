@@ -30,8 +30,8 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let mut conn = Connection::open(path).map_err(db_err)?;
     conn.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
-    if version > 13 {return Err("Catalog belongs to a newer ModelVault version".into());}
-    if version > 0 && version < 13 {
+    if version > 14 {return Err("Catalog belongs to a newer ModelVault version".into());}
+    if version > 0 && version < 14 {
         let snapshot=path.with_file_name(format!("pre-migration-v{}-{}.db",version,chrono::Utc::now().timestamp_millis()));
         conn.execute("VACUUM INTO ?1",[snapshot.to_string_lossy().as_ref()]).map_err(db_err)?;
     }
@@ -74,6 +74,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     if version < 11 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/011_scheduler.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(11); PRAGMA user_version=11;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 12 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/012_archive_state.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(12); PRAGMA user_version=12;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 13 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/013_source_recursion.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(13); PRAGMA user_version=13;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
+    if version < 14 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/014_thumbnail_members.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(14); PRAGMA user_version=14;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }
@@ -154,7 +155,7 @@ mod hardening_tests {
  let dir=std::env::temp_dir().join(format!("modelvault-test-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
  let path=dir.join("catalog.db");
  let c=initialize_db(&path).unwrap();
- assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),13);
+ assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),14);
  c.execute("INSERT INTO assets(display_name) VALUES('test model')",[]).unwrap();drop(c);
  let c=initialize_db(&path).unwrap();assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);
  assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");drop(c);
