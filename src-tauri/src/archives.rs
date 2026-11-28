@@ -15,7 +15,7 @@ fn archive_path(app:&AppHandle,id:i64)->Result<String,String>{let db=app.state::
  tauri::async_runtime::spawn_blocking(move||{
  let mut zip=zip::ZipArchive::new(File::open(archive_path(&app,id)?).map_err(db_err)?).map_err(db_err)?;
  if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
- let mut result=vec![];for index in 0..zip.len(){let f=zip.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().to_string();let regular=f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);let safe=safe_name(&name)&&regular&&f.size()<=MAX_ENTRY;result.push(Entry{index,model:is_model(&name),name,size:f.size(),safe});}Ok(result)
+ let mut result=vec![];for index in 0..zip.len(){let f=zip.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().map_err(db_err)?.into_owned();let regular=f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);let safe=safe_name(&name)&&regular&&f.size()<=MAX_ENTRY;result.push(Entry{index,model:is_model(&name),name,size:f.size(),safe});}Ok(result)
  }).await.map_err(db_err)?
 }
 #[tauri::command]pub async fn extract_archive_entry(id:i64,index:usize,app:AppHandle)->Result<String,String>{
@@ -26,7 +26,7 @@ fn archive_path(app:&AppHandle,id:i64)->Result<String,String>{let db=app.state::
  let mut zip=zip::ZipArchive::new(File::open(path).map_err(db_err)?).map_err(db_err)?;
  if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
  let mut f=zip.by_index(index).map_err(db_err)?;
- let name=f.name().to_string();if !safe_name(&name)||!is_model(&name)||f.is_dir()||f.size()>MAX_ENTRY||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or unsupported entry".into())}
+ let name=f.name().map_err(db_err)?.into_owned();if !safe_name(&name)||!is_model(&name)||f.is_dir()||f.size()>MAX_ENTRY||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or unsupported entry".into())}
  let dest=cache_destination(&app,id,index,&name)?;
  let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
  let result=(||->Result<(),String>{let n=std::io::copy(&mut (&mut f).take(MAX_ENTRY+1),&mut out).map_err(db_err)?;if n>MAX_ENTRY||n!=f.size(){return Err("Unexpected decompressed size".into())}out.flush().map_err(db_err)})();drop(out);
@@ -52,8 +52,8 @@ pub async fn archive_stl_bytes(id:i64,index:usize,app:AppHandle)->Result<tauri::
  if format!="zip"{let members=super::archive_catalog::list_external(&path)?;let m=members.iter().find(|m|m.index==index).ok_or("Missing entry")?;if !m.safe||!m.model||m.size>64*1024*1024||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or oversized entry".into())}let bytes=super::archive_catalog::run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",&path,&m.name],64*1024*1024)?;if bytes.len() as u64!=m.size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}return Ok(tauri::ipc::Response::new(bytes))}
  let mut z=zip::ZipArchive::new(File::open(&path).map_err(db_err)?).map_err(db_err)?;
  if z.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
- let mut f=z.by_index(index).map_err(db_err)?;let size=f.size();let name=f.name();
- if !safe_name(name)||!is_model(name)||f.is_dir()||size>64*1024*1024||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or oversized STL entry".into())}
+ let mut f=z.by_index(index).map_err(db_err)?;let size=f.size();let name=f.name().map_err(db_err)?.into_owned();
+ if !safe_name(&name)||!is_model(&name)||f.is_dir()||size>64*1024*1024||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or oversized STL entry".into())}
  let mut bytes=Vec::new();(&mut f).take(64*1024*1024+1).read_to_end(&mut bytes).map_err(db_err)?;
  if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?

@@ -38,7 +38,7 @@ pub(crate) fn run_external(args:&[&str],limit:usize)->Result<Vec<u8>,String>{
  }
 }
 fn read_members(path:&str,format:&str)->Result<Vec<Member>,String>{
- let members=if format=="zip"{let mut z=zip::ZipArchive::new(fs::File::open(path).map_err(db_err)?).map_err(db_err)?;if z.len()>10000{return Err("Archive entry limit exceeded".into())}let mut v=vec![];for index in 0..z.len(){let f=z.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().to_string();let eligible=safe(&name)&&f.size()<=128*1024*1024&&f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);v.push(Member{index,size:f.size(),safe:eligible,model:model(&name),name});}v}else{list_external(path)?};
+ let members=if format=="zip"{let mut z=zip::ZipArchive::new(fs::File::open(path).map_err(db_err)?).map_err(db_err)?;if z.len()>10000{return Err("Archive entry limit exceeded".into())}let mut v=vec![];for index in 0..z.len(){let f=z.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().map_err(db_err)?.into_owned();let eligible=safe(&name)&&f.size()<=128*1024*1024&&f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);v.push(Member{index,size:f.size(),safe:eligible,model:model(&name),name});}v}else{list_external(path)?};
  Ok(members)
 }
 pub(crate) fn index_sync(db:&std::sync::Mutex<rusqlite::Connection>,id:i64)->Result<Vec<Member>,String>{
