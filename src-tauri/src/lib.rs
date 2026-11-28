@@ -20,7 +20,7 @@ use tauri::{Manager, State};
 
 struct Database(Mutex<Connection>);
 #[derive(Serialize)]
-struct Source { id: i64, path: String, enabled: bool, created_at: String }
+struct Source { id: i64, path: String, enabled: bool, created_at: String, include_subfolders: bool }
 #[derive(Serialize)]
 struct Settings { theme: String, thumbnail_cache_mb: u32 }
 
@@ -30,8 +30,8 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let mut conn = Connection::open(path).map_err(db_err)?;
     conn.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
-    if version > 12 {return Err("Catalog belongs to a newer ModelVault version".into());}
-    if version > 0 && version < 12 {
+    if version > 13 {return Err("Catalog belongs to a newer ModelVault version".into());}
+    if version > 0 && version < 13 {
         let snapshot=path.with_file_name(format!("pre-migration-v{}-{}.db",version,chrono::Utc::now().timestamp_millis()));
         conn.execute("VACUUM INTO ?1",[snapshot.to_string_lossy().as_ref()]).map_err(db_err)?;
     }
@@ -73,26 +73,31 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     if version < 10 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/010_cache.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(10); PRAGMA user_version=10;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 11 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/011_scheduler.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(11); PRAGMA user_version=11;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 12 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/012_archive_state.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(12); PRAGMA user_version=12;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
+    if version < 13 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/013_source_recursion.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(13); PRAGMA user_version=13;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }
 #[tauri::command]
 fn list_sources(db: State<'_, Database>) -> Result<Vec<Source>, String> {
     let conn = db.0.lock().map_err(db_err)?;
-    let mut stmt = conn.prepare("SELECT id,path,enabled,created_at FROM sources ORDER BY path COLLATE NOCASE").map_err(db_err)?;
-    let rows = stmt.query_map([], |r| Ok(Source {id:r.get(0)?,path:r.get(1)?,enabled:r.get::<_,i64>(2)? != 0,created_at:r.get(3)?})).map_err(db_err)?;
+    let mut stmt = conn.prepare("SELECT id,path,enabled,created_at,include_subfolders FROM sources ORDER BY path COLLATE NOCASE").map_err(db_err)?;
+    let rows = stmt.query_map([], |r| Ok(Source {id:r.get(0)?,path:r.get(1)?,enabled:r.get::<_,i64>(2)? != 0,created_at:r.get(3)?,include_subfolders:r.get(4)?})).map_err(db_err)?;
     rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
 #[tauri::command]
-fn add_source(path: String, db: State<'_, Database>) -> Result<(), String> {
+fn add_source(path: String, include_subfolders: Option<bool>, db: State<'_, Database>) -> Result<(), String> {
     let trimmed = path.trim();
     if trimmed.is_empty() || trimmed.len()>4096 { return Err("Provide a valid folder path".into()); }
     let folder=std::path::Path::new(trimmed);
     if !folder.is_dir() {return Err("Folder does not exist or is currently unavailable".into());}
     let normalized=fs::canonicalize(folder).map_err(db_err)?.to_string_lossy().to_string();
     let conn=db.0.lock().map_err(db_err)?;
-    conn.execute("INSERT OR IGNORE INTO sources(path) VALUES(?1)",params![normalized]).map_err(db_err)?;
+    conn.execute("INSERT OR IGNORE INTO sources(path,include_subfolders) VALUES(?1,?2)",params![normalized,include_subfolders.unwrap_or(true)]).map_err(db_err)?;
     Ok(())
+}
+#[tauri::command]
+fn set_source_recursion(id:i64,include_subfolders:bool,db:State<'_,Database>)->Result<(),String>{
+ let c=db.0.lock().map_err(db_err)?;let active:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE source_id=?1 AND status IN ('running','cancelling'))",[id],|r|r.get(0)).map_err(db_err)?;if active{return Err("Finish or cancel the scan before changing folder scope".into())}if c.execute("UPDATE sources SET include_subfolders=?1 WHERE id=?2",params![include_subfolders,id]).map_err(db_err)?==0{return Err("Source not found".into())}Ok(())
 }
 #[tauri::command]
 fn remove_source(id:i64, db: State<'_,Database>) -> Result<(),String> {
@@ -137,7 +142,7 @@ pub fn run() {
             scheduler::start(app.handle().clone());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![updates::check_update,updates::install_update,app_information,list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::archive_stl_bytes,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings,print_details::print_history_page,print_details::set_print_estimates,print_details::reconcile_print,print_details::set_low_stock,print_details::low_stock_spools,print_details::discover_slicers,power::model_extras,power::add_companion,power::remove_companion,power::link_version,power::unlink_version,power::set_custom_thumbnail,power::custom_thumbnail,power::clear_custom_thumbnail,power::batch_metadata,power::library_statistics,power::backup_catalog,power::export_metadata,portability::export_portable,portability::import_portable,portability::restore_catalog,portability::companion_bytes,portability::find_versions,local_ai::ai_suggest,local_ai::apply_ai_suggestion,local_ai::semantic_search,local_ai::build_semantic_index,local_ai::cancel_semantic_index,portability::cancel_restore,portability::batch_text,portability::catalog_counts,cache::cached_thumbnail,cache::cache_thumbnail,cache::clear_thumbnail_cache,cache::catalog_health,scheduler::scan_schedule,scheduler::list_scan_schedules,scheduler::diagnostic_events,scheduler::scan_error_details])
+        .invoke_handler(tauri::generate_handler![updates::check_update,updates::install_update,app_information,list_sources,add_source,set_source_recursion,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::archive_stl_bytes,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted,printing::printing_workspace,printing::save_printer,printing::save_spool,printing::remove_print_profile,printing::create_print,printing::update_print,printing::launch_slicer,printing::get_print_settings,printing::save_print_settings,print_details::print_history_page,print_details::set_print_estimates,print_details::reconcile_print,print_details::set_low_stock,print_details::low_stock_spools,print_details::discover_slicers,power::model_extras,power::add_companion,power::remove_companion,power::link_version,power::unlink_version,power::set_custom_thumbnail,power::custom_thumbnail,power::clear_custom_thumbnail,power::batch_metadata,power::library_statistics,power::backup_catalog,power::export_metadata,portability::export_portable,portability::import_portable,portability::restore_catalog,portability::companion_bytes,portability::find_versions,local_ai::ai_suggest,local_ai::apply_ai_suggestion,local_ai::semantic_search,local_ai::build_semantic_index,local_ai::cancel_semantic_index,portability::cancel_restore,portability::batch_text,portability::catalog_counts,cache::cached_thumbnail,cache::cache_thumbnail,cache::clear_thumbnail_cache,cache::catalog_health,scheduler::scan_schedule,scheduler::list_scan_schedules,scheduler::diagnostic_events,scheduler::scan_error_details])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }
@@ -149,7 +154,7 @@ mod hardening_tests {
  let dir=std::env::temp_dir().join(format!("modelvault-test-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
  let path=dir.join("catalog.db");
  let c=initialize_db(&path).unwrap();
- assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),12);
+ assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),13);
  c.execute("INSERT INTO assets(display_name) VALUES('test model')",[]).unwrap();drop(c);
  let c=initialize_db(&path).unwrap();assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);
  assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");drop(c);

@@ -38,12 +38,12 @@ pub fn start_scan(source_id:i64,app:AppHandle,db:State<'_,Database>)->Result<i64
  let c=db.0.lock().map_err(db_err)?;
  let active:i64=c.query_row("SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",[],|r|r.get(0)).map_err(db_err)?;
  if active>0{return Err("Another scan is already active".into());}
- let root:String=c.query_row("SELECT path FROM sources WHERE id=?1 AND enabled=1",[source_id],|r|r.get(0)).map_err(db_err)?;
+ let (root,include_subfolders):(String,bool)=c.query_row("SELECT path,include_subfolders FROM sources WHERE id=?1 AND enabled=1",[source_id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?;
  c.execute("INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",[source_id]).map_err(db_err)?;
  let id=c.last_insert_rowid();drop(c);
  std::thread::spawn(move||{
  let state=app.state::<Database>();
- let result=scan(&state.0,source_id,id,PathBuf::from(root));
+ let result=scan(&state.0,source_id,id,PathBuf::from(root),include_subfolders);
  if let Err(ref e)=result{super::scheduler::log(&state,"error",&format!("Scan {id}: {e}"));}else{super::scheduler::log(&state,"info",&format!("Scan {id} ended"));}
  if let Ok(c)=state.0.lock(){
  if let Err(e)=result {let _=record_error(&c,id,"", &e);let _=c.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",[id]);}
@@ -74,7 +74,7 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
  tx.execute("UPDATE scan_jobs SET discovered=discovered+1 WHERE id=?1",[job]).map_err(db_err)?;
  tx.commit().map_err(db_err)
 }
-fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String>{
+fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf,include_subfolders:bool)->Result<(),String>{
  if let Ok(meta)=fs::symlink_metadata(&root){if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe source root".into())}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Err("Source root is a reparse point".into())}}}
  let mut dirs=vec![root];
@@ -89,7 +89,7 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String
  let entry=entry.map_err(db_err)?;let path=entry.path();let meta=fs::symlink_metadata(&path).map_err(db_err)?;
  if meta.file_type().is_symlink(){return Ok(());}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Ok(());}}
- if meta.is_dir(){dirs.push(path);}else if meta.is_file(){if let Some(ext)=format(&path){{let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta)?;}
+ if meta.is_dir(){if include_subfolders{dirs.push(path);}}else if meta.is_file(){if let Some(ext)=format(&path){{let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta)?;}
  if matches!(ext.as_str(),"zip"|"7z"|"rar"){
  let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
  if let Some(id)=id{if let Err(e)=super::archive_catalog::index_if_changed(db,id){record_error(&*db.lock().map_err(db_err)?,job,&path.to_string_lossy(),&e)?;}}
@@ -114,7 +114,7 @@ mod tests{
  c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
  c.execute_batch(include_str!("../migrations/002_scan.sql")).unwrap();c.execute_batch(include_str!("../migrations/003_organization.sql")).unwrap();c.execute_batch(include_str!("../migrations/004_archives.sql")).unwrap();
  c.execute_batch("INSERT INTO sources(id,path) VALUES(1,'missing'); INSERT INTO assets(id,display_name) VALUES(1,'part'); INSERT INTO file_locations(asset_id,source_id,path) VALUES(1,1,'part.stl'); INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running');").unwrap();
- let db=Mutex::new(c);scan(&db,1,1,PathBuf::from("nonexistent-modelvault-test-folder")).unwrap();
+ let db=Mutex::new(c);scan(&db,1,1,PathBuf::from("nonexistent-modelvault-test-folder"),true).unwrap();
  let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT available FROM file_locations",[],|r|r.get::<_,i64>(0)).unwrap(),1);
  }
 }
