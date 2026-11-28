@@ -1,6 +1,6 @@
 [package]
 name = "modelvault"
-version = "0.8.1"
+version = "0.8.2"
 description = "Local-first 3D model library manager"
 authors = ["ModelVault Contributors"]
 edition = "2021"
@@ -23,4 +23,4 @@ thiserror = "2"
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
