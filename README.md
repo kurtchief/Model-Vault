@@ -48,3 +48,6 @@ The browser UI preview cannot call Rust commands or save sources.
 
 ## Phase 2 — v0.2.0
 Sources can be scanned from the Sources page; All Models displays paginated indexed files. Scans run in a background thread, skip symlinks and Windows reparse points, retain records on partial scans, and mark unseen files missing only after a successful scan. Cancellation is cooperative and cannot interrupt a blocked OS network call. Overlapping sources retain the first catalog owner. Scan error details are stored in SQLite; the UI currently shows counts and latest job per source. Hashing, archive contents, automatic scheduled scans and native Windows validation are deferred. Rust regression tests are included but not executed.
+
+## Phase 3 — v0.3.0
+Gallery/list toggle, lazy STL/OBJ thumbnails, session-memory LRU-like bounded cache (128 entries, FIFO eviction), interactive orbit/pan/zoom viewer, reset camera, dimensions in model units and triangle counts. Preview reads are restricted to indexed available STL/OBJ assets and capped at 64 MiB. Other formats remain indexed only. Persistent disk cache, WebGL fallback and native runtime validation remain outstanding. No original files are changed.

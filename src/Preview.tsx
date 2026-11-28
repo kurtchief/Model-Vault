@@ -1,0 +1,52 @@
+import {useEffect,useRef,useState} from 'react';
+import {invoke} from '@tauri-apps/api/core';
+import * as THREE from 'three';
+import {STLLoader} from 'three/addons/loaders/STLLoader.js';
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+export type PreviewModel={id:number;name:string;format:string;available:boolean;size_bytes:number|null;modified_at:string|null};
+export function supported(m:PreviewModel){return m.available&&['stl','obj'].includes(m.format)&& (m.size_bytes??0)<=64*1024*1024}
+async function geometry(m:PreviewModel){
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id:m.id});
+ if(m.format==='stl')return new THREE.Mesh(new STLLoader().parse(raw),new THREE.MeshStandardMaterial({color:0x86a8ed}));
+ const obj=new OBJLoader().parse(new TextDecoder().decode(raw));
+ return obj;
+}
+function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose()}})}
+function sceneFor(obj:THREE.Object3D,w:number,h:number){
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x202633);
+ const box=new THREE.Box3().setFromObject(obj);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
+ const extent=Math.max(size.x,size.y,size.z);
+ if(!Number.isFinite(extent)||extent<=0||!center.toArray().every(Number.isFinite))throw new Error('Invalid or empty geometry');
+ obj.position.sub(center);scene.add(obj);scene.add(new THREE.HemisphereLight(0xffffff,0x49556b,2));
+ const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(2,4,3);scene.add(light);
+ const camera=new THREE.PerspectiveCamera(40,w/h,extent/1000,extent*100);camera.position.set(extent*1.8,extent*1.4,extent*1.8);camera.lookAt(0,0,0);
+ let triangles=0;obj.traverse(o=>{if(o instanceof THREE.Mesh){const g=o.geometry;triangles+=(g.index?.count??g.attributes.position?.count??0)/3}});
+ return {scene,camera,size,triangles:Math.floor(triangles)};
+}
+const cache=new Map<string,string>();let queue=Promise.resolve();
+function thumbnail(m:PreviewModel){const key=JSON.stringify([m.id,m.modified_at,m.size_bytes]);const work=queue.then(async()=>{
+ if(cache.has(key))return cache.get(key)!;
+ const obj=await geometry(m);let renderer:THREE.WebGLRenderer|undefined;
+ try{const {scene,camera}=sceneFor(obj,192,144);renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(192,144);renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');cache.set(key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);return url}
+ finally{dispose(obj);renderer?.dispose();renderer?.forceContextLoss()}
+ });queue=work.then(()=>{},()=>{});return work}
+export function Thumbnail({model}:{model:PreviewModel}){
+ const host=useRef<HTMLDivElement>(null);const [url,setUrl]=useState('');const [failed,setFailed]=useState(false);
+ useEffect(()=>{let live=true;setUrl('');setFailed(false);if(!supported(model)||!host.current)return;
+ const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void thumbnail(model).then(v=>{if(live)setUrl(v)}).catch(()=>{if(live)setFailed(true)})} });observer.observe(host.current);return()=>{live=false;observer.disconnect()}},[model.id,model.modified_at,model.size_bytes,model.available,model.format]);
+ return <div ref={host} className="thumbnail">{url?<img src={url} alt="Model thumbnail"/>:<span>{failed?'Preview unavailable':model.format.toUpperCase()}</span>}</div>
+}
+export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
+ const host=useRef<HTMLDivElement>(null);const [info,setInfo]=useState('Loading model…');const reset=useRef<()=>void>(()=>{});
+ useEffect(()=>{let live=true;let obj:THREE.Object3D|undefined;let renderer:THREE.WebGLRenderer|undefined;let controls:OrbitControls|undefined;let resize:ResizeObserver|undefined;let frame=0;
+ void (async()=>{try{const loaded=await geometry(model);if(!live){dispose(loaded);return}obj=loaded;const el=host.current!;const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);const {scene,camera,size,triangles}=sceneFor(obj,w,h);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.setSize(w,h);el.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.saveState();reset.current=()=>controls?.reset();
+ resize=new ResizeObserver(()=>{if(!renderer)return;const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)});resize.observe(el);
+ setInfo(size.toArray().map(v=>v.toFixed(2)).join(' × ')+' model units · '+triangles.toLocaleString()+' triangles');
+ const tick=()=>{if(!live)return;controls?.update();renderer?.render(scene,camera);frame=requestAnimationFrame(tick)};tick();
+ }catch(e){if(live)setInfo(String(e))}})();
+ return()=>{live=false;cancelAnimationFrame(frame);resize?.disconnect();controls?.dispose();if(obj)dispose(obj);renderer?.domElement.remove();renderer?.dispose();renderer?.forceContextLoss();reset.current=()=>{}}
+ },[model.id,model.modified_at,model.size_bytes]);
+ return <section className="panel"><div className="panel-head"><h2>{model.name}</h2><button className="secondary" onClick={onClose}>Close preview</button></div><div ref={host} className="viewer"/><p>{info}</p><button className="secondary" onClick={()=>reset.current()}>Reset camera</button><p>Drag to rotate, scroll to zoom, right drag to pan. Units are not assumed to be millimeters.</p></section>
+}

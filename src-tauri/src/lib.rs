@@ -1,3 +1,4 @@
+mod preview;
 mod scanner;
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -79,7 +80,7 @@ pub fn run() {
             app.manage(Database(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }
