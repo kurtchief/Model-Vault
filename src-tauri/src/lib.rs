@@ -97,7 +97,7 @@ pub fn run() {
             app.manage(duplicates::HashState::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,preview::model_companion,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry,archive_catalog::index_archive,archive_catalog::search_archive_members,archive_catalog::clear_extracted])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }

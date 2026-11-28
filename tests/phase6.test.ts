@@ -1,0 +1,1 @@
+import {describe,it,expect} from 'vitest';import {parseOff} from '../src/Formats';describe('OFF polygons',()=>{it('triangulates concave polygon',()=>{const g=parseOff('OFF 5 1 0 0 0 0 2 0 0 2 2 0 1 1 0 0 2 0 5 0 1 2 3 4');expect(g.index?.count).toBe(9);g.dispose()})});

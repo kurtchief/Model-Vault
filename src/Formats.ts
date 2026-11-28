@@ -7,6 +7,11 @@ import {AMFLoader} from 'three/addons/loaders/AMFLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {invoke} from '@tauri-apps/api/core';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url';
+import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url';
+import {unzipSync,strFromU8} from 'fflate';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -18,20 +23,14 @@ export function parseOff(text:string){
  const nv=integer(),nf=integer();integer();if(nv>1000000||nf>1000000)throw Error('OFF geometry limit exceeded');
  const vertices:number[]=[];const indices:number[]=[];
  for(let j=0;j<nv*3;j++){const n=Number(tokens[i++]);if(!Number.isFinite(n))throw Error('Invalid OFF coordinate');vertices.push(n)}
- for(let j=0;j<nf;j++){const n=integer();if(n<3||n>10000||indices.length+(n-2)*3>3000000)throw Error('Invalid OFF face');const face=Array.from({length:n},integer);if(face.some(k=>k>=nv))throw Error('Invalid OFF index');for(let k=1;k<n-1;k++)indices.push(face[0],face[k],face[k+1])}
+ for(let j=0;j<nf;j++){const n=integer();if(n<3||n>10000||indices.length+(n-2)*3>3000000)throw Error('Invalid OFF face');const face=Array.from({length:n},integer);if(face.some(k=>k>=nv))throw Error('Invalid OFF index');const points=face.map(k=>new THREE.Vector3(...vertices.slice(k*3,k*3+3) as [number,number,number]));const normal=new THREE.Vector3();for(let k=0;k<n;k++){const a=points[k],b=points[(k+1)%n];normal.x+=(a.y-b.y)*(a.z+b.z);normal.y+=(a.z-b.z)*(a.x+b.x);normal.z+=(a.x-b.x)*(a.y+b.y)}if(normal.lengthSq()===0)throw Error('Degenerate OFF face');const axis=[Math.abs(normal.x),Math.abs(normal.y),Math.abs(normal.z)].indexOf(Math.max(Math.abs(normal.x),Math.abs(normal.y),Math.abs(normal.z)));const projected=points.map(v=>axis===0?new THREE.Vector2(v.y,v.z):axis===1?new THREE.Vector2(v.x,v.z):new THREE.Vector2(v.x,v.y));const tris=THREE.ShapeUtils.triangulateShape(projected,[]);if(tris.length!==n-2)throw Error('Invalid OFF polygon');for(const t of tris)indices.push(face[t[0]],face[t[1]],face[t[2]])}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);return g
 }
-type CadMesh={positions:number[];indices:number[];normals?:number[];color?:number[]};
-type CadResult={success:boolean;meshes:CadMesh[]};
+type CadMesh={positions:Float32Array;indices:Uint32Array;normals?:Float32Array;color?:number[]};
 async function cad(raw:ArrayBuffer,format:string){
- const {default:init}=await import('occt-import-js');
- const {default:wasm}=await import('occt-import-js/dist/occt-import-js.wasm?url');
- const occt=await init({locateFile:()=>wasm});
- const params={linearUnit:'millimeter',linearDeflectionType:'bounding_box_ratio',linearDeflection:0.001,angularDeflection:0.5};
- const result=(['step','stp'].includes(format)?occt.ReadStepFile(new Uint8Array(raw),params):occt.ReadIgesFile(new Uint8Array(raw),params)) as {success:boolean;meshes:{attributes:{position:{array:number[]};normal?:{array:number[]}};index:{array:number[]};color?:number[]}[]};
- if(!result.success)throw Error('CAD tessellation failed');
- const group=new THREE.Group();let count=0;
- for(const m of result.meshes){const p=m.attributes.position.array;const idx=m.index.array;count+=idx.length;if(count>6000000)throw Error('CAD triangle limit exceeded');const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(Array.from(idx));if(m.attributes.normal)g.setAttribute('normal',new THREE.Float32BufferAttribute(m.attributes.normal.array,3));const o=mesh(g);if(m.color)o.material.color.setRGB(m.color[0],m.color[1],m.color[2]);group.add(o)}return group
+ const worker=new Worker(new URL('./Cad.worker.ts',import.meta.url),{type:'module'});
+ const meshes=await new Promise<CadMesh[]>((resolve,reject)=>{const timer=setTimeout(()=>{worker.terminate();reject(Error('CAD preview timed out'))},120000);const finish=()=>{clearTimeout(timer);worker.terminate()};worker.onmessage=e=>{finish();if(e.data.error)reject(Error(e.data.error));else resolve(e.data.meshes)};worker.onerror=e=>{finish();reject(Error(e.message))};worker.postMessage({raw,format},[raw])});
+ const group=new THREE.Group();for(const m of meshes){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.positions,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));if(m.normals)g.setAttribute('normal',new THREE.BufferAttribute(m.normals,3));const o=mesh(g);if(m.color)o.material.color.setRGB(m.color[0],m.color[1],m.color[2]);group.add(o)}return group
 }
 export async function loadModel(id:number,format:string):Promise<THREE.Object3D>{
  const raw=await invoke<ArrayBuffer>('model_bytes',{id});const text=()=>new TextDecoder().decode(raw);
@@ -42,9 +41,22 @@ export async function loadModel(id:number,format:string):Promise<THREE.Object3D>
  case 'off':return mesh(parseOff(text()));
  case '3mf':return new ThreeMFLoader(manager()).parse(raw);
  case 'amf':return new AMFLoader(manager()).parse(raw);
- case 'glb':case 'gltf':return (await new GLTFLoader(manager()).parseAsync(format==='gltf'?text():raw,'')).scene;
+ case 'glb':case 'gltf':return loadGltf(id,raw,format);
  case 'fbx':return new FBXLoader(manager()).parse(raw,'');
  case 'step':case 'stp':case 'iges':case 'igs':return cad(raw,format);
  default:throw Error('Unsupported preview format');
  }
+}
+
+async function loadGltf(id:number,raw:ArrayBuffer,format:string){
+ const urls=new Map<string,string>();let input:string|ArrayBuffer=raw;
+ const mgr=new THREE.LoadingManager().setURLModifier(url=>{if(url.endsWith('/draco_wasm_wrapper.js'))return dracoJs;if(url.endsWith('/draco_decoder.wasm'))return dracoWasm;return urls.get(url)??localResource(url)});
+ const draco=new DRACOLoader(mgr).setDecoderPath('/modelvault-draco/').setDecoderConfig({type:'wasm'});const loader=new GLTFLoader(mgr).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
+ try{
+ if(format==='gltf'){const json=JSON.parse(new TextDecoder().decode(raw));let total=0;for(const item of [...(json.buffers??[]),...(json.images??[])]){if(typeof item.uri!=='string'||item.uri.startsWith('data:'))continue;const uri=item.uri;if(urls.has(uri))continue;const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:decodeURIComponent(uri)});total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');const url=URL.createObjectURL(new Blob([bytes]));urls.set(uri,url);item.uri=url}input=JSON.stringify(json)}
+ return (await loader.parseAsync(input,'')).scene;
+ }finally{draco.dispose();for(const url of urls.values())URL.revokeObjectURL(url)}
+}
+export async function packageMetadata(id:number):Promise<string>{
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id});const files=unzipSync(new Uint8Array(raw),{filter:f=>f.name.toLowerCase().endsWith('.model')&&f.originalSize<=8*1024*1024});const key=Object.keys(files).find(k=>k.toLowerCase()==='3d/3dmodel.model')??Object.keys(files)[0];if(!key)return '3MF model metadata unavailable';const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');const root=xml.documentElement;const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));return ['Unit: '+(root.getAttribute('unit')??'millimeter'),'Build items: '+xml.getElementsByTagNameNS('*','item').length,...fields].join(' · ')
 }

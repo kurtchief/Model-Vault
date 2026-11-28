@@ -24,3 +24,16 @@ pub async fn model_bytes(id:i64,db:State<'_,Database>)->Result<tauri::ipc::Respo
  Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?
 }
+
+#[tauri::command]
+pub async fn model_companion(id:i64,relative:String,db:State<'_,Database>)->Result<tauri::ipc::Response,String>{
+ let path:String={let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format='gltf'",[id],|r|r.get(0)).map_err(db_err)?};
+ tauri::async_runtime::spawn_blocking(move||{
+ use std::path::{Path,Component};if relative.is_empty()||relative.contains(':')||relative.contains('\\')||relative.contains('?')||relative.contains('#')||relative.chars().any(|c|c.is_control()){return Err("Invalid companion path".into())}
+ let rel=Path::new(&relative);if !rel.components().all(|c|matches!(c,Component::Normal(_))){return Err("Unsafe companion path".into())}
+ let ext=rel.extension().and_then(|x|x.to_str()).unwrap_or("").to_ascii_lowercase();if !matches!(ext.as_str(),"bin"|"png"|"jpg"|"jpeg"|"webp"|"bmp"|"ktx2"){return Err("Unsupported companion type".into())}
+ let base=Path::new(&path).parent().ok_or("Missing parent")?.canonicalize().map_err(db_err)?;let mut candidate=base.clone();for component in rel.components(){candidate.push(component.as_os_str());let meta=fs::symlink_metadata(&candidate).map_err(db_err)?;if meta.file_type().is_symlink(){return Err("Companion symlink rejected".into())}#[cfg(windows)]{use std::os::windows::fs::MetadataExt;if meta.file_attributes()&0x400!=0{return Err("Companion reparse point rejected".into())}}}
+ let resolved=candidate.canonicalize().map_err(db_err)?;if !resolved.starts_with(&base)||!resolved.is_file(){return Err("Companion outside model folder".into())}
+ let mut bytes=Vec::new();fs::File::open(resolved).map_err(db_err)?.take(MAX_BYTES+1).read_to_end(&mut bytes).map_err(db_err)?;if bytes.len() as u64>MAX_BYTES{return Err("Companion size limit exceeded".into())}Ok(tauri::ipc::Response::new(bytes))
+ }).await.map_err(db_err)?
+}

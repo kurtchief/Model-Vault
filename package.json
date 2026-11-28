@@ -1,7 +1,7 @@
 {
   "name": "modelvault",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,8 @@
     "react-dom": "^19.0.0",
     "lucide-react": "^0.468.0",
     "three": "^0.170.0",
-    "occt-import-js": "^0.0.23"
+    "occt-import-js": "^0.0.23",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",

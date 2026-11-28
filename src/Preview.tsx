@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {formats,loadModel} from './Formats';
+import {formats,loadModel,packageMetadata} from './Formats';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 export type PreviewModel={id:number;name:string;format:string;available:boolean;size_bytes:number|null;modified_at:string|null};
@@ -31,7 +31,7 @@ export function Thumbnail({model}:{model:PreviewModel}){
  return <div ref={host} className="thumbnail">{url?<img src={url} alt="Model thumbnail"/>:<span>{failed?'Preview unavailable':model.format.toUpperCase()}</span>}</div>
 }
 export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
- const host=useRef<HTMLDivElement>(null);const [info,setInfo]=useState('Loading model…');const reset=useRef<()=>void>(()=>{});
+ const host=useRef<HTMLDivElement>(null);const [info,setInfo]=useState('Loading model…');const [metadata,setMetadata]=useState('');useEffect(()=>{let live=true;setMetadata('');if(model.format==='3mf')void packageMetadata(model.id).then(v=>{if(live)setMetadata(v)}).catch(e=>{if(live)setMetadata(String(e))});return()=>{live=false}},[model.id,model.format]);const reset=useRef<()=>void>(()=>{});
  useEffect(()=>{let live=true;let obj:THREE.Object3D|undefined;let renderer:THREE.WebGLRenderer|undefined;let controls:OrbitControls|undefined;let resize:ResizeObserver|undefined;let frame=0;
  void (async()=>{try{const loaded=await geometry(model);if(!live){dispose(loaded);return}obj=loaded;const el=host.current!;const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);const {scene,camera,size,triangles}=sceneFor(obj,w,h);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.setSize(w,h);el.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.saveState();reset.current=()=>controls?.reset();
@@ -41,5 +41,5 @@ export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
  }catch(e){if(live)setInfo(String(e))}})();
  return()=>{live=false;cancelAnimationFrame(frame);resize?.disconnect();controls?.dispose();if(obj)dispose(obj);renderer?.domElement.remove();renderer?.dispose();renderer?.forceContextLoss();reset.current=()=>{}}
  },[model.id,model.modified_at,model.size_bytes]);
- return <section className="panel"><div className="panel-head"><h2>{model.name}</h2><button className="secondary" onClick={onClose}>Close preview</button></div><div ref={host} className="viewer"/><p>{info}</p><button className="secondary" onClick={()=>reset.current()}>Reset camera</button><p>Drag to rotate, scroll to zoom, right drag to pan. Units are not assumed to be millimeters.</p></section>
+ return <section className="panel"><div className="panel-head"><h2>{model.name}</h2><button className="secondary" onClick={onClose}>Close preview</button></div><div ref={host} className="viewer"/><p>{info}</p>{metadata&&<p>{metadata}</p>}<button className="secondary" onClick={()=>reset.current()}>Reset camera</button><p>Drag to rotate, scroll to zoom, right drag to pan. Units are not assumed to be millimeters.</p></section>
 }
