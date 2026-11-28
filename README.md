@@ -99,3 +99,6 @@ Adds opt-in scan schedules (15 minutes to seven days, while application is runni
 
 ### v0.9.3
 Incremental archive indexing including empty archives, archive metadata consistency checks, regular-file and ancestor reparse checks for extraction and companion previews, serialized extraction/cache cleanup, schema 12. File checks are best-effort and not race-proof. Windows validation pending.
+
+### v0.9.4
+Adds production CSP, AI request serialization, request/embedding limits, sanitized HTTP errors, restore staging/cancellation serialization, startup safety snapshot and retained applied backup, trusted-schema restrictions. Restore failure still stops startup; manual recovery from snapshots may be required. CSP compatibility with WebView PDF, workers and WASM must be tested. No Windows build verified.

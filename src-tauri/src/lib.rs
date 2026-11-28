@@ -27,7 +27,7 @@ fn db_err(e: impl std::fmt::Display) -> String { e.to_string() }
 fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(db_err)?; }
     let mut conn = Connection::open(path).map_err(db_err)?;
-    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
+    conn.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
     if version > 12 {return Err("Catalog belongs to a newer ModelVault version".into());}
     if version < 1 {
