@@ -11,27 +11,55 @@ fn seven_zip()->Result<std::path::PathBuf,String>{
  Err("Install 7-Zip in its standard Program Files directory to inspect 7Z/RAR archives".into())
 }
 fn list_external(path:&str)->Result<Vec<Member>,String>{
- let mut child=Command::new(seven_zip()?).args(["l","-slt","-ba","-sccUTF-8","-pMODELVAULT_NO_PASSWORD","--",path]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(db_err)?;
- let mut bytes=Vec::new();let read=child.stdout.take().ok_or("Missing output")?.take(8*1024*1024+1).read_to_end(&mut bytes);
- if read.is_err()||bytes.len()>8*1024*1024{let _=child.kill();let _=child.wait();return Err("Archive listing exceeds limit".into())}
- if !child.wait().map_err(db_err)?.success(){return Err("7-Zip could not list archive".into())}
+ let bytes=run_external(&["l","-slt","-ba","-sccUTF-8","-pMODELVAULT_NO_PASSWORD","--",path],8*1024*1024)?;
  let text=String::from_utf8(bytes).map_err(db_err)?;let mut result=Vec::new();
  for block in text.replace("\r\n","\n").split("\n\n"){
  let fields:std::collections::HashMap<_,_>=block.lines().filter_map(|l|l.split_once(" = ")).collect();
  let Some(name)=fields.get("Path") else{continue};if fields.get("Folder")==Some(&"+"){continue}
  let Some(size)=fields.get("Size").and_then(|s|s.parse::<u64>().ok()) else{continue};
  if result.len()>=10000{return Err("Archive entry limit exceeded".into())}
- result.push(Member{index:result.len(),name:(*name).into(),size,safe:false,model:model(name)});
+ result.push(Member{index:result.len(),name:(*name).into(),size,safe:safe(name)&&size<=128*1024*1024&&!name.contains('*')&&!name.contains('?')&&!name.starts_with('@')&&fields.get("Encrypted")!=Some(&"+")&&!fields.contains_key("Symbolic Link")&&!fields.contains_key("Hard Link"),model:model(name)});
  }Ok(result)
 }
-#[tauri::command]pub async fn index_archive(id:i64,app:AppHandle)->Result<Vec<Member>,String>{
- tauri::async_runtime::spawn_blocking(move||{
- let db=app.state::<Database>();let (path,format):(String,String)={let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?};
- let members=if format=="zip"{let mut z=zip::ZipArchive::new(fs::File::open(&path).map_err(db_err)?).map_err(db_err)?;if z.len()>10000{return Err("Archive entry limit exceeded".into())}let mut v=vec![];for index in 0..z.len(){let f=z.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().to_string();let eligible=safe(&name)&&f.size()<=128*1024*1024&&f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);v.push(Member{index,size:f.size(),safe:eligible,model:model(&name),name});}v}else{list_external(&path)?};
- let mut c=db.0.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;tx.execute("DELETE FROM archive_members WHERE archive_id=?1",[id]).map_err(db_err)?;
- for m in &members{tx.execute("INSERT INTO archive_members VALUES(?1,?2,?3,?4,?5,?6)",params![id,m.index as i64,m.name,i64::try_from(m.size).map_err(db_err)?,m.safe,m.model]).map_err(db_err)?;}tx.commit().map_err(db_err)?;Ok(members)
- }).await.map_err(db_err)?
+fn run_external(args:&[&str],limit:usize)->Result<Vec<u8>,String>{
+ use std::{time::{Instant,Duration},thread,sync::mpsc};
+ let mut child=Command::new(seven_zip()?).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(db_err)?;
+ let stdout=child.stdout.take().ok_or("Missing output")?;
+ let (tx,rx)=mpsc::channel();thread::spawn(move||{let mut bytes=Vec::new();let result=stdout.take(limit as u64+1).read_to_end(&mut bytes).map(|_|bytes).map_err(db_err);let _=tx.send(result);});
+ let start=Instant::now();let mut output=None;loop{
+ if output.is_none(){if let Ok(result)=rx.try_recv(){match result{Ok(b) if b.len()<=limit=>output=Some(b),_=>{let _=child.kill();let _=child.wait();return Err("Archive output exceeds limit or failed".into())}}}}
+ if start.elapsed()>Duration::from_secs(120){let _=child.kill();let _=child.wait();return Err("7-Zip operation timed out".into())}
+ if let Some(status)=child.try_wait().map_err(db_err)?{if !status.success(){return Err("7-Zip operation failed".into())}if let Some(b)=output{return Ok(b)}}
+ thread::sleep(Duration::from_millis(20));
+ }
 }
+fn read_members(path:&str,format:&str)->Result<Vec<Member>,String>{
+ let members=if format=="zip"{let mut z=zip::ZipArchive::new(fs::File::open(path).map_err(db_err)?).map_err(db_err)?;if z.len()>10000{return Err("Archive entry limit exceeded".into())}let mut v=vec![];for index in 0..z.len(){let f=z.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().to_string();let eligible=safe(&name)&&f.size()<=128*1024*1024&&f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);v.push(Member{index,size:f.size(),safe:eligible,model:model(&name),name});}v}else{list_external(path)?};
+ Ok(members)
+}
+pub(crate) fn index_sync(db:&std::sync::Mutex<rusqlite::Connection>,id:i64)->Result<Vec<Member>,String>{
+ let (path,format,size,modified):(String,String,Option<i64>,Option<String>)={let c=db.lock().map_err(db_err)?;c.query_row("SELECT path,format,size_bytes,modified_at FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)?};
+ let before=fs::metadata(&path).map_err(db_err)?;let members=read_members(&path,&format)?;let after=fs::metadata(&path).map_err(db_err)?;
+ if before.len()!=after.len()||before.modified().ok()!=after.modified().ok(){return Err("Archive changed during inspection".into())}
+ let mut c=db.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
+ let current:i64=tx.query_row("SELECT count(*) FROM file_locations WHERE asset_id=?1 AND path=?2 AND size_bytes IS ?3 AND modified_at IS ?4 AND available=1",params![id,path,size,modified],|r|r.get(0)).map_err(db_err)?;
+ if current==0{return Err("Archive catalog changed".into())}
+ tx.execute("DELETE FROM archive_members WHERE archive_id=?1",[id]).map_err(db_err)?;
+ for m in &members{tx.execute("INSERT INTO archive_members VALUES(?1,?2,?3,?4,?5,?6)",params![id,m.index as i64,m.name,i64::try_from(m.size).map_err(db_err)?,m.safe,m.model]).map_err(db_err)?;}tx.commit().map_err(db_err)?;Ok(members)
+}
+#[tauri::command]pub async fn index_archive(id:i64,app:AppHandle)->Result<Vec<Member>,String>{
+ tauri::async_runtime::spawn_blocking(move||{let db=app.state::<Database>();index_sync(&db.0,id)}).await.map_err(db_err)?
+}
+pub(crate) fn extract_external(app:&AppHandle,id:i64,index:usize,path:&str)->Result<String,String>{
+ let members=list_external(path)?;let m=members.iter().find(|m|m.index==index).ok_or("Entry missing")?;
+ if !m.safe||!m.model||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or ambiguous archive entry".into())}
+ let bytes=run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",path,&m.name],128*1024*1024)?;
+ if bytes.len() as u64!=m.size{return Err("Unexpected extracted size".into())}
+ let dest=super::archives::cache_destination(app,id,index,&m.name)?;
+ use std::io::Write;let mut out=fs::OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
+ let result=out.write_all(&bytes).and_then(|_|out.flush());drop(out);if let Err(e)=result{let _=fs::remove_file(&dest);return Err(db_err(e))}Ok(dest.to_string_lossy().into_owned())
+}
+
 #[derive(Serialize)]pub struct Hit{archive_id:i64,archive_name:String,name:String,size:i64}
 #[tauri::command]pub fn search_archive_members(query:String,db:State<'_,Database>)->Result<Vec<Hit>,String>{
  let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT DISTINCT m.archive_id,a.display_name,m.name,m.size_bytes FROM archive_members m JOIN assets a ON a.id=m.archive_id JOIN file_locations f ON f.asset_id=a.id WHERE f.available=1 AND f.source_id IS NOT NULL AND m.model=1 AND instr(lower(m.name),lower(?1))>0 ORDER BY m.name LIMIT 500").map_err(db_err)?;let rows=s.query_map([query],|r|Ok(Hit{archive_id:r.get(0)?,archive_name:r.get(1)?,name:r.get(2)?,size:r.get(3)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)

@@ -58,8 +58,9 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
  let size=i64::try_from(meta.len()).map_err(db_err)?;
  let tx=c.transaction().map_err(db_err)?;
  let existing:Option<(i64,Option<i64>)>=tx.query_row("SELECT asset_id,source_id FROM file_locations WHERE path=?1",[p],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_err)?;
- if let Some((_,owner))=existing {
+ if let Some((asset,owner))=existing {
  if owner.is_some() && owner!=Some(source){return Ok(());}
+ tx.execute("DELETE FROM archive_members WHERE archive_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
  tx.execute("UPDATE file_locations SET sha256=CASE WHEN size_bytes IS ?1 AND modified_at IS ?2 THEN sha256 ELSE NULL END,size_bytes=?1,modified_at=?2,format=?3,available=1,seen_job=?4,source_id=?5 WHERE path=?6",params![size,modified,ext,job,source,p]).map_err(db_err)?;
  }else{
  tx.execute("INSERT INTO assets(display_name) VALUES(?1)",[name]).map_err(db_err)?;
@@ -82,7 +83,11 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String
  let entry=entry.map_err(db_err)?;let path=entry.path();let meta=fs::symlink_metadata(&path).map_err(db_err)?;
  if meta.file_type().is_symlink(){return Ok(());}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Ok(());}}
- if meta.is_dir(){dirs.push(path);}else if meta.is_file(){if let Some(ext)=format(&path){index_file(&mut db.lock().map_err(db_err)?,source,job,&path,&ext,&meta)?;}}
+ if meta.is_dir(){dirs.push(path);}else if meta.is_file(){if let Some(ext)=format(&path){{let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta)?;}
+ if matches!(ext.as_str(),"zip"|"7z"|"rar"){
+ let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
+ if let Some(id)=id{if let Err(e)=super::archive_catalog::index_sync(db,id){record_error(&db.lock().map_err(db_err)?,job,&path.to_string_lossy(),&e)?;}}
+ }}}
  Ok(())})();
  if let Err(e)=result{record_error(&db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e)?;}
  }
@@ -101,7 +106,7 @@ mod tests{
  #[test] fn missing_source_preserves_catalog(){
  let c=Connection::open_in_memory().unwrap();
  c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
- c.execute_batch(include_str!("../migrations/002_scan.sql")).unwrap();
+ c.execute_batch(include_str!("../migrations/002_scan.sql")).unwrap();c.execute_batch(include_str!("../migrations/003_organization.sql")).unwrap();c.execute_batch(include_str!("../migrations/004_archives.sql")).unwrap();
  c.execute_batch("INSERT INTO sources(id,path) VALUES(1,'missing'); INSERT INTO assets(id,display_name) VALUES(1,'part'); INSERT INTO file_locations(asset_id,source_id,path) VALUES(1,1,'part.stl'); INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running');").unwrap();
  let db=Mutex::new(c);scan(&db,1,1,PathBuf::from("nonexistent-modelvault-test-folder")).unwrap();
  let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT available FROM file_locations",[],|r|r.get::<_,i64>(0)).unwrap(),1);

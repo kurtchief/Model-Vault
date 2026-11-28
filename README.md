@@ -60,3 +60,6 @@ Exact SHA-256 duplicate groups, background hashing of same-size candidates, cach
 
 ### Phase 5 follow-up — v0.5.1
 STL/OBJ geometry candidates use sorted quantized triangle coordinates, independent of triangle order/winding but not transforms or tessellation. 7Z/RAR listing uses a separately installed Windows 7-Zip in Program Files; extraction remains ZIP-only. Archive members are persisted and searchable after explicit inspection, not automatically scanned; reinspection refreshes the catalog. Cache cleanup is explicit and restricted to generated filenames. External listing has an output cap but no process timeout yet. Compilation/runtime validation deferred.
+
+### Phase 5 completion pass — v0.5.2
+Source scans now index archive members automatically, invalidate changed archive catalogs, and record inspection failures. External 7-Zip listing/extraction is bounded by output limits and a 120-second timeout. 7Z/RAR extraction streams a single unambiguous member to an application-generated cache filename, never using archive paths as destinations. Geometry candidates normalize translation and uniform scale; arbitrary rotations and different tessellation remain unsupported. 7-Zip installation required. Native compilation, integration tests and adversarial archive tests remain pending.
