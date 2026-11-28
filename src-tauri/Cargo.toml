@@ -1,6 +1,6 @@
 [package]
 name = "modelvault"
-version = "0.9.1"
+version = "0.9.2"
 description = "Local-first 3D model library manager"
 authors = ["ModelVault Contributors"]
 edition = "2021"
@@ -13,6 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tauri-plugin-single-instance = "2"
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

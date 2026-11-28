@@ -44,6 +44,7 @@ pub fn start_scan(source_id:i64,app:AppHandle,db:State<'_,Database>)->Result<i64
  std::thread::spawn(move||{
  let state=app.state::<Database>();
  let result=scan(&state.0,source_id,id,PathBuf::from(root));
+ if let Err(ref e)=result{super::scheduler::log(&state,"error",&format!("Scan {id}: {e}"));}else{super::scheduler::log(&state,"info",&format!("Scan {id} ended"));}
  if let Ok(c)=state.0.lock(){
  if let Err(e)=result {let _=record_error(&c,id,"", &e);let _=c.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",[id]);}
  }
@@ -73,6 +74,8 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
  tx.commit().map_err(db_err)
 }
 fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String>{
+ if let Ok(meta)=fs::symlink_metadata(&root){if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe source root".into())}
+ #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Err("Source root is a reparse point".into())}}}
  let mut dirs=vec![root];
  while let Some(dir)=dirs.pop(){
  let status:String=db.lock().map_err(db_err)?.query_row("SELECT status FROM scan_jobs WHERE id=?1",[job],|r|r.get(0)).map_err(db_err)?;

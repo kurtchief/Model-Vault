@@ -93,3 +93,6 @@ Adds database indexes, single active scan protection, future-schema rejection an
 
 ### v0.9.1
 Persistent generated thumbnail cache, 128 MiB payload threshold with pruning to 100 MiB, cancellation of queued offscreen thumbnail work, cache clearing and catalog integrity checks. Schema 10. Physical SQLite file size may exceed cache payload size. Runtime validation pending.
+
+### v0.9.2
+Adds opt-in scan schedules (15 minutes to seven days, while application is running), bounded diagnostic events, scan error detail command, source root reparse checks, single-instance plugin and corrected UI version/cache labels. Schema 11. Scheduled scans retry on subsequent intervals; incomplete scans preserve catalog availability. Build and runtime checks pending.
