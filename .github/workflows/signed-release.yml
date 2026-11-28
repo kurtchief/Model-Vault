@@ -1,0 +1,47 @@
+name: Build signed stable release draft
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          UPDATE_PUBLIC_KEY: ${{ vars.MODELVAULT_UPDATE_PUBLIC_KEY }}
+        run: |
+          if (!$env:TAURI_SIGNING_PRIVATE_KEY -or !$env:UPDATE_PUBLIC_KEY) { throw 'Configure update signing first' }
+          ./scripts/Build-Windows.ps1 -UpdatePublicKey $env:UPDATE_PUBLIC_KEY
+          ./scripts/New-ReleaseManifest.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release
+          path: release/
+          if-no-files-found: error
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-release
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.sha }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release create "v$VERSION" release/* --target "$TARGET" --draft --title "ModelVault $VERSION" --notes "Review validation results before publishing. Signed updater artifacts included."

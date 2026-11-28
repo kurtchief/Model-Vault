@@ -118,3 +118,6 @@ Native source folder picker, About/version and catalog path, pre-migration snaps
 
 ## Phase 10 signed update source
 Public GitHub stable endpoint configuration, opt-in signed build configuration, update check and confirmed install commands, catalog snapshot before installation. Signing credentials and stable manifest publishing remain to be configured. No tests executed.
+
+## Phase 10 implementation milestone
+Native file pickers for portability, backups, companions, thumbnails and slicers; application-wide update notifications; signed stable release draft workflow and manifest generator. All ten source milestones are now closed for implementation. Signing credentials, build execution, comprehensive integration review, testing, installer verification and release publication remain outstanding. No production readiness asserted.

@@ -8,7 +8,7 @@ struct Guard;
 impl Drop for Guard{fn drop(&mut self){INSTALLING.store(false,Ordering::SeqCst);}}
 #[derive(Serialize)]
 pub struct AvailableUpdate{version:String,notes:Option<String>}
-fn configured()->Result<(),String>{if option_env!("MODELVAULT_UPDATES_ENABLED")!=Some("1"){return Err("Signed updates are not configured for this build. Use approved GitHub release installers.".into())}Ok(())}
+fn configured()->Result<(),String>{if !matches!(option_env!("MODELVAULT_UPDATES_ENABLED"),Some("1")){return Err("Signed updates are not configured for this build. Use approved GitHub release installers.".into())}Ok(())}
 #[tauri::command]
 pub async fn check_update(app:AppHandle)->Result<Option<AvailableUpdate>,String>{
  configured()?;
@@ -32,5 +32,5 @@ pub async fn install_update(version:String,app:AppHandle)->Result<(),String>{
  c.execute("VACUUM INTO ?1",[snapshot.to_string_lossy().as_ref()]).map_err(db_err)?;
  update.install(bytes).map_err(db_err)?;
  drop(c);
- app.restart();
+ app.restart()
 }
