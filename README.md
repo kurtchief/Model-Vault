@@ -1,3 +1,7 @@
+# ModelVault — v1.0.0 implementation candidate
+
+See [user guide](docs/user-guide.md), [deployment guide](docs/deployment.md) and [validation plan](docs/validation-plan.md). Not a validated production release. Historical development notes follow.
+
 # ModelVault v0.1.0 — Phase 1 Foundation
 
 Local-first Windows 3D model library manager, using Tauri 2, React, TypeScript, Rust, and SQLite.
