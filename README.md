@@ -115,3 +115,6 @@ Fixes AI HTTP result propagation and explicit vector typing, invalidates archive
 
 ## Phase 10 continuation
 Native source folder picker, About/version and catalog path, pre-migration snapshots, manual draft release workflow with checksums, silent deployment instructions. Signing and private update distribution configuration remain outstanding. No build or tests executed in this pass.
+
+## Phase 10 signed update source
+Public GitHub stable endpoint configuration, opt-in signed build configuration, update check and confirmed install commands, catalog snapshot before installation. Signing credentials and stable manifest publishing remain to be configured. No tests executed.
