@@ -7,6 +7,7 @@ use std::{fs,path::Path,process::{Command,Stdio},io::Read};
 fn model(name:&str)->bool{Path::new(name).extension().and_then(|s|s.to_str()).map(|s|matches!(s.to_ascii_lowercase().as_str(),"stl"|"obj"|"3mf"|"step"|"stp"|"ply"|"glb"|"gltf"|"fbx"|"amf"|"off"|"iges"|"igs")).unwrap_or(false)}
 fn safe(name:&str)->bool{!name.is_empty()&&!name.starts_with('/')&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all(|p|!p.is_empty()&&p!="."&&p!=".."&&!p.ends_with('.')&&!p.ends_with(' ')&&!p.chars().any(|c|c.is_control()))}
 fn seven_zip()->Result<std::path::PathBuf,String>{
+ if let Ok(exe)=std::env::current_exe(){if let Some(dir)=exe.parent(){let bundled=dir.join("archive-tools").join("7z.exe");if bundled.is_file(){return Ok(bundled)}}}
  #[cfg(windows)] {for key in ["ProgramFiles","ProgramFiles(x86)"]{if let Some(p)=std::env::var_os(key){let exe=std::path::PathBuf::from(p).join("7-Zip").join("7z.exe");if exe.is_file(){return Ok(exe)}}}}
  Err("Install 7-Zip in its standard Program Files directory to inspect 7Z/RAR archives".into())
 }

@@ -58,3 +58,27 @@ pub async fn archive_stl_bytes(id:i64,index:usize,app:AppHandle)->Result<tauri::
  if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?
 }
+
+#[tauri::command]
+pub async fn export_archive_models(id:i64,indices:Vec<usize>,directory:String,app:AppHandle)->Result<Vec<String>,String>{
+ if indices.is_empty()||indices.len()>100{return Err("Select 1–100 models".into())}
+ let root=PathBuf::from(directory);if !root.is_absolute()||!root.is_dir(){return Err("Select an existing absolute folder".into())}
+ let root=fs::canonicalize(root).map_err(db_err)?;
+ let mut output=Vec::new();
+ for index in indices{
+ let cached=extract_archive_entry(id,index,app.clone()).await?;
+ let source=Path::new(&cached);let dest=root.join(source.file_name().ok_or("Invalid extracted filename")?);
+ let mut input=File::open(source).map_err(db_err)?;let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
+ let result=std::io::copy(&mut input,&mut out).and_then(|_|out.flush());drop(out);
+ if let Err(e)=result{let _=fs::remove_file(&dest);return Err(format!("Export stopped after {} files: {}",output.len(),e))}
+ output.push(dest.to_string_lossy().into_owned());
+ }Ok(output)
+}
+#[tauri::command]
+pub async fn launch_archive_model(id:i64,index:usize,printer_id:i64,app:AppHandle)->Result<(),String>{
+ let exe:String={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT slicer FROM printers WHERE id=?1",[printer_id],|r|r.get(0)).map_err(db_err)?};
+ let executable=Path::new(&exe);if !executable.is_absolute()||!executable.is_file()||!executable.extension().and_then(|s|s.to_str()).is_some_and(|s|s.eq_ignore_ascii_case("exe")){return Err("Configure a slicer executable in Printing".into())}
+ let path=extract_archive_entry(id,index,app.clone()).await?;
+ if !Path::new(&path).extension().and_then(|s|s.to_str()).is_some_and(|s|matches!(s,"stl"|"obj"|"3mf"|"amf"|"step"|"stp")){return Err("Unsupported slicer format".into())}
+ std::process::Command::new(executable).arg(path).spawn().map_err(db_err)?;Ok(())
+}

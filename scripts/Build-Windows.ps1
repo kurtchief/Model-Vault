@@ -14,7 +14,16 @@ try {
   cargo test --manifest-path src-tauri/Cargo.toml
   if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
  }
- npm run tauri -- build --bundles nsis,msi
+ $seven = Join-Path $env:ProgramFiles '7-Zip'
+ $dest = Join-Path (Get-Location) 'src-tauri/archive-tools'
+ New-Item -ItemType Directory -Force $dest | Out-Null
+ foreach ($file in @('7z.exe','7z.dll','License.txt')) {
+   $source = Join-Path $seven $file
+   if (!(Test-Path $source)) { throw "Missing 7-Zip redistribution file: $source" }
+   Copy-Item $source $dest -Force
+ }
+ $overlay = '{"bundle":{"resources":{"archive-tools/":"archive-tools/"}}}'
+ npm run tauri -- build --bundles nsis,msi --config $overlay
  if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
  Get-ChildItem src-tauri/target/release/bundle -Recurse -File | Where-Object Extension -in '.exe','.msi' | Get-FileHash -Algorithm SHA256
 } finally { Pop-Location }
