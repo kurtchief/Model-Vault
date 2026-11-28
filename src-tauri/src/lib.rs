@@ -115,11 +115,12 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app,_,_|{if let Some(w)=app.get_webview_window("main"){let _=w.unminimize();let _=w.show();let _=w.set_focus();}}))
         .setup(|app| {
             let path=app.path().app_data_dir().map_err(|e|e.to_string())?.join("modelvault.db");
-            portability::apply_pending(&path).map_err(|e|format!("Restore failed: {e}"))?;
+            let restore_event=portability::apply_pending(&path).map_err(|e|format!("Restore failed: {e}"))?;
             let conn=initialize_db(&path).map_err(|e|format!("Database initialization failed: {e}"))?;
             app.manage(Database(Mutex::new(conn)));
             app.manage(duplicates::HashState::default());
             scheduler::log(&app.state::<Database>(),"info","ModelVault started");
+            if let Some(message)=restore_event{scheduler::log(&app.state::<Database>(),"info",&message);}
             scheduler::start(app.handle().clone());
             Ok(())
         })

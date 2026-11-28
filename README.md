@@ -102,3 +102,6 @@ Incremental archive indexing including empty archives, archive metadata consiste
 
 ### v0.9.4
 Adds production CSP, AI request serialization, request/embedding limits, sanitized HTTP errors, restore staging/cancellation serialization, startup safety snapshot and retained applied backup, trusted-schema restrictions. Restore failure still stops startup; manual recovery from snapshots may be required. CSP compatibility with WebView PDF, workers and WASM must be tested. No Windows build verified.
+
+### v0.9.5
+Adds best-effort rollback to startup safety snapshot on restore copy/validation failure, quarantine of invalid staged restores when existing catalog validates, scan history and paginated errors, non-overlapping library polling at five-second intervals, synthetic SQLite benchmark and dependency audit workflow. Recovery failures still stop startup rather than risk further writes. Benchmark is SQL-only and has not been executed; audits and Windows builds remain unverified.
