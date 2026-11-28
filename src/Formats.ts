@@ -33,7 +33,9 @@ async function cad(raw:ArrayBuffer,format:string){
  const group=new THREE.Group();for(const m of meshes){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.positions,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));if(m.normals)g.setAttribute('normal',new THREE.BufferAttribute(m.normals,3));const o=mesh(g);if(m.color)o.material.color.setRGB(m.color[0],m.color[1],m.color[2]);group.add(o)}return group
 }
 export async function loadModel(id:number,format:string):Promise<THREE.Object3D>{
- const raw=await invoke<ArrayBuffer>('model_bytes',{id});const text=()=>new TextDecoder().decode(raw);
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id});return parseModel(raw,format,id);
+}
+export async function parseModel(raw:ArrayBuffer,format:string,id=0):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
  switch(format){
  case 'stl':return mesh(new STLLoader().parse(raw));
  case 'obj':return new OBJLoader(manager()).parse(text());

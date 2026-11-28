@@ -1,11 +1,11 @@
 import {invoke} from '@tauri-apps/api/core';
 import {useEffect,useRef,useState} from 'react';
-import {formats,loadModel,packageMetadata} from './Formats';
+import {formats,loadModel,packageMetadata,parseModel} from './Formats';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-export type PreviewModel={id:number;name:string;format:string;available:boolean;size_bytes:number|null;modified_at:string|null};
+export type PreviewModel={id:number;name:string;format:string;available:boolean;size_bytes:number|null;modified_at:string|null;archiveIndex?:number};
 export function supported(m:PreviewModel){return m.available&&formats.includes(m.format)&& (m.size_bytes??0)<=64*1024*1024}
-async function geometry(m:PreviewModel){return loadModel(m.id,m.format)}
+async function geometry(m:PreviewModel & {archiveIndex?:number}){if(m.archiveIndex!==undefined)return parseModel(await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex}),m.format);return loadModel(m.id,m.format)}
 function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){for(const v of Object.values(m))if(v instanceof THREE.Texture)v.dispose();m.dispose()}}})}
 function sceneFor(obj:THREE.Object3D,w:number,h:number){
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x202633);
@@ -19,18 +19,18 @@ function sceneFor(obj:THREE.Object3D,w:number,h:number){
  return {scene,camera,size,triangles:Math.floor(triangles)};
 }
 const cache=new Map<string,string>();let queue=Promise.resolve();
-function thumbnail(m:PreviewModel,live:()=>boolean){const key=JSON.stringify(['v1',m.id,m.format,m.modified_at,m.size_bytes]);const work=queue.then(async()=>{
+function thumbnail(m:PreviewModel,live:()=>boolean){const key=JSON.stringify(['v1',m.id,m.format,m.modified_at,m.size_bytes,m.archiveIndex]);const work=queue.then(async()=>{
  if(!live())throw Error('Thumbnail cancelled');
  if(cache.has(key))return cache.get(key)!;
- const stored=await invoke<string|null>('cached_thumbnail',{id:m.id,key}).catch(()=>null);if(stored)return stored;if(!live())throw Error('Thumbnail cancelled');
+ const stored=m.archiveIndex!==undefined?null:await invoke<string|null>('cached_thumbnail',{id:m.id,key}).catch(()=>null);if(stored)return stored;if(!live())throw Error('Thumbnail cancelled');
  const obj=await geometry(m);let renderer:THREE.WebGLRenderer|undefined;
- try{const {scene,camera}=sceneFor(obj,192,144);renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(192,144);renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');void invoke('cache_thumbnail',{id:m.id,key,data:url}).catch(()=>{});cache.set(key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);return url}
+ try{const {scene,camera}=sceneFor(obj,192,144);renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(192,144);renderer.render(scene,camera);const url=renderer.domElement.toDataURL('image/png');if(m.archiveIndex===undefined)void invoke('cache_thumbnail',{id:m.id,key,data:url}).catch(()=>{});cache.set(key,url);if(cache.size>128)cache.delete(cache.keys().next().value!);return url}
  finally{dispose(obj);renderer?.dispose();renderer?.forceContextLoss()}
  });queue=work.then(()=>{},()=>{});return work}
 export function Thumbnail({model}:{model:PreviewModel}){
  const host=useRef<HTMLDivElement>(null);const [url,setUrl]=useState('');const [failed,setFailed]=useState(false);
  useEffect(()=>{let live=true;setUrl('');setFailed(false);if(!supported(model)||!host.current)return;
- const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void thumbnail(model,()=>live).then(v=>{if(live)setUrl(v)}).catch(()=>{if(live)setFailed(true)})} });observer.observe(host.current);return()=>{live=false;observer.disconnect()}},[model.id,model.modified_at,model.size_bytes,model.available,model.format]);
+ const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void thumbnail(model,()=>live).then(v=>{if(live)setUrl(v)}).catch(()=>{if(live)setFailed(true)})} });observer.observe(host.current);return()=>{live=false;observer.disconnect()}},[model.id,model.modified_at,model.size_bytes,model.available,model.format,model.archiveIndex]);
  return <div ref={host} className="thumbnail">{url?<img src={url} alt="Model thumbnail"/>:<span>{failed?'Preview unavailable':model.format.toUpperCase()}</span>}</div>
 }
 export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
@@ -43,6 +43,6 @@ export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
  const tick=()=>{if(!live)return;if(!document.hidden){controls?.update();renderer?.render(scene,camera)}frame=requestAnimationFrame(tick)};tick();
  }catch(e){if(live)setInfo(String(e))}})();
  return()=>{live=false;cancelAnimationFrame(frame);resize?.disconnect();controls?.dispose();if(obj)dispose(obj);renderer?.domElement.remove();renderer?.dispose();renderer?.forceContextLoss();reset.current=()=>{}}
- },[model.id,model.modified_at,model.size_bytes]);
+ },[model.id,model.modified_at,model.size_bytes,model.archiveIndex]);
  return <section className="panel"><div className="panel-head"><h2>{model.name}</h2><button className="secondary" onClick={onClose}>Close preview</button></div><div ref={host} className="viewer"/><p>{info}</p>{metadata&&<p>{metadata}</p>}<button className="secondary" onClick={()=>reset.current()}>Reset camera</button><p>Drag to rotate, scroll to zoom, right drag to pan. Units are not assumed to be millimeters.</p></section>
 }
