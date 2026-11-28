@@ -1,3 +1,4 @@
+mod scanner;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::{fs, path::PathBuf, sync::Mutex};
@@ -22,6 +23,13 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         tx.execute_batch("PRAGMA user_version=1;").map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
+    if version < 2 {
+        let tx=conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/002_scan.sql")).map_err(db_err)?;
+        tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(2); PRAGMA user_version=2;").map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }
 #[tauri::command]
@@ -45,6 +53,8 @@ fn add_source(path: String, db: State<'_, Database>) -> Result<(), String> {
 #[tauri::command]
 fn remove_source(id:i64, db: State<'_,Database>) -> Result<(),String> {
     let conn=db.0.lock().map_err(db_err)?;
+    let active:i64=conn.query_row("SELECT count(*) FROM scan_jobs WHERE source_id=?1 AND status IN ('running','cancelling')",[id],|r|r.get(0)).map_err(db_err)?;
+    if active>0{return Err("Cancel the active scan before removing this source".into());}
     conn.execute("DELETE FROM sources WHERE id=?1",params![id]).map_err(db_err)?;
     Ok(())
 }
@@ -69,7 +79,7 @@ pub fn run() {
             app.manage(Database(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }

@@ -45,3 +45,6 @@ The browser UI preview cannot call Rust commands or save sources.
 - Original files are never modified by any Phase 1 command.
 - The source picker is currently a path-entry control; native folder browsing is planned.
 - This code was generated in a Linux environment without a Rust compiler; Rust compilation and Windows installer validation remain outstanding.
+
+## Phase 2 — v0.2.0
+Sources can be scanned from the Sources page; All Models displays paginated indexed files. Scans run in a background thread, skip symlinks and Windows reparse points, retain records on partial scans, and mark unseen files missing only after a successful scan. Cancellation is cooperative and cannot interrupt a blocked OS network call. Overlapping sources retain the first catalog owner. Scan error details are stored in SQLite; the UI currently shows counts and latest job per source. Hashing, archive contents, automatic scheduled scans and native Windows validation are deferred. Rust regression tests are included but not executed.
