@@ -9,7 +9,7 @@ fn safe(name:&str)->bool{!name.is_empty()&&!name.starts_with('/')&&!name.contain
 fn seven_zip()->Result<std::path::PathBuf,String>{
  if let Ok(exe)=std::env::current_exe(){if let Some(dir)=exe.parent(){let bundled=dir.join("archive-tools").join("7z.exe");if bundled.is_file(){return Ok(bundled)}}}
  #[cfg(windows)] {for key in ["ProgramFiles","ProgramFiles(x86)"]{if let Some(p)=std::env::var_os(key){let exe=std::path::PathBuf::from(p).join("7-Zip").join("7z.exe");if exe.is_file(){return Ok(exe)}}}}
- Err("Install 7-Zip in its standard Program Files directory to inspect 7Z/RAR archives".into())
+ Err("Bundled 7-Zip is missing; repair ModelVault or install 7-Zip in Program Files".into())
 }
 pub(crate) fn list_external(path:&str)->Result<Vec<Member>,String>{
  let bytes=run_external(&["l","-slt","-ba","-sccUTF-8","-pMODELVAULT_NO_PASSWORD","--",path],8*1024*1024)?;
@@ -24,7 +24,10 @@ pub(crate) fn list_external(path:&str)->Result<Vec<Member>,String>{
 }
 pub(crate) fn run_external(args:&[&str],limit:usize)->Result<Vec<u8>,String>{
  use std::{time::{Instant,Duration},thread,sync::mpsc};
- let mut child=Command::new(seven_zip()?).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(db_err)?;
+ let mut command=Command::new(seven_zip()?);
+ command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+ #[cfg(windows)] {use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
+ let mut child=command.spawn().map_err(db_err)?;
  let stdout=child.stdout.take().ok_or("Missing output")?;
  let (tx,rx)=mpsc::channel();thread::spawn(move||{let mut bytes=Vec::new();let result=stdout.take(limit as u64+1).read_to_end(&mut bytes).map(|_|bytes).map_err(db_err);let _=tx.send(result);});
  let start=Instant::now();let mut output=None;loop{

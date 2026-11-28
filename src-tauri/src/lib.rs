@@ -161,6 +161,16 @@ mod hardening_tests {
  assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");drop(c);
  std::fs::remove_dir_all(dir).unwrap();
  }
+ #[test] fn thumbnail_upgrade_preserves_cache(){
+ let c=Connection::open_in_memory().unwrap();
+ c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
+ c.execute_batch(include_str!("../migrations/010_cache.sql")).unwrap();
+ c.execute_batch("INSERT INTO assets(id,display_name) VALUES(1,'archive'); INSERT INTO generated_thumbnails VALUES(1,'old','image',1);").unwrap();
+ c.execute_batch(include_str!("../migrations/014_thumbnail_members.sql")).unwrap();
+ c.execute("INSERT INTO generated_thumbnails VALUES(1,'member','image2',2)",[]).unwrap();
+ assert_eq!(c.query_row("SELECT count(*) FROM generated_thumbnails WHERE asset_id=1",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+ assert_eq!(c.query_row("SELECT data FROM generated_thumbnails WHERE cache_key='old'",[],|r|r.get::<_,String>(0)).unwrap(),"image");
+ }
  #[test] fn rejects_future_schema(){
  let dir=std::env::temp_dir().join(format!("modelvault-future-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
  std::fs::create_dir_all(&dir).unwrap();let path=dir.join("catalog.db");

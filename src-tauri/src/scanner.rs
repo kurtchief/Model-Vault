@@ -109,6 +109,19 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf,include_subfolders
 mod tests{
  use super::*;
  #[test] fn extensions(){assert_eq!(format(Path::new("part.STL")).as_deref(),Some("stl"));assert!(format(Path::new("notes.txt")).is_none());}
+ #[test] fn recursion_scope(){
+ let root=std::env::temp_dir().join(format!("modelvault-scope-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+ fs::create_dir_all(root.join("nested")).unwrap();
+ fs::write(root.join("root.stl"),b"test").unwrap();fs::write(root.join("nested/child.stl"),b"test").unwrap();
+ let c=super::super::initialize_db(&root.join("catalog.db")).unwrap();
+ c.execute("INSERT INTO sources(id,path) VALUES(1,?1)",[root.to_string_lossy().as_ref()]).unwrap();
+ c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",[]).unwrap();
+ let db=Mutex::new(c);scan(&db,1,1,root.clone(),false).unwrap();
+ {let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT count(*) FROM file_locations WHERE available=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",[]).unwrap();}
+ scan(&db,1,2,root.clone(),true).unwrap();
+ assert_eq!(db.lock().unwrap().query_row("SELECT count(*) FROM file_locations WHERE available=1",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+ drop(db);fs::remove_dir_all(root).unwrap();
+ }
  #[test] fn missing_source_preserves_catalog(){
  let c=Connection::open_in_memory().unwrap();
  c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
