@@ -57,3 +57,6 @@ Favorites, tags, collections, descriptions, notes, saved searches, parameterized
 
 ## Phase 5 — v0.5.0
 Exact SHA-256 duplicate groups, background hashing of same-size candidates, cached hashes invalidated by rescans, cooperative cancellation between files, ZIP entry inspection and explicit extraction of individual model copies into application data. ZIP extraction uses generated filenames, create-new writes, a 128 MiB entry cap and 10,000-entry archive cap. No original files are changed. Geometry equivalence, 7z/RAR inspection, automatic indexing of archive members and extraction cache cleanup remain pending. Tests are included but not run.
+
+### Phase 5 follow-up — v0.5.1
+STL/OBJ geometry candidates use sorted quantized triangle coordinates, independent of triangle order/winding but not transforms or tessellation. 7Z/RAR listing uses a separately installed Windows 7-Zip in Program Files; extraction remains ZIP-only. Archive members are persisted and searchable after explicit inspection, not automatically scanned; reinspection refreshes the catalog. Cache cleanup is explicit and restricted to generated filenames. External listing has an output cap but no process timeout yet. Compilation/runtime validation deferred.
