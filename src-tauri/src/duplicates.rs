@@ -1,0 +1,41 @@
+use super::{Database,db_err};
+use serde::Serialize;
+use sha2::{Sha256,Digest};
+use std::{fs::File,io::{Read,BufReader},sync::atomic::{AtomicBool,Ordering}};
+use tauri::{AppHandle,Manager,State};
+use rusqlite::params;
+#[derive(Default)]pub struct HashState{running:AtomicBool,cancel:AtomicBool}
+#[derive(Serialize)]pub struct HashReport{hashed:usize,errors:Vec<String>,cancelled:bool}
+fn hash_file(path:&str)->Result<String,String>{
+ let mut f=BufReader::new(File::open(path).map_err(db_err)?);let mut h=Sha256::new();let mut buf=[0u8;65536];
+ loop{let n=f.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}Ok(format!("{:x}",h.finalize()))
+}
+struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self.0.store(false,Ordering::SeqCst);}}
+#[tauri::command]pub async fn hash_duplicates(app:AppHandle)->Result<HashReport,String>{
+ tauri::async_runtime::spawn_blocking(move||{
+ let state=app.state::<HashState>();if state.running.swap(true,Ordering::SeqCst){return Err("Hashing already running".into())}let _reset=Reset(&state.running);state.cancel.store(false,Ordering::SeqCst);
+ let db=app.state::<Database>();
+ let rows={let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT id,path,size_bytes,modified_at FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM file_locations WHERE available=1 AND source_id IS NOT NULL GROUP BY size_bytes HAVING count(*)>1)").map_err(db_err)?;let r=s.query_map([],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<i64>>(2)?,r.get::<_,Option<String>>(3)?))).map_err(db_err)?;r.collect::<Result<Vec<_>,_>>().map_err(db_err)?};
+ let mut report=HashReport{hashed:0,errors:vec![],cancelled:false};
+ for (id,path,size,modified) in rows{
+ if state.cancel.load(Ordering::SeqCst){report.cancelled=true;break}
+ let result=(||->Result<(),String>{
+ let before=std::fs::metadata(&path).map_err(db_err)?;
+ let stamp=before.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+ if Some(i64::try_from(before.len()).map_err(db_err)?)!=size||stamp!=modified{return Err("File changed; rescan source".into())}
+ let hash=hash_file(&path)?;let after=std::fs::metadata(&path).map_err(db_err)?;
+ if before.len()!=after.len()||before.modified().ok()!=after.modified().ok(){return Err("File changed during hashing".into())}
+ let c=db.0.lock().map_err(db_err)?;
+ let n=c.execute("UPDATE file_locations SET sha256=?1 WHERE id=?2 AND size_bytes IS ?3 AND modified_at IS ?4 AND available=1",params![hash,id,size,modified]).map_err(db_err)?;
+ if n==0{return Err("Catalog changed during hashing".into())}Ok(())})();
+ match result{Ok(())=>report.hashed+=1,Err(e)=>{if report.errors.len()<100{report.errors.push(format!("{path}: {e}"));}}}
+ }Ok(report)
+ }).await.map_err(db_err)?
+}
+#[tauri::command]pub fn cancel_hash(state:State<'_,HashState>){state.cancel.store(true,Ordering::SeqCst);}
+#[derive(Serialize)]pub struct Duplicate{hash:String,id:i64,name:String,path:String,size_bytes:i64}
+#[tauri::command]pub fn duplicate_groups(db:State<'_,Database>)->Result<Vec<Duplicate>,String>{
+ let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT f.sha256,a.id,a.display_name,f.path,f.size_bytes FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.available=1 AND f.source_id IS NOT NULL AND f.sha256 IN (SELECT sha256 FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) ORDER BY f.sha256,f.path").map_err(db_err)?;
+ let rows=s.query_map([],|r|Ok(Duplicate{hash:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,size_bytes:r.get(4)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+}
+#[cfg(test)]mod tests{use super::*;#[test]fn sha_known(){assert_eq!(format!("{:x}",Sha256::digest(b"abc")),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");}}

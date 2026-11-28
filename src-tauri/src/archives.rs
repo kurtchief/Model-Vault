@@ -1,0 +1,35 @@
+use super::{Database,db_err};
+use serde::Serialize;
+use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
+use tauri::{AppHandle,Manager};
+const MAX_ENTRY:u64=128*1024*1024;
+const MAX_ENTRIES:usize=10000;
+#[derive(Serialize)]pub struct Entry{index:usize,name:String,size:u64,safe:bool,model:bool}
+fn safe_name(name:&str)->bool{
+ !name.is_empty()&&!name.starts_with('/')&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all(|p|!p.is_empty()&&p!="."&&p!=".."&&!p.ends_with('.')&&!p.ends_with(' ')&&!p.chars().any(|c|c.is_control()))
+}
+fn is_model(name:&str)->bool{Path::new(name).extension().and_then(|s|s.to_str()).map(|s|matches!(s.to_ascii_lowercase().as_str(),"stl"|"obj"|"3mf"|"step"|"stp"|"ply"|"glb"|"gltf"|"fbx"|"amf"|"off"|"iges"|"igs")).unwrap_or(false)}
+fn archive_path(app:&AppHandle,id:i64)->Result<String,String>{let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format='zip'",[id],|r|r.get(0)).map_err(db_err)}
+#[tauri::command]pub async fn inspect_archive(id:i64,app:AppHandle)->Result<Vec<Entry>,String>{
+ tauri::async_runtime::spawn_blocking(move||{
+ let mut zip=zip::ZipArchive::new(File::open(archive_path(&app,id)?).map_err(db_err)?).map_err(db_err)?;
+ if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
+ let mut result=vec![];for index in 0..zip.len(){let f=zip.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().to_string();let regular=f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);let safe=safe_name(&name)&&regular&&f.size()<=MAX_ENTRY;result.push(Entry{index,model:is_model(&name),name,size:f.size(),safe});}Ok(result)
+ }).await.map_err(db_err)?
+}
+#[tauri::command]pub async fn extract_archive_entry(id:i64,index:usize,app:AppHandle)->Result<String,String>{
+ tauri::async_runtime::spawn_blocking(move||{
+ let mut zip=zip::ZipArchive::new(File::open(archive_path(&app,id)?).map_err(db_err)?).map_err(db_err)?;
+ if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
+ let mut f=zip.by_index(index).map_err(db_err)?;
+ let name=f.name().to_string();if !safe_name(&name)||!is_model(&name)||f.is_dir()||f.size()>MAX_ENTRY||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or unsupported entry".into())}
+ let root=app.path().app_data_dir().map_err(db_err)?.join("extracted");fs::create_dir_all(&root).map_err(db_err)?;
+ let ext=Path::new(&name).extension().and_then(|s|s.to_str()).ok_or("Invalid extension")?.to_ascii_lowercase();
+ let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(db_err)?.as_nanos();
+ let dest:PathBuf=root.join(format!("{id}-{index}-{stamp}.{ext}"));
+ let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
+ let result=(||->Result<(),String>{let n=std::io::copy(&mut (&mut f).take(MAX_ENTRY+1),&mut out).map_err(db_err)?;if n>MAX_ENTRY||n!=f.size(){return Err("Unexpected decompressed size".into())}out.flush().map_err(db_err)})();drop(out);
+ if let Err(e)=result{let _=fs::remove_file(&dest);return Err(e)}Ok(dest.to_string_lossy().into_owned())
+ }).await.map_err(db_err)?
+}
+#[cfg(test)]mod tests{use super::*;#[test]fn paths(){assert!(safe_name("folder/model.stl"));for p in ["../x.stl","/x.stl","C:/x.stl","a/../../x.stl","a\\x.stl"]{assert!(!safe_name(p));}}}

@@ -1,3 +1,5 @@
+mod duplicates;
+mod archives;
 mod organization;
 mod preview;
 mod scanner;
@@ -85,9 +87,10 @@ pub fn run() {
             let path=app.path().app_data_dir().map_err(|e|e.to_string())?.join("modelvault.db");
             let conn=initialize_db(&path).map_err(|e|format!("Database initialization failed: {e}"))?;
             app.manage(Database(Mutex::new(conn)));
+            app.manage(duplicates::HashState::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search,duplicates::hash_duplicates,duplicates::cancel_hash,duplicates::duplicate_groups,archives::inspect_archive,archives::extract_archive_entry])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }

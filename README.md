@@ -54,3 +54,6 @@ Gallery/list toggle, lazy STL/OBJ thumbnails, session-memory LRU-like bounded ca
 
 ## Phase 4 — v0.4.0
 Favorites, tags, collections, descriptions, notes, saved searches, parameterized search and filters, size/date/name sorting, and persisted gallery preference. Manage groups on Collections; edit model details from any library view. Saved searches with identical names are replaced. Deleting groups removes catalog relationships, not files. SQLite lower/instr search has ASCII case folding; full Unicode search and FTS deferred. Tests added but not executed.
+
+## Phase 5 — v0.5.0
+Exact SHA-256 duplicate groups, background hashing of same-size candidates, cached hashes invalidated by rescans, cooperative cancellation between files, ZIP entry inspection and explicit extraction of individual model copies into application data. ZIP extraction uses generated filenames, create-new writes, a 128 MiB entry cap and 10,000-entry archive cap. No original files are changed. Geometry equivalence, 7z/RAR inspection, automatic indexing of archive members and extraction cache cleanup remain pending. Tests are included but not run.
