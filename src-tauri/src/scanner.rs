@@ -91,7 +91,7 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf)->Result<(),String
  if meta.is_dir(){dirs.push(path);}else if meta.is_file(){if let Some(ext)=format(&path){{let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta)?;}
  if matches!(ext.as_str(),"zip"|"7z"|"rar"){
  let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
- if let Some(id)=id{if let Err(e)=super::archive_catalog::index_sync(db,id){record_error(&*db.lock().map_err(db_err)?,job,&path.to_string_lossy(),&e)?;}}
+ if let Some(id)=id{if let Err(e)=super::archive_catalog::index_if_changed(db,id){record_error(&*db.lock().map_err(db_err)?,job,&path.to_string_lossy(),&e)?;}}
  }}}
  Ok(())})();
  if let Err(e)=result{record_error(&*db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e)?;}

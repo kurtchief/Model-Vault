@@ -1,3 +1,4 @@
+mod file_safety;
 mod scheduler;
 mod cache;
 mod portability;
@@ -28,7 +29,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let mut conn = Connection::open(path).map_err(db_err)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
-    if version > 11 {return Err("Catalog belongs to a newer ModelVault version".into());}
+    if version > 12 {return Err("Catalog belongs to a newer ModelVault version".into());}
     if version < 1 {
         let tx = conn.transaction().map_err(db_err)?;
         tx.execute_batch(include_str!("../migrations/001_initial.sql")).map_err(db_err)?;
@@ -66,6 +67,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     }
     if version < 10 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/010_cache.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(10); PRAGMA user_version=10;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 11 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/011_scheduler.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(11); PRAGMA user_version=11;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
+    if version < 12 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/012_archive_state.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(12); PRAGMA user_version=12;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
 }

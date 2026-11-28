@@ -39,22 +39,22 @@ fn read_members(path:&str,format:&str)->Result<Vec<Member>,String>{
 }
 pub(crate) fn index_sync(db:&std::sync::Mutex<rusqlite::Connection>,id:i64)->Result<Vec<Member>,String>{
  let (path,format,size,modified):(String,String,Option<i64>,Option<String>)={let c=db.lock().map_err(db_err)?;c.query_row("SELECT path,format,size_bytes,modified_at FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)?};
- let before=fs::metadata(&path).map_err(db_err)?;let members=read_members(&path,&format)?;let after=fs::metadata(&path).map_err(db_err)?;
+ let before=super::file_safety::regular(Path::new(&path))?;let actual_modified=before.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());if size!=i64::try_from(before.len()).ok()||modified!=actual_modified{return Err("Archive changed since scan; rescan source".into())}let members=read_members(&path,&format)?;let after=super::file_safety::regular(Path::new(&path))?;
  if before.len()!=after.len()||before.modified().ok()!=after.modified().ok(){return Err("Archive changed during inspection".into())}
  let mut c=db.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
  let current:i64=tx.query_row("SELECT count(*) FROM file_locations WHERE asset_id=?1 AND path=?2 AND size_bytes IS ?3 AND modified_at IS ?4 AND available=1",params![id,path,size,modified],|r|r.get(0)).map_err(db_err)?;
  if current==0{return Err("Archive catalog changed".into())}
  tx.execute("DELETE FROM archive_members WHERE archive_id=?1",[id]).map_err(db_err)?;
- for m in &members{tx.execute("INSERT INTO archive_members VALUES(?1,?2,?3,?4,?5,?6)",params![id,m.index as i64,m.name,i64::try_from(m.size).map_err(db_err)?,m.safe,m.model]).map_err(db_err)?;}tx.commit().map_err(db_err)?;Ok(members)
+ for m in &members{tx.execute("INSERT INTO archive_members VALUES(?1,?2,?3,?4,?5,?6)",params![id,m.index as i64,m.name,i64::try_from(m.size).map_err(db_err)?,m.safe,m.model]).map_err(db_err)?;}tx.execute("INSERT INTO archive_index_state VALUES(?1,?2,?3) ON CONFLICT(asset_id) DO UPDATE SET size_bytes=excluded.size_bytes,modified_at=excluded.modified_at",params![id,size,modified]).map_err(db_err)?;tx.commit().map_err(db_err)?;Ok(members)
 }
 #[tauri::command]pub async fn index_archive(id:i64,app:AppHandle)->Result<Vec<Member>,String>{
  tauri::async_runtime::spawn_blocking(move||{let db=app.state::<Database>();index_sync(&db.0,id)}).await.map_err(db_err)?
 }
 pub(crate) fn extract_external(app:&AppHandle,id:i64,index:usize,path:&str)->Result<String,String>{
- let members=list_external(path)?;let m=members.iter().find(|m|m.index==index).ok_or("Entry missing")?;
+ let before=super::file_safety::regular(Path::new(path))?;let members=list_external(path)?;let m=members.iter().find(|m|m.index==index).ok_or("Entry missing")?;
  if !m.safe||!m.model||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or ambiguous archive entry".into())}
  let bytes=run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",path,&m.name],128*1024*1024)?;
- if bytes.len() as u64!=m.size{return Err("Unexpected extracted size".into())}
+ if !super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(path))?){return Err("Archive changed during extraction".into())}if bytes.len() as u64!=m.size{return Err("Unexpected extracted size".into())}
  let dest=super::archives::cache_destination(app,id,index,&m.name)?;
  use std::io::Write;let mut out=fs::OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
  let result=out.write_all(&bytes).and_then(|_|out.flush());drop(out);if let Err(e)=result{let _=fs::remove_file(&dest);return Err(db_err(e))}Ok(dest.to_string_lossy().into_owned())
@@ -65,7 +65,9 @@ pub(crate) fn extract_external(app:&AppHandle,id:i64,index:usize,path:&str)->Res
  let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT DISTINCT m.archive_id,a.display_name,m.name,m.size_bytes FROM archive_members m JOIN assets a ON a.id=m.archive_id JOIN file_locations f ON f.asset_id=a.id WHERE f.available=1 AND f.source_id IS NOT NULL AND m.model=1 AND instr(lower(m.name),lower(?1))>0 ORDER BY m.name LIMIT 500").map_err(db_err)?;let rows=s.query_map([query],|r|Ok(Hit{archive_id:r.get(0)?,archive_name:r.get(1)?,name:r.get(2)?,size:r.get(3)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
 #[tauri::command]pub async fn clear_extracted(app:AppHandle)->Result<u64,String>{
- tauri::async_runtime::spawn_blocking(move||{let root=app.path().app_data_dir().map_err(db_err)?.join("extracted");if !root.exists(){return Ok(0)}let meta=fs::symlink_metadata(&root).map_err(db_err)?;if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe cache directory".into())}
+ tauri::async_runtime::spawn_blocking(move||{let _guard=super::archives::CACHE_LOCK.lock().map_err(db_err)?;let root=app.path().app_data_dir().map_err(db_err)?.join("extracted");if !root.exists(){return Ok(0)}let meta=fs::symlink_metadata(&root).map_err(db_err)?;if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe cache directory".into())}
  #[cfg(windows)]{use std::os::windows::fs::MetadataExt;if meta.file_attributes()&0x400!=0{return Err("Unsafe cache directory".into())}}
  let mut count=0;for e in fs::read_dir(root).map_err(db_err)?{let e=e.map_err(db_err)?;let p=e.path();let m=fs::symlink_metadata(&p).map_err(db_err)?;if !m.is_file()||m.file_type().is_symlink(){continue}let Some(stem)=p.file_stem().and_then(|s|s.to_str())else{continue};let parts:Vec<_>=stem.split('-').collect();if parts.len()==3&&parts.iter().all(|s|!s.is_empty()&&s.bytes().all(|b|b.is_ascii_digit()))&&model(&p.to_string_lossy()){fs::remove_file(p).map_err(db_err)?;count+=1}}Ok(count)}).await.map_err(db_err)?
 }
+
+pub(crate) fn index_if_changed(db:&std::sync::Mutex<rusqlite::Connection>,id:i64)->Result<(),String>{let fresh:bool={let c=db.lock().map_err(db_err)?;c.query_row("SELECT EXISTS(SELECT 1 FROM archive_index_state s JOIN file_locations f ON f.asset_id=s.asset_id WHERE s.asset_id=?1 AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at AND f.modified_at IS NOT NULL)",[id],|r|r.get(0)).map_err(db_err)?};if !fresh{index_sync(db,id)?;}Ok(())}

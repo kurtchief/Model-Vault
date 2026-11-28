@@ -96,3 +96,6 @@ Persistent generated thumbnail cache, 128 MiB payload threshold with pruning to 
 
 ### v0.9.2
 Adds opt-in scan schedules (15 minutes to seven days, while application is running), bounded diagnostic events, scan error detail command, source root reparse checks, single-instance plugin and corrected UI version/cache labels. Schema 11. Scheduled scans retry on subsequent intervals; incomplete scans preserve catalog availability. Build and runtime checks pending.
+
+### v0.9.3
+Incremental archive indexing including empty archives, archive metadata consistency checks, regular-file and ancestor reparse checks for extraction and companion previews, serialized extraction/cache cleanup, schema 12. File checks are best-effort and not race-proof. Windows validation pending.

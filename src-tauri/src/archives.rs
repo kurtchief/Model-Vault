@@ -2,6 +2,7 @@ use super::{Database,db_err};
 use serde::Serialize;
 use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
 use tauri::{AppHandle,Manager};
+pub(crate) static CACHE_LOCK:std::sync::Mutex<()>=std::sync::Mutex::new(());
 const MAX_ENTRY:u64=128*1024*1024;
 const MAX_ENTRIES:usize=10000;
 #[derive(Serialize)]pub struct Entry{index:usize,name:String,size:u64,safe:bool,model:bool}
@@ -20,6 +21,7 @@ fn archive_path(app:&AppHandle,id:i64)->Result<String,String>{let db=app.state::
 #[tauri::command]pub async fn extract_archive_entry(id:i64,index:usize,app:AppHandle)->Result<String,String>{
  tauri::async_runtime::spawn_blocking(move||{
  let (path,format):(String,String)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?};
+ let _guard=CACHE_LOCK.lock().map_err(db_err)?;super::file_safety::regular(Path::new(&path))?;
  if format!="zip"{return super::archive_catalog::extract_external(&app,id,index,&path)}
  let mut zip=zip::ZipArchive::new(File::open(path).map_err(db_err)?).map_err(db_err)?;
  if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
