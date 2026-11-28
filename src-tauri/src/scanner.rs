@@ -47,7 +47,7 @@ pub fn start_scan(source_id:i64,app:AppHandle,db:State<'_,Database>)->Result<i64
  if let Err(ref e)=result{super::scheduler::log(&state,"error",&format!("Scan {id}: {e}"));}else{super::scheduler::log(&state,"info",&format!("Scan {id} ended"));}
  if let Ok(c)=state.0.lock(){
  if let Err(e)=result {let _=record_error(&c,id,"", &e);let _=c.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",[id]);}
- }
+ };
  });Ok(id)
 }
 fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
