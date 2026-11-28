@@ -1,3 +1,4 @@
+mod organization;
 mod preview;
 mod scanner;
 use rusqlite::{params, Connection};
@@ -28,6 +29,12 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         let tx=conn.transaction().map_err(db_err)?;
         tx.execute_batch(include_str!("../migrations/002_scan.sql")).map_err(db_err)?;
         tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(2); PRAGMA user_version=2;").map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    if version < 3 {
+        let tx=conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/003_organization.sql")).map_err(db_err)?;
+        tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(3); PRAGMA user_version=3;").map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
@@ -80,7 +87,7 @@ pub fn run() {
             app.manage(Database(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes])
+        .invoke_handler(tauri::generate_handler![list_sources,add_source,remove_source,get_settings,set_theme,scanner::start_scan,scanner::cancel_scan,scanner::scan_jobs,scanner::library_page,preview::model_bytes,organization::search_library,organization::organization_options,organization::asset_metadata,organization::set_favorite,organization::save_metadata,organization::create_group,organization::delete_group,organization::save_search])
         .run(tauri::generate_context!())
         .expect("ModelVault failed to start");
 }

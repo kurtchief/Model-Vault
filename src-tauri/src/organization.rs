@@ -1,0 +1,60 @@
+use super::{Database,db_err};
+use rusqlite::{params,Connection};
+use serde::{Serialize,Deserialize};
+use tauri::State;
+#[derive(Deserialize,Serialize,Default)]
+#[serde(default)]
+pub struct Filters{query:String,format:String,source_id:Option<i64>,availability:String,min_bytes:Option<i64>,max_bytes:Option<i64>,favorite:bool,tag_id:Option<i64>,collection_id:Option<i64>,sort:String}
+#[derive(Serialize)]
+pub struct Model{id:i64,name:String,path:String,format:String,size_bytes:Option<i64>,modified_at:Option<String>,available:bool,favorite:bool}
+#[derive(Serialize)]
+pub struct Page{total:i64,models:Vec<Model>}
+#[tauri::command]
+pub fn search_library(filters:Filters,offset:u32,db:State<'_,Database>)->Result<Page,String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let predicate=" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND (?1='' OR instr(lower(a.display_name),lower(?1))>0 OR instr(lower(f.path),lower(?1))>0 OR instr(lower(a.notes),lower(?1))>0 OR instr(lower(a.description),lower(?1))>0 OR EXISTS(SELECT 1 FROM asset_tags at JOIN tags t ON t.id=at.tag_id WHERE at.asset_id=a.id AND instr(lower(t.name),lower(?1))>0)) AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9))";
+ let args=params![filters.query,filters.format,filters.source_id,filters.availability,filters.min_bytes,filters.max_bytes,filters.favorite,filters.tag_id,filters.collection_id];
+ let total=c.query_row(&format!("SELECT count(*){predicate}"),args,|r|r.get(0)).map_err(db_err)?;
+ let order=match filters.sort.as_str(){"name_desc"=>"a.display_name COLLATE NOCASE DESC","size_desc"=>"f.size_bytes DESC","size_asc"=>"f.size_bytes ASC","modified"=>"f.modified_at DESC",_=>"a.display_name COLLATE NOCASE ASC"};
+ let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite{predicate} ORDER BY {order},f.id LIMIT 100 OFFSET {offset}");
+ let mut s=c.prepare(&sql).map_err(db_err)?;
+ let models=s.query_map(args,|r|Ok(Model{id:r.get(0)?,name:r.get(1)?,path:r.get(2)?,format:r.get(3)?,size_bytes:r.get(4)?,modified_at:r.get(5)?,available:r.get(6)?,favorite:r.get(7)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
+ Ok(Page{total,models})
+}
+#[derive(Serialize)]pub struct Named{id:i64,name:String}
+#[derive(Serialize)]pub struct Saved{id:i64,name:String,filters:Filters}
+#[derive(Serialize)]pub struct Options{tags:Vec<Named>,collections:Vec<Named>,searches:Vec<Saved>}
+fn names(c:&Connection,sql:&str)->Result<Vec<Named>,String>{let mut s=c.prepare(sql).map_err(db_err)?;let rows=s.query_map([],|r|Ok(Named{id:r.get(0)?,name:r.get(1)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)}
+#[tauri::command]pub fn organization_options(db:State<'_,Database>)->Result<Options,String>{
+ let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT id,name,filters FROM saved_searches ORDER BY name").map_err(db_err)?;
+ let raw=s.query_map([],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
+ let searches=raw.into_iter().map(|(id,name,f)|Ok(Saved{id,name,filters:serde_json::from_str(&f).map_err(db_err)?})).collect::<Result<Vec<_>,String>>()?;
+ Ok(Options{tags:names(&c,"SELECT id,name FROM tags ORDER BY name")?,collections:names(&c,"SELECT id,name FROM collections ORDER BY name")?,searches})
+}
+#[derive(Serialize,Deserialize)]pub struct Metadata{favorite:bool,description:String,notes:String,tags:Vec<i64>,collections:Vec<i64>}
+fn ids(c:&Connection,sql:&str,id:i64)->Result<Vec<i64>,String>{let mut s=c.prepare(sql).map_err(db_err)?;let rows=s.query_map([id],|r|r.get(0)).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)}
+#[tauri::command]pub fn asset_metadata(id:i64,db:State<'_,Database>)->Result<Metadata,String>{
+ let c=db.0.lock().map_err(db_err)?;let (favorite,description,notes)=c.query_row("SELECT favorite,description,notes FROM assets WHERE id=?1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
+ Ok(Metadata{favorite,description,notes,tags:ids(&c,"SELECT tag_id FROM asset_tags WHERE asset_id=?1",id)?,collections:ids(&c,"SELECT collection_id FROM collection_items WHERE asset_id=?1",id)?})
+}
+#[tauri::command]pub fn set_favorite(id:i64,favorite:bool,db:State<'_,Database>)->Result<(),String>{db.0.lock().map_err(db_err)?.execute("UPDATE assets SET favorite=?1 WHERE id=?2",params![favorite,id]).map_err(db_err)?;Ok(())}
+#[tauri::command]pub fn save_metadata(id:i64,metadata:Metadata,db:State<'_,Database>)->Result<(),String>{
+ if metadata.description.len()>16384||metadata.notes.len()>65536{return Err("Metadata exceeds length limit".into());}
+ let mut c=db.0.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
+ if tx.execute("UPDATE assets SET favorite=?1,description=?2,notes=?3,updated_at=CURRENT_TIMESTAMP WHERE id=?4",params![metadata.favorite,metadata.description,metadata.notes,id]).map_err(db_err)?==0{return Err("Model not found".into());}
+ tx.execute("DELETE FROM asset_tags WHERE asset_id=?1",[id]).map_err(db_err)?;tx.execute("DELETE FROM collection_items WHERE asset_id=?1",[id]).map_err(db_err)?;
+ for t in metadata.tags{tx.execute("INSERT OR IGNORE INTO asset_tags(asset_id,tag_id) VALUES(?1,?2)",params![id,t]).map_err(db_err)?;}
+ for t in metadata.collections{tx.execute("INSERT OR IGNORE INTO collection_items(asset_id,collection_id) VALUES(?1,?2)",params![id,t]).map_err(db_err)?;}
+ tx.commit().map_err(db_err)
+}
+fn valid_name(name:&str)->Result<&str,String>{let n=name.trim();if n.is_empty()||n.len()>200{Err("Name must contain 1–200 bytes".into())}else{Ok(n)}}
+#[tauri::command]pub fn create_group(kind:String,name:String,db:State<'_,Database>)->Result<(),String>{
+ let sql=match kind.as_str(){"tag"=>"INSERT INTO tags(name) VALUES(?1)","collection"=>"INSERT INTO collections(name) VALUES(?1)",_=>return Err("Invalid group type".into())};db.0.lock().map_err(db_err)?.execute(sql,[valid_name(&name)?]).map_err(db_err)?;Ok(())
+}
+#[tauri::command]pub fn delete_group(kind:String,id:i64,db:State<'_,Database>)->Result<(),String>{
+ let sql=match kind.as_str(){"tag"=>"DELETE FROM tags WHERE id=?1","collection"=>"DELETE FROM collections WHERE id=?1","search"=>"DELETE FROM saved_searches WHERE id=?1",_=>return Err("Invalid group type".into())};db.0.lock().map_err(db_err)?.execute(sql,[id]).map_err(db_err)?;Ok(())
+}
+#[tauri::command]pub fn save_search(name:String,filters:Filters,db:State<'_,Database>)->Result<(),String>{
+ let json=serde_json::to_string(&filters).map_err(db_err)?;db.0.lock().map_err(db_err)?.execute("INSERT INTO saved_searches(name,filters) VALUES(?1,?2) ON CONFLICT(name) DO UPDATE SET filters=excluded.filters",params![valid_name(&name)?,json]).map_err(db_err)?;Ok(())
+}
+#[cfg(test)]mod tests{use super::*;#[test]fn migration_preserves_assets(){let c=Connection::open_in_memory().unwrap();c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();c.execute("INSERT INTO assets(display_name) VALUES('part')",[]).unwrap();c.execute_batch(include_str!("../migrations/003_organization.sql")).unwrap();assert_eq!(c.query_row("SELECT favorite FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),0);}#[test]fn name_validation(){assert!(valid_name(" ").is_err());assert_eq!(valid_name(" tag ").unwrap(),"tag");}}

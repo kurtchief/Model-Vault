@@ -51,3 +51,6 @@ Sources can be scanned from the Sources page; All Models displays paginated inde
 
 ## Phase 3 — v0.3.0
 Gallery/list toggle, lazy STL/OBJ thumbnails, session-memory LRU-like bounded cache (128 entries, FIFO eviction), interactive orbit/pan/zoom viewer, reset camera, dimensions in model units and triangle counts. Preview reads are restricted to indexed available STL/OBJ assets and capped at 64 MiB. Other formats remain indexed only. Persistent disk cache, WebGL fallback and native runtime validation remain outstanding. No original files are changed.
+
+## Phase 4 — v0.4.0
+Favorites, tags, collections, descriptions, notes, saved searches, parameterized search and filters, size/date/name sorting, and persisted gallery preference. Manage groups on Collections; edit model details from any library view. Saved searches with identical names are replaced. Deleting groups removes catalog relationships, not files. SQLite lower/instr search has ASCII case folding; full Unicode search and FTS deferred. Tests added but not executed.
