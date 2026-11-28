@@ -1,18 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
-import {invoke} from '@tauri-apps/api/core';
+import {formats,loadModel} from './Formats';
 import * as THREE from 'three';
-import {STLLoader} from 'three/addons/loaders/STLLoader.js';
-import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 export type PreviewModel={id:number;name:string;format:string;available:boolean;size_bytes:number|null;modified_at:string|null};
-export function supported(m:PreviewModel){return m.available&&['stl','obj'].includes(m.format)&& (m.size_bytes??0)<=64*1024*1024}
-async function geometry(m:PreviewModel){
- const raw=await invoke<ArrayBuffer>('model_bytes',{id:m.id});
- if(m.format==='stl')return new THREE.Mesh(new STLLoader().parse(raw),new THREE.MeshStandardMaterial({color:0x86a8ed}));
- const obj=new OBJLoader().parse(new TextDecoder().decode(raw));
- return obj;
-}
-function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose()}})}
+export function supported(m:PreviewModel){return m.available&&formats.includes(m.format)&& (m.size_bytes??0)<=64*1024*1024}
+async function geometry(m:PreviewModel){return loadModel(m.id,m.format)}
+function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){for(const v of Object.values(m))if(v instanceof THREE.Texture)v.dispose();m.dispose()}}})}
 function sceneFor(obj:THREE.Object3D,w:number,h:number){
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x202633);
  const box=new THREE.Box3().setFromObject(obj);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
@@ -43,7 +36,7 @@ export function Viewer({model,onClose}:{model:PreviewModel;onClose:()=>void}){
  void (async()=>{try{const loaded=await geometry(model);if(!live){dispose(loaded);return}obj=loaded;const el=host.current!;const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);const {scene,camera,size,triangles}=sceneFor(obj,w,h);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.setSize(w,h);el.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.saveState();reset.current=()=>controls?.reset();
  resize=new ResizeObserver(()=>{if(!renderer)return;const w=Math.max(el.clientWidth,1),h=Math.max(el.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)});resize.observe(el);
- setInfo(size.toArray().map(v=>v.toFixed(2)).join(' × ')+' model units · '+triangles.toLocaleString()+' triangles');
+ setInfo(size.toArray().map(v=>v.toFixed(2)).join(' × ')+( ['step','stp','iges','igs'].includes(model.format)?' mm · ':' model units · ')+triangles.toLocaleString()+' triangles');
  const tick=()=>{if(!live)return;controls?.update();renderer?.render(scene,camera);frame=requestAnimationFrame(tick)};tick();
  }catch(e){if(live)setInfo(String(e))}})();
  return()=>{live=false;cancelAnimationFrame(frame);resize?.disconnect();controls?.dispose();if(obj)dispose(obj);renderer?.domElement.remove();renderer?.dispose();renderer?.forceContextLoss();reset.current=()=>{}}
