@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import {thumbnail,type PreviewModel} from './Preview';
-type Candidate=PreviewModel & {location_id:number};
+type Candidate=PreviewModel & {location_id:number;cache_key:string};
 type Status={enabled:boolean;running:boolean;processed:number;failed:number;message:string};
 let state:Status={enabled:localStorage.getItem('modelvault.backgroundThumbnails')==='true',running:false,processed:0,failed:0,message:'Ready'};
 const listeners=new Set<()=>void>();
@@ -23,8 +23,8 @@ async function sweep(){
    if(!rows.length){update({message:'Library pass complete'});break}
    for(const model of rows){
     if(!live())break;
-    try{await thumbnail(model,live,()=>false);if(live())update({processed:state.processed+1})}
-    catch(e){if(live())update({failed:state.failed+1,message:String(e)})}
+    try{await thumbnail(model,live,()=>false);if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:null});update({processed:state.processed+1})}}
+    catch(e){if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:String(e)});update({failed:state.failed+1,message:String(e)})}}
     cursor=model.location_id;
     await new Promise(r=>setTimeout(r,75));
    }
@@ -33,4 +33,4 @@ async function sweep(){
  finally{active=false;update({running:false});if(state.enabled&&generation!==token)void sweep()}
 }
 export function BackgroundThumbnailService(){useEffect(()=>{void sweep();const timer=setInterval(()=>void sweep(),300000);return()=>clearInterval(timer)},[]);return null}
-export function BackgroundThumbnailSettings(){const [,render]=useState(0);useEffect(()=>{const fn=()=>render(v=>v+1);listeners.add(fn);return()=>{listeners.delete(fn)}},[]);return <section className="panel"><h2>Background thumbnails</h2><p>Generate previews across indexed folders while ModelVault is open. Visible models retain priority.</p><label><input type="checkbox" checked={state.enabled} onChange={e=>enabled(e.target.checked)}/> Enable background generation</label><p role="status">{state.running?'Processing · ':''}{state.message}</p><p>{state.processed.toLocaleString()} processed this session · {state.failed.toLocaleString()} failed attempts</p><button disabled={!state.enabled||state.running} onClick={()=>{update({processed:0,failed:0});void sweep()}}>Check library now</button><p>Initial implementation: standalone models only; existing cached previews are reused. Checks repeat every five minutes.</p></section>}
+export function BackgroundThumbnailSettings(){const [,render]=useState(0);const [failures,setFailures]=useState<{location_id:number;name:string;attempts:number;error:string}[]>([]);const [error,setError]=useState('');const refresh=()=>void invoke<typeof failures>('thumbnail_failures').then(setFailures).catch(e=>setError(String(e)));useEffect(refresh,[]);useEffect(()=>{const fn=()=>render(v=>v+1);listeners.add(fn);return()=>{listeners.delete(fn)}},[]);return <section className="panel"><h2>Background thumbnails</h2><p>Generate previews across indexed folders while ModelVault is open. Visible models retain priority.</p><label><input type="checkbox" checked={state.enabled} onChange={e=>enabled(e.target.checked)}/> Enable background generation</label><p role="status">{state.running?'Processing · ':''}{state.message}</p><p>{state.processed.toLocaleString()} processed this session · {state.failed.toLocaleString()} failed attempts</p><button disabled={!state.enabled||state.running} onClick={()=>{update({processed:0,failed:0});void sweep()}}>Check library now</button><p>Standalone models only. Cached previews are skipped. Failed jobs retry after five minutes, up to three attempts.</p><div className="view-angles"><button onClick={refresh}>Refresh failures</button><button disabled={state.running} onClick={()=>void invoke('retry_thumbnails').then(()=>{refresh();void sweep()}).catch(e=>setError(String(e)))}>Retry failed thumbnails</button></div>{error&&<p role="alert">{error}</p>}{failures.length>0&&<details><summary>Failed thumbnails (up to 100)</summary>{failures.map(f=><p key={f.location_id}><strong>{f.name}</strong> · {f.attempts} attempts — {f.error}</p>)}</details>}</section>}

@@ -124,3 +124,6 @@ Native file pickers for portability, backups, companions, thumbnails and slicers
 
 ## v1.1 development — thumbnail sweep foundation
 Opt-in application-wide bounded standalone-model sweep, shared foreground queue, cache capacity guard and session status. Existing cache and schema preserved. Persistent job state, archive members, isolated rendering, worker parsing, tray and disk cache migration remain pending. Not yet validated.
+
+### v1.1 thumbnail persistence
+Schema 15 adds persistent failure tracking and bounded retries. Candidate queries exclude existing cache entries and backoff/terminal failures for the current file fingerprint. Missing work is derived from the catalog on restart, rather than storing redundant pending rows. Restore accepts schema 15. Rendering isolation and archive jobs remain pending. Not validated.
