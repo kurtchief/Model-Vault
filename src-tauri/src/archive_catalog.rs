@@ -82,7 +82,7 @@ pub async fn cached_archive_members(id:i64,app:AppHandle)->Result<Vec<Member>,St
  let db=app.state::<Database>();index_if_changed(&db.0,id)?;
  let c=db.0.lock().map_err(db_err)?;
  let mut s=c.prepare("SELECT entry_index,name,size_bytes,safe,model FROM archive_members WHERE archive_id=?1 ORDER BY entry_index").map_err(db_err)?;
- let rows=s.query_map([id],|r|Ok(Member{index:r.get(0)?,name:r.get(1)?,size:r.get(2)?,safe:r.get(3)?,model:r.get(4)?})).map_err(db_err)?;
+ let rows=s.query_map([id],|r|Ok(Member{index:usize::try_from(r.get::<_,i64>(0)?).map_err(|e|rusqlite::Error::FromSqlConversionFailure(0,rusqlite::types::Type::Integer,Box::new(e)))?,name:r.get(1)?,size:u64::try_from(r.get::<_,i64>(2)?).map_err(|e|rusqlite::Error::FromSqlConversionFailure(2,rusqlite::types::Type::Integer,Box::new(e)))?,safe:r.get(3)?,model:r.get(4)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
  }).await.map_err(db_err)?
 }

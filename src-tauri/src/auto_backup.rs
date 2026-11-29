@@ -1,5 +1,5 @@
 use super::{Database,db_err};
-use rusqlite::{Connection,OptionalExtension,params};
+use rusqlite::{Connection,OptionalExtension};
 use tauri::{AppHandle,Manager,State};
 #[derive(serde::Serialize)]
 pub struct BackupSettings{hours:i64,last:Option<String>,folder:String,exclude_thumbnails:bool,retention_days:i64}
