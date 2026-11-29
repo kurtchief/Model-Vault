@@ -163,3 +163,6 @@ Opt-in daily or weekly SQLite snapshots under application data/scheduled-backups
 
 ### Revised v1.1 background architecture
 Keep a single Tauri desktop process with optional close-to-tray behavior, shared SQLite and existing Rust scheduler/Three.js workers. No Windows service, separate renderer or IPC server required. Tray menu supports Open and Exit, left click restores the main window; close-to-tray is opt-in and persisted. Existing scheduled scans/backups continue while hidden; WebView thumbnail execution while hidden requires Windows validation. Future: startup at login, activity center, pause/resource controls, durable unified jobs, external cache, archive previews, monitoring. Defer standalone service unless measured resource usage or unattended operation warrants it.
+
+### Shared background scheduling control
+Persistent global pause/resume in Settings and the tray menu. Scheduled scans/backups check the flag every 30 seconds; background thumbnail sweeps check before each job and on their five-minute polling cycle. Active work is not cancelled and manual scans remain available. No separate service or unified durable queue yet. Validation pending.

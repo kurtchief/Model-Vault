@@ -16,6 +16,7 @@ async function sweep(){
  try{
   let cursor=0;
   while(live()){
+   if(await invoke<boolean>('background_paused')){update({message:'Background scheduling paused'});break}
    const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
    if(!live())break;
    if(bytes>=limit*1048576*.9){update({message:'Cache near capacity; increase limit to continue'});break}
@@ -23,6 +24,7 @@ async function sweep(){
    if(!rows.length){update({message:'Library pass complete'});break}
    for(const model of rows){
     if(!live())break;
+    if(await invoke<boolean>('background_paused')){update({message:'Background scheduling paused'});return}
     try{await thumbnail(model,live,()=>false);if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:null});update({processed:state.processed+1})}}
     catch(e){if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:String(e)});update({failed:state.failed+1,message:String(e)})}}
     cursor=model.location_id;
