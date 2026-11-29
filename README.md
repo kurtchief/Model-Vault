@@ -133,3 +133,9 @@ STL, OBJ, PLY and OFF thumbnail geometry parsing runs in a terminable module wor
 
 ## Planned v1.8 — release readiness
 Complete Windows Authenticode and independent Tauri updater signing, secure private-source update distribution, signed manifest publishing, upgrade/rollback and clean-install validation. Never embed repository credentials or signing private keys in clients. Defer manual Windows packaging until the planned feature cycle is complete.
+
+### v1.1 offscreen rendering experiment
+Common thumbnail formats now attempt worker-owned OffscreenCanvas WebGL rendering, with capability fallback to worker geometry and the existing main WebView renderer. Shared scene framing avoids visual drift. Cache limit options extend to 20 GiB. Windows WebView2 support and CI remain unverified; external cache migration remains pending.
+
+### v1.8 distribution clarification
+ModelVault source repository is public; use GitHub Releases in the same repository for signed update artifacts and latest.json. No client GitHub token or separate distribution repository is required. Investigate open-source signing eligibility before purchasing a certificate.

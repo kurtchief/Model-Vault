@@ -26,3 +26,18 @@ export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
  }
  return group;
 }
+
+let offscreenUnavailable=false;
+export async function workerRender(m:PreviewModel):Promise<string|undefined>{
+ if(offscreenUnavailable||typeof OffscreenCanvas==='undefined')return undefined;
+ const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex});
+ const worker=new Worker(new URL('./ThumbnailRender.worker.ts',import.meta.url),{type:'module'});
+ return new Promise((resolve,reject)=>{
+  const finish=()=>{clearTimeout(timer);worker.terminate()};
+  const timer=setTimeout(()=>{finish();reject(Error('Thumbnail rendering timed out'))},60000);
+  worker.onmessage=e=>{finish();if(e.data.unsupported){offscreenUnavailable=true;resolve(undefined)}else if(e.data.error)reject(Error(e.data.error));else resolve(e.data.data)};
+  worker.onerror=()=>{finish();offscreenUnavailable=true;resolve(undefined)};
+  worker.onmessageerror=()=>{finish();offscreenUnavailable=true;resolve(undefined)};
+  try{worker.postMessage({raw,format:m.format},[raw])}catch(e){finish();reject(e)}
+ });
+}
