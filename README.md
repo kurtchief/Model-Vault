@@ -169,3 +169,6 @@ Persistent global pause/resume in Settings and the tray menu. Scheduled scans/ba
 
 ### Background activity and recovery
 Settings activity summary reads existing persistent scan schedules, scan history, thumbnail failure records, backup status and diagnostics. Interrupted scans with an existing schedule become due on restart; they restart rather than resume at a file cursor. Global pause still applies. Manual interrupted scans without schedules require manual restart. Fix TypeScript worker errors reported by Windows validation 46227636269; revalidation pending.
+
+### Windows startup and thumbnail pacing
+Optional per-user startup through Tauri autostart, with --background argument and persisted start-hidden preference. Normal launches restore the window; duplicate background launches do not. Thumbnail pace low/balanced/fast inserts 1500/150/25 ms between background jobs, not a system-wide CPU/GPU limit. No administrator service. Windows startup and hidden rendering require runtime validation.

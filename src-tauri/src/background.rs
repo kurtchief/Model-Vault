@@ -49,3 +49,30 @@ pub fn set_background_paused(value:bool,db:State<'_,Database>)->Result<(),String
 fn set_pause(db:&Database,value:bool)->Result<(),String>{
  db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('background_paused',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[if value{"true"}else{"false"}]).map_err(db_err)?;Ok(())
 }
+
+#[derive(serde::Serialize)]
+pub struct StartupSettings{enabled:bool,hidden:bool}
+fn hidden(c:&rusqlite::Connection)->Result<bool,String>{
+ use rusqlite::OptionalExtension;
+ Ok(c.query_row("SELECT value FROM app_settings WHERE key='startup_hidden'",[],|r|r.get::<_,String>(0)).optional().map_err(db_err)?.as_deref()==Some("true"))
+}
+#[tauri::command]
+pub fn startup_settings(app:AppHandle,db:State<'_,Database>)->Result<StartupSettings,String>{
+ use tauri_plugin_autostart::ManagerExt;
+ let enabled=app.autolaunch().is_enabled().map_err(db_err)?;
+ let c=db.0.lock().map_err(db_err)?;
+ Ok(StartupSettings{enabled,hidden:hidden(&c)?})
+}
+#[tauri::command]
+pub fn set_startup(enabled:bool,start_hidden:bool,app:AppHandle,db:State<'_,Database>)->Result<(),String>{
+ use tauri_plugin_autostart::ManagerExt;
+ let manager=app.autolaunch();
+ if enabled{manager.enable().map_err(db_err)?;}else{manager.disable().map_err(db_err)?;}
+ db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('startup_hidden',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[if start_hidden{"true"}else{"false"}]).map_err(db_err)?;Ok(())
+}
+pub fn apply_startup_visibility(app:&AppHandle){
+ if !std::env::args().any(|a|a=="--background"){return}
+ let db=app.state::<Database>();
+ let hide=db.0.lock().ok().and_then(|c|hidden(&c).ok()).unwrap_or(false);
+ if hide{if let Some(w)=app.get_webview_window("main"){if let Err(e)=w.hide(){super::scheduler::log(&db,"warning",&format!("Startup hide failed: {e}"));}}}
+}
