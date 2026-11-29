@@ -69,13 +69,13 @@ fn confirmed_missing(path:&Path,root:&Path)->bool{
  if !fs::metadata(root).map(|m|m.is_dir()).unwrap_or(false){return false}
  matches!(fs::symlink_metadata(path),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
 }
-fn relocation_candidate(c:&Connection,source:i64,path:&str,ext:&str,size:i64,hash:&str)->Result<Option<i64>,String>{
+fn relocation_candidate(c:&Connection,_source:i64,path:&str,ext:&str,size:i64,hash:&str)->Result<Option<i64>,String>{
  let mut s=c.prepare("SELECT f.id,f.path,s.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.sha256=?1 AND f.size_bytes=?2 AND f.format=?3 AND f.path<>?4 AND s.enabled=1 ORDER BY f.id LIMIT 2").map_err(db_err)?;
  let rows=s.query_map(params![hash,size,ext,path],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
  if rows.len()!=1{return Ok(None)}
  let (id,old,root)=&rows[0];
- // Restrict automatic reconciliation to a completed prior scan of the same source.
- let eligible:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN scan_jobs j ON j.id=f.seen_job WHERE f.id=?1 AND f.source_id=?2 AND j.status='completed')",params![id,source],|r|r.get(0)).map_err(db_err)?;
+ // Require a completed prior scan, including when the source changes.
+ let eligible:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN scan_jobs j ON j.id=f.seen_job WHERE f.id=?1 AND j.status='completed')",[id],|r|r.get(0)).map_err(db_err)?;
  if eligible&&confirmed_missing(Path::new(old),Path::new(root)){Ok(Some(*id))}else{Ok(None)}
 }
 fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs::Metadata,hash:Option<&str>)->Result<(),String>{
