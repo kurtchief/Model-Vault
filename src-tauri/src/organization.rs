@@ -4,7 +4,7 @@ use serde::{Serialize,Deserialize};
 use tauri::State;
 #[derive(Deserialize,Serialize,Default)]
 #[serde(default)]
-pub struct Filters{query:String,format:String,source_id:Option<i64>,availability:String,min_bytes:Option<i64>,max_bytes:Option<i64>,favorite:bool,tag_id:Option<i64>,collection_id:Option<i64>,sort:String,archives:String,folder:String}
+pub struct Filters{query:String,format:String,source_id:Option<i64>,availability:String,min_bytes:Option<i64>,max_bytes:Option<i64>,favorite:bool,tag_id:Option<i64>,collection_id:Option<i64>,sort:String,archives:String,folder:String,set_id:Option<i64>}
 #[derive(Serialize)]
 pub struct Model{id:i64,name:String,path:String,format:String,size_bytes:Option<i64>,modified_at:Option<String>,available:bool,favorite:bool}
 #[derive(Serialize)]
@@ -14,7 +14,8 @@ pub fn search_library(filters:Filters,offset:u32,page_size:Option<u32>,db:State<
  let c=db.0.lock().map_err(db_err)?;
  let predicate=" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND (?1='' OR instr(lower(a.display_name),lower(?1))>0 OR instr(lower(f.path),lower(?1))>0 OR instr(lower(a.notes),lower(?1))>0 OR instr(lower(a.description),lower(?1))>0 OR EXISTS(SELECT 1 FROM asset_tags at JOIN tags t ON t.id=at.tag_id WHERE at.asset_id=a.id AND instr(lower(t.name),lower(?1))>0)) AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9)) AND (?10='all' OR (f.format NOT IN ('zip','7z','rar')) OR (?10<>'hide' AND (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) OR EXISTS(SELECT 1 FROM archive_members m WHERE m.archive_id=a.id AND m.model=1))))";
  let predicate=format!("{predicate} AND (?11=\'\' OR substr(replace(f.path,char(92),\'/\'),1,length(?11))=?11 COLLATE NOCASE)");
- let args=params![filters.query,filters.format,filters.source_id,filters.availability,filters.min_bytes,filters.max_bytes,filters.favorite,filters.tag_id,filters.collection_id,filters.archives,filters.folder];
+ let predicate=format!("{predicate} AND (?12 IS NULL OR EXISTS(SELECT 1 FROM model_set_items i WHERE i.asset_id=a.id AND i.set_id=?12))");
+ let args=params![filters.query,filters.format,filters.source_id,filters.availability,filters.min_bytes,filters.max_bytes,filters.favorite,filters.tag_id,filters.collection_id,filters.archives,filters.folder,filters.set_id];
  let total=c.query_row(&format!("SELECT count(*){predicate}"),args,|r|r.get(0)).map_err(db_err)?;
  let order=match filters.sort.as_str(){"name_desc"=>"a.display_name COLLATE NOCASE DESC","size_desc"=>"f.size_bytes DESC","size_asc"=>"f.size_bytes ASC","modified"=>"f.modified_at DESC",_=>"a.display_name COLLATE NOCASE ASC"};
  let limit=page_size.unwrap_or(100).clamp(25,200);

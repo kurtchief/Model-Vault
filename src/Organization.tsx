@@ -1,7 +1,7 @@
 import {displayPath} from './DisplayPath';
 import {useEffect,useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
-export type Filters={query:string;format:string;source_id:number|null;availability:string;min_bytes:number|null;max_bytes:number|null;favorite:boolean;tag_id:number|null;collection_id:number|null;sort:string;archives?:string;folder?:string};
+export type Filters={query:string;format:string;source_id:number|null;availability:string;min_bytes:number|null;max_bytes:number|null;favorite:boolean;tag_id:number|null;collection_id:number|null;sort:string;archives?:string;folder?:string;set_id?:number|null};
 export const defaults:Filters={query:'',format:'',source_id:null,availability:'',min_bytes:null,max_bytes:null,favorite:false,tag_id:null,collection_id:null,sort:'name',archives:'models',folder:''};
 type Named={id:number;name:string};
 export type Options={tags:Named[];collections:Named[];searches:(Named&{filters:Filters})[]};
