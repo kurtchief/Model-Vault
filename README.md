@@ -166,3 +166,6 @@ Keep a single Tauri desktop process with optional close-to-tray behavior, shared
 
 ### Shared background scheduling control
 Persistent global pause/resume in Settings and the tray menu. Scheduled scans/backups check the flag every 30 seconds; background thumbnail sweeps check before each job and on their five-minute polling cycle. Active work is not cancelled and manual scans remain available. No separate service or unified durable queue yet. Validation pending.
+
+### Background activity and recovery
+Settings activity summary reads existing persistent scan schedules, scan history, thumbnail failure records, backup status and diagnostics. Interrupted scans with an existing schedule become due on restart; they restart rather than resume at a file cursor. Global pause still applies. Manual interrupted scans without schedules require manual restart. Fix TypeScript worker errors reported by Windows validation 46227636269; revalidation pending.
