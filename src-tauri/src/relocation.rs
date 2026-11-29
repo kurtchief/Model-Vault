@@ -10,3 +10,23 @@ pub fn relocation_matches(after:i64,db:State<'_,Database>)->Result<Vec<Match>,St
  let rows=s.query_map([after],|r|Ok(Match{old_id:r.get(0)?,new_id:r.get(1)?,old_path:r.get(2)?,new_path:r.get(3)?,old_name:r.get(4)?,new_name:r.get(5)?,old_favorite:r.get(6)?,new_favorite:r.get(7)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
+
+pub(crate) fn enabled(c:&rusqlite::Connection)->Result<bool,String>{
+ use rusqlite::OptionalExtension;
+ Ok(c.query_row("SELECT value FROM app_settings WHERE key='relocation_fingerprinting'",[],|r|r.get::<_,String>(0)).optional().map_err(db_err)?.as_deref()!=Some("false"))
+}
+#[tauri::command]
+pub fn fingerprinting_enabled(db:State<'_,Database>)->Result<bool,String>{enabled(&*db.0.lock().map_err(db_err)?)}
+#[tauri::command]
+pub fn set_fingerprinting(value:bool,db:State<'_,Database>)->Result<(),String>{
+ db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('relocation_fingerprinting',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[if value{"true"}else{"false"}]).map_err(db_err)?;Ok(())
+}
+#[derive(Serialize)]
+pub struct History{id:i64,asset_id:i64,old_path:String,new_path:String,created_at:String}
+#[tauri::command]
+pub fn relocation_history(before:Option<i64>,db:State<'_,Database>)->Result<Vec<History>,String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let mut s=c.prepare("SELECT id,asset_id,old_path,new_path,created_at FROM relocation_history WHERE id<?1 ORDER BY id DESC LIMIT 100").map_err(db_err)?;
+ let rows=s.query_map([before.unwrap_or(i64::MAX)],|r|Ok(History{id:r.get(0)?,asset_id:r.get(1)?,old_path:r.get(2)?,new_path:r.get(3)?,created_at:r.get(4)?})).map_err(db_err)?;
+ rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+}

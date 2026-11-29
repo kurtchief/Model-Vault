@@ -93,6 +93,7 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
  }else{
  let relocated=if let Some(hash)=hash{relocation_candidate(&tx,source,p,ext,size,hash)?}else{None};
  if let Some(id)=relocated{
+ tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) SELECT asset_id,id,path,?1,source_id,?2,?3 FROM file_locations WHERE id=?4",params![p,source,hash,id]).map_err(db_err)?;
  tx.execute("UPDATE file_locations SET path=?1,source_id=?2,size_bytes=?3,modified_at=?4,format=?5,available=1,seen_job=?6,sha256=?7 WHERE id=?8",params![p,source,size,modified,ext,job,hash,id]).map_err(db_err)?;
  }else{
  tx.execute("INSERT INTO assets(display_name) VALUES(?1)",[name]).map_err(db_err)?;
@@ -105,6 +106,7 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
 fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf,include_subfolders:bool)->Result<(),String>{
  if let Ok(meta)=fs::symlink_metadata(&root){if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe source root".into())}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Err("Source root is a reparse point".into())}}}
+ let fingerprinting=super::relocation::enabled(&*db.lock().map_err(db_err)?)?;
  let mut dirs=vec![root];
  while let Some(dir)=dirs.pop(){
  let status:String=db.lock().map_err(db_err)?.query_row("SELECT status FROM scan_jobs WHERE id=?1",[job],|r|r.get(0)).map_err(db_err)?;
@@ -117,7 +119,7 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf,include_subfolders
  let entry=entry.map_err(db_err)?;let path=entry.path();let meta=fs::symlink_metadata(&path).map_err(db_err)?;
  if meta.file_type().is_symlink(){return Ok(());}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Ok(());}}
- if meta.is_dir(){if include_subfolders{dirs.push(path);}}else if meta.is_file(){if let Some(ext)=format(&path){{let hash=if relocation_format(&ext){let known:bool={let c=db.lock().map_err(db_err)?;let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",params![path.to_string_lossy().as_ref(),i64::try_from(meta.len()).map_err(db_err)?,modified],|r|r.get(0)).map_err(db_err)?};if known{None}else{Some(stable_hash(&path,&meta)?)} }else{None};let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta,hash.as_deref())?;}
+ if meta.is_dir(){if include_subfolders{dirs.push(path);}}else if meta.is_file(){if let Some(ext)=format(&path){{let hash=if fingerprinting&&relocation_format(&ext){let known:bool={let c=db.lock().map_err(db_err)?;let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",params![path.to_string_lossy().as_ref(),i64::try_from(meta.len()).map_err(db_err)?,modified],|r|r.get(0)).map_err(db_err)?};if known{None}else{Some(stable_hash(&path,&meta)?)} }else{None};let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta,hash.as_deref())?;}
  if matches!(ext.as_str(),"zip"|"7z"|"rar"){
  let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
  if let Some(id)=id{if let Err(e)=super::archive_catalog::index_if_changed(db,id){let c=db.lock().map_err(db_err)?;c.execute("INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",[format!("Archive inspection: {}: {}",path.display(),e)]).map_err(db_err)?;}}
@@ -163,7 +165,7 @@ mod tests{
  scan(&db,1,job,root.clone(),true).unwrap();
  let c=db.lock().unwrap();
  if job==1{c.execute("UPDATE assets SET favorite=1 WHERE id=1",[]).unwrap();}
- if job==2{assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert_eq!(c.query_row("SELECT favorite FROM assets WHERE id=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert!(c.query_row("SELECT path FROM file_locations WHERE asset_id=1",[],|r|r.get::<_,String>(0)).unwrap().ends_with("new.stl"));}
+ if job==2{assert_eq!(c.query_row("SELECT count(*) FROM relocation_history WHERE asset_id=1 AND old_path<>new_path",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert_eq!(c.query_row("SELECT favorite FROM assets WHERE id=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert!(c.query_row("SELECT path FROM file_locations WHERE asset_id=1",[],|r|r.get::<_,String>(0)).unwrap().ends_with("new.stl"));}
  if job==3{assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),2);}
  }
  drop(db);fs::remove_dir_all(root).unwrap();
@@ -173,6 +175,7 @@ mod tests{
  c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
  c.execute_batch(include_str!("../migrations/002_scan.sql")).unwrap();c.execute_batch(include_str!("../migrations/003_organization.sql")).unwrap();c.execute_batch(include_str!("../migrations/004_archives.sql")).unwrap();
  c.execute_batch("INSERT INTO sources(id,path) VALUES(1,'missing'); INSERT INTO assets(id,display_name) VALUES(1,'part'); INSERT INTO file_locations(asset_id,source_id,path) VALUES(1,1,'part.stl'); INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running');").unwrap();
+ c.execute_batch("CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);").unwrap();
  let db=Mutex::new(c);scan(&db,1,1,PathBuf::from("nonexistent-modelvault-test-folder"),true).unwrap();
  let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT available FROM file_locations",[],|r|r.get::<_,i64>(0)).unwrap(),1);
  }

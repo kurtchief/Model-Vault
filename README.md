@@ -151,3 +151,6 @@ Eligible self-contained files receive SHA-256 fingerprints during scans (unchang
 
 ### v1.1 cross-source relocation and review
 Unique eligible hash matches may now reconcile across enabled sources when the previous source is accessible, the old path is missing, and the old location was indexed in a completed scan. Existing ambiguous or already separately indexed matches can be inspected in Settings → Possible relocated models. Review is read-only; no metadata merge or physical file operation is implemented. Results capped at 200 displayed matches. Validation pending.
+
+### v1.1 relocation audit and scan controls
+Schema 16 adds a durable relocation history written in the same transaction as automatic location updates, plus a hash lookup index. Settings provides paginated history and a fingerprinting toggle (default on, applies to next scan). Disabling it retains prior hashes but prevents automatic content relocation during scanning. Existing schema backups remain accepted. History starts with this migration; no retroactive reconstruction or undo. Added audit assertion to rename regression test; CI validation pending.
