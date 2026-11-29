@@ -127,3 +127,9 @@ Opt-in application-wide bounded standalone-model sweep, shared foreground queue,
 
 ### v1.1 thumbnail persistence
 Schema 15 adds persistent failure tracking and bounded retries. Candidate queries exclude existing cache entries and backoff/terminal failures for the current file fingerprint. Missing work is derived from the catalog on restart, rather than storing redundant pending rows. Restore accepts schema 15. Rendering isolation and archive jobs remain pending. Not validated.
+
+### v1.1 worker parsing milestone
+STL, OBJ, PLY and OFF thumbnail geometry parsing runs in a terminable module worker with a 60-second deadline and 128 MiB transferred geometry budget. World transforms are retained; complex materials are simplified for these thumbnails. CAD already uses a worker. XML and textured formats still use existing parsing; GPU rendering remains in the main WebView. In-flight thumbnail requests now coalesce. Not yet validated.
+
+## Planned v1.8 — release readiness
+Complete Windows Authenticode and independent Tauri updater signing, secure private-source update distribution, signed manifest publishing, upgrade/rollback and clean-install validation. Never embed repository credentials or signing private keys in clients. Defer manual Windows packaging until the planned feature cycle is complete.

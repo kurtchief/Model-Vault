@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+import {invoke} from '@tauri-apps/api/core';
+import type {PreviewModel} from './Preview';
+type Mesh={kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number};
+export const workerFormats=['stl','obj','ply','off'];
+export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
+ const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex});
+ const worker=new Worker(new URL('./Thumbnail.worker.ts',import.meta.url),{type:'module'});
+ const meshes=await new Promise<Mesh[]>((resolve,reject)=>{
+  const finish=()=>{clearTimeout(timer);worker.terminate()};
+  const timer=setTimeout(()=>{finish();reject(Error('Thumbnail parsing timed out'))},60000);
+  worker.onmessage=e=>{finish();if(e.data.error)reject(Error(e.data.error));else resolve(e.data.meshes)};
+  worker.onerror=e=>{finish();reject(Error(e.message||'Thumbnail worker failed'))};
+  worker.onmessageerror=()=>{finish();reject(Error('Thumbnail worker message failed'))};
+  try{worker.postMessage({raw,format:m.format},[raw])}catch(e){finish();reject(e)}
+ });
+ const group=new THREE.Group();
+ for(const m of meshes){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.positions,3));
+  if(m.normals)g.setAttribute('normal',new THREE.BufferAttribute(m.normals,3));
+  if(m.colors)g.setAttribute('color',new THREE.BufferAttribute(m.colors,3));
+  if(m.indices)g.setIndex(new THREE.BufferAttribute(m.indices,1));
+  const opts={color:m.color,vertexColors:!!m.colors};
+  const o=m.kind==='points'?new THREE.Points(g,new THREE.PointsMaterial({...opts,size:.02})):m.kind==='segments'?new THREE.LineSegments(g,new THREE.LineBasicMaterial(opts)):m.kind==='line'?new THREE.Line(g,new THREE.LineBasicMaterial(opts)):new THREE.Mesh(g,new THREE.MeshStandardMaterial({...opts,side:THREE.DoubleSide}));
+  o.matrix.fromArray(m.matrix);o.matrixAutoUpdate=false;group.add(o);
+ }
+ return group;
+}
