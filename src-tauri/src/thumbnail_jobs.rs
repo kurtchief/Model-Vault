@@ -31,3 +31,11 @@ pub fn thumbnail_failures(db:State<'_,Database>)->Result<Vec<Failure>,String>{
 }
 #[tauri::command]
 pub fn retry_thumbnails(db:State<'_,Database>)->Result<(),String>{db.0.lock().map_err(db_err)?.execute("DELETE FROM thumbnail_failures",[]).map_err(db_err)?;Ok(())}
+
+#[tauri::command]
+pub fn archive_thumbnail_candidates(after:i64,db:State<'_,Database>)->Result<Vec<Candidate>,String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND f.format IN ('zip','7z','rar') AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 12").map_err(db_err)?;
+ let rows=s.query_map([after],|r|Ok(Candidate{id:r.get(0)?,name:r.get(1)?,format:r.get(2)?,available:r.get(3)?,size_bytes:r.get(4)?,modified_at:r.get(5)?,location_id:r.get(6)?,cache_key:r.get(7)?})).map_err(db_err)?;
+ rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+}
