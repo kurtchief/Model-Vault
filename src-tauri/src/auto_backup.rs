@@ -2,21 +2,23 @@ use super::{Database,db_err};
 use rusqlite::{Connection,OptionalExtension,params};
 use tauri::{AppHandle,Manager,State};
 #[derive(serde::Serialize)]
-pub struct BackupSettings{hours:i64,last:Option<String>,folder:String,exclude_thumbnails:bool}
+pub struct BackupSettings{hours:i64,last:Option<String>,folder:String,exclude_thumbnails:bool,retention_days:i64}
 fn interval(c:&Connection)->Result<i64,String>{Ok(c.query_row("SELECT value FROM app_settings WHERE key='auto_backup_hours'",[],|r|r.get::<_,String>(0)).optional().map_err(db_err)?.and_then(|s|s.parse::<i64>().ok()).filter(|v|matches!(v,24|168)).unwrap_or(0))}
 fn folder(app:&AppHandle)->Result<std::path::PathBuf,String>{Ok(app.path().app_data_dir().map_err(db_err)?.join("scheduled-backups"))}
 #[tauri::command]
-pub fn auto_backup_settings(app:AppHandle,db:State<'_,Database>)->Result<BackupSettings,String>{let c=db.0.lock().map_err(db_err)?;Ok(BackupSettings{hours:interval(&c)?,last:c.query_row("SELECT value FROM app_settings WHERE key='auto_backup_last'",[],|r|r.get(0)).optional().map_err(db_err)?,folder:folder(&app)?.to_string_lossy().into_owned(),exclude_thumbnails:exclude(&c)?})}
+pub fn auto_backup_settings(app:AppHandle,db:State<'_,Database>)->Result<BackupSettings,String>{let c=db.0.lock().map_err(db_err)?;Ok(BackupSettings{hours:interval(&c)?,last:c.query_row("SELECT value FROM app_settings WHERE key='auto_backup_last'",[],|r|r.get(0)).optional().map_err(db_err)?,folder:folder(&app)?.to_string_lossy().into_owned(),exclude_thumbnails:exclude(&c)?,retention_days:retention(&c)?})}
 #[tauri::command]
 pub fn set_auto_backup(hours:i64,db:State<'_,Database>)->Result<(),String>{if !matches!(hours,0|24|168){return Err("Choose off, daily or weekly".into())}db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('auto_backup_hours',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[hours.to_string()]).map_err(db_err)?;Ok(())}
 fn exclude(c:&Connection)->Result<bool,String>{Ok(c.query_row("SELECT value FROM app_settings WHERE key='backup_exclude_thumbnails'",[],|r|r.get::<_,String>(0)).optional().map_err(db_err)?.as_deref()==Some("true"))}
 #[tauri::command]
 pub fn set_backup_exclude_thumbnails(value:bool,db:State<'_,Database>)->Result<(),String>{db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('backup_exclude_thumbnails',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[if value{"true"}else{"false"}]).map_err(db_err)?;Ok(())}
-pub fn tick(app:&AppHandle)->Result<(),String>{
+pub fn tick(app:&AppHandle)->Result<(),String>{run_backup(app,false)}
+fn run_backup(app:&AppHandle,manual:bool)->Result<(),String>{
  let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;
- let hours=interval(&c)?;if hours==0{return Ok(())}
+ let hours=interval(&c)?;if hours==0&&!manual{return Ok(())}
  let due:bool=c.query_row("SELECT NOT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling')) AND coalesce((SELECT unixepoch(value) FROM app_settings WHERE key='auto_backup_last'),0)+?1*3600<=unixepoch() AND coalesce((SELECT CAST(value AS INTEGER) FROM app_settings WHERE key='auto_backup_attempt'),0)+900<=unixepoch()",[hours],|r|r.get(0)).map_err(db_err)?;
- if !due{return Ok(())}
+ if !due&&!manual{return Ok(())}
+ if manual&&c.query_row("SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling'))",[],|r|r.get::<_,bool>(0)).map_err(db_err)?{return Err("Finish scanning before backing up".into())}
  c.execute("INSERT INTO app_settings(key,value) VALUES('auto_backup_attempt',unixepoch()) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[]).map_err(db_err)?;
  let dir=folder(app)?;std::fs::create_dir_all(&dir).map_err(db_err)?;
  let meta=std::fs::symlink_metadata(&dir).map_err(db_err)?;if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe backup directory".into())}
@@ -33,6 +35,22 @@ pub fn tick(app:&AppHandle)->Result<(),String>{
  if integrity!="ok"{return Err("Scheduled backup integrity check failed".into())}
  drop(check);std::fs::rename(&staging,&path).map_err(db_err)?;
  c.execute("INSERT INTO app_settings(key,value) VALUES('auto_backup_last',CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[]).map_err(db_err)?;
- drop(c);super::scheduler::log(&db,"info",&format!("Scheduled catalog backup: {}",path.display()));Ok(())
+ let days=retention(&c)?;drop(c);if days>0{if let Err(e)=prune(&dir,days){super::scheduler::log(&db,"warning",&format!("Backup retention: {e}"));}}super::scheduler::log(&db,"info",&format!("Scheduled catalog backup: {}",path.display()));Ok(())
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn interval_defaults_off(){let c=Connection::open_in_memory().unwrap();c.execute_batch("CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT);").unwrap();assert_eq!(interval(&c).unwrap(),0);c.execute("INSERT INTO app_settings VALUES('auto_backup_hours','24')",[]).unwrap();assert_eq!(interval(&c).unwrap(),24);}}
+
+fn retention(c:&Connection)->Result<i64,String>{Ok(c.query_row("SELECT value FROM app_settings WHERE key='backup_retention_days'",[],|r|r.get::<_,String>(0)).optional().map_err(db_err)?.and_then(|v|v.parse().ok()).filter(|v|matches!(v,7|30|90|365)).unwrap_or(0))}
+#[tauri::command]pub fn set_backup_retention(days:i64,db:State<'_,Database>)->Result<(),String>{if !matches!(days,0|7|30|90|365){return Err("Invalid retention".into())}db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('backup_retention_days',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[days.to_string()]).map_err(db_err)?;Ok(())}
+fn managed_name(name:&str)->bool{let Some(s)=name.strip_prefix("catalog-").and_then(|s|s.strip_suffix(".db"))else{return false};chrono::NaiveDateTime::parse_from_str(s,"%Y%m%d-%H%M%S-%f").is_ok()}
+fn entries(dir:&std::path::Path)->Result<Vec<(String,u64)>,String>{
+ if !dir.exists(){return Ok(vec![])}
+ let m=std::fs::symlink_metadata(dir).map_err(db_err)?;if !m.is_dir()||m.file_type().is_symlink(){return Err("Unsafe backup directory".into())}
+ #[cfg(windows)]{use std::os::windows::fs::MetadataExt;if m.file_attributes()&0x400!=0{return Err("Unsafe backup directory".into())}}
+ let mut out=vec![];for e in std::fs::read_dir(dir).map_err(db_err)?{let e=e.map_err(db_err)?;let name=e.file_name().to_string_lossy().into_owned();if !managed_name(&name){continue}let m=std::fs::symlink_metadata(e.path()).map_err(db_err)?;if !m.is_file()||m.file_type().is_symlink(){continue}
+ #[cfg(windows)]{use std::os::windows::fs::MetadataExt;if m.file_attributes()&0x400!=0{continue}}
+ out.push((name,m.len()));}out.sort_by(|a,b|b.0.cmp(&a.0));Ok(out)
+}
+fn prune(dir:&std::path::Path,days:i64)->Result<(),String>{let cutoff=chrono::Utc::now().naive_utc()-chrono::Duration::days(days);for(name,_)in entries(dir)?.into_iter().skip(2){let stamp=chrono::NaiveDateTime::parse_from_str(&name[8..name.len()-3],"%Y%m%d-%H%M%S-%f").map_err(db_err)?;if stamp<cutoff{std::fs::remove_file(dir.join(name)).map_err(db_err)?;}}Ok(())}
+#[tauri::command]pub fn scheduled_backup_history(app:AppHandle)->Result<Vec<(String,u64)>,String>{entries(&folder(&app)?)}
+#[tauri::command]pub async fn create_scheduled_backup(app:AppHandle)->Result<(),String>{tauri::async_runtime::spawn_blocking(move||run_backup(&app,true)).await.map_err(db_err)?}
+#[cfg(test)]mod retention_tests{use super::*;#[test]fn names(){assert!(managed_name("catalog-20261128-120000-123456789.db"));assert!(!managed_name("pre-restore-20261128.db"));assert!(!managed_name("catalog-20261128-120000-123456789.partial"));}}
