@@ -58,3 +58,34 @@ pub(crate) fn cache_limit(c:&rusqlite::Connection)->i64{c.query_row("SELECT valu
  #[test]fn binary_roundtrip(){for bytes in [b"\x89PNG\r\n\x1a\nexample".as_slice(),b"RIFF\x00\x00\x00\x00WEBPexample".as_slice()]{let url=encode(bytes).unwrap();assert_eq!(decode(&url).unwrap(),bytes);}}
  #[test]fn invalid_payload_rejected(){assert!(decode("data:image/png;base64,YQ==").is_err());assert!(decode("data:image/svg+xml;base64,YQ==").is_err());}
 }
+
+#[tauri::command]
+pub fn optimize_thumbnail_batch(db:State<'_,Database>)->Result<(usize,usize),String>{
+ let mut c=db.0.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
+ let rows={let mut s=tx.prepare("SELECT rowid,data FROM generated_thumbnails WHERE typeof(data)='text' ORDER BY rowid LIMIT 100").map_err(db_err)?;
+ let rows=s.query_map([],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;rows};
+ let(mut converted,mut invalid)=(0,0);
+ for(id,text)in rows{match decode(&text){Ok(bytes)=>{tx.execute("UPDATE generated_thumbnails SET data=?1 WHERE rowid=?2",params![bytes,id]).map_err(db_err)?;converted+=1},Err(_)=>{tx.execute("DELETE FROM generated_thumbnails WHERE rowid=?1",[id]).map_err(db_err)?;invalid+=1}}}
+ tx.commit().map_err(db_err)?;Ok((converted,invalid))
+}
+#[tauri::command]
+pub fn cache_storage_details(db:State<'_,Database>)->Result<(i64,i64,i64),String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let pages:i64=c.query_row("PRAGMA page_count",[],|r|r.get(0)).map_err(db_err)?;
+ let free:i64=c.query_row("PRAGMA freelist_count",[],|r|r.get(0)).map_err(db_err)?;
+ let size:i64=c.query_row("PRAGMA page_size",[],|r|r.get(0)).map_err(db_err)?;
+ let legacy:i64=c.query_row("SELECT count(*) FROM generated_thumbnails WHERE typeof(data)='text'",[],|r|r.get(0)).map_err(db_err)?;
+ Ok((pages*size,free*size,legacy))
+}
+#[tauri::command]
+pub async fn compact_catalog(app:tauri::AppHandle)->Result<(),String>{
+ use tauri::Manager;
+ tauri::async_runtime::spawn_blocking(move||{
+ let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;
+ let active:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling'))",[],|r|r.get(0)).map_err(db_err)?;
+ if active{return Err("Finish scanning before compacting the catalog".into())}
+ c.execute_batch("VACUUM;").map_err(db_err)?;
+ let check:String=c.query_row("PRAGMA quick_check",[],|r|r.get(0)).map_err(db_err)?;
+ if check!="ok"{return Err("Catalog integrity check failed".into())}Ok(())
+ }).await.map_err(db_err)?
+}

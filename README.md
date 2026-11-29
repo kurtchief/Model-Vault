@@ -175,3 +175,5 @@ Optional per-user startup through Tauri autostart, with --background argument an
 
 ### Revised thumbnail storage architecture
 Keep generated previews in the existing SQLite database, not individual external files. New previews use WebP at quality 0.88 where supported (PNG fallback); binary image bytes replace Base64 text in generated_thumbnails. Existing valid text previews are converted lazily on access, with no schema change; custom thumbnails are untouched. SQLite's dynamic typing supports mixed text and BLOB during transition. Cache limits count stored payload bytes. Optional cache-free backups, explicit compaction and bulk conversion remain follow-up work. A separate cache database is deferred until measured need.
+
+SQLite cache maintenance: bounded 100-row legacy conversion batches, allocated/free page statistics and explicit VACUUM with active scan guard. Scheduled backups optionally omit generated previews and retry records on a staged copy, compact and verify before publishing. Full backup remains default; manual and safety backups unchanged. Failed staging files may require manual cleanup. Validation pending.
