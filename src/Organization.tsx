@@ -1,8 +1,8 @@
 import {displayPath} from './DisplayPath';
 import {useEffect,useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
-export type Filters={query:string;format:string;source_id:number|null;availability:string;min_bytes:number|null;max_bytes:number|null;favorite:boolean;tag_id:number|null;collection_id:number|null;sort:string;archives?:string};
-export const defaults:Filters={query:'',format:'',source_id:null,availability:'',min_bytes:null,max_bytes:null,favorite:false,tag_id:null,collection_id:null,sort:'name',archives:'models'};
+export type Filters={query:string;format:string;source_id:number|null;availability:string;min_bytes:number|null;max_bytes:number|null;favorite:boolean;tag_id:number|null;collection_id:number|null;sort:string;archives?:string;folder?:string};
+export const defaults:Filters={query:'',format:'',source_id:null,availability:'',min_bytes:null,max_bytes:null,favorite:false,tag_id:null,collection_id:null,sort:'name',archives:'models',folder:''};
 type Named={id:number;name:string};
 export type Options={tags:Named[];collections:Named[];searches:(Named&{filters:Filters})[]};
 export const emptyOptions:Options={tags:[],collections:[],searches:[]};
@@ -19,9 +19,9 @@ export function Groups({options,onRefresh}:{options:Options;onRefresh:()=>void})
  const remove=async(kind:string,id:number)=>{if(!confirm('Remove this organization entry? Model files will not be affected.'))return;try{await invoke('delete_group',{kind,id});onRefresh()}catch(e){setError(String(e))}};
  return <section className="panel"><h2>Manage tags, collections and saved searches</h2><div className="filter-panel"><select value={kind} onChange={e=>setKind(e.target.value)}><option value="tag">Tag</option><option value="collection">Collection</option></select><input placeholder="Name" value={name} onChange={e=>setName(e.target.value)}/><button disabled={!name.trim()} onClick={()=>void create()}>Create</button></div>{([['tag',options.tags],['collection',options.collections],['search',options.searches]] as const).map(([k,items])=><div key={k}><h3>{k==='tag'?'Tags':k==='collection'?'Collections':'Saved searches'}</h3>{items.map(t=><div className="source" key={t.id}><span>{t.name}</span><button className="danger" onClick={()=>void remove(k,t.id)}>Remove</button></div>)}</div>)}{error&&<p role="alert">{error}</p>}</section>
 }
-export function MetadataEditor({id,name,options,onClose,onSaved}:{id:number;name:string;options:Options;onClose:()=>void;onSaved:()=>void}){
+export function MetadataEditor({id,name,options,onClose,onSaved,persistent=false}:{id:number;name:string;options:Options;onClose:()=>void;onSaved:()=>void;persistent?:boolean}){
  const [data,setData]=useState<Metadata|null>(null);const [error,setError]=useState('');
  useEffect(()=>{let live=true;invoke<Metadata>('asset_metadata',{id}).then(v=>{if(live)setData(v)}).catch(e=>{if(live)setError(String(e))});return()=>{live=false}},[id]);
- const save=async()=>{try{await invoke('save_metadata',{id,metadata:data});onSaved();onClose()}catch(e){setError(String(e))}};
+ const save=async()=>{try{await invoke('save_metadata',{id,metadata:data});onSaved();if(!persistent)onClose()}catch(e){setError(String(e))}};
  return <section className="panel"><h2>{name} — details</h2>{error&&<p role="alert">{error}</p>}{data&&<div className="metadata-editor"><label>Description<textarea value={data.description} onChange={e=>setData({...data,description:e.target.value})}/></label><label>Notes<textarea value={data.notes} onChange={e=>setData({...data,notes:e.target.value})}/></label><label><input type="checkbox" checked={data.favorite} onChange={e=>setData({...data,favorite:e.target.checked})}/> Favorite</label>{(['tags','collections'] as const).map(k=><fieldset key={k}><legend>{k}</legend>{options[k].map(t=><label key={t.id}><input type="checkbox" checked={data[k].includes(t.id)} onChange={e=>setData({...data,[k]:e.target.checked?[...data[k],t.id]:data[k].filter(i=>i!==t.id)})}/>{t.name}</label>)}</fieldset>)}<button onClick={()=>void save()}>Save details</button></div>}<button className="secondary" onClick={onClose}>Close</button></section>
 }
