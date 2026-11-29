@@ -12,8 +12,8 @@ self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
   if(bytes>128*1024*1024)throw Error('Thumbnail geometry budget exceeded');
   const {scene,camera}=sceneFor(obj,192,144,e.data.format);
   renderer.setSize(192,144,false);renderer.render(scene,camera);
-  const blob=await canvas.convertToBlob({type:'image/png'});
-  const bytesOut=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytesOut.length;i+=8192)binary+=String.fromCharCode(...bytesOut.subarray(i,i+8192));const data='data:image/png;base64,'+btoa(binary);
+  const blob=await canvas.convertToBlob({type:'image/webp',quality:0.88});
+  const bytesOut=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytesOut.length;i+=8192)binary+=String.fromCharCode(...bytesOut.subarray(i,i+8192));const data='data:'+blob.type+';base64,'+btoa(binary);
   self.postMessage({data});
  }catch(e){self.postMessage({error:String(e)})}
  finally{renderer?.dispose()}

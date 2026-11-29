@@ -172,3 +172,6 @@ Settings activity summary reads existing persistent scan schedules, scan history
 
 ### Windows startup and thumbnail pacing
 Optional per-user startup through Tauri autostart, with --background argument and persisted start-hidden preference. Normal launches restore the window; duplicate background launches do not. Thumbnail pace low/balanced/fast inserts 1500/150/25 ms between background jobs, not a system-wide CPU/GPU limit. No administrator service. Windows startup and hidden rendering require runtime validation.
+
+### Revised thumbnail storage architecture
+Keep generated previews in the existing SQLite database, not individual external files. New previews use WebP at quality 0.88 where supported (PNG fallback); binary image bytes replace Base64 text in generated_thumbnails. Existing valid text previews are converted lazily on access, with no schema change; custom thumbnails are untouched. SQLite's dynamic typing supports mixed text and BLOB during transition. Cache limits count stored payload bytes. Optional cache-free backups, explicit compaction and bulk conversion remain follow-up work. A separate cache database is deferred until measured need.
