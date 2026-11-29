@@ -54,7 +54,31 @@ fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
  c.execute("INSERT INTO scan_errors(job_id,path,message) SELECT ?1,?2,?3 WHERE (SELECT errors FROM scan_jobs WHERE id=?1)<10000",params![id,path,message]).map_err(db_err)?;
  c.execute("UPDATE scan_jobs SET errors=errors+1 WHERE id=?1",[id]).map_err(db_err)?;Ok(())
 }
-fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs::Metadata)->Result<(),String>{
+// Only self-contained formats are eligible for automatic content-based relocation.
+fn relocation_format(ext:&str)->bool{matches!(ext,"stl"|"ply"|"off"|"3mf"|"amf"|"step"|"stp"|"iges"|"igs"|"zip"|"7z"|"rar")}
+fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
+ use sha2::{Digest,Sha256};use std::io::Read;
+ let mut file=fs::File::open(path).map_err(db_err)?;let before=file.metadata().map_err(db_err)?;
+ if before.len()!=meta.len()||before.modified().map_err(db_err)?!=meta.modified().map_err(db_err)?{return Err("File changed before hashing".into())}
+ let mut h=Sha256::new();let mut buf=vec![0u8;65536];loop{let n=file.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}
+ let after=file.metadata().map_err(db_err)?;if after.len()!=before.len()||after.modified().map_err(db_err)?!=before.modified().map_err(db_err)?{return Err("File changed during hashing".into())}
+ Ok(format!("{:x}",h.finalize()))
+}
+// A missing file is not sufficient evidence if its source root is inaccessible.
+fn confirmed_missing(path:&Path,root:&Path)->bool{
+ if !fs::metadata(root).map(|m|m.is_dir()).unwrap_or(false){return false}
+ matches!(fs::symlink_metadata(path),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+}
+fn relocation_candidate(c:&Connection,source:i64,path:&str,ext:&str,size:i64,hash:&str)->Result<Option<i64>,String>{
+ let mut s=c.prepare("SELECT f.id,f.path,s.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.sha256=?1 AND f.size_bytes=?2 AND f.format=?3 AND f.path<>?4 AND s.enabled=1 ORDER BY f.id LIMIT 2").map_err(db_err)?;
+ let rows=s.query_map(params![hash,size,ext,path],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
+ if rows.len()!=1{return Ok(None)}
+ let (id,old,root)=&rows[0];
+ // Restrict automatic reconciliation to a completed prior scan of the same source.
+ let eligible:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN scan_jobs j ON j.id=f.seen_job WHERE f.id=?1 AND f.source_id=?2 AND j.status='completed')",params![id,source],|r|r.get(0)).map_err(db_err)?;
+ if eligible&&confirmed_missing(Path::new(old),Path::new(root)){Ok(Some(*id))}else{Ok(None)}
+}
+fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs::Metadata,hash:Option<&str>)->Result<(),String>{
  let p=path.to_str().ok_or("Unsupported non-Unicode path")?;
  let name=path.file_name().and_then(|s|s.to_str()).ok_or("Invalid filename")?;
  let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
@@ -65,12 +89,16 @@ fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs:
  if owner.is_some() && owner!=Some(source){return Ok(());}
  tx.execute("DELETE FROM archive_index_state WHERE asset_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
  tx.execute("DELETE FROM archive_members WHERE archive_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
- tx.execute("UPDATE file_locations SET sha256=CASE WHEN size_bytes IS ?1 AND modified_at IS ?2 THEN sha256 ELSE NULL END,size_bytes=?1,modified_at=?2,format=?3,available=1,seen_job=?4,source_id=?5 WHERE path=?6",params![size,modified,ext,job,source,p]).map_err(db_err)?;
+ tx.execute("UPDATE file_locations SET sha256=CASE WHEN size_bytes IS ?1 AND modified_at IS ?2 THEN coalesce(sha256,?7) ELSE ?7 END,size_bytes=?1,modified_at=?2,format=?3,available=1,seen_job=?4,source_id=?5 WHERE path=?6",params![size,modified,ext,job,source,p,hash]).map_err(db_err)?;
+ }else{
+ let relocated=if let Some(hash)=hash{relocation_candidate(&tx,source,p,ext,size,hash)?}else{None};
+ if let Some(id)=relocated{
+ tx.execute("UPDATE file_locations SET path=?1,source_id=?2,size_bytes=?3,modified_at=?4,format=?5,available=1,seen_job=?6,sha256=?7 WHERE id=?8",params![p,source,size,modified,ext,job,hash,id]).map_err(db_err)?;
  }else{
  tx.execute("INSERT INTO assets(display_name) VALUES(?1)",[name]).map_err(db_err)?;
  let asset=tx.last_insert_rowid();
- tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,seen_job) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![asset,source,p,size,modified,ext,job]).map_err(db_err)?;
- }
+ tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,seen_job,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![asset,source,p,size,modified,ext,job,hash]).map_err(db_err)?;
+ }}
  tx.execute("UPDATE scan_jobs SET discovered=discovered+1 WHERE id=?1",[job]).map_err(db_err)?;
  tx.commit().map_err(db_err)
 }
@@ -89,7 +117,7 @@ fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf,include_subfolders
  let entry=entry.map_err(db_err)?;let path=entry.path();let meta=fs::symlink_metadata(&path).map_err(db_err)?;
  if meta.file_type().is_symlink(){return Ok(());}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Ok(());}}
- if meta.is_dir(){if include_subfolders{dirs.push(path);}}else if meta.is_file(){if let Some(ext)=format(&path){{let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta)?;}
+ if meta.is_dir(){if include_subfolders{dirs.push(path);}}else if meta.is_file(){if let Some(ext)=format(&path){{let hash=if relocation_format(&ext){let known:bool={let c=db.lock().map_err(db_err)?;let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",params![path.to_string_lossy().as_ref(),i64::try_from(meta.len()).map_err(db_err)?,modified],|r|r.get(0)).map_err(db_err)?};if known{None}else{Some(stable_hash(&path,&meta)?)} }else{None};let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta,hash.as_deref())?;}
  if matches!(ext.as_str(),"zip"|"7z"|"rar"){
  let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
  if let Some(id)=id{if let Err(e)=super::archive_catalog::index_if_changed(db,id){let c=db.lock().map_err(db_err)?;c.execute("INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",[format!("Archive inspection: {}: {}",path.display(),e)]).map_err(db_err)?;}}
@@ -120,6 +148,24 @@ mod tests{
  {let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT count(*) FROM file_locations WHERE available=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",[]).unwrap();}
  scan(&db,1,2,root.clone(),true).unwrap();
  assert_eq!(db.lock().unwrap().query_row("SELECT count(*) FROM file_locations WHERE available=1",[],|r|r.get::<_,i64>(0)).unwrap(),2);
+ drop(db);fs::remove_dir_all(root).unwrap();
+ }
+ #[test] fn rename_preserves_identity_and_copy_does_not_merge(){
+ let root=std::env::temp_dir().join(format!("modelvault-move-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+ fs::create_dir_all(&root).unwrap();fs::write(root.join("old.stl"),b"model").unwrap();
+ let c=super::super::initialize_db(&root.join("catalog.db")).unwrap();
+ c.execute("INSERT INTO sources(id,path) VALUES(1,?1)",[root.to_string_lossy().as_ref()]).unwrap();
+ let db=Mutex::new(c);
+ for job in 1..=3{
+ if job==2{fs::rename(root.join("old.stl"),root.join("new.stl")).unwrap();}
+ if job==3{fs::copy(root.join("new.stl"),root.join("copy.stl")).unwrap();}
+ {let c=db.lock().unwrap();c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(?1,1,'running')",[job]).unwrap();}
+ scan(&db,1,job,root.clone(),true).unwrap();
+ let c=db.lock().unwrap();
+ if job==1{c.execute("UPDATE assets SET favorite=1 WHERE id=1",[]).unwrap();}
+ if job==2{assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert_eq!(c.query_row("SELECT favorite FROM assets WHERE id=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert!(c.query_row("SELECT path FROM file_locations WHERE asset_id=1",[],|r|r.get::<_,String>(0)).unwrap().ends_with("new.stl"));}
+ if job==3{assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),2);}
+ }
  drop(db);fs::remove_dir_all(root).unwrap();
  }
  #[test] fn missing_source_preserves_catalog(){

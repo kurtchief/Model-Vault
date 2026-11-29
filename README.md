@@ -145,3 +145,6 @@ Current scanner matches full paths; external moves can create new assets. Before
 
 ### Proposed v1.9 — safe file management (pending approval)
 Read-only organization plans, project-aware grouping, configurable folder templates, conflict checks, copy-only consolidation, explicit approval, verified cross-volume copy and removal, durable operation journal, recovery and undo. No automatic overwrite or deletion. Physical operations require disposable-library acceptance tests before enabling. This is a proposal, not implemented functionality.
+
+### v1.1 conservative relocation foundation
+Eligible self-contained files receive SHA-256 fingerprints during scans (unchanged previously hashed files skip hashing). A unique matching old location from a completed scan of the same source can retain its asset/location IDs when the old path is missing and source root accessible. Existing copies and ambiguous hashes remain separate. Companion-dependent formats and cross-source moves are not automatically reconciled. Existing catalogs need a baseline rescan before un-hashed files can be recognized. Added rename/favorite/copy regression test; validation pending. No physical file operations added.
