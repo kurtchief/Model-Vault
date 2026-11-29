@@ -139,3 +139,9 @@ Common thumbnail formats now attempt worker-owned OffscreenCanvas WebGL renderin
 
 ### v1.8 distribution clarification
 ModelVault source repository is public; use GitHub Releases in the same repository for signed update artifacts and latest.json. No client GitHub token or separate distribution repository is required. Investigate open-source signing eligibility before purchasing a certificate.
+
+### v1.1 identity and relocation requirement
+Current scanner matches full paths; external moves can create new assets. Before physical organization, implement conservative relocation reconciliation preserving asset IDs, distinguish copies from moves, verify content hashes, and retain ambiguous matches for review. Existing path records and metadata must not be silently merged or deleted. Network errors are not evidence of deletion.
+
+### Proposed v1.9 — safe file management (pending approval)
+Read-only organization plans, project-aware grouping, configurable folder templates, conflict checks, copy-only consolidation, explicit approval, verified cross-volume copy and removal, durable operation journal, recovery and undo. No automatic overwrite or deletion. Physical operations require disposable-library acceptance tests before enabling. This is a proposal, not implemented functionality.
