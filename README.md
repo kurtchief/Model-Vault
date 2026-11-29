@@ -160,3 +160,6 @@ Explicit confirmation can exchange location ownership between two single-locatio
 
 ### v1.1 scheduled catalog backups
 Opt-in daily or weekly SQLite snapshots under application data/scheduled-backups, checked by the existing scheduler while the app runs. Defers during scans, verifies quick_check, logs success, retries failures no sooner than 15 minutes. No automatic deletion or retention pruning; backups exclude original models. Uses existing settings table, no migration. Validation pending.
+
+### Revised v1.1 background architecture
+Keep a single Tauri desktop process with optional close-to-tray behavior, shared SQLite and existing Rust scheduler/Three.js workers. No Windows service, separate renderer or IPC server required. Tray menu supports Open and Exit, left click restores the main window; close-to-tray is opt-in and persisted. Existing scheduled scans/backups continue while hidden; WebView thumbnail execution while hidden requires Windows validation. Future: startup at login, activity center, pause/resource controls, durable unified jobs, external cache, archive previews, monitoring. Defer standalone service unless measured resource usage or unattended operation warrants it.

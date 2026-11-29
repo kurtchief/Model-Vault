@@ -1,0 +1,36 @@
+use super::{Database,db_err};
+use tauri::{AppHandle,Manager,State};
+use std::sync::atomic::{AtomicBool,Ordering};
+pub struct BackgroundState(pub AtomicBool);
+fn read(c:&rusqlite::Connection)->Result<bool,String>{
+ use rusqlite::OptionalExtension;
+ Ok(c.query_row("SELECT value FROM app_settings WHERE key='close_to_tray'",[],|r|r.get::<_,String>(0)).optional().map_err(db_err)?.as_deref()==Some("true"))
+}
+#[tauri::command]
+pub fn close_to_tray(state:State<'_,BackgroundState>)->bool{state.0.load(Ordering::Relaxed)}
+#[tauri::command]
+pub fn set_close_to_tray(value:bool,db:State<'_,Database>,state:State<'_,BackgroundState>)->Result<(),String>{
+ db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('close_to_tray',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[if value{"true"}else{"false"}]).map_err(db_err)?;
+ state.0.store(value,Ordering::Relaxed);Ok(())
+}
+fn show(app:&AppHandle){if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();}}
+pub fn setup(app:&AppHandle)->Result<(),Box<dyn std::error::Error>>{
+ use tauri::{menu::{Menu,MenuItem},tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
+ let enabled={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;read(&c)?};
+ let open=MenuItem::with_id(app,"open","Open ModelVault",true,None::<&str>)?;
+ let exit=MenuItem::with_id(app,"exit","Exit ModelVault",true,None::<&str>)?;
+ let menu=Menu::with_items(app,&[&open,&exit])?;
+ let mut builder=TrayIconBuilder::with_id("modelvault").menu(&menu).tooltip("ModelVault").show_menu_on_left_click(false).on_menu_event(|app,event|match event.id.as_ref(){"open"=>show(app),"exit"=>app.exit(0),_=>{}}).on_tray_icon_event(|tray,event|{if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event{show(tray.app_handle())}});
+ if let Some(icon)=app.default_window_icon(){builder=builder.icon(icon.clone());}
+ builder.build(app)?;
+ app.manage(BackgroundState(AtomicBool::new(enabled)));Ok(())
+}
+pub fn window_event(window:&tauri::Window,event:&tauri::WindowEvent){
+ if window.label()!="main"{return}
+ if let tauri::WindowEvent::CloseRequested{api,..}=event{
+ if window.try_state::<BackgroundState>().map(|s|s.0.load(Ordering::Relaxed)).unwrap_or(false){
+ if window.hide().is_ok(){api.prevent_close();}
+ }
+ }
+}
+#[cfg(test)]mod tests{use super::*;#[test]fn tray_is_opt_in(){let c=rusqlite::Connection::open_in_memory().unwrap();c.execute_batch("CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT);").unwrap();assert!(!read(&c).unwrap());c.execute("INSERT INTO app_settings VALUES('close_to_tray','true')",[]).unwrap();assert!(read(&c).unwrap());}}
