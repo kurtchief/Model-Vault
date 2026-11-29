@@ -56,7 +56,7 @@ fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
 }
 // Only self-contained formats are eligible for automatic content-based relocation.
 fn relocation_format(ext:&str)->bool{matches!(ext,"stl"|"ply"|"off"|"3mf"|"amf"|"step"|"stp"|"iges"|"igs"|"zip"|"7z"|"rar")}
-fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
+pub(crate) fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
  use sha2::{Digest,Sha256};use std::io::Read;
  let mut file=fs::File::open(path).map_err(db_err)?;let before=file.metadata().map_err(db_err)?;
  if before.len()!=meta.len()||before.modified().map_err(db_err)?!=meta.modified().map_err(db_err)?{return Err("File changed before hashing".into())}
@@ -65,7 +65,7 @@ fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
  Ok(format!("{:x}",h.finalize()))
 }
 // A missing file is not sufficient evidence if its source root is inaccessible.
-fn confirmed_missing(path:&Path,root:&Path)->bool{
+pub(crate) fn confirmed_missing(path:&Path,root:&Path)->bool{
  if !fs::metadata(root).map(|m|m.is_dir()).unwrap_or(false){return false}
  matches!(fs::symlink_metadata(path),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
 }
