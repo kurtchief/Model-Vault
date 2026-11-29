@@ -121,3 +121,6 @@ Public GitHub stable endpoint configuration, opt-in signed build configuration, 
 
 ## Phase 10 implementation milestone
 Native file pickers for portability, backups, companions, thumbnails and slicers; application-wide update notifications; signed stable release draft workflow and manifest generator. All ten source milestones are now closed for implementation. Signing credentials, build execution, comprehensive integration review, testing, installer verification and release publication remain outstanding. No production readiness asserted.
+
+## v1.1 development — thumbnail sweep foundation
+Opt-in application-wide bounded standalone-model sweep, shared foreground queue, cache capacity guard and session status. Existing cache and schema preserved. Persistent job state, archive members, isolated rendering, worker parsing, tray and disk cache migration remain pending. Not yet validated.

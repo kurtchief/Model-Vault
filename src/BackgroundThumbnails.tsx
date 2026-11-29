@@ -1,0 +1,36 @@
+import {useEffect,useState} from 'react';
+import {invoke} from '@tauri-apps/api/core';
+import {thumbnail,type PreviewModel} from './Preview';
+type Candidate=PreviewModel & {location_id:number};
+type Status={enabled:boolean;running:boolean;processed:number;failed:number;message:string};
+let state:Status={enabled:localStorage.getItem('modelvault.backgroundThumbnails')==='true',running:false,processed:0,failed:0,message:'Ready'};
+const listeners=new Set<()=>void>();
+function update(p:Partial<Status>){state={...state,...p};listeners.forEach(fn=>fn())}
+let generation=0;
+let active=false;
+function enabled(value:boolean){localStorage.setItem('modelvault.backgroundThumbnails',String(value));generation++;update({enabled:value,message:value?'Waiting to process':'Paused'});if(value)void sweep()}
+async function sweep(){
+ if(active||!state.enabled)return;
+ active=true;const token=generation;const live=()=>state.enabled&&generation===token;
+ update({running:true,message:'Checking library'});
+ try{
+  let cursor=0;
+  while(live()){
+   const [count,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
+   if(!live())break;
+   if(bytes>=limit*1048576*.9){update({message:'Cache near capacity; increase limit to continue'});break}
+   const rows=await invoke<Candidate[]>('thumbnail_candidates',{after:cursor});
+   if(!rows.length){update({message:'Library pass complete'});break}
+   for(const model of rows){
+    if(!live())break;
+    try{await thumbnail(model,live,()=>false);if(live())update({processed:state.processed+1})}
+    catch(e){if(live())update({failed:state.failed+1,message:String(e)})}
+    cursor=model.location_id;
+    await new Promise(r=>setTimeout(r,75));
+   }
+  }
+ }catch(e){if(live())update({message:String(e)})}
+ finally{active=false;update({running:false});if(state.enabled&&generation!==token)void sweep()}
+}
+export function BackgroundThumbnailService(){useEffect(()=>{void sweep();const timer=setInterval(()=>void sweep(),300000);return()=>clearInterval(timer)},[]);return null}
+export function BackgroundThumbnailSettings(){const [,render]=useState(0);useEffect(()=>{const fn=()=>render(v=>v+1);listeners.add(fn);return()=>{listeners.delete(fn)}},[]);return <section className="panel"><h2>Background thumbnails</h2><p>Generate previews across indexed folders while ModelVault is open. Visible models retain priority.</p><label><input type="checkbox" checked={state.enabled} onChange={e=>enabled(e.target.checked)}/> Enable background generation</label><p role="status">{state.running?'Processing · ':''}{state.message}</p><p>{state.processed.toLocaleString()} processed this session · {state.failed.toLocaleString()} failed attempts</p><button disabled={!state.enabled||state.running} onClick={()=>{update({processed:0,failed:0});void sweep()}}>Check library now</button><p>Initial implementation: standalone models only; existing cached previews are reused. Checks repeat every five minutes.</p></section>}
