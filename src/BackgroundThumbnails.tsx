@@ -16,7 +16,7 @@ async function sweep(){
  try{
   let cursor=0;
   while(live()){
-   const [count,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
+   const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
    if(!live())break;
    if(bytes>=limit*1048576*.9){update({message:'Cache near capacity; increase limit to continue'});break}
    const rows=await invoke<Candidate[]>('thumbnail_candidates',{after:cursor});

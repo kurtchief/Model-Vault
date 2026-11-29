@@ -157,3 +157,6 @@ Schema 16 adds a durable relocation history written in the same transaction as a
 
 ### v1.1 manual reconnect foundation
 Explicit confirmation can exchange location ownership between two single-location assets for supported self-contained non-archive formats. The original asset becomes available at the new path; the newer asset remains at the missing path with all its metadata intact. Rechecks destination SHA-256 outside the DB lock, checks source containment, missing original and scan inactivity, then commits ownership changes and both history entries transactionally. Generated previews are invalidated. No physical files or asset records are deleted. Metadata merge, undo, and regression validation remain pending.
+
+### v1.1 scheduled catalog backups
+Opt-in daily or weekly SQLite snapshots under application data/scheduled-backups, checked by the existing scheduler while the app runs. Defers during scans, verifies quick_check, logs success, retries failures no sooner than 15 minutes. No automatic deletion or retention pruning; backups exclude original models. Uses existing settings table, no migration. Validation pending.
