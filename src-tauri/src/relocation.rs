@@ -57,6 +57,45 @@ pub async fn reconnect_relocation(old_id:i64,new_id:i64,app:tauri::AppHandle)->R
  tx.execute("DELETE FROM generated_thumbnails WHERE asset_id IN (?1,?2)",params![p.old_asset,p.new_asset]).map_err(db_err)?;
  tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![p.old_asset,new_id,p.old_path,p.new_path,p.old_source,p.new_source,p.hash]).map_err(db_err)?;
  tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![p.new_asset,old_id,p.new_path,p.old_path,p.new_source,p.old_source,p.hash]).map_err(db_err)?;
+ tx.execute("INSERT INTO reconnect_operations(old_location,new_location,old_asset,new_asset,old_path,new_path,sha256,history_id) VALUES(?1,?2,?3,?4,?5,?6,?7,(SELECT max(id) FROM relocation_history))",params![old_id,new_id,p.old_asset,p.new_asset,p.old_path,p.new_path,p.hash]).map_err(db_err)?;
  tx.commit().map_err(db_err)
+ }).await.map_err(db_err)?
+}
+
+#[tauri::command]
+pub fn consolidate_metadata(old_id:i64,new_id:i64,db:State<'_,Database>)->Result<(),String>{
+ use rusqlite::params;
+ let mut c=db.0.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;let p=pair(&tx,old_id,new_id)?;
+ let args=params![p.old_asset,p.new_asset];
+ tx.execute("UPDATE assets SET favorite=max(favorite,(SELECT favorite FROM assets WHERE id=?2)),description=CASE WHEN trim(description)='' THEN (SELECT description FROM assets WHERE id=?2) ELSE description END,notes=CASE WHEN trim(notes)='' THEN (SELECT notes FROM assets WHERE id=?2) ELSE notes END,updated_at=CURRENT_TIMESTAMP WHERE id=?1",args).map_err(db_err)?;
+ tx.execute("INSERT OR IGNORE INTO asset_tags(asset_id,tag_id) SELECT ?1,tag_id FROM asset_tags WHERE asset_id=?2",args).map_err(db_err)?;
+ tx.execute("INSERT OR IGNORE INTO collection_items(asset_id,collection_id) SELECT ?1,collection_id FROM collection_items WHERE asset_id=?2",args).map_err(db_err)?;
+ tx.execute("INSERT OR IGNORE INTO model_set_items(asset_id,set_id,quantity) SELECT ?1,set_id,quantity FROM model_set_items WHERE asset_id=?2",args).map_err(db_err)?;
+ tx.commit().map_err(db_err)
+}
+#[derive(Serialize)]pub struct ReconnectOperation{id:i64,old_path:String,new_path:String,created_at:String}
+#[tauri::command]pub fn reconnect_operations(db:State<'_,Database>)->Result<Vec<ReconnectOperation>,String>{let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT id,old_path,new_path,created_at FROM reconnect_operations WHERE undone=0 ORDER BY id DESC LIMIT 100").map_err(db_err)?;let rows=s.query_map([],|r|Ok(ReconnectOperation{id:r.get(0)?,old_path:r.get(1)?,new_path:r.get(2)?,created_at:r.get(3)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)}
+#[tauri::command]pub async fn undo_reconnect(id:i64,app:tauri::AppHandle)->Result<(),String>{
+ use tauri::Manager;use rusqlite::params;use std::{fs,path::Path};
+ tauri::async_runtime::spawn_blocking(move||{
+ let db=app.state::<Database>();
+ let read=|c:&rusqlite::Connection|->Result<(i64,i64,i64,i64,i64,Pair),String>{
+ let (old,new,a,b,h,op, np,hash):(i64,i64,i64,i64,i64,String,String,String)=c.query_row("SELECT old_location,new_location,old_asset,new_asset,history_id,old_path,new_path,sha256 FROM reconnect_operations WHERE id=?1 AND undone=0",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?,r.get(6)?,r.get(7)?))).map_err(db_err)?;
+ let p=pair(c,old,new)?;if p.old_asset!=b||p.new_asset!=a||p.old_path!=op||p.new_path!=np||p.hash!=hash{return Err("Locations changed since reconnection".into())}
+ if c.query_row("SELECT EXISTS(SELECT 1 FROM relocation_history WHERE id>?1 AND (asset_id IN (?2,?3) OR location_id IN (?4,?5)))",params![h,a,b,old,new],|r|r.get::<_,bool>(0)).map_err(db_err)?{return Err("Later relocation exists; undo is unsafe".into())}Ok((old,new,a,b,h,p))};
+ let initial={let c=db.0.lock().map_err(db_err)?;read(&c)?};let p=&initial.5;
+ let path=Path::new(&p.new_path);let meta=fs::symlink_metadata(path).map_err(db_err)?;
+ if !meta.is_file()||meta.file_type().is_symlink()||!super::scanner::confirmed_missing(Path::new(&p.old_path),Path::new(&p.old_root)){return Err("File locations changed".into())}
+ #[cfg(windows)]{use std::os::windows::fs::MetadataExt;if meta.file_attributes()&0x400!=0{return Err("Unsafe destination".into())}}
+ if !path.canonicalize().map_err(db_err)?.starts_with(Path::new(&p.new_root).canonicalize().map_err(db_err)?)||super::scanner::stable_hash(path,&meta)?!=p.hash{return Err("Destination changed".into())}
+ let mut c=db.0.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
+ if read(&tx)?!=initial{return Err("Catalog changed".into())}
+ let after=fs::symlink_metadata(path).map_err(db_err)?;if after.len()!=meta.len()||after.modified().map_err(db_err)?!=meta.modified().map_err(db_err)?||!super::scanner::confirmed_missing(Path::new(&p.old_path),Path::new(&p.old_root)){return Err("File locations changed".into())}
+ let(old,new,a,b,_,_)=&initial;
+ tx.execute("UPDATE file_locations SET asset_id=CASE WHEN id=?1 THEN ?3 ELSE ?4 END WHERE id IN (?1,?2)",params![old,new,a,b]).map_err(db_err)?;
+ tx.execute("DELETE FROM generated_thumbnails WHERE asset_id IN (?1,?2)",params![a,b]).map_err(db_err)?;
+ tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![a,old,p.new_path,p.old_path,p.new_source,p.old_source,p.hash]).map_err(db_err)?;
+ tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![b,new,p.old_path,p.new_path,p.old_source,p.new_source,p.hash]).map_err(db_err)?;
+ tx.execute("UPDATE reconnect_operations SET undone=1 WHERE id=?1",[id]).map_err(db_err)?;tx.commit().map_err(db_err)
  }).await.map_err(db_err)?
 }
