@@ -8,11 +8,12 @@ let state:Status={enabled:localStorage.getItem('modelvault.backgroundThumbnails'
 const listeners=new Set<()=>void>();
 function update(p:Partial<Status>){state={...state,...p};listeners.forEach(fn=>fn())}
 type Pace='low'|'balanced'|'fast';
-function pace():Pace{const v=localStorage.getItem('modelvault.thumbnailPace');return v==='low'||v==='fast'?v:'balanced'}
-const delays:Record<Pace,number>={low:1500,balanced:150,fast:25};
+function pace():Pace{const v=localStorage.getItem('modelvault.thumbnailPace');return v==='balanced'||v==='fast'?v:'low'}
+const delays:Record<Pace,number>={low:2500,balanced:1000,fast:250};
 let generation=0;
 let active=false;
 function enabled(value:boolean){localStorage.setItem('modelvault.backgroundThumbnails',String(value));generation++;update({enabled:value,message:value?'Waiting to process':'Paused'});if(value)void sweep()}
+async function scanning(){return (await invoke<{status:string}[]>('scan_jobs')).some(j=>j.status==='running'||j.status==='cancelling')}
 async function sweep(){
  if(active||!state.enabled)return;
  active=true;const token=generation;const live=()=>state.enabled&&generation===token;
@@ -20,7 +21,7 @@ async function sweep(){
  try{
   let cursor=0;let archives=false;
   while(live()){
-   if(await invoke<boolean>('background_paused')){update({message:'Background scheduling paused'});break}
+   if(await invoke<boolean>('background_paused')||await scanning()){update({message:'Waiting for scans or background scheduling resume'});break}
    const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
    if(!live())break;
    if(bytes>=limit*1048576*.9){update({message:'Cache near capacity; increase limit to continue'});break}
@@ -29,7 +30,7 @@ async function sweep(){
    for(const model of rows){
     if(!live())break;
     if(await invoke<boolean>('background_paused')){update({message:'Background scheduling paused'});return}
-    try{if(archives){const members=previewMembers(await invoke<Entry[]>('cached_archive_members',{id:model.id}));for(const e of members){if(!live()||await invoke<boolean>('background_paused'))return;const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');if(bytes>=limit*1048576*.9){update({message:'Cache near capacity'});return}const member={...model,name:e.name,format:e.name.split('.').pop()!.toLowerCase(),size_bytes:e.size,archiveIndex:e.index};const key=JSON.stringify(['v2',member.id,member.format,member.modified_at,member.size_bytes,member.archiveIndex]);if(!await invoke<string|null>('cached_thumbnail',{id:model.id,key})){const data=await thumbnail(member,live,()=>false);if(live())await invoke('cache_thumbnail',{id:model.id,key,data});}await new Promise(r=>setTimeout(r,delays[pace()]));}}else{const data=await thumbnail(model,live,()=>false);if(live())await invoke('cache_thumbnail',{id:model.id,key:model.cache_key,data});}if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:null});update({processed:state.processed+1})}}
+    try{if(archives){const members=previewMembers(await invoke<Entry[]>('cached_archive_members',{id:model.id}));for(const e of members){if(!live()||await invoke<boolean>('background_paused')||await scanning())return;const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');if(bytes>=limit*1048576*.9){update({message:'Cache near capacity'});return}const member={...model,name:e.name,format:e.name.split('.').pop()!.toLowerCase(),size_bytes:e.size,archiveIndex:e.index};const key=JSON.stringify(['v2',member.id,member.format,member.modified_at,member.size_bytes,member.archiveIndex]);if(!await invoke<string|null>('cached_thumbnail',{id:model.id,key})){const data=await thumbnail(member,live,()=>false);if(live())await invoke('cache_thumbnail',{id:model.id,key,data});}await new Promise(r=>setTimeout(r,delays[pace()]));}}else{const data=await thumbnail(model,live,()=>false);if(live())await invoke('cache_thumbnail',{id:model.id,key:model.cache_key,data});}if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:null});update({processed:state.processed+1})}}
     catch(e){if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:String(e)});update({failed:state.failed+1,message:String(e)})}}
     cursor=model.location_id;
     await new Promise(r=>setTimeout(r,delays[pace()]));
