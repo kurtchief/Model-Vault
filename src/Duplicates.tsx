@@ -1,9 +1,10 @@
+import {ReviewGroup} from './DuplicateReview';
 import {open} from '@tauri-apps/plugin-dialog';
 import {Thumbnail,Viewer,type PreviewModel} from './Preview';
 import {useEffect,useState,useRef} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import {GeometryDuplicates} from './GeometryDuplicates';
-type Duplicate={hash:string;id:number;name:string;path:string;size_bytes:number};
+type Duplicate={location_id:number;hash:string;id:number;name:string;path:string;size_bytes:number};
 type Report={hashed:number;errors:string[];cancelled:boolean};
 export function Duplicates(){
  const [rows,setRows]=useState<Duplicate[]>([]);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [report,setReport]=useState<Report|null>(null);
@@ -11,7 +12,7 @@ export function Duplicates(){
  useEffect(()=>{void refresh()},[]);
  const run=async()=>{setBusy(true);setError('');try{setReport(await invoke<Report>('hash_duplicates'));await refresh()}catch(e){setError(String(e))}finally{setBusy(false)}};
  const hashes=[...new Set(rows.map(r=>r.hash))];
- return <section className="panel"><GeometryDuplicates/><ArchiveDuplicateReview/><FolderComparison/><ArchiveSearch/><h2>Exact duplicates ({hashes.length} groups)</h2><p>Rescan sources before hashing. Matching SHA-256 hashes identify identical file content, not necessarily equivalent geometry. No files are removed.</p><button disabled={busy} onClick={()=>void run()}>{busy?'Hashing…':'Find duplicates'}</button> <button className="secondary" disabled={!busy} onClick={()=>void invoke('cancel_hash').catch(e=>setError(String(e)))}>Cancel</button> <button className="secondary" onClick={()=>void refresh()}>Refresh</button>{error&&<p role="alert">{error}</p>}{report&&<div><p>{report.hashed} files hashed {report.cancelled?'(cancelled)':''}</p>{report.errors.map((e,i)=><p key={i}>{e}</p>)}</div>}{hashes.map(h=><section className="panel" key={h}><h3>{rows.filter(r=>r.hash===h).length} identical files</h3><small>{h}</small>{rows.filter(r=>r.hash===h).map(r=><div className="source" key={r.id}><div><strong>{r.name}</strong><small>{r.path}</small><p>{r.size_bytes.toLocaleString()} bytes</p></div></div>)}</section>)}</section>
+ return <section className="panel"><GeometryDuplicates/><ArchiveDuplicateReview/><FolderComparison/><ArchiveSearch/><h2>Exact duplicates ({hashes.length} groups)</h2><p>Rescan sources before hashing. Matching SHA-256 hashes identify identical file content, not necessarily equivalent geometry. No files are removed.</p><button disabled={busy} onClick={()=>void run()}>{busy?'Hashing…':'Find duplicates'}</button> <button className="secondary" disabled={!busy} onClick={()=>void invoke('cancel_hash').catch(e=>setError(String(e)))}>Cancel</button> <button className="secondary" onClick={()=>void refresh()}>Refresh</button>{error&&<p role="alert">{error}</p>}{report&&<div><p>{report.hashed} files hashed {report.cancelled?'(cancelled)':''}</p>{report.errors.map((e,i)=><p key={i}>{e}</p>)}</div>}{hashes.map(h=><section className="panel" key={h}><h3>{rows.filter(r=>r.hash===h).length} identical files</h3><small>{h}</small><ReviewGroup choices={rows.filter(r=>r.hash===h)} label="Exact indexed file hash match"/>{rows.filter(r=>r.hash===h).map(r=><div className="source" key={r.location_id}><div><strong>{r.name}</strong><small>{r.path}</small><p>{r.size_bytes.toLocaleString()} bytes</p></div></div>)}</section>)}</section>
 }
 type Entry={index:number;name:string;size:number;safe:boolean;model:boolean};
 export function ArchiveInspector({id,onClose,name,modifiedAt=null}:{id:number;onClose:()=>void;name?:string;modifiedAt?:string|null}){

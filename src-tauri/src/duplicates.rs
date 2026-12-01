@@ -33,9 +33,20 @@ struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self
  }).await.map_err(db_err)?
 }
 #[tauri::command]pub fn cancel_hash(state:State<'_,HashState>){state.cancel.store(true,Ordering::SeqCst);}
-#[derive(Serialize)]pub struct Duplicate{hash:String,id:i64,name:String,path:String,size_bytes:i64}
+#[derive(Serialize)]pub struct Duplicate{hash:String,id:i64,name:String,path:String,size_bytes:i64,location_id:i64}
 #[tauri::command]pub fn duplicate_groups(db:State<'_,Database>)->Result<Vec<Duplicate>,String>{
- let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT f.sha256,a.id,a.display_name,f.path,f.size_bytes FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.available=1 AND f.source_id IS NOT NULL AND f.sha256 IN (SELECT sha256 FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) ORDER BY f.sha256,f.path").map_err(db_err)?;
- let rows=s.query_map([],|r|Ok(Duplicate{hash:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,size_bytes:r.get(4)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+ let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT f.sha256,a.id,a.display_name,f.path,f.size_bytes,f.id FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.available=1 AND f.source_id IS NOT NULL AND f.sha256 IN (SELECT sha256 FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) ORDER BY f.sha256,f.path").map_err(db_err)?;
+ let rows=s.query_map([],|r|Ok(Duplicate{hash:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,size_bytes:r.get(4)?,location_id:r.get(5)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn sha_known(){assert_eq!(format!("{:x}",Sha256::digest(b"abc")),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");}}
+
+#[derive(Serialize)]pub struct ReviewDetail{location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:Option<i64>,modified_at:Option<String>,available:bool,hash:Option<String>,favorite:bool,description:String,notes:String,preview_safe:bool}
+#[tauri::command]
+pub fn duplicate_review_details(location_ids:Vec<i64>,db:State<'_,Database>)->Result<Vec<ReviewDetail>,String>{
+ if location_ids.len()>2||location_ids.is_empty(){return Err("Select one or two locations".into())}
+ let c=db.0.lock().map_err(db_err)?;let mut result=Vec::new();
+ for id in location_ids{
+ let row=c.query_row("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,f.sha256,a.favorite,a.description,a.notes,(SELECT count(*) FROM file_locations x WHERE x.asset_id=a.id AND x.available=1 AND x.source_id IS NOT NULL)=1 FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND s.enabled=1",[id],|r|Ok(ReviewDetail{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?,available:r.get(7)?,hash:r.get(8)?,favorite:r.get(9)?,description:r.get(10)?,notes:r.get(11)?,preview_safe:r.get(12)?})).map_err(db_err)?;
+ result.push(row);
+ }Ok(result)
+}
