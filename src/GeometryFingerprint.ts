@@ -4,7 +4,7 @@ export type GeometryFingerprint={triangleCount:number;fingerprint:string;descrip
 // Invariant triangle edge distributions are candidate signatures, not proof of congruence.
 export async function fingerprintGeometry(root:THREE.Object3D):Promise<GeometryFingerprint>{
  root.updateMatrixWorld(true);
- const edges:number[]=[];const areas:number[]=[];let count=0;let max=0;
+ const edges:number[]=[];let count=0;let max=0;
  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),u=new THREE.Vector3(),v=new THREE.Vector3();
  root.traverse(obj=>{
  if(!(obj instanceof THREE.Mesh))return;
@@ -19,7 +19,7 @@ export async function fingerprintGeometry(root:THREE.Object3D):Promise<GeometryF
  const area=u.subVectors(b,a).cross(v.subVectors(c,a)).length()/2;
  if(!lengths.every(Number.isFinite)||!Number.isFinite(area))throw Error('Non-finite geometry');
  if(area===0)continue;
- max=Math.max(max,lengths[2]);edges.push(...lengths);areas.push(area);count++;
+ max=Math.max(max,lengths[2]);edges.push(...lengths);count++;
  }
  });
  if(!count||!max)throw Error('No nondegenerate triangles');

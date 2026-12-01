@@ -42,3 +42,49 @@ pub fn geometry_matches(db:State<'_,Database>)->Result<Vec<Match>,String>{
  let rows=s.query_map([],|r|Ok(Match{fingerprint:r.get(0)?,location_id:r.get(1)?,id:r.get(2)?,name:r.get(3)?,path:r.get(4)?,format:r.get(5)?,size_bytes:r.get(6)?,modified_at:r.get(7)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
+
+fn histogram_score(a:&[f64],b:&[f64])->Option<f64>{
+ if a.len()!=32||b.len()!=32||a.iter().chain(b).any(|v|!v.is_finite()||*v<0.0){return None}
+ let sa:f64=a.iter().sum();let sb:f64=b.iter().sum();
+ if sa<=0.0||sb<=0.0{return None}
+ // Normalized histogram intersection. A heuristic, not probability or geometric identity.
+ Some(a.iter().zip(b).map(|(x,y)|(x/sa).min(y/sb)).sum::<f64>().clamp(0.0,1.0))
+}
+#[derive(Serialize)]
+pub struct Similar {model:Candidate,score:f64,same_signature:bool}
+#[derive(Serialize)]
+pub struct SimilarPage {matches:Vec<Similar>,examined:usize,next_after:Option<i64>}
+#[tauri::command]
+pub async fn geometry_similar(location_id:i64,after:i64,minimum:f64,app:tauri::AppHandle)->Result<SimilarPage,String>{
+ use tauri::Manager;
+ if !minimum.is_finite()||!(0.0..=1.0).contains(&minimum){return Err("Invalid similarity threshold".into())}
+ tauri::async_runtime::spawn_blocking(move||{
+ let db=app.state::<Database>();
+ let (reference,signature,rows)={
+ let c=db.0.lock().map_err(db_err)?;
+ let valid=" FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format";
+ let (reference,signature):(String,String)=c.query_row(&format!("SELECT g.descriptor,g.fingerprint{valid} AND f.id=?1"),[location_id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?;
+ let mut s=c.prepare(&format!("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,g.descriptor,g.fingerprint{valid} AND f.id>?1 AND f.id<>?2 ORDER BY f.id LIMIT 501")).map_err(db_err)?;
+ let rows=s.query_map(params![after,location_id],|r|Ok((Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?},r.get::<_,String>(7)?,r.get::<_,String>(8)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
+ (reference,signature,rows)};
+ let reference:Vec<f64>=serde_json::from_str(&reference).map_err(db_err)?;
+ let examined=rows.len().min(500);let next_after=if rows.len()>500{Some(rows[499].0.location_id)}else{None};
+ let mut matches=Vec::new();
+ for (model,descriptor,hash) in rows.into_iter().take(500){
+ if let Ok(d)=serde_json::from_str::<Vec<f64>>(&descriptor){if let Some(score)=histogram_score(&reference,&d){if score>=minimum{matches.push(Similar{model,score,same_signature:hash==signature})}}}
+ }
+ matches.sort_by(|a,b|b.score.total_cmp(&a.score).then(a.model.location_id.cmp(&b.model.location_id)));
+ Ok(SimilarPage{matches,examined,next_after})
+ }).await.map_err(db_err)?
+}
+#[tauri::command]
+pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result<Vec<Candidate>,String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format AND f.id>?1 AND (instr(lower(a.display_name),lower(?2))>0 OR instr(lower(f.path),lower(?2))>0 OR ?2='') ORDER BY f.id LIMIT 101").map_err(db_err)?;
+ let rows=s.query_map(params![after,query],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
+ rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+}
+#[cfg(test)]mod similarity_tests{
+ use super::*;
+ #[test]fn histogram_bounds(){let mut a=vec![0.0;32];a[0]=1.0;let mut b=vec![0.0;32];b[1]=1.0;assert_eq!(histogram_score(&a,&a),Some(1.0));assert_eq!(histogram_score(&a,&b),Some(0.0));b[0]=1.0;assert_eq!(histogram_score(&a,&b),Some(0.5));assert_eq!(histogram_score(&a,&[]),None);}
+}
