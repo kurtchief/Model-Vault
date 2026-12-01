@@ -1,6 +1,6 @@
 [package]
 name = "modelvault"
-version = "1.1.1"
+version = "1.1.2"
 description = "Local-first 3D model library manager"
 authors = ["ModelVault Contributors"]
 edition = "2021"
