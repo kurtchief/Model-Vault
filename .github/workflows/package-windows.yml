@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/package-windows.yml'
+      - 'package.json'
+      - 'src-tauri/Cargo.toml'
 permissions:
   contents: read
 jobs:
