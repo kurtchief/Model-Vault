@@ -7,7 +7,7 @@ pub struct Candidate {location_id:i64,id:i64,name:String,path:String,format:Stri
 #[tauri::command]
 pub fn geometry_candidates(after:i64,db:State<'_,Database>)->Result<Vec<Candidate>,String>{
  let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) ORDER BY f.id LIMIT 16").map_err(db_err)?;
+ let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
  let rows=s.query_map([after],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
@@ -32,7 +32,7 @@ pub fn save_geometry(location_id:i64,size_bytes:i64,modified_at:String,format:St
  if !(1..=500000).contains(&triangle_count)||fingerprint.len()!=64||!fingerprint.bytes().all(|b|b.is_ascii_hexdigit())||descriptor.len()!=32||descriptor.iter().any(|v|!v.is_finite()||*v<0.0||*v>1.0){return Err("Invalid geometry fingerprint".into())}
  let c=db.0.lock().map_err(db_err)?;
  let n=c.execute("INSERT OR REPLACE INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor) SELECT id,1,size_bytes,modified_at,format,?5,?6,?7 FROM file_locations WHERE id=?1 AND size_bytes=?2 AND modified_at=?3 AND format=?4 AND available=1",params![location_id,size_bytes,modified_at,format,triangle_count,fingerprint,serde_json::to_string(&descriptor).map_err(db_err)?]).map_err(db_err)?;
- if n!=1{return Err("Catalog changed during analysis".into())}Ok(())
+ if n!=1{return Err("Catalog changed during analysis".into())}c.execute("DELETE FROM geometry_analysis_failures WHERE location_id=?1 AND algorithm=1",[location_id]).map_err(db_err)?;Ok(())
 }
 #[derive(Serialize)]pub struct Match {fingerprint:String,location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:i64,modified_at:String}
 #[tauri::command]
@@ -87,4 +87,33 @@ pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result
 #[cfg(test)]mod similarity_tests{
  use super::*;
  #[test]fn histogram_bounds(){let mut a=vec![0.0;32];a[0]=1.0;let mut b=vec![0.0;32];b[1]=1.0;assert_eq!(histogram_score(&a,&a),Some(1.0));assert_eq!(histogram_score(&a,&b),Some(0.0));b[0]=1.0;assert_eq!(histogram_score(&a,&b),Some(0.5));assert_eq!(histogram_score(&a,&[]),None);}
+}
+
+#[tauri::command]
+pub fn record_geometry_failure(location_id:i64,size_bytes:i64,modified_at:String,message:String,db:State<'_,Database>)->Result<(),String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let message:String=message.chars().take(2000).collect();
+ c.execute("INSERT OR REPLACE INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message) SELECT id,1,size_bytes,modified_at,?4 FROM file_locations WHERE id=?1 AND size_bytes=?2 AND modified_at=?3 AND available=1",params![location_id,size_bytes,modified_at,message]).map_err(db_err)?;Ok(())
+}
+#[derive(Serialize)]pub struct GeometryFailure{location_id:i64,name:String,path:String,message:String}
+#[tauri::command]
+pub fn geometry_failures(db:State<'_,Database>)->Result<Vec<GeometryFailure>,String>{
+ let c=db.0.lock().map_err(db_err)?;
+ let mut s=c.prepare("SELECT f.id,a.display_name,f.path,e.message FROM geometry_analysis_failures e JOIN file_locations f ON f.id=e.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE e.algorithm=1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at AND f.available=1 AND src.enabled=1 ORDER BY f.id LIMIT 100").map_err(db_err)?;
+ let rows=s.query_map([],|r|Ok(GeometryFailure{location_id:r.get(0)?,name:r.get(1)?,path:r.get(2)?,message:r.get(3)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;Ok(rows)
+}
+#[tauri::command]
+pub fn retry_geometry_failures(db:State<'_,Database>)->Result<usize,String>{
+ let c=db.0.lock().map_err(db_err)?;c.execute("DELETE FROM geometry_analysis_failures WHERE algorithm=1",[]).map_err(db_err)
+}
+#[derive(Serialize)]pub struct GeometryProgress{eligible:i64,indexed:i64,failed:i64,pending:i64,scanning:bool}
+#[tauri::command]
+pub async fn geometry_progress(app:tauri::AppHandle)->Result<GeometryProgress,String>{
+ use tauri::Manager;
+ tauri::async_runtime::spawn_blocking(move||{
+ let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;
+ let (eligible,indexed,failed):(i64,i64,i64)=c.query_row("SELECT count(*),coalesce(sum(CASE WHEN g.location_id IS NOT NULL THEN 1 ELSE 0 END),0),coalesce(sum(CASE WHEN g.location_id IS NULL AND e.location_id IS NOT NULL THEN 1 ELSE 0 END),0) FROM file_locations f JOIN sources src ON src.id=f.source_id LEFT JOIN geometry_fingerprints g ON g.location_id=f.id AND g.algorithm=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format LEFT JOIN geometry_analysis_failures e ON e.location_id=f.id AND e.algorithm=1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
+ let scanning=c.query_row("SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling'))",[],|r|r.get(0)).map_err(db_err)?;
+ Ok(GeometryProgress{eligible,indexed,failed,pending:eligible-indexed-failed,scanning})
+ }).await.map_err(db_err)?
 }

@@ -1,3 +1,4 @@
+import {claimGeometry,releaseGeometry} from './AnalysisActivity';
 import {ReviewGroup} from './DuplicateReview';
 import {useState,useEffect,useRef} from 'react';
 import {invoke} from '@tauri-apps/api/core';
@@ -10,25 +11,31 @@ export function triangleKey(vertices:number[][]):string{
 
 export function GeometryDuplicates(){
  const [busy,setBusy]=useState(false),[rows,setRows]=useState<Match[]>([]),[status,setStatus]=useState('');
- const cancelled=useRef(false);const mounted=useRef(true);
- const refresh=async()=>{const v=await invoke<Match[]>('geometry_matches');if(mounted.current)setRows(v)};
+ const cancelled=useRef(false);const mounted=useRef(true);const paused=useRef(false);
+ const [localPaused,setLocalPaused]=useState(false),[pace,setPace]=useState(()=>localStorage.getItem('modelvault.geometryPace')||'low');
+ const paceRef=useRef(pace);
+ const [progress,setProgress]=useState<{eligible:number;indexed:number;failed:number;pending:number;scanning:boolean}|null>(null);
+ const [failures,setFailures]=useState<{location_id:number;name:string;path:string;message:string}[]>([]);
+ const stats=async()=>{const p=await invoke<NonNullable<typeof progress>>('geometry_progress');if(mounted.current)setProgress(p)};
+ const refresh=async()=>{const v=await invoke<Match[]>('geometry_matches');if(mounted.current)setRows(v);await stats();const e=await invoke<typeof failures>('geometry_failures');if(mounted.current)setFailures(e)};
  useEffect(()=>{mounted.current=true;void refresh().catch(e=>setStatus(String(e)));return()=>{mounted.current=false;cancelled.current=true}},[]);
- const run=async()=>{setBusy(true);cancelled.current=false;let processed=0,errors=0,cursor=0;try{
- while(!cancelled.current){const batch=await invoke<Model[]>('geometry_candidates',{after:cursor});if(!batch.length)break;
- for(const m of batch){if(cancelled.current)break;cursor=m.location_id;try{
+ const wait=async()=>{while(!cancelled.current){const global=await invoke<boolean>('background_paused');const scanning=(await invoke<{status:string}[]>('scan_jobs')).some(j=>j.status==='running'||j.status==='cancelling');if(!paused.current&&!global&&!scanning)return true;if(mounted.current)setStatus(paused.current?'Geometry analysis paused':global?'Waiting for background scheduling to resume':'Waiting for library scan to finish');await new Promise(r=>setTimeout(r,1000))}return false};
+ const run=async()=>{if(!claimGeometry()){setStatus('Another geometry analysis is finishing. Try again after it stops.');return}setBusy(true);cancelled.current=false;paused.current=false;setLocalPaused(false);let processed=0,errors=0,cursor=0;try{
+ while(!cancelled.current){if(!await wait())break;const batch=await invoke<Model[]>('geometry_candidates',{after:cursor});if(!batch.length)break;
+ for(const m of batch){if(!await wait())break;cursor=m.location_id;try{
  const raw=await invoke<ArrayBuffer>('geometry_bytes',{locationId:m.location_id,sizeBytes:m.size_bytes,modifiedAt:m.modified_at});
  if(cancelled.current)break;
  const worker=new Worker(new URL('./GeometryAnalysis.worker.ts',import.meta.url),{type:'module'});
  const result=await new Promise<GeometryFingerprint>((resolve,reject)=>{const timer=setTimeout(()=>{worker.terminate();reject(Error('Geometry analysis timed out'))},60000);const finish=()=>{clearTimeout(timer);worker.terminate()};worker.onmessage=e=>{finish();if(e.data.error)reject(Error(e.data.error));else resolve(e.data.result)};worker.onerror=e=>{finish();reject(Error(e.message))};worker.postMessage({raw,format:m.format},[raw])});
  if(cancelled.current)break;
  await invoke('save_geometry',{locationId:m.location_id,sizeBytes:m.size_bytes,modifiedAt:m.modified_at,format:m.format,...result});processed++;
- }catch(e){errors++;if(mounted.current)setStatus(String(e))}
- if(mounted.current)setStatus(processed+' indexed, '+errors+' skipped');await new Promise(r=>setTimeout(r,100));
- }}
- await refresh();if(mounted.current)setStatus(processed+' indexed, '+errors+' skipped'+(cancelled.current?' (cancelled)':' (complete)'));
- }catch(e){if(mounted.current)setStatus(String(e))}finally{if(mounted.current)setBusy(false)}};
+ }catch(e){if(cancelled.current)break;errors++;await invoke('record_geometry_failure',{locationId:m.location_id,sizeBytes:m.size_bytes,modifiedAt:m.modified_at,message:String(e)})}
+ if(mounted.current)setStatus(processed+' indexed, '+errors+' failed');await new Promise(r=>setTimeout(r,paceRef.current==='fast'?250:paceRef.current==='balanced'?1000:2500));
+ }if(!cancelled.current)await stats()}
+ if(mounted.current){await refresh();setStatus(processed+' indexed, '+errors+' failed'+(cancelled.current?' (cancelled)':' (complete)'))}
+ }catch(e){if(mounted.current)setStatus(String(e))}finally{releaseGeometry();if(mounted.current){setBusy(false);setLocalPaused(false)}}};
  const hashes=[...new Set(rows.map(r=>r.fingerprint))];
- return <section className="panel"><h2>Geometry candidates</h2><p>Compare STL, OBJ, PLY and OFF across formats, orientation and uniform scale. Matching triangle signatures are candidates only, not proof of identical shapes. Unchanged results are reused.</p><button disabled={busy} onClick={()=>void run()}>{busy?'Analyzing…':'Analyze geometry'}</button> <button disabled={!busy} onClick={()=>{cancelled.current=true}}>Cancel after current file</button> <button onClick={()=>void refresh().catch(e=>setStatus(String(e)))}>Refresh</button><p role="status">{status}</p><ShapeSimilarity revision={rows}/><p>{hashes.length} candidate groups (up to 2,000 matching locations displayed)</p>{hashes.map(h=><div key={h}><h3>Matching triangle signatures</h3><ReviewGroup choices={rows.filter(r=>r.fingerprint===h)} label="Matching triangle signature — candidate only"/>{rows.filter(r=>r.fingerprint===h).map(m=><p key={m.location_id}>{m.format.toUpperCase()} · {m.path}</p>)}</div>)}</section>
+ return <section className="panel"><h2>Geometry candidates</h2><p>Compare STL, OBJ, PLY and OFF across formats, orientation and uniform scale. Matching triangle signatures are candidates only, not proof of identical shapes. Unchanged results are reused.</p><button disabled={busy} onClick={()=>void run()}>{busy?'Analyzing…':'Analyze geometry'}</button> <button disabled={!busy} onClick={()=>{paused.current=!paused.current;setLocalPaused(paused.current)}}>{localPaused?'Resume analysis':'Pause after current file'}</button> <button disabled={!busy} onClick={()=>{cancelled.current=true}}>Cancel after current file</button> <label>Processing pace <select value={pace} onChange={e=>{setPace(e.target.value);paceRef.current=e.target.value;localStorage.setItem('modelvault.geometryPace',e.target.value)}}><option value="low">Low</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label> <button onClick={()=>void refresh().catch(e=>setStatus(String(e)))}>Refresh</button><p role="status">{status}</p>{progress&&<><p>{progress.indexed.toLocaleString()} / {progress.eligible.toLocaleString()} eligible models indexed · {progress.pending} pending · {progress.failed} failed</p><progress aria-label="Geometry indexing progress" value={progress.indexed+progress.failed} max={Math.max(1,progress.eligible)}/></>}<details><summary>Analysis diagnostics ({failures.length} shown)</summary><p>Failed unchanged files are skipped until explicitly retried. Changed files become eligible after rescanning.</p><button disabled={busy} onClick={()=>void invoke('retry_geometry_failures').then(refresh).catch(e=>setStatus(String(e)))}>Clear failures for retry</button>{failures.map(f=><p key={f.location_id}><strong>{f.name}</strong> · {f.path} — {f.message}</p>)}</details><ShapeSimilarity revision={rows}/><p>{hashes.length} candidate groups (up to 2,000 matching locations displayed)</p>{hashes.map(h=><div key={h}><h3>Matching triangle signatures</h3><ReviewGroup choices={rows.filter(r=>r.fingerprint===h)} label="Matching triangle signature — candidate only"/>{rows.filter(r=>r.fingerprint===h).map(m=><p key={m.location_id}>{m.format.toUpperCase()} · {m.path}</p>)}</div>)}</section>
 }
 
 type Similar={model:Model;score:number;same_signature:boolean};
