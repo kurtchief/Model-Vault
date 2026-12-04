@@ -193,6 +193,19 @@ mod hardening_tests {
  assert_eq!(c.query_row("SELECT count(*) FROM generated_thumbnails WHERE asset_id=1",[],|r|r.get::<_,i64>(0)).unwrap(),2);
  assert_eq!(c.query_row("SELECT data FROM generated_thumbnails WHERE cache_key='old'",[],|r|r.get::<_,String>(0)).unwrap(),"image");
  }
+ #[test] fn upgrade_v18_preserves_catalog_and_creates_duplicate_tables(){
+ let dir=std::env::temp_dir().join(format!("modelvault-upgrade-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+ let path=dir.join("catalog.db");let c=initialize_db(&path).unwrap();
+ c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();drop(c);
+ let c=initialize_db(&path).unwrap();
+ assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),21);
+ assert_eq!(c.query_row("SELECT notes FROM assets WHERE id=1 AND favorite=1",[],|r|r.get::<_,String>(0)).unwrap(),"keep notes");
+ assert_eq!(c.query_row("SELECT count(*) FROM collection_items WHERE asset_id=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+ assert_eq!(c.query_row("SELECT quantity FROM model_set_items WHERE asset_id=1",[],|r|r.get::<_,i64>(0)).unwrap(),3);
+ for table in ["geometry_fingerprints","geometry_analysis_failures","archive_member_hashes","duplicate_review_decisions","duplicate_metadata_operations"]{assert_eq!(c.query_row(&format!("SELECT count(*) FROM {table}"),[],|r|r.get::<_,i64>(0)).unwrap(),0);}
+ assert!(std::fs::read_dir(&dir).unwrap().any(|e|e.unwrap().file_name().to_string_lossy().starts_with("pre-migration-v18-")));
+ drop(c);std::fs::remove_dir_all(dir).unwrap();
+ }
  #[test] fn rejects_future_schema(){
  let dir=std::env::temp_dir().join(format!("modelvault-future-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
  std::fs::create_dir_all(&dir).unwrap();let path=dir.join("catalog.db");

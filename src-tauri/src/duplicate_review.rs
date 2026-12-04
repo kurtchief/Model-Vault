@@ -20,7 +20,7 @@ fn merge(mut a:Snapshot,b:Snapshot)->Snapshot{
  for p in b.projects{if !a.projects.iter().any(|x|x.0==p.0){a.projects.push(p)}}a.projects.sort_unstable();a
 }
 fn apply(c:&Connection,id:i64,s:&Snapshot)->Result<(),String>{
- c.execute("UPDATE assets SET favorite=?2,description=?3,notes=?4 WHERE id=?1",params![id,s.favorite,s.description,s.notes]).map_err(db_err)?;
+ c.execute("UPDATE assets SET favorite=?2,description=?3,notes=?4,updated_at=CURRENT_TIMESTAMP WHERE id=?1",params![id,s.favorite,s.description,s.notes]).map_err(db_err)?;
  for sql in ["DELETE FROM asset_tags WHERE asset_id=?1","DELETE FROM collection_items WHERE asset_id=?1","DELETE FROM model_set_items WHERE asset_id=?1"]{c.execute(sql,[id]).map_err(db_err)?;}
  for t in &s.tags{c.execute("INSERT INTO asset_tags(asset_id,tag_id) VALUES(?1,?2)",params![id,t]).map_err(db_err)?;}
  for t in &s.collections{c.execute("INSERT INTO collection_items(asset_id,collection_id) VALUES(?1,?2)",params![id,t]).map_err(db_err)?;}
@@ -65,3 +65,16 @@ fn ordered(a:i64,b:i64)->Result<(i64,i64),String>{if a==b{return Err("Choose dis
  let rows=s.query_map([],|r|Ok(Operation{id:r.get(0)?,target_name:r.get(1)?,source_name:r.get(2)?,created_at:r.get(3)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;Ok(rows)
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn merge_keeps_target_conflicts(){let a=Snapshot{favorite:false,description:"original".into(),notes:"".into(),tags:vec![1],collections:vec![1],projects:vec![(1,2)]};let b=Snapshot{favorite:true,description:"other".into(),notes:"new".into(),tags:vec![1,2],collections:vec![2],projects:vec![(1,5),(2,3)]};let m=merge(a,b);assert!(m.favorite);assert_eq!(m.description,"original");assert_eq!(m.notes,"new");assert_eq!(m.tags,vec![1,2]);assert_eq!(m.collections,vec![1,2]);assert_eq!(m.projects,vec![(1,2),(2,3)]);}}
+
+#[cfg(test)]mod integration_tests{
+ use super::*;
+ #[test]fn transactional_metadata_roundtrip(){
+ let c=Connection::open_in_memory().unwrap();
+ c.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+ c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
+ c.execute_batch(include_str!("../migrations/003_organization.sql")).unwrap();
+ c.execute_batch(include_str!("../migrations/017_model_sets.sql")).unwrap();
+ c.execute_batch("INSERT INTO assets(id,display_name) VALUES(1,'left'),(2,'right'); UPDATE assets SET favorite=1,description='source description' WHERE id=2; INSERT INTO tags(id,name) VALUES(1,'tag'); INSERT INTO asset_tags VALUES(2,1); INSERT INTO collections(id,name) VALUES(1,'collection'); INSERT INTO collection_items VALUES(1,2); INSERT INTO model_sets(id,name) VALUES(1,'project'); INSERT INTO model_set_items VALUES(1,2,4);").unwrap();
+ let before=snapshot(&c,1).unwrap();let source=snapshot(&c,2).unwrap();let after=merge(before.clone(),source.clone());apply(&c,1,&after).unwrap();assert_eq!(snapshot(&c,1).unwrap(),after);assert_eq!(snapshot(&c,2).unwrap(),source);apply(&c,1,&before).unwrap();assert_eq!(snapshot(&c,1).unwrap(),before);assert_eq!(snapshot(&c,2).unwrap(),source);
+ }
+}
