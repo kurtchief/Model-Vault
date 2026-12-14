@@ -81,7 +81,9 @@ describe('geometry candidate fingerprint',()=>{
  });
  it('matches an equivalent 3MF mesh and bounds its expanded archive size',async()=>{
   const model='<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
-  const packed=zipSync({'3D/3dmodel.model':new TextEncoder().encode(model)});
+  const contentTypes='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+  const relationships='<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+  const packed=zipSync({'[Content_Types].xml':new TextEncoder().encode(contentTypes),'_rels/.rels':new TextEncoder().encode(relationships),'3D/3dmodel.model':new TextEncoder().encode(model)});
   const raw=packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength) as ArrayBuffer;
   expect(()=>validate3mfArchive(raw)).not.toThrow();
   expect(()=>validate3mfArchive(raw,8)).toThrow('3MF expanded size limit exceeded');
