@@ -1,0 +1,53 @@
+# Model-Vault / Meshory master roadmap
+
+Audit baseline: 2026-12-14, branch `codex/meshory-development`, upstream `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Package, Cargo, and Tauri config all report version 1.2.0. See [implementation audit](IMPLEMENTATION-AUDIT.md), [feature inventory](FEATURE-INVENTORY.md), [release checklist](RELEASE-CHECKLIST.md), [AI Studio requirements](AI-STUDIO-REQUIREMENTS.md), [architecture](AI-STUDIO-ARCHITECTURE.md), [template catalog](TEMPLATE-CATALOG.md), and [progress](PROGRESS.md).
+
+Statuses mean: **implemented** = source is present; **verified** = the relevant automated or manual acceptance evidence exists; **partial** = some required behavior exists; **planned** = no implementation found; **blocked** = cannot proceed until a named dependency is available. Source presence alone is not release validation.
+
+## Stage A — existing Model-Vault
+
+| Milestone | Scope and acceptance | Status | Evidence / next action |
+|---|---|---|---|
+| A0 | Reconcile original phases 1–10 and later v1.x work against source, migrations, tests, and history; establish a clean baseline. | partial | README implementation journal, `docs/validation-plan.md`, migrations 001–021, and commit history provide evidence. Create detailed inventory (done in this audit); recover any omitted historical requirements from complete history. Build/test baseline is blocked by missing npm and Rust toolchains. |
+| A1 | Exact hashes plus versioned approximate geometry signatures; transform invariance; cross-format/tessellation behavior; persistent cache and invalidation; progress, pause, cancel, retry, review; adversarial mesh coverage; no automatic merging. | partial | `src-tauri/src/duplicates.rs`, `geometry_analysis.rs`, `duplicate_review.rs`, migrations 019–021, `src/GeometryFingerprint.ts`, workers, and duplicate UI exist. Retessellation tolerance and mirror/degenerate/false-positive evidence are incomplete; expand fixtures and measure candidate precision, then run tests. |
+| A2 | Reliable library indexing, background work, archives, thumbnails/cache, recovery, backups, relocation/reconnect, metadata undo, organization/search, semantic metadata, printing and relationships. | partial | Broad implementation exists across Rust modules and React screens; see feature inventory. Outstanding format/sidecar, archive resource, large/offline library and failure-injection validation remains. Verify requirements against original history. |
+| A3 | Read-only organization plans, rules, conflict review, copy-only consolidation, explicit approval, verified cross-volume transfers, durable journal, recovery/undo; never overwrite/delete silently. | planned | No physical file organization workflow or operation journal found. Design and implement with disposable-library tests after baseline and A2 safety audit. |
+| A4 | Validation plan, migrations/recovery/security/archive/format/performance gates, Windows clean install/upgrade/rollback, signed updater and Authenticode readiness. | blocked | `docs/validation-plan.md` is a plan, not evidence. No local npm or Rust/Cargo executable is available. Windows installer, WebView2, updater signing, and Authenticode checks require Windows CI/runtime and signing configuration. |
+| A5 | Stable v1.x implementation candidate with all feasible regression gates passing and external gates named. | blocked | Current 1.2.0 is explicitly a candidate. Keep production readiness open. Resume after toolchains are available; AI work may proceed only in isolated modules while this baseline is provisional. |
+
+### Stage A validation gates
+
+Use the commands in [the validation plan](validation-plan.md). Required evidence includes frontend build/tests, Rust tests/format, IPC argument audit, all schema upgrades, archive abuse cases, restore failure injection, format fixtures, synthetic 10k/100k/500k database benchmarks, representative runtime measurements, and Windows EXE/MSI install/upgrade/rollback. The commands attempted at this audit baseline could not launch: `npm test`, `npm run build`, `cargo test --manifest-path src-tauri/Cargo.toml`, and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` report their executables missing. Do not treat these as test failures or passes.
+
+## Stage B — integrated Meshory AI Studio
+
+Reference research was captured on 2026-12-14 from [3D AI Studio tools](https://www.3daistudio.com/Tools), its [template catalog](https://www.3daistudio.com/templates), [Flow docs](https://docs.3daistudio.com/flow/overview), and [API docs](https://www.3daistudio.com/Platform/API/Documentation/overview). The detailed template list enumerates 77 entries: 35 printing, 32 game development, 5 product/e-commerce, and 5 branding/marketing, while an earlier navigation CTA says 73. That page inconsistency is recorded for follow-up. See individually tracked rows in [TEMPLATE-CATALOG.md](TEMPLATE-CATALOG.md) and individually tracked named tools in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Names and broad input/output modalities are cataloged as public reference facts; proprietary artwork, prompts, implementation, and branding are not copied.
+
+All B milestones are currently **planned** unless a row states otherwise in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Stage B may begin in isolated modules once Stage A implementation is stable and only external validation is blocked. It must not weaken the offline library path or change existing catalog behavior. Milestones are:
+
+| Milestone | Target |
+|---|---|
+| B0 | Verify current tools, pages, and each reference template; document sources, IO, workflow, engine/licensing questions, acceptance, and status. |
+| B1 | Optional integrated studios and processing center; offline library remains usable; derived assets are non-destructive and linked to sources. |
+| B2 | Versioned authenticated job API and durable Python/FastAPI worker, local or remote, with resource limits, logs, cancellation, retry, artifacts, and diagnostics. |
+| B3 | Real image, multi-image, text, sketch, and refinement adapters with capability checks and honest model/hardware disclosures. |
+| B4 | Declarative validated template engine, searchable gallery, custom workflows, previews, reruns, batch, and history. |
+| B5 | Mesh repair/edit/conversion tools with explicit import/export capability and sandboxing. |
+| B6 | Print preparation and slicer-compatible outputs, validated in representative slicers. |
+| B7 | Image generation/editing tools and reproducible settings. |
+| B8 | UV, texture, and PBR workflows with exportable material assets. |
+| B9–B11 | Implement every verified printing, game, product, and branding reference template. |
+| B12 | Implement the 15 additional templates listed in the catalog. |
+| B13 | Visual durable automation, branching, retries, cancellation, and reproducible provenance. |
+| B14 | Evaluate and implement actual rigging, animation, audio/TTS, video, splats, sculpting, and AR where engines and licenses allow. |
+| B15 | Document REST API and optional authenticated MCP; provider, privacy, cost, and security controls. |
+| B16 | Per-tool/template acceptance, representative outputs, hardware/license/accessibility/security matrix, release and installer verification. |
+
+## Work order
+
+1. Complete A0 inventory and baseline recovery; make tests runnable in a supported environment.
+2. Close A1 geometry safety and regression gaps, then complete A2 outstanding items.
+3. Implement A3 using explicit plans, copy verification, journaling, recovery and undo.
+4. Execute A4 and establish the provisional/stable boundary for A5.
+5. Continue B0 and isolated B1/B2 design while external gates remain blocked; implement only behind explicit availability and feature controls.
+6. Work through B3–B16 with real engines, per-entry acceptance evidence and honest blocked states. Do not claim gallery cards as implementations.
