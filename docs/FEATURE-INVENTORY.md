@@ -21,7 +21,7 @@ Baseline: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`, 2026-12-14. Evidence below
 | Semantic metadata search/suggestions | `local_ai.rs`, `Power.tsx` | implemented, partial | persistent index behavior, local/remote consent, large catalogs, provider errors and cancellation. Not geometry understanding. |
 | Printing profiles, spools, history and slicer launch | `printing.rs`, `print_details.rs`, `Printing.tsx`, `PrintDetails.tsx` | implemented, unverified | Windows process invocation, accounting reconciliation, and representative slicers. No automatic printer telemetry. |
 | Companion files, versions, custom thumbnails, metadata import/export | `portability.rs`, `Power.tsx`, `Library.tsx` | implemented, partial | companion sidecar lifecycle, unsafe paths, restore/import and Windows path mapping. |
-| Physical organization and consolidation | no implementation found | planned | A3 complete design and disposable-library acceptance required. |
+| Physical organization and consolidation | `file_operations.rs`, `FileOrganizationPlanner.tsx`, `BatchGroups` | partial | Current branch only previews a read-only plan for selected assets, with flat or existing project grouping, path sanitization, source metadata checks and collision reporting. It does not create directories or copy/remove files. Persist plans, add explicit copy approval, verify checksums/metadata across volumes, journal recovery/undo, then test collisions, symlinks/reparse points, permissions, outages and disk-full on disposable libraries. |
 | Release packaging/updating | `.github/workflows/*`, `scripts/Build-Windows.ps1`, `updates.rs`, `UpdatePanel.tsx` | partial, unverified | CI, EXE/MSI, signed updater, Authenticode, upgrades/rollback and actual release manifests. |
 
 ## Meshory AI Studio

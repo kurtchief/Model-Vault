@@ -29,7 +29,7 @@ Revision: 2026-12-14. This remains an open acceptance plan. Local baseline comma
 - Printer profiles, six orientation checks, slicer invocation without shell interpolation, spool reconciliation/corrections, print history, companions, versions and custom thumbnail paths.
 - ZIP/7Z/RAR traversal, absolute paths, links/reparse points, oversized entries and aggregate expansion, process timeouts/output caps, changed files, duplicate names, interruption, concurrent extraction/cache clearing, missing 7-Zip and network roots.
 - Restore valid, invalid, corrupt and older backups; inject copy/validation failure and disk-full; verify the original catalog, safety snapshot, quarantine/recovery steps and retained applied backup.
-- Physical organization (before enabling): read-only plan, collision and path-rule review, copy-only operation, cross-volume verification before approved removal, symlink/reparse rejection, network loss, permission denial, disk-full, interruption at every journal boundary, recovery and undo using disposable libraries only.
+- Physical organization: read-only flat/project plan, source metadata changes, path-rule/collision review, symlink/reparse rejection, and proof that planning creates no files. Before enabling copy: explicit approval, copy-only operation, cross-volume checksum/metadata verification before any approved removal, network loss, permission denial, disk-full, interruption at every journal boundary, recovery and undo using disposable libraries only.
 - Existing local AI metadata features: explicit user initiation, metadata-only scope, local/remote endpoint validation, HTTPS credential rule, request limits, cancellation and failure reporting.
 
 ## Performance gates
