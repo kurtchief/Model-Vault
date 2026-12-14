@@ -28,12 +28,13 @@ fn run_backup(app:&AppHandle,manual:bool)->Result<(),String>{
  if path.exists(){return Err("Backup path already exists".into())}
  let staging=path.with_extension("partial");
  if staging.exists(){return Err("Backup staging path already exists".into())}
+ let cleanup=super::file_safety::RemoveOnDrop::new(staging.clone());
  c.execute("VACUUM INTO ?1",[staging.to_str().ok_or("Invalid staging path")?]).map_err(db_err)?;
  if exclude(&c)?{let copy=Connection::open(&staging).map_err(db_err)?;copy.execute_batch("DELETE FROM generated_thumbnails; DELETE FROM thumbnail_failures; VACUUM;").map_err(db_err)?;}
  let check=Connection::open_with_flags(&staging,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(db_err)?;
  let integrity:String=check.query_row("PRAGMA quick_check",[],|r|r.get(0)).map_err(db_err)?;
  if integrity!="ok"{return Err("Scheduled backup integrity check failed".into())}
- drop(check);std::fs::rename(&staging,&path).map_err(db_err)?;
+ drop(check);std::fs::rename(&staging,&path).map_err(db_err)?;cleanup.disarm();
  c.execute("INSERT INTO app_settings(key,value) VALUES('auto_backup_last',CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[]).map_err(db_err)?;
  let days=retention(&c)?;drop(c);if days>0{if let Err(e)=prune(&dir,days){super::scheduler::log(&db,"warning",&format!("Backup retention: {e}"));}}super::scheduler::log(&db,"info",&format!("Scheduled catalog backup: {}",path.display()));Ok(())
 }
