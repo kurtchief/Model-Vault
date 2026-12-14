@@ -25,4 +25,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo install cargo-audit --locked
       - run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+      - name: Trace Rust advisory dependency paths
+        shell: bash
+        run: |
+          for crate in chrono proc-macro-error zbus_names zvariant zvariant_derive glib; do
+            echo "::group::${crate} dependency path"
+            cargo tree --manifest-path src-tauri/Cargo.toml --target x86_64-unknown-linux-gnu --invert "${crate}"
+            echo "::endgroup::"
+          done
       - run: cargo audit --file src-tauri/Cargo.lock
