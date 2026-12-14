@@ -93,6 +93,7 @@ These local attempts are not application-code failures. Subsequent CI did pass t
 7. Assess a compatible `chrono` migration, check Tauri plugin upgrades for Linux GTK/D-Bus warnings, and add npm/Cargo lockfiles only with reviewed resolution evidence.
 8. Only when Stage A is stable and external validation is the sole blocker, continue isolated Stage B implementation behind availability and feature controls. Implement a real worker and templates, not gallery-only placeholders.
 9. Complete B0 engine/code/model/output license investigation and hardware compatibility before selecting providers; validate each Tesla T4 independently. Do not deploy to Proxmox or publish production releases without authorization.
+10. A2 archive cache correction: `archive_index_state` and `archive_member_hashes` still key validity on size/timestamp. Add content SHA-256 identity/invalidation and migration coverage so same-size/same-timestamp archive replacement cannot leave stale indexed members or duplicate results.
 
 ## Resume instructions
 
