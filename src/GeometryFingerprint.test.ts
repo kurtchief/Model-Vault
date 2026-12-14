@@ -68,10 +68,13 @@ describe('geometry candidate fingerprint',()=>{
   const sphere=await fingerprintGeometry(new THREE.Mesh(new THREE.SphereGeometry(1,8,6)));
   expect(sphere.fingerprint).not.toBe(box.fingerprint);
  });
- it('matches an equivalent triangle parsed from OFF and STL',async()=>{
+ it('matches equivalent triangle geometry across OFF, STL, OBJ and PLY',async()=>{
   const off=await parseModel(buffer('OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2'),'off');
   const stl=await parseModel(buffer('solid triangle\n facet normal 0 0 1\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\n endfacet\nendsolid triangle'),'stl');
-  expect((await fingerprintGeometry(off)).fingerprint).toBe((await fingerprintGeometry(stl)).fingerprint);
+  const obj=await parseModel(buffer('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3'),'obj');
+  const ply=await parseModel(buffer('ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2'),'ply');
+  const results=await Promise.all([off,stl,obj,ply].map(fingerprintGeometry));
+  expect(new Set(results.map(result=>result.fingerprint)).size).toBe(1);
  });
  it('rejects empty geometry',async()=>{await expect(fingerprintGeometry(new THREE.Group())).rejects.toThrow('No nondegenerate triangles')});
 });
