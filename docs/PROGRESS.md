@@ -7,7 +7,7 @@ Updated: 2026-12-14 (America/Chicago)
 - Upstream `main` verified via `git ls-remote`: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting branch was clean `main` at the same commit; application version is 1.2.0 in package, Cargo and Tauri metadata.
 - Development branch: `codex/meshory-development`, based directly on that upstream commit.
-- Latest application implementation commit: `fcf93a8` (`test: expand geometry fingerprint safety coverage`). Local merge `3617b3b` connects the incremental local history with the remote snapshot; local file tree matches `origin/codex/meshory-development` at `54556db`. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
+- Latest application implementation commit: `fcf93a8` (`test: expand geometry fingerprint safety coverage`). Before this progress refresh, local branch HEAD was `857ebd2`; remote `codex/meshory-development` was `22bd5be`, and the file trees matched. Local merges `3617b3b` and `857ebd2` connect the original incremental local history with the GitHub API mirror without rewriting commits. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - No user changes were present at start. No source implementation has been modified in this increment.
 
 ## Stage and milestone
@@ -25,6 +25,7 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 - A1 source change in progress: added geometry fixtures for reflected signatures, uniformly subdivided boxes, degenerate-only geometry, unrelated sphere/box geometry, equivalent STL/OFF triangles, a real file-hash byte-change check, and a negative aspect-ratio candidate constrained below the default 80% overlap threshold. UI wording now separates approximate candidates from exact SHA-256 duplicates. Test execution is still blocked by missing npm and Cargo.
 - Committed that A1 source increment as `fcf93a8`. Vitest and Rust tests remain unexecuted because npm/Cargo are unavailable.
 - Native `git push` could not authenticate (`fatal: unable to get password from user`). Published a GitHub API mirror on the same branch; remote snapshot `836b62e` was corrected in `54556db` to preserve root `AGENTS.md` and match local canonical blobs. Fetched and merged that remote history as `3617b3b` without rewriting commits; verified the local file tree matches the remote branch tree.
+- Opened draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) to run the repository's PR validation. For head `22bd5be`, Windows validation run `49318004126` and dependency audit run `49318004053` were both `in_progress` at the last check. No result is claimed yet.
 
 ## Baseline checks
 
@@ -42,7 +43,7 @@ No command above passed or failed on application code; the required executables 
 
 ## Outstanding requirements
 
-1. Continue committing locally. Native Git push needs a usable credential; the API-published remote snapshot is an ancestor of local history and the trees currently match.
+1. Read PR #1 checks; inspect and fix failures, then record the exact run IDs/results. Continue committing locally. Native Git push needs a usable credential; the API-published remote history is linked by local merges and trees matched at the last verification.
 2. Recover any remaining original milestone requirements from full git history; reconcile each against tests/source, not just README.
 3. Restore a supported local or CI environment with Node/npm and Rust/Cargo/MSVC, then run the baseline exactly and fix genuine failures.
 4. A1: run the new mirror/subdivision/degenerate/unrelated/cross-format fixtures when npm is available; add broader tessellation cases and measure candidate false positives against representative fixtures. Preserve review-only semantics.
