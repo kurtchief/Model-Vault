@@ -100,6 +100,9 @@ pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result
   let c=rusqlite::Connection::open_in_memory().unwrap();
   c.execute_batch("CREATE TABLE assets(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL); CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL,source_id INTEGER NOT NULL,path TEXT NOT NULL,format TEXT NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,available INTEGER NOT NULL); CREATE TABLE geometry_fingerprints(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,format TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); CREATE TABLE geometry_analysis_failures(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); INSERT INTO sources VALUES(1,1); INSERT INTO assets VALUES(1,'cached'),(2,'failed'); INSERT INTO file_locations VALUES(1,1,1,'cached.stl','stl',12,'2026-01-01T00:00:00Z',1),(2,2,1,'failed.obj','obj',12,'2026-01-01T00:00:00Z',1); INSERT INTO geometry_fingerprints VALUES(1,1,12,'2026-01-01T00:00:00Z','stl'); INSERT INTO geometry_analysis_failures VALUES(2,1,12,'2026-01-01T00:00:00Z');").unwrap();
   assert!(geometry_candidates_for_version(&c,0,1).unwrap().is_empty());
+  c.execute("UPDATE file_locations SET size_bytes=13 WHERE id=1",[]).unwrap();
+  let invalidated=geometry_candidates_for_version(&c,0,1).unwrap();
+  assert_eq!(invalidated.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1]);
   let candidates=geometry_candidates_for_version(&c,0,2).unwrap();
   assert_eq!(candidates.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1,2]);
  }
