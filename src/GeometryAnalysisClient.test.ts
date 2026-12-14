@@ -44,4 +44,13 @@ describe('geometry worker lifecycle',()=>{
   await expect(task.result).rejects.toThrow('Geometry worker returned an unreadable result');
   expect(worker.terminate).toHaveBeenCalledTimes(1);
  });
+
+ it('preserves the exact source hash when model parsing fails',async()=>{
+  const worker=fakeWorker();
+  const task=startGeometryWorker(worker,new ArrayBuffer(8),'stl');
+  const rejected=expect(task.result).rejects.toMatchObject({message:'invalid mesh',sourceSha256:'a'.repeat(64)});
+  worker.onmessage?.call(worker,{data:{error:'invalid mesh',sourceSha256:'a'.repeat(64)}} as MessageEvent);
+  await rejected;
+  expect(worker.terminate).toHaveBeenCalledTimes(1);
+ });
 });

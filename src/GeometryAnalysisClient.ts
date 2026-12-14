@@ -1,6 +1,11 @@
 import type {GeometryFingerprint} from './GeometryFingerprint';
 
-type WorkerReply={result:GeometryFingerprint;error?:string};
+export type GeometryAnalysisResult=GeometryFingerprint&{sourceSha256:string};
+type WorkerReply={result?:GeometryAnalysisResult;error?:string;sourceSha256?:string};
+
+export class GeometryAnalysisError extends Error{
+ constructor(message:string,readonly sourceSha256?:string){super(message);this.name='GeometryAnalysisError'}
+}
 
 export function startGeometryWorker(worker:Worker,raw:ArrayBuffer,format:string,timeoutMs=60000){
  let settled=false;let timer:ReturnType<typeof setTimeout>|undefined;
@@ -10,7 +15,7 @@ export function startGeometryWorker(worker:Worker,raw:ArrayBuffer,format:string,
   worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null;
   worker.terminate();
  };
- const result=new Promise<GeometryFingerprint>((resolve,reject)=>{
+ const result=new Promise<GeometryAnalysisResult>((resolve,reject)=>{
   rejectResult=reject;
   const fail=(reason:Error)=>{
    if(settled)return;
@@ -20,7 +25,8 @@ export function startGeometryWorker(worker:Worker,raw:ArrayBuffer,format:string,
   worker.onmessage=event=>{
    if(settled)return;
    const reply=event.data as WorkerReply;
-   if(reply.error){fail(Error(reply.error));return}
+   if(reply.error){fail(new GeometryAnalysisError(reply.error,reply.sourceSha256));return}
+   if(!reply.result){fail(Error('Geometry worker returned an incomplete result'));return}
    settled=true;finish();resolve(reply.result);
   };
   worker.onerror=event=>fail(Error(event.message||'Geometry worker failed'));

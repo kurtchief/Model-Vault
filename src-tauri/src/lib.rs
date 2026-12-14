@@ -40,8 +40,8 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let mut conn = Connection::open(path).map_err(db_err)?;
     conn.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
-    if version > 21 {return Err("Catalog belongs to a newer ModelVault version".into());}
-    if version > 0 && version < 21 {
+    if version > 22 {return Err("Catalog belongs to a newer ModelVault version".into());}
+    if version > 0 && version < 22 {
         let snapshot=path.with_file_name(format!("pre-migration-v{}-{}.db",version,chrono::Utc::now().timestamp_millis()));
         conn.execute("VACUUM INTO ?1",[snapshot.to_string_lossy().as_ref()]).map_err(db_err)?;
     }
@@ -92,6 +92,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     if version < 19 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/019_geometry_fingerprints.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(19); PRAGMA user_version=19;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 20 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/020_archive_hashes.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(20); PRAGMA user_version=20;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     if version < 21 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/021_duplicate_review.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(21); PRAGMA user_version=21;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
+    if version < 22 {let tx=conn.transaction().map_err(db_err)?;tx.execute_batch(include_str!("../migrations/022_geometry_content_hash.sql")).map_err(db_err)?;tx.execute_batch("INSERT INTO schema_migrations(version) VALUES(22); PRAGMA user_version=22;").map_err(db_err)?;tx.commit().map_err(db_err)?;}
     conn.execute("UPDATE scan_schedules SET next_at=unixepoch() WHERE source_id IN (SELECT source_id FROM scan_jobs WHERE status IN ('running','cancelling'))",[]).map_err(db_err)?;
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
@@ -178,7 +179,7 @@ mod hardening_tests {
  let dir=std::env::temp_dir().join(format!("modelvault-test-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
  let path=dir.join("catalog.db");
  let c=initialize_db(&path).unwrap();
- assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),21);
+ assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),22);
  c.execute("INSERT INTO assets(display_name) VALUES('test model')",[]).unwrap();drop(c);
  let c=initialize_db(&path).unwrap();assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);
  assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");drop(c);
@@ -199,7 +200,7 @@ mod hardening_tests {
  let path=dir.join("catalog.db");let c=initialize_db(&path).unwrap();
  c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();drop(c);
  let c=initialize_db(&path).unwrap();
- assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),21);
+ assert_eq!(c.query_row("PRAGMA user_version",[],|r|r.get::<_,i64>(0)).unwrap(),22);
  assert_eq!(c.query_row("SELECT notes FROM assets WHERE id=1 AND favorite=1",[],|r|r.get::<_,String>(0)).unwrap(),"keep notes");
  assert_eq!(c.query_row("SELECT count(*) FROM collection_items WHERE asset_id=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);
  assert_eq!(c.query_row("SELECT quantity FROM model_set_items WHERE asset_id=1",[],|r|r.get::<_,i64>(0)).unwrap(),3);
