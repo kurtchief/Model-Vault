@@ -10,12 +10,22 @@ fn safe_name(name:&str)->bool{
  !name.is_empty()&&!name.starts_with('/')&&!name.contains('\\')&&!name.contains(':')&&name.split('/').all(|p|!p.is_empty()&&p!="."&&p!=".."&&!p.ends_with('.')&&!p.ends_with(' ')&&!p.chars().any(|c|c.is_control()))
 }
 fn is_model(name:&str)->bool{Path::new(name).extension().and_then(|s|s.to_str()).map(|s|matches!(s.to_ascii_lowercase().as_str(),"stl"|"obj"|"3mf"|"step"|"stp"|"ply"|"glb"|"gltf"|"fbx"|"amf"|"off"|"iges"|"igs")).unwrap_or(false)}
-fn archive_path(app:&AppHandle,id:i64)->Result<String,String>{let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format='zip'",[id],|r|r.get(0)).map_err(db_err)}
+fn archive_location(app:&AppHandle,id:i64)->Result<(String,Option<i64>,Option<String>),String>{let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.asset_id=?1 AND f.available=1 AND s.enabled=1 AND f.format='zip'",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)}
+fn archive_matches_catalog(meta:&fs::Metadata,size:Option<i64>,modified:Option<&str>)->bool{
+ let actual_size=i64::try_from(meta.len()).ok();
+ let actual_modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+ actual_size==size&&actual_modified.as_deref()==modified
+}
 #[tauri::command]pub async fn inspect_archive(id:i64,app:AppHandle)->Result<Vec<Entry>,String>{
  tauri::async_runtime::spawn_blocking(move||{
- let mut zip=zip::ZipArchive::new(File::open(archive_path(&app,id)?).map_err(db_err)?).map_err(db_err)?;
+ let (path,size,modified)=archive_location(&app,id)?;let path=PathBuf::from(path);
+ let before=super::file_safety::regular(&path)?;
+ if !archive_matches_catalog(&before,size,modified.as_deref()){return Err("Archive changed since scan; rescan source".into())}
+ let file=File::open(&path).map_err(db_err)?;if !super::file_safety::unchanged(&before,&file.metadata().map_err(db_err)?){return Err("Archive changed while opening".into())}
+ let mut zip=zip::ZipArchive::new(file).map_err(db_err)?;
  if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
- let mut result=vec![];for index in 0..zip.len(){let f=zip.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().map_err(db_err)?.into_owned();let regular=f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);let safe=safe_name(&name)&&regular&&f.size()<=MAX_ENTRY;result.push(Entry{index,model:is_model(&name),name,size:f.size(),safe});}Ok(result)
+ let mut result=vec![];for index in 0..zip.len(){let f=zip.by_index(index).map_err(db_err)?;if f.is_dir(){continue}let name=f.name().map_err(db_err)?.into_owned();let regular=f.unix_mode().map(|m|m&0o170000==0||m&0o170000==0o100000).unwrap_or(true);let safe=safe_name(&name)&&regular&&f.size()<=MAX_ENTRY;result.push(Entry{index,model:is_model(&name),name,size:f.size(),safe});}
+ drop(zip);let after=super::file_safety::regular(&path)?;if !super::file_safety::unchanged(&before,&after){return Err("Archive changed during inspection".into())}Ok(result)
  }).await.map_err(db_err)?
 }
 #[tauri::command]pub async fn extract_archive_entry(id:i64,index:usize,app:AppHandle)->Result<String,String>{
@@ -33,7 +43,11 @@ fn archive_path(app:&AppHandle,id:i64)->Result<String,String>{let db=app.state::
  if let Err(e)=result{let _=fs::remove_file(&dest);return Err(e)}Ok(dest.to_string_lossy().into_owned())
  }).await.map_err(db_err)?
 }
-#[cfg(test)]mod tests{use super::*;#[test]fn paths(){assert!(safe_name("folder/model.stl"));for p in ["../x.stl","/x.stl","C:/x.stl","a/../../x.stl","a\\x.stl"]{assert!(!safe_name(p));}}}
+#[cfg(test)]mod tests{
+ use super::*;
+ #[test]fn paths(){assert!(safe_name("folder/model.stl"));for p in ["../x.stl","/x.stl","C:/x.stl","a/../../x.stl","a\\x.stl"]{assert!(!safe_name(p));}}
+ #[test]fn archive_snapshot_must_match_catalog(){let path=std::env::temp_dir().join(format!("modelvault-archive-{}-{}.zip",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));fs::write(&path,b"archive").unwrap();let meta=fs::metadata(&path).unwrap();let size=i64::try_from(meta.len()).unwrap();let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339()).unwrap();assert!(archive_matches_catalog(&meta,Some(size),Some(modified.as_str())));assert!(!archive_matches_catalog(&meta,Some(size+1),Some(modified.as_str())));assert!(!archive_matches_catalog(&meta,Some(size),Some("2020-01-01T00:00:00+00:00")));fs::remove_file(path).unwrap();}
+}
 
 pub(crate) fn cache_destination(app:&AppHandle,id:i64,index:usize,name:&str)->Result<PathBuf,String>{
  let root=app.path().app_data_dir().map_err(db_err)?.join("extracted");fs::create_dir_all(&root).map_err(db_err)?;
