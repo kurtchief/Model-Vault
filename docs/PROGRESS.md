@@ -7,8 +7,8 @@ Updated: 2026-12-14 (America/Chicago)
 - Upstream `main` verified via `git ls-remote`: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting branch was clean `main` at the same commit; application version is 1.2.0 in package, Cargo and Tauri metadata.
 - Development branch: `codex/meshory-development`, based directly on that upstream commit.
-- Latest application implementation commit: `fcf93a8` (`test: expand geometry fingerprint safety coverage`). At the start of this continuation, local HEAD was `5c37acc` and remote `codex/meshory-development` was `68d3c6b`; their file trees matched. Local merge commits connect the incremental history with the GitHub API mirror without rewriting commits. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
-- No user changes were present at start. No source implementation has been modified in this increment.
+- Latest A1 test increment: local `8e03522` (`test: measure geometry candidate false positives`), mirrored remote head `8a505b7475e9db3671c55712b73321cacb91b98d`. At the start of this continuation, local HEAD was `5c37acc` and remote `codex/meshory-development` was `68d3c6b`; their file trees matched. Local merge commits connect the incremental history with the GitHub API mirror without rewriting commits. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
+- No user changes were present at start. This increment adds regression tests and documentation; it does not change production app code.
 
 ## Stage and milestone
 
@@ -20,28 +20,28 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 - Confirmed the current upstream default branch hash with the remote; created a dedicated branch from it.
 - Audited package/Cargo/Tauri versions, source tree, migration list, test locations, current CI workflows, validation plan and v1.2 release notes.
 - Recovered the exact ten v1.2 milestone titles and commit IDs from upstream history and mapped each to current source, CI evidence and remaining acceptance in `docs/IMPLEMENTATION-AUDIT.md`.
-- Expanded A1 negative-case measurement to compare a box reference against six known nonidentical primitive fixtures at the UI's 80% threshold; this new test awaits the next Windows PR run before its result is counted.
+- Expanded A1 negative-case measurement to compare a box reference against six known nonidentical primitive fixtures at the UI's 80% threshold. Windows CI observed 0/6 candidates; treat this as a small fixture sample, not a library-wide rate.
 - Recorded baseline attempts and blockers below.
 - Committed the required roadmap, feature inventory, implementation audit, release checklist, AI Studio requirements/architecture, and reference template catalog in `fb569ba`.
 - Recorded 77 individually listed public reference templates (35/32/5/5) and the 15 extra required templates. The source page's earlier navigation CTA says 73 while its detailed listing totals 77; the discrepancy is recorded rather than silently resolved. Added a per-tool matrix for 60 named reference workflows; the site advertises 100+ image tools but does not publicly enumerate all of them.
 - A1 source increment `fcf93a8` added geometry fixtures for reflected signatures, uniformly subdivided boxes, degenerate-only geometry, unrelated sphere/box geometry, equivalent STL/OFF triangles, a real file-hash byte-change check, and a negative aspect-ratio candidate constrained below the default 80% overlap threshold. UI wording separates approximate candidates from exact SHA-256 duplicates.
 - Native `git push` could not authenticate (`fatal: unable to get password from user`). Published a GitHub API mirror on the same branch; remote snapshot `836b62e` was corrected in `54556db` to preserve root `AGENTS.md` and match local canonical blobs. Fetched and merged that remote history as `3617b3b` without rewriting commits; verified the local file tree matches the remote branch tree.
-- Opened draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) to run repository validation. Latest Windows validation run `49318431339` succeeded on `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`: frontend install/build/Vitest passed and Windows `cargo test` passed (26 tests). Dependency audit run `49318431295` passed its configured exit gate; Rust audit emitted six warnings recorded below.
+- Opened draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) to run repository validation. Latest Windows validation run `49323417370` succeeded on `8a505b7475e9db3671c55712b73321cacb91b98d`: frontend install/build and 28 Vitest tests passed; Windows `cargo test` passed (26 tests). Dependency audit run `49323417590` passed its configured exit gate; Rust audit emitted six warnings recorded below.
 
 ## CI verification update
 
-| Workflow / exact command | Result on PR head `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160` |
+| Workflow / exact command | Result on PR head `8a505b7475e9db3671c55712b73321cacb91b98d` |
 |---|---|
-| Windows validation #74 / `npm install --no-audit --no-fund` | Passed on `windows-latest` with Node 22. |
-| Windows validation #74 / `npm run build` | Passed. |
-| Windows validation #74 / `npm test` | Passed: 27 tests across 8 files, including 8 geometry fingerprint tests. |
-| Windows validation #74 / `cargo test --manifest-path src-tauri/Cargo.toml` | Passed: 26 tests; 0 failed. |
-| Dependency audit #69 / `npm audit --audit-level=high` | Passed at the configured high-severity threshold. |
-| Dependency audit #69 / generated lock + `cargo audit --file src-tauri/Cargo.lock` | Exit success with six warnings: `chrono 0.4.46` (unmaintained, RUSTSEC-2026-0543), `proc-macro-error 1.0.4` (unmaintained, RUSTSEC-2024-0370), `zbus_names 4.3.5` (unmaintained, RUSTSEC-2026-0371), `zvariant 5.15.1` (unmaintained, RUSTSEC-2026-0370), `zvariant_derive 5.15.1` (unmaintained, RUSTSEC-2026-0372), and `glib 0.18.5` (unsound, RUSTSEC-2024-0429; fixed in >=0.20.0). See the release checklist for scope and follow-up. |
+| Windows validation #76 / `npm install --no-audit --no-fund` | Passed on `windows-latest` with Node 22. |
+| Windows validation #76 / `npm run build` | Passed. |
+| Windows validation #76 / `npm test` | Passed: 28 tests across 8 files, including 9 geometry fingerprint tests. The six known negative fixtures yielded 0 candidates at 80%. |
+| Windows validation #76 / `cargo test --manifest-path src-tauri/Cargo.toml` | Passed: 26 tests; 0 failed. |
+| Dependency audit #71 / `npm audit --audit-level=high` | Passed at the configured high-severity threshold. |
+| Dependency audit #71 / generated lock + `cargo audit --file src-tauri/Cargo.lock` | Exit success with six warnings: `chrono 0.4.46` (unmaintained, RUSTSEC-2026-0543), `proc-macro-error 1.0.4` (unmaintained, RUSTSEC-2024-0370), `zbus_names 4.3.5` (unmaintained, RUSTSEC-2026-0371), `zvariant 5.15.1` (unmaintained, RUSTSEC-2026-0370), `zvariant_derive 5.15.1` (unmaintained, RUSTSEC-2026-0372), and `glib 0.18.5` (unsound, RUSTSEC-2024-0429; fixed in >=0.20.0). See the release checklist for scope and follow-up. |
 
 The `glib` advisory concerns `VariantStrIter` and is attached to the transitive GTK/Linux stack; the app's current bundle targets are Windows NSIS/MSI. This is a target-scoped finding, not a blanket resolution: Linux is not packaged by current config, and supported-target dependency review remains open. The audit workflow generates `Cargo.lock` transiently; no lockfile is tracked, so resolution is not yet reproducible.
 
-Documentation-only follow-up on remote head `6e0ee7740681967d49050d2bd69abc40e4fd1292` also passed Windows validation run `49322043500` (#75) and dependency audit run `49322043455` (#70). These runs predate the six-fixture expansion above.
+The next dependency-audit workflow update adds diagnostic dependency-tree output for these Rust advisories; that output has not run yet.
 
 ## Baseline checks
 
