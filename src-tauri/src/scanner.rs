@@ -57,12 +57,21 @@ fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
 // Only self-contained formats are eligible for automatic content-based relocation.
 fn relocation_format(ext:&str)->bool{matches!(ext,"stl"|"ply"|"off"|"3mf"|"amf"|"step"|"stp"|"iges"|"igs"|"zip"|"7z"|"rar")}
 pub(crate) fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
+ stable_hash_inner(path,meta,None)
+}
+pub(crate) fn stable_hash_cancellable(path:&Path,meta:&fs::Metadata,cancelled:&std::sync::atomic::AtomicBool)->Result<String,String>{
+ stable_hash_inner(path,meta,Some(cancelled))
+}
+fn stable_hash_inner(path:&Path,meta:&fs::Metadata,cancelled:Option<&std::sync::atomic::AtomicBool>)->Result<String,String>{
  use sha2::{Digest,Sha256};use std::io::Read;
+ let was_cancelled=||cancelled.is_some_and(|flag|flag.load(std::sync::atomic::Ordering::SeqCst));
+ if was_cancelled(){return Err("Hashing cancelled".into())}
  let safe_before=super::file_safety::regular(path)?;
  if !super::file_safety::unchanged(meta,&safe_before){return Err("File changed before hashing".into())}
  let mut file=fs::File::open(path).map_err(db_err)?;let before=file.metadata().map_err(db_err)?;
  if !super::file_safety::unchanged(&safe_before,&before){return Err("File changed before hashing".into())}
- let mut h=Sha256::new();let mut buf=vec![0u8;65536];loop{let n=file.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}
+ let mut h=Sha256::new();let mut buf=vec![0u8;65536];loop{if was_cancelled(){return Err("Hashing cancelled".into())}let n=file.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}
+ if was_cancelled(){return Err("Hashing cancelled".into())}
  let after=file.metadata().map_err(db_err)?;let safe_after=super::file_safety::regular(path)?;
  if !super::file_safety::unchanged(&before,&after)||!super::file_safety::unchanged(&before,&safe_after){return Err("File changed during hashing".into())}
  Ok(format!("{:x}",h.finalize()))
