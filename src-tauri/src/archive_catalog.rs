@@ -61,7 +61,7 @@ pub(crate) fn extract_external(app:&AppHandle,id:i64,index:usize,path:&str)->Res
  if !super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(path))?){return Err("Archive changed during extraction".into())}if bytes.len() as u64!=m.size{return Err("Unexpected extracted size".into())}
  let dest=super::archives::cache_destination(app,id,index,&m.name)?;
  use std::io::Write;let mut out=fs::OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
- let result=out.write_all(&bytes).and_then(|_|out.flush());drop(out);if let Err(e)=result{let _=fs::remove_file(&dest);return Err(db_err(e))}Ok(dest.to_string_lossy().into_owned())
+ let cleanup=super::file_safety::RemoveOnDrop::new(dest.clone());let result=out.write_all(&bytes).and_then(|_|out.flush());drop(out);result.map_err(db_err)?;cleanup.disarm();Ok(dest.to_string_lossy().into_owned())
 }
 
 #[derive(Serialize)]pub struct Hit{archive_id:i64,archive_name:String,name:String,size:i64}

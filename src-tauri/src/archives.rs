@@ -41,9 +41,10 @@ fn archive_matches_catalog(meta:&fs::Metadata,size:Option<i64>,modified:Option<&
  let name=f.name().map_err(db_err)?.into_owned();if !safe_name(&name)||!is_model(&name)||f.is_dir()||f.size()>MAX_ENTRY||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or unsupported entry".into())}
  let dest=cache_destination(&app,id,index,&name)?;
  let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
+ let cleanup=super::file_safety::RemoveOnDrop::new(dest.clone());
  let result=(||->Result<(),String>{let n=std::io::copy(&mut (&mut f).take(MAX_ENTRY+1),&mut out).map_err(db_err)?;if n>MAX_ENTRY||n!=f.size(){return Err("Unexpected decompressed size".into())}out.flush().map_err(db_err)})();drop(out);drop(f);drop(zip);
  let result=result.and_then(|()|{let after=super::file_safety::regular(Path::new(&path))?;if !super::file_safety::unchanged(&before,&after){return Err("Archive changed during extraction".into())}Ok(())});
- if let Err(e)=result{let _=fs::remove_file(&dest);return Err(e)}Ok(dest.to_string_lossy().into_owned())
+ result?;cleanup.disarm();Ok(dest.to_string_lossy().into_owned())
  }).await.map_err(db_err)?
 }
 #[cfg(test)]mod tests{
@@ -87,9 +88,9 @@ pub async fn export_archive_models(id:i64,indices:Vec<usize>,directory:String,ap
  for index in indices{
  let cached=extract_archive_entry(id,index,app.clone()).await?;
  let source=Path::new(&cached);let dest=root.join(source.file_name().ok_or("Invalid extracted filename")?);
- let mut input=File::open(source).map_err(db_err)?;let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
+ let mut input=File::open(source).map_err(db_err)?;let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;let cleanup=super::file_safety::RemoveOnDrop::new(dest.clone());
  let result=std::io::copy(&mut input,&mut out).and_then(|_|out.flush());drop(out);
- if let Err(e)=result{let _=fs::remove_file(&dest);return Err(format!("Export stopped after {} files: {}",output.len(),e))}
+ if let Err(e)=result{return Err(format!("Export stopped after {} files: {}",output.len(),e))}cleanup.disarm();
  output.push(dest.to_string_lossy().into_owned());
  }Ok(output)
 }
