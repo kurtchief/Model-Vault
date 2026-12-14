@@ -7,6 +7,10 @@ export class GeometryAnalysisError extends Error{
  constructor(message:string,readonly sourceSha256?:string){super(message);this.name='GeometryAnalysisError'}
 }
 
+export function hasVerifiedGeometryHash(value:unknown):value is string{
+ return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+}
+
 export function startGeometryWorker(worker:Worker,raw:ArrayBuffer,format:string,timeoutMs=60000){
  let settled=false;let timer:ReturnType<typeof setTimeout>|undefined;
  let rejectResult:(reason:Error)=>void=()=>{};

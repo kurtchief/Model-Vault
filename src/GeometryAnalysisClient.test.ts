@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {startGeometryWorker} from './GeometryAnalysisClient';
+import {hasVerifiedGeometryHash,startGeometryWorker} from './GeometryAnalysisClient';
 
 function fakeWorker(){
  return {
@@ -12,6 +12,12 @@ function fakeWorker(){
 }
 
 describe('geometry worker lifecycle',()=>{
+ it('recognizes only lowercase SHA-256 content identities',()=>{
+  expect(hasVerifiedGeometryHash('a'.repeat(64))).toBe(true);
+  expect(hasVerifiedGeometryHash('A'.repeat(64))).toBe(false);
+  expect(hasVerifiedGeometryHash('')).toBe(false);
+  expect(hasVerifiedGeometryHash(undefined)).toBe(false);
+ });
  it('terminates an active worker immediately when cancelled',async()=>{
   const worker=fakeWorker();
   const task=startGeometryWorker(worker,new ArrayBuffer(8),'stl');

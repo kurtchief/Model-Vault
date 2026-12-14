@@ -32,6 +32,19 @@ pub async fn geometry_bytes(location_id:i64,size_bytes:i64,modified_at:String,db
  Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?
 }
+
+#[cfg(test)]mod failure_identity_tests{
+ use super::valid_geometry_failure_identity;
+ #[test]fn failure_cache_requires_a_bounded_supported_source_and_sha256(){
+  let hash="a".repeat(64);
+  assert!(valid_geometry_failure_identity(1,"stl",&hash));
+  assert!(!valid_geometry_failure_identity(1,"stl",""));
+  assert!(!valid_geometry_failure_identity(0,"stl",&hash));
+  assert!(!valid_geometry_failure_identity(67108865,"stl",&hash));
+  assert!(!valid_geometry_failure_identity(1,"zip",&hash));
+  assert!(!valid_geometry_failure_identity(1,"stl",&"A".repeat(64)));
+ }
+}
 fn geometry_source_snapshot(db:&Database,location_id:i64,size_bytes:i64,modified_at:&str,format:&str)->Result<(String,String),String>{
  if !(1..=67108864).contains(&size_bytes)||!matches!(format,"stl"|"obj"|"ply"|"off"|"3mf"){return Err("Unsupported geometry source".into())}
  let path:String={let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND f.size_bytes=?2 AND f.modified_at=?3 AND f.format=?4 AND f.available=1 AND s.enabled=1",params![location_id,size_bytes,modified_at,format],|r|r.get(0)).map_err(db_err)?};
@@ -139,16 +152,21 @@ pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result
  }
 }
 
+fn valid_geometry_failure_identity(size_bytes:i64,format:&str,source_sha256:&str)->bool{
+ (1..=67108864).contains(&size_bytes)&&matches!(format,"stl"|"obj"|"ply"|"off"|"3mf")&&source_sha256.len()==64&&source_sha256==source_sha256.to_ascii_lowercase()&&source_sha256.bytes().all(|b|b.is_ascii_hexdigit())
+}
 #[tauri::command]
 pub async fn record_geometry_failure(location_id:i64,size_bytes:i64,modified_at:String,format:String,source_sha256:String,message:String,app:tauri::AppHandle)->Result<(),String>{
- if !matches!(format.as_str(),"stl"|"obj"|"ply"|"off"|"3mf")||(!source_sha256.is_empty()&&(source_sha256.len()!=64||source_sha256!=source_sha256.to_ascii_lowercase()||!source_sha256.bytes().all(|b|b.is_ascii_hexdigit()))){return Err("Invalid geometry failure identity".into())}
+ if !valid_geometry_failure_identity(size_bytes,&format,&source_sha256){return Err("Invalid geometry failure identity; a verified source SHA-256 is required".into())}
  use tauri::Manager;
  tauri::async_runtime::spawn_blocking(move||{
   let db=app.state::<Database>();
-  if !source_sha256.is_empty(){let (_,current)=geometry_source_snapshot(&db,location_id,size_bytes,&modified_at,&format)?;if source_sha256!=current{return Err("File content changed during analysis; failure was not cached".into())}}
+  let (path,current)=geometry_source_snapshot(&db,location_id,size_bytes,&modified_at,&format)?;
+  if source_sha256!=current{return Err("File content changed during analysis; failure was not cached".into())}
   let c=db.0.lock().map_err(db_err)?;
   let message:String=message.chars().take(2000).collect();
-  c.execute("INSERT OR REPLACE INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) SELECT id,?2,size_bytes,modified_at,?6,?5,?7 FROM file_locations WHERE id=?1 AND size_bytes=?3 AND modified_at=?4 AND format=?5 AND available=1",params![location_id,GEOMETRY_ALGORITHM,size_bytes,modified_at,format,message,source_sha256]).map_err(db_err)?;Ok(())
+  let changed=c.execute("INSERT OR REPLACE INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) SELECT f.id,?2,f.size_bytes,f.modified_at,?6,f.format,?7 FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.id=?1 AND f.size_bytes=?3 AND f.modified_at=?4 AND f.format=?5 AND f.path=?8 AND f.available=1",params![location_id,GEOMETRY_ALGORITHM,size_bytes,modified_at,format,message,source_sha256,path]).map_err(db_err)?;
+  if changed!=1{return Err("Catalog changed during analysis; failure was not cached".into())}Ok(())
  }).await.map_err(db_err)?
 }
 #[derive(Serialize)]pub struct GeometryFailure{location_id:i64,name:String,path:String,message:String}
