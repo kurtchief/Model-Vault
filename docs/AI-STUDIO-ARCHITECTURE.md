@@ -1,0 +1,53 @@
+# Meshory AI Studio architecture
+
+This is a proposed architecture for an optional Stage B system, not a description of existing code. Baseline Model-Vault remains a local Tauri/React app with Rust commands and SQLite. It must remain useful when Python, network, GPU, and AI providers are unavailable.
+
+## Boundaries
+
+```mermaid
+flowchart LR
+  UI[React studios and library] -->|Tauri commands| CORE[Rust catalog and safety boundary]
+  CORE --> DB[(SQLite catalog)]
+  CORE -->|authenticated versioned API| API[FastAPI processing service]
+  API --> QUEUE[(Durable job store)]
+  API --> GPU1[Worker on T4 0]
+  API --> GPU2[Worker on T4 1]
+  API --> CPU[Optional bounded CPU worker]
+  GPU1 --> STORE[Artifact staging and checksums]
+  GPU2 --> STORE
+  CPU --> STORE
+  STORE -->|validated new outputs| CORE
+  CORE -->|derived asset provenance| DB
+```
+
+- **Desktop app:** React routes or panels for Library, AI Studio, Model Workshop, Printing Studio, Automation Studio and Processing Center. Existing library features and viewers remain independent. UI communicates through typed Rust commands; React does not choose arbitrary service URLs or filesystem destinations.
+- **Rust core:** owns catalog migrations, user-approved import of generated outputs, source/derived asset relationships, artifact checksum verification, safe staging, app availability states and local service lifecycle. Existing model files are never modified by a generation job.
+- **Processing API:** independently installable FastAPI service with a versioned schema, health/capability endpoints, authenticated job APIs and persistent state. A local service binds only to loopback; a remote service requires TLS and explicit trusted endpoint configuration.
+- **Queue/workers:** persist state before execution and after transitions. Start with a single-node durable database; move to PostgreSQL only if multi-node/worker semantics require it. GPU workers are pinned to one physical device each; T4 memory is not pooled.
+- **Adapters:** one interface per engine with declared input/output schema, capability/version/model/license, resource estimate, deterministic seed support when available, progress, cancellation and output validation. No paid provider may be selected silently.
+- **Artifacts:** staged under service-managed random IDs, never under user-provided paths. Compute SHA-256 at creation and transfer, validate size/type, reject path traversal/symlink destinations, and import as new catalog assets only after user action or a clearly enabled template policy.
+
+## Job and artifact state
+
+Candidate job states: `queued`, `running`, `cancel_requested`, `succeeded`, `failed`, `cancelled`. Retry creates a new attempt linked to the same request; it must not erase earlier logs/artifacts. Each attempt records submitter, template/version, engine/model revision, inputs by checksum, parameter schema/version, random seed when supported, progress, bounded structured logs, resource measurements, error class, output checksum and timestamps. Sensitive prompt/image data should not be copied into diagnostics unless required for the task and retention is explicit.
+
+The API should expose capability discovery before submission. A queued job can be cancelled without starting; a running cancellation is cooperative and reports when the engine cannot interrupt immediately. Resume after restart is permitted only when the adapter can safely restore state; otherwise expose retry as a new attempt and retain the old result. Enforce per-request size, image dimensions, mesh size, duration, memory, CPU/GPU concurrency and disk quotas.
+
+## Security and privacy
+
+- Bind local service to loopback, authenticate local calls, rotate/revoke credentials, and do not accept browser-origin requests broadly. Remote API uses TLS, authentication, authorization, rate limits and audit records.
+- Never place provider credentials in SQLite plaintext, process arguments, logs, templates, exports or artifacts. Evaluate Windows Credential Manager/keyring integration before remote/cloud keys are added.
+- Do not pass arbitrary executable names, scripts, URLs or output paths from the API to workers. Resolve adapter IDs through a server-side registry and sandbox parsers/processes.
+- Validate MIME and content signatures, decode within limits, isolate untrusted 3D/archives, and validate all artifacts before import. Add traversal, symlink/reparse, decompression, timeout and disk-full tests.
+- Remote/cloud use requires a confirmation that names the provider, data being sent, estimated cost where available, and destination. No fallback from local to paid service.
+- Track engine code, model-weight, generated-output and redistribution licenses separately. Disable adapters whose terms are incompatible or unresolved.
+
+## Persistence and compatibility
+
+Use additive SQLite migrations for job references, template versions and derived asset provenance only after schema design. Existing catalog backups and restores must retain the new tables. Keep large binary data out of the main catalog by default; store output files in a managed artifact directory and catalog their paths/checksums with safe deletion/retention rules. On service loss, the library remains fully operational and Processing Center displays “unavailable” with a diagnostic path rather than blocking app startup.
+
+Feature availability should distinguish installed, reachable, compatible, licensed/configured, resource-available and disabled states. Do not label an adapter as available based only on a configured URL. Feature flags can hide unfinished workflows but must not change existing catalog semantics. The UI should expose resource use, provider and cost before a job begins, and retain complete provenance after import.
+
+## Deployment and GPU validation
+
+Provide reproducible install, update, health-check, backup, uninstall and rollback scripts for Windows local service and Linux VM/LXC as supported. Document firewall/TLS/auth and data retention. Do not deploy to live Proxmox from this repository task. For the two Tesla T4 cards, record driver/CUDA/PyTorch/model revisions and benchmark each device independently, then test concurrent queues without assuming shared VRAM. Exercise CPU fallback only when the adapter supports it, plus OOM recovery and service restart.

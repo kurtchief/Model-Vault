@@ -1,6 +1,17 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {fingerprintGeometry} from './GeometryFingerprint';
+import {parseModel} from './Formats';
+
+function overlap(a:number[],b:number[]){
+ const sumA=a.reduce((sum,value)=>sum+value,0),sumB=b.reduce((sum,value)=>sum+value,0);
+ return a.reduce((sum,value,index)=>sum+Math.min(value/sumA,b[index]/sumB),0);
+}
+function buffer(text:string):ArrayBuffer{
+ const bytes=new TextEncoder().encode(text);
+ return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
+}
+
 describe('geometry candidate fingerprint',()=>{
  it('ignores rigid transformations and uniform scale',async()=>{
  const a=new THREE.Mesh(new THREE.BoxGeometry(2,3,4));const b=a.clone();
@@ -8,10 +19,41 @@ describe('geometry candidate fingerprint',()=>{
  const x=await fingerprintGeometry(a),y=await fingerprintGeometry(b);
  expect(x.fingerprint).toBe(y.fingerprint);expect(x.triangleCount).toBe(12);
  });
+ it('can share an approximate signature with a mirrored model',async()=>{
+  const original=new THREE.Mesh(new THREE.BoxGeometry(2,3,4));
+  const mirrored=original.clone();mirrored.scale.x=-1;
+  const a=await fingerprintGeometry(original),b=await fingerprintGeometry(mirrored);
+  // Edge lengths are reflection-invariant. Exact file hashes are handled separately.
+  expect(b.fingerprint).toBe(a.fingerprint);
+ });
  it('distinguishes different box proportions',async()=>{
  const a=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
  const b=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,8)));
  expect(a.fingerprint).not.toBe(b.fingerprint);
+  // 80% is the UI's default minimum overlap; this known negative must stay below it.
+  expect(overlap(a.descriptor,b.descriptor)).toBeLessThan(0.8);
+ });
+ it('keeps a regular uniform subdivision as a similar, non-identical tessellation',async()=>{
+  const coarse=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
+  const subdivided=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4,2,2,2)));
+  expect(coarse.triangleCount).toBe(12);expect(subdivided.triangleCount).toBe(48);
+  expect(coarse.fingerprint).not.toBe(subdivided.fingerprint);
+  expect(overlap(coarse.descriptor,subdivided.descriptor)).toBeCloseTo(1,10);
+ });
+ it('rejects geometry made only of degenerate triangles',async()=>{
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,2,0,0],3));
+  await expect(fingerprintGeometry(new THREE.Mesh(geometry))).rejects.toThrow('No nondegenerate triangles');
+ });
+ it('does not give an unrelated sphere the box signature',async()=>{
+  const box=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
+  const sphere=await fingerprintGeometry(new THREE.Mesh(new THREE.SphereGeometry(1,8,6)));
+  expect(sphere.fingerprint).not.toBe(box.fingerprint);
+ });
+ it('matches an equivalent triangle parsed from OFF and STL',async()=>{
+  const off=await parseModel(buffer('OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2'),'off');
+  const stl=await parseModel(buffer('solid triangle\n facet normal 0 0 1\n  outer loop\n   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n  endloop\n endfacet\nendsolid triangle'),'stl');
+  expect((await fingerprintGeometry(off)).fingerprint).toBe((await fingerprintGeometry(stl)).fingerprint);
  });
  it('rejects empty geometry',async()=>{await expect(fingerprintGeometry(new THREE.Group())).rejects.toThrow('No nondegenerate triangles')});
 });
