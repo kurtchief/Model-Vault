@@ -7,8 +7,8 @@ Updated: 2026-12-14 (America/Chicago)
 - Upstream `main` verified via `git ls-remote`: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting branch was clean `main` at the same commit; application version is 1.2.0 in package, Cargo and Tauri metadata.
 - Development branch: `codex/meshory-development`, based directly on that upstream commit.
-- Latest A1 test increment: local `8e03522` (`test: measure geometry candidate false positives`), mirrored remote head `8a505b7475e9db3671c55712b73321cacb91b98d`. Latest audit workflow/docs commit: local `646227a`, mirrored remote head `beb21ca0ded1e99951225e97080851b2c167c492`. At the start of this continuation, local HEAD was `5c37acc` and remote `codex/meshory-development` was `68d3c6b`; their file trees matched. Local merge commits connect the incremental history with the GitHub API mirror without rewriting commits. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
-- No user changes were present at start. This increment adds regression tests and documentation; it does not change production app code.
+- This follow-up resumes from local commit `bb99cd6` (`test: cover geometry identity across mesh formats`) on `codex/meshory-development`, based on `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. That commit expands the OFF/STL fixture to include OBJ and PLY; it has not run in CI. The remote branch and draft PR were last observed at `beb21ca0ded1e99951225e97080851b2c167c492`. An attempted GitHub blob write for the implementation audit was blocked by automated review. No further remote write was attempted; local commits remain intact.
+- No user changes were present when the original audit began. The current follow-up includes geometry worker and versioned-cache code changes; exact verification remains open.
 
 ## Stage and milestone
 
@@ -22,12 +22,14 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 - Recovered the exact ten v1.2 milestone titles and commit IDs from upstream history and mapped each to current source, CI evidence and remaining acceptance in `docs/IMPLEMENTATION-AUDIT.md`.
 - Expanded A1 negative-case measurement to compare a box reference against six known nonidentical primitive fixtures at the UI's 80% threshold. Windows CI observed 0/6 candidates; treat this as a small fixture sample, not a library-wide rate.
 - Expanded the cross-format geometry equality fixture from STL/OFF to OBJ and PLY as well; this additional parser coverage is awaiting CI before its result is counted.
+- Found that geometry cancellation only set a flag, leaving an active worker running until completion or its 60-second deadline. Added a worker lifecycle helper that terminates immediately on cancellation, worker errors, unreadable messages, or deadline; added focused cancellation/deadline tests. These changes are unverified because npm and package dependencies are unavailable locally.
+- Found `geometryAlgorithm` was declared in TypeScript but unused: Rust persisted and queried a hardcoded algorithm 1. Added algorithm identity to the worker result, require Rust to accept only its active algorithm constant, and use that constant across candidate, match, reference, similarity, progress and failure queries. This makes a deliberate algorithm-version bump trigger reindexing; the code is unverified. Same-size/same-timestamp file replacement remains an open cache invalidation case.
+- Reviewed the implementation audit and development docs for credentials, tokens, private infrastructure addresses, personal data and local file paths before any proposed upload. The audit contains project source/evidence and public CI links. Removed local workstation path and push-auth troubleshooting from the progress record. No further upload was attempted after automated review blocked the audit blob write.
 - Recorded baseline attempts and blockers below.
 - Committed the required roadmap, feature inventory, implementation audit, release checklist, AI Studio requirements/architecture, and reference template catalog in `fb569ba`.
 - Recorded 77 individually listed public reference templates (35/32/5/5) and the 15 extra required templates. The source page's earlier navigation CTA says 73 while its detailed listing totals 77; the discrepancy is recorded rather than silently resolved. Added a per-tool matrix for 60 named reference workflows; the site advertises 100+ image tools but does not publicly enumerate all of them.
 - A1 source increment `fcf93a8` added geometry fixtures for reflected signatures, uniformly subdivided boxes, degenerate-only geometry, unrelated sphere/box geometry, equivalent STL/OFF triangles, a real file-hash byte-change check, and a negative aspect-ratio candidate constrained below the default 80% overlap threshold. UI wording separates approximate candidates from exact SHA-256 duplicates.
-- Native `git push` could not authenticate (`fatal: unable to get password from user`). Published a GitHub API mirror on the same branch; remote snapshot `836b62e` was corrected in `54556db` to preserve root `AGENTS.md` and match local canonical blobs. Fetched and merged that remote history as `3617b3b` without rewriting commits; verified the local file tree matches the remote branch tree.
-- Opened draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) to run repository validation. Latest Windows validation run `49325456422` succeeded on `beb21ca0ded1e99951225e97080851b2c167c492`: frontend install/build and 28 Vitest tests passed; Windows `cargo test` passed (26 tests). Dependency audit run `49325456374` passed its configured exit gate and traced the six Rust advisory paths; the audit warnings remain open.
+- Draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) remains open for validation. Latest Windows validation run `49325456422` succeeded on `beb21ca0ded1e99951225e97080851b2c167c492`: frontend install/build and 28 Vitest tests passed; Windows `cargo test` passed (26 tests). Dependency audit run `49325456374` passed its configured exit gate and traced the six Rust advisory paths; the audit warnings remain open. These checks predate local commit `bb99cd6` and the current worker cancellation change.
 
 ## CI verification update
 
@@ -58,7 +60,7 @@ These local attempts are not application-code failures. Subsequent CI did pass t
 
 ## Outstanding requirements
 
-1. Continue A1 acceptance with broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
+1. Finish A1 acceptance: run the pending OBJ/PLY and worker lifecycle tests in CI when repository writes are permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
 3. Local environment still lacks npm, Cargo, Rust, and a confirmed Python interpreter. CI ran npm build/tests and Windows cargo tests; run `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, Python benchmarks, and local packaging/runtime checks on a provisioned machine.
 4. A2: close implementation gaps and run offline/UNC/malformed archive, backup/restore injection, worker cancellation/recovery, large-catalog and format fixture checks.
@@ -70,4 +72,4 @@ These local attempts are not application-code failures. Subsequent CI did pass t
 
 ## Resume instructions
 
-Start in `C:\Source\GitHub\Model-Vault`. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, and this file. Run `git status --short --branch`, `git log -5 --oneline --decorate`, and inspect `git diff` before editing. Continue on `codex/meshory-development`; do not reset/rebase/force-push. Continue A1 acceptance and A2 audit, keep release gates open, and refresh this file with exact commit/test evidence after each increment.
+Start at the repository root. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, and this file. Run `git status --short --branch`, `git log -5 --oneline --decorate`, and inspect `git diff` before editing. Continue on `codex/meshory-development`; do not reset/rebase/force-push. The audit-document write was blocked by automated review; do not retry that write or use another upload path to evade the decision. Continue local A1/A2 work and keep release gates open. Record exact commits and test evidence after each increment.

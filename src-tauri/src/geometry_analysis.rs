@@ -2,13 +2,15 @@ use super::{Database,db_err};
 use rusqlite::params;
 use serde::Serialize;
 use tauri::State;
+// Keep this version in sync with geometryAlgorithm in src/GeometryFingerprint.ts.
+const GEOMETRY_ALGORITHM:i64=1;
 #[derive(Serialize)]
 pub struct Candidate {location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:i64,modified_at:String}
 #[tauri::command]
 pub fn geometry_candidates(after:i64,db:State<'_,Database>)->Result<Vec<Candidate>,String>{
  let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
- let rows=s.query_map([after],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
+ let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=?2 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
+ let rows=s.query_map(params![after,GEOMETRY_ALGORITHM],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
 #[tauri::command]
@@ -28,18 +30,18 @@ pub async fn geometry_bytes(location_id:i64,size_bytes:i64,modified_at:String,db
  }).await.map_err(db_err)?
 }
 #[tauri::command]
-pub fn save_geometry(location_id:i64,size_bytes:i64,modified_at:String,format:String,triangle_count:i64,fingerprint:String,descriptor:Vec<f64>,db:State<'_,Database>)->Result<(),String>{
- if !(1..=500000).contains(&triangle_count)||fingerprint.len()!=64||!fingerprint.bytes().all(|b|b.is_ascii_hexdigit())||descriptor.len()!=32||descriptor.iter().any(|v|!v.is_finite()||*v<0.0||*v>1.0){return Err("Invalid geometry fingerprint".into())}
+pub fn save_geometry(location_id:i64,algorithm:i64,size_bytes:i64,modified_at:String,format:String,triangle_count:i64,fingerprint:String,descriptor:Vec<f64>,db:State<'_,Database>)->Result<(),String>{
+ if algorithm!=GEOMETRY_ALGORITHM||!(1..=500000).contains(&triangle_count)||fingerprint.len()!=64||!fingerprint.bytes().all(|b|b.is_ascii_hexdigit())||descriptor.len()!=32||descriptor.iter().any(|v|!v.is_finite()||*v<0.0||*v>1.0){return Err("Invalid geometry fingerprint".into())}
  let c=db.0.lock().map_err(db_err)?;
- let n=c.execute("INSERT OR REPLACE INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor) SELECT id,1,size_bytes,modified_at,format,?5,?6,?7 FROM file_locations WHERE id=?1 AND size_bytes=?2 AND modified_at=?3 AND format=?4 AND available=1",params![location_id,size_bytes,modified_at,format,triangle_count,fingerprint,serde_json::to_string(&descriptor).map_err(db_err)?]).map_err(db_err)?;
- if n!=1{return Err("Catalog changed during analysis".into())}c.execute("DELETE FROM geometry_analysis_failures WHERE location_id=?1 AND algorithm=1",[location_id]).map_err(db_err)?;Ok(())
+ let n=c.execute("INSERT OR REPLACE INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor) SELECT id,?2,size_bytes,modified_at,format,?6,?7,?8 FROM file_locations WHERE id=?1 AND size_bytes=?3 AND modified_at=?4 AND format=?5 AND available=1",params![location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,serde_json::to_string(&descriptor).map_err(db_err)?]).map_err(db_err)?;
+ if n!=1{return Err("Catalog changed during analysis".into())}c.execute("DELETE FROM geometry_analysis_failures WHERE location_id=?1 AND algorithm=?2",params![location_id,algorithm]).map_err(db_err)?;Ok(())
 }
 #[derive(Serialize)]pub struct Match {fingerprint:String,location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:i64,modified_at:String}
 #[tauri::command]
 pub fn geometry_matches(db:State<'_,Database>)->Result<Vec<Match>,String>{
  let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("WITH valid AS (SELECT g.fingerprint,f.id AS location_id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) SELECT * FROM valid WHERE fingerprint IN (SELECT fingerprint FROM valid GROUP BY fingerprint HAVING count(*)>1) ORDER BY fingerprint,location_id LIMIT 2000").map_err(db_err)?;
- let rows=s.query_map([],|r|Ok(Match{fingerprint:r.get(0)?,location_id:r.get(1)?,id:r.get(2)?,name:r.get(3)?,path:r.get(4)?,format:r.get(5)?,size_bytes:r.get(6)?,modified_at:r.get(7)?})).map_err(db_err)?;
+ let mut s=c.prepare("WITH valid AS (SELECT g.fingerprint,f.id AS location_id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=?1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) SELECT * FROM valid WHERE fingerprint IN (SELECT fingerprint FROM valid GROUP BY fingerprint HAVING count(*)>1) ORDER BY fingerprint,location_id LIMIT 2000").map_err(db_err)?;
+ let rows=s.query_map([GEOMETRY_ALGORITHM],|r|Ok(Match{fingerprint:r.get(0)?,location_id:r.get(1)?,id:r.get(2)?,name:r.get(3)?,path:r.get(4)?,format:r.get(5)?,size_bytes:r.get(6)?,modified_at:r.get(7)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
 
@@ -62,10 +64,10 @@ pub async fn geometry_similar(location_id:i64,after:i64,minimum:f64,app:tauri::A
  let db=app.state::<Database>();
  let (reference,signature,rows)={
  let c=db.0.lock().map_err(db_err)?;
- let valid=" FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format";
- let (reference,signature):(String,String)=c.query_row(&format!("SELECT g.descriptor,g.fingerprint{valid} AND f.id=?1"),[location_id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?;
- let mut s=c.prepare(&format!("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,g.descriptor,g.fingerprint{valid} AND f.id>?1 AND f.id<>?2 ORDER BY f.id LIMIT 501")).map_err(db_err)?;
- let rows=s.query_map(params![after,location_id],|r|Ok((Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?},r.get::<_,String>(7)?,r.get::<_,String>(8)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
+ let valid=" FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=? AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format";
+ let (reference,signature):(String,String)=c.query_row(&format!("SELECT g.descriptor,g.fingerprint{valid} AND f.id=?"),params![GEOMETRY_ALGORITHM,location_id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?;
+ let mut s=c.prepare(&format!("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,g.descriptor,g.fingerprint{valid} AND f.id>? AND f.id<>? ORDER BY f.id LIMIT 501")).map_err(db_err)?;
+ let rows=s.query_map(params![GEOMETRY_ALGORITHM,after,location_id],|r|Ok((Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?},r.get::<_,String>(7)?,r.get::<_,String>(8)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
  (reference,signature,rows)};
  let reference:Vec<f64>=serde_json::from_str(&reference).map_err(db_err)?;
  let examined=rows.len().min(500);let next_after=if rows.len()>500{Some(rows[499].0.location_id)}else{None};
@@ -80,8 +82,8 @@ pub async fn geometry_similar(location_id:i64,after:i64,minimum:f64,app:tauri::A
 #[tauri::command]
 pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result<Vec<Candidate>,String>{
  let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format AND f.id>?1 AND (instr(lower(a.display_name),lower(?2))>0 OR instr(lower(f.path),lower(?2))>0 OR ?2='') ORDER BY f.id LIMIT 101").map_err(db_err)?;
- let rows=s.query_map(params![after,query],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
+ let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=?1 AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format AND f.id>?2 AND (instr(lower(a.display_name),lower(?3))>0 OR instr(lower(f.path),lower(?3))>0 OR ?3='') ORDER BY f.id LIMIT 101").map_err(db_err)?;
+ let rows=s.query_map(params![GEOMETRY_ALGORITHM,after,query],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
 #[cfg(test)]mod similarity_tests{
@@ -93,18 +95,18 @@ pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result
 pub fn record_geometry_failure(location_id:i64,size_bytes:i64,modified_at:String,message:String,db:State<'_,Database>)->Result<(),String>{
  let c=db.0.lock().map_err(db_err)?;
  let message:String=message.chars().take(2000).collect();
- c.execute("INSERT OR REPLACE INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message) SELECT id,1,size_bytes,modified_at,?4 FROM file_locations WHERE id=?1 AND size_bytes=?2 AND modified_at=?3 AND available=1",params![location_id,size_bytes,modified_at,message]).map_err(db_err)?;Ok(())
+ c.execute("INSERT OR REPLACE INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message) SELECT id,?2,size_bytes,modified_at,?5 FROM file_locations WHERE id=?1 AND size_bytes=?3 AND modified_at=?4 AND available=1",params![location_id,GEOMETRY_ALGORITHM,size_bytes,modified_at,message]).map_err(db_err)?;Ok(())
 }
 #[derive(Serialize)]pub struct GeometryFailure{location_id:i64,name:String,path:String,message:String}
 #[tauri::command]
 pub fn geometry_failures(db:State<'_,Database>)->Result<Vec<GeometryFailure>,String>{
  let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("SELECT f.id,a.display_name,f.path,e.message FROM geometry_analysis_failures e JOIN file_locations f ON f.id=e.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE e.algorithm=1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at AND f.available=1 AND src.enabled=1 ORDER BY f.id LIMIT 100").map_err(db_err)?;
- let rows=s.query_map([],|r|Ok(GeometryFailure{location_id:r.get(0)?,name:r.get(1)?,path:r.get(2)?,message:r.get(3)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;Ok(rows)
+ let mut s=c.prepare("SELECT f.id,a.display_name,f.path,e.message FROM geometry_analysis_failures e JOIN file_locations f ON f.id=e.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE e.algorithm=?1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at AND f.available=1 AND src.enabled=1 ORDER BY f.id LIMIT 100").map_err(db_err)?;
+ let rows=s.query_map([GEOMETRY_ALGORITHM],|r|Ok(GeometryFailure{location_id:r.get(0)?,name:r.get(1)?,path:r.get(2)?,message:r.get(3)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;Ok(rows)
 }
 #[tauri::command]
 pub fn retry_geometry_failures(db:State<'_,Database>)->Result<usize,String>{
- let c=db.0.lock().map_err(db_err)?;c.execute("DELETE FROM geometry_analysis_failures WHERE algorithm=1",[]).map_err(db_err)
+ let c=db.0.lock().map_err(db_err)?;c.execute("DELETE FROM geometry_analysis_failures WHERE algorithm=?1",[GEOMETRY_ALGORITHM]).map_err(db_err)
 }
 #[derive(Serialize)]pub struct GeometryProgress{eligible:i64,indexed:i64,failed:i64,pending:i64,scanning:bool}
 #[tauri::command]
@@ -112,7 +114,7 @@ pub async fn geometry_progress(app:tauri::AppHandle)->Result<GeometryProgress,St
  use tauri::Manager;
  tauri::async_runtime::spawn_blocking(move||{
  let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;
- let (eligible,indexed,failed):(i64,i64,i64)=c.query_row("SELECT count(*),coalesce(sum(CASE WHEN g.location_id IS NOT NULL THEN 1 ELSE 0 END),0),coalesce(sum(CASE WHEN g.location_id IS NULL AND e.location_id IS NOT NULL THEN 1 ELSE 0 END),0) FROM file_locations f JOIN sources src ON src.id=f.source_id LEFT JOIN geometry_fingerprints g ON g.location_id=f.id AND g.algorithm=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format LEFT JOIN geometry_analysis_failures e ON e.location_id=f.id AND e.algorithm=1 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
+ let (eligible,indexed,failed):(i64,i64,i64)=c.query_row("SELECT count(*),coalesce(sum(CASE WHEN g.location_id IS NOT NULL THEN 1 ELSE 0 END),0),coalesce(sum(CASE WHEN g.location_id IS NULL AND e.location_id IS NOT NULL THEN 1 ELSE 0 END),0) FROM file_locations f JOIN sources src ON src.id=f.source_id LEFT JOIN geometry_fingerprints g ON g.location_id=f.id AND g.algorithm=?1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format LEFT JOIN geometry_analysis_failures e ON e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL",params![GEOMETRY_ALGORITHM,GEOMETRY_ALGORITHM],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
  let scanning=c.query_row("SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling'))",[],|r|r.get(0)).map_err(db_err)?;
  Ok(GeometryProgress{eligible,indexed,failed,pending:eligible-indexed-failed,scanning})
  }).await.map_err(db_err)?

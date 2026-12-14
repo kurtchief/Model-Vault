@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+// Keep this version in sync with GEOMETRY_ALGORITHM in src-tauri/src/geometry_analysis.rs.
 export const geometryAlgorithm=1;
-export type GeometryFingerprint={triangleCount:number;fingerprint:string;descriptor:number[]};
+export type GeometryFingerprint={algorithm:number;triangleCount:number;fingerprint:string;descriptor:number[]};
 // Invariant triangle edge distributions are candidate signatures, not proof of congruence.
 export async function fingerprintGeometry(root:THREE.Object3D):Promise<GeometryFingerprint>{
  root.updateMatrixWorld(true);
@@ -32,5 +33,5 @@ export async function fingerprintGeometry(root:THREE.Object3D):Promise<GeometryF
  signatures.sort();
  const bytes=new TextEncoder().encode(signatures.join(';'));
  const hash=await crypto.subtle.digest('SHA-256',bytes);
- return {triangleCount:count,fingerprint:Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join(''),descriptor:bins.map(x=>x/(count*3))};
+ return {algorithm:geometryAlgorithm,triangleCount:count,fingerprint:Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join(''),descriptor:bins.map(x=>x/(count*3))};
 }
