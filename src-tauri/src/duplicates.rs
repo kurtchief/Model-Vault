@@ -1,14 +1,12 @@
 use super::{Database,db_err};
 use serde::Serialize;
-use sha2::{Sha256,Digest};
-use std::{fs::File,io::{Read,BufReader},sync::atomic::{AtomicBool,Ordering}};
+use std::sync::atomic::{AtomicBool,Ordering};
 use tauri::{AppHandle,Manager,State};
 use rusqlite::params;
 #[derive(Default)]pub struct HashState{running:AtomicBool,cancel:AtomicBool}
 #[derive(Serialize)]pub struct HashReport{hashed:usize,errors:Vec<String>,cancelled:bool}
 fn hash_file(path:&str)->Result<String,String>{
- let mut f=BufReader::new(File::open(path).map_err(db_err)?);let mut h=Sha256::new();let mut buf=[0u8;65536];
- loop{let n=f.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}Ok(format!("{:x}",h.finalize()))
+ let path=std::path::Path::new(path);let meta=super::file_safety::regular(path)?;super::scanner::stable_hash(path,&meta)
 }
 struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self.0.store(false,Ordering::SeqCst);}}
 #[tauri::command]pub async fn hash_duplicates(app:AppHandle)->Result<HashReport,String>{
@@ -20,11 +18,11 @@ struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self
  for (id,path,size,modified) in rows{
  if state.cancel.load(Ordering::SeqCst){report.cancelled=true;break}
  let result=(||->Result<(),String>{
- let before=std::fs::metadata(&path).map_err(db_err)?;
+ let before=super::file_safety::regular(std::path::Path::new(&path))?;
  let stamp=before.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
  if Some(i64::try_from(before.len()).map_err(db_err)?)!=size||stamp!=modified{return Err("File changed; rescan source".into())}
- let hash=hash_file(&path)?;let after=std::fs::metadata(&path).map_err(db_err)?;
- if before.len()!=after.len()||before.modified().ok()!=after.modified().ok(){return Err("File changed during hashing".into())}
+ let hash=hash_file(&path)?;let after=super::file_safety::regular(std::path::Path::new(&path))?;
+ if !super::file_safety::unchanged(&before,&after){return Err("File changed during hashing".into())}
  let c=db.0.lock().map_err(db_err)?;
  let n=c.execute("UPDATE file_locations SET sha256=?1 WHERE id=?2 AND size_bytes IS ?3 AND modified_at IS ?4 AND available=1",params![hash,id,size,modified]).map_err(db_err)?;
  if n==0{return Err("Catalog changed during hashing".into())}Ok(())})();
@@ -38,7 +36,7 @@ struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self
  let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT f.sha256,a.id,a.display_name,f.path,f.size_bytes,f.id FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.available=1 AND f.source_id IS NOT NULL AND f.sha256 IN (SELECT sha256 FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) ORDER BY f.sha256,f.path").map_err(db_err)?;
  let rows=s.query_map([],|r|Ok(Duplicate{hash:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,size_bytes:r.get(4)?,location_id:r.get(5)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
-#[cfg(test)]mod tests{use super::*;#[test]fn sha_known(){assert_eq!(format!("{:x}",Sha256::digest(b"abc")),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");}
+#[cfg(test)]mod tests{use super::*;use sha2::{Digest,Sha256};#[test]fn sha_known(){assert_eq!(format!("{:x}",Sha256::digest(b"abc")),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");}
 #[test]fn file_hashes_distinguish_exact_bytes(){use std::io::Write;let nonce=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();let path=std::env::temp_dir().join(format!("modelvault-hash-{}-{nonce}.bin",std::process::id()));let path_text=path.to_str().expect("temporary path is Unicode");let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&path).expect("create unique temporary fixture");file.write_all(b"abc").expect("write fixture");drop(file);let first=hash_file(path_text).expect("hash fixture");assert_eq!(first,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");std::fs::write(&path,b"abd").expect("change fixture bytes");assert_ne!(hash_file(path_text).expect("rehash changed fixture"),first);std::fs::remove_file(path).expect("remove temporary fixture");}}
 
 #[derive(Serialize)]pub struct ReviewDetail{location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:Option<i64>,modified_at:Option<String>,available:bool,hash:Option<String>,favorite:bool,description:String,notes:String,preview_safe:bool,tags:i64,collections:i64,projects:i64,prints:i64,companions:i64,print_settings:bool,custom_thumbnail:bool,versions:i64}

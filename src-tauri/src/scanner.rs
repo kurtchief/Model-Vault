@@ -58,10 +58,13 @@ fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
 fn relocation_format(ext:&str)->bool{matches!(ext,"stl"|"ply"|"off"|"3mf"|"amf"|"step"|"stp"|"iges"|"igs"|"zip"|"7z"|"rar")}
 pub(crate) fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
  use sha2::{Digest,Sha256};use std::io::Read;
+ let safe_before=super::file_safety::regular(path)?;
+ if !super::file_safety::unchanged(meta,&safe_before){return Err("File changed before hashing".into())}
  let mut file=fs::File::open(path).map_err(db_err)?;let before=file.metadata().map_err(db_err)?;
- if before.len()!=meta.len()||before.modified().map_err(db_err)?!=meta.modified().map_err(db_err)?{return Err("File changed before hashing".into())}
+ if !super::file_safety::unchanged(&safe_before,&before){return Err("File changed before hashing".into())}
  let mut h=Sha256::new();let mut buf=vec![0u8;65536];loop{let n=file.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}
- let after=file.metadata().map_err(db_err)?;if after.len()!=before.len()||after.modified().map_err(db_err)?!=before.modified().map_err(db_err)?{return Err("File changed during hashing".into())}
+ let after=file.metadata().map_err(db_err)?;let safe_after=super::file_safety::regular(path)?;
+ if !super::file_safety::unchanged(&before,&after)||!super::file_safety::unchanged(&before,&safe_after){return Err("File changed during hashing".into())}
  Ok(format!("{:x}",h.finalize()))
 }
 fn invalidate_changed_geometry_cache(c:&Connection,path:&Path,ext:&str,meta:&fs::Metadata,size:i64,modified:Option<&str>,known_hash:Option<&str>)->Result<(),String>{
