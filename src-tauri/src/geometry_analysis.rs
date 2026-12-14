@@ -7,7 +7,7 @@ const GEOMETRY_ALGORITHM:i64=1;
 #[derive(Serialize)]
 pub struct Candidate {location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:i64,modified_at:String}
 fn geometry_candidates_for_version(c:&rusqlite::Connection,after:i64,algorithm:i64)->Result<Vec<Candidate>,String>{
- let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=?2 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
+ let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off','3mf') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=?2 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
  let rows=s.query_map(params![after,algorithm],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
  rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
 }
@@ -18,7 +18,7 @@ pub fn geometry_candidates(after:i64,db:State<'_,Database>)->Result<Vec<Candidat
 }
 #[tauri::command]
 pub async fn geometry_bytes(location_id:i64,size_bytes:i64,modified_at:String,db:State<'_,Database>)->Result<tauri::ipc::Response,String>{
- let path:String={let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND f.size_bytes=?2 AND f.modified_at=?3 AND f.available=1 AND s.enabled=1 AND f.format IN ('stl','obj','ply','off')",params![location_id,size_bytes,modified_at],|r|r.get(0)).map_err(db_err)?};
+ let path:String={let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND f.size_bytes=?2 AND f.modified_at=?3 AND f.available=1 AND s.enabled=1 AND f.format IN ('stl','obj','ply','off','3mf')",params![location_id,size_bytes,modified_at],|r|r.get(0)).map_err(db_err)?};
  tauri::async_runtime::spawn_blocking(move||{
  use std::{fs,io::Read};
  let before=fs::symlink_metadata(&path).map_err(db_err)?;
@@ -98,13 +98,13 @@ pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result
  use super::*;
  #[test]fn old_fingerprints_and_failures_do_not_block_a_new_algorithm_version(){
   let c=rusqlite::Connection::open_in_memory().unwrap();
-  c.execute_batch("CREATE TABLE assets(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL); CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL,source_id INTEGER NOT NULL,path TEXT NOT NULL,format TEXT NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,available INTEGER NOT NULL); CREATE TABLE geometry_fingerprints(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,format TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); CREATE TABLE geometry_analysis_failures(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); INSERT INTO sources VALUES(1,1); INSERT INTO assets VALUES(1,'cached'),(2,'failed'); INSERT INTO file_locations VALUES(1,1,1,'cached.stl','stl',12,'2026-01-01T00:00:00Z',1),(2,2,1,'failed.obj','obj',12,'2026-01-01T00:00:00Z',1); INSERT INTO geometry_fingerprints VALUES(1,1,12,'2026-01-01T00:00:00Z','stl'); INSERT INTO geometry_analysis_failures VALUES(2,1,12,'2026-01-01T00:00:00Z');").unwrap();
-  assert!(geometry_candidates_for_version(&c,0,1).unwrap().is_empty());
+  c.execute_batch("CREATE TABLE assets(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL); CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL,source_id INTEGER NOT NULL,path TEXT NOT NULL,format TEXT NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,available INTEGER NOT NULL); CREATE TABLE geometry_fingerprints(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,format TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); CREATE TABLE geometry_analysis_failures(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); INSERT INTO sources VALUES(1,1); INSERT INTO assets VALUES(1,'cached'),(2,'failed'),(3,'3mf'); INSERT INTO file_locations VALUES(1,1,1,'cached.stl','stl',12,'2026-01-01T00:00:00Z',1),(2,2,1,'failed.obj','obj',12,'2026-01-01T00:00:00Z',1),(3,3,1,'mesh.3mf','3mf',12,'2026-01-01T00:00:00Z',1); INSERT INTO geometry_fingerprints VALUES(1,1,12,'2026-01-01T00:00:00Z','stl'); INSERT INTO geometry_analysis_failures VALUES(2,1,12,'2026-01-01T00:00:00Z');").unwrap();
+  assert_eq!(geometry_candidates_for_version(&c,0,1).unwrap().iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![3]);
   c.execute("UPDATE file_locations SET size_bytes=13 WHERE id=1",[]).unwrap();
   let invalidated=geometry_candidates_for_version(&c,0,1).unwrap();
-  assert_eq!(invalidated.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1]);
+  assert_eq!(invalidated.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1,3]);
   let candidates=geometry_candidates_for_version(&c,0,2).unwrap();
-  assert_eq!(candidates.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1,2]);
+  assert_eq!(candidates.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1,2,3]);
  }
 }
 
@@ -131,7 +131,7 @@ pub async fn geometry_progress(app:tauri::AppHandle)->Result<GeometryProgress,St
  use tauri::Manager;
  tauri::async_runtime::spawn_blocking(move||{
  let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;
- let (eligible,indexed,failed):(i64,i64,i64)=c.query_row("SELECT count(*),coalesce(sum(CASE WHEN g.location_id IS NOT NULL THEN 1 ELSE 0 END),0),coalesce(sum(CASE WHEN g.location_id IS NULL AND e.location_id IS NOT NULL THEN 1 ELSE 0 END),0) FROM file_locations f JOIN sources src ON src.id=f.source_id LEFT JOIN geometry_fingerprints g ON g.location_id=f.id AND g.algorithm=?1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format LEFT JOIN geometry_analysis_failures e ON e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL",params![GEOMETRY_ALGORITHM,GEOMETRY_ALGORITHM],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
+ let (eligible,indexed,failed):(i64,i64,i64)=c.query_row("SELECT count(*),coalesce(sum(CASE WHEN g.location_id IS NOT NULL THEN 1 ELSE 0 END),0),coalesce(sum(CASE WHEN g.location_id IS NULL AND e.location_id IS NOT NULL THEN 1 ELSE 0 END),0) FROM file_locations f JOIN sources src ON src.id=f.source_id LEFT JOIN geometry_fingerprints g ON g.location_id=f.id AND g.algorithm=?1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format LEFT JOIN geometry_analysis_failures e ON e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off','3mf') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL",params![GEOMETRY_ALGORITHM,GEOMETRY_ALGORITHM],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
  let scanning=c.query_row("SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling'))",[],|r|r.get(0)).map_err(db_err)?;
  Ok(GeometryProgress{eligible,indexed,failed,pending:eligible-indexed-failed,scanning})
  }).await.map_err(db_err)?

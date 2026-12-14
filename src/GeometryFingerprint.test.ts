@@ -2,6 +2,8 @@ import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {fingerprintGeometry,geometryAlgorithm} from './GeometryFingerprint';
 import {parseModel} from './Formats';
+import {zipSync} from 'fflate';
+import {validate3mfArchive} from './Safe3mf';
 
 function overlap(a:number[],b:number[]){
  const sumA=a.reduce((sum,value)=>sum+value,0),sumB=b.reduce((sum,value)=>sum+value,0);
@@ -76,6 +78,16 @@ describe('geometry candidate fingerprint',()=>{
   const ply=await parseModel(buffer('ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2'),'ply');
   const results=await Promise.all([off,stl,obj,ply].map(fingerprintGeometry));
   expect(new Set(results.map(result=>result.fingerprint)).size).toBe(1);
+ });
+ it('matches an equivalent 3MF mesh and bounds its expanded archive size',async()=>{
+  const model='<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
+  const packed=zipSync({'3D/3dmodel.model':new TextEncoder().encode(model)});
+  const raw=packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength) as ArrayBuffer;
+  expect(()=>validate3mfArchive(raw)).not.toThrow();
+  expect(()=>validate3mfArchive(raw,8)).toThrow('3MF expanded size limit exceeded');
+  const threeMf=await fingerprintGeometry(await parseModel(raw,'3mf'));
+  const off=await fingerprintGeometry(await parseModel(buffer('OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0'),'off'));
+  expect(threeMf.fingerprint).toBe(off.fingerprint);
  });
  it('rejects empty geometry',async()=>{await expect(fingerprintGeometry(new THREE.Group())).rejects.toThrow('No nondegenerate triangles')});
 });
