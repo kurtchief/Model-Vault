@@ -7,7 +7,7 @@ Updated: 2026-12-14 (America/Chicago)
 - Upstream `main` verified via `git ls-remote`: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting branch was clean `main` at the same commit; application version is 1.2.0 in package, Cargo and Tauri metadata.
 - Development branch: `codex/meshory-development`, based directly on that upstream commit.
-- Current source commit before this audit documentation increment: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Audit documents are being added on the branch; update this line with the resulting commit after committing them.
+- Current branch commit after the A0 audit increment: `fb569ba` (`docs: establish roadmap audit and validation baseline`). Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`; no application source was changed in the audit commit.
 - No user changes were present at start. No source implementation has been modified in this increment.
 
 ## Stage and milestone
@@ -20,7 +20,7 @@ Stage A, A0 audit and baseline. Source/documentation inventory is underway. The 
 - Confirmed the current upstream default branch hash with the remote; created a dedicated branch from it.
 - Audited package/Cargo/Tauri versions, source tree, migration list, test locations, current CI workflows, validation plan and v1.2 release notes.
 - Recorded baseline attempts and blockers below.
-- Drafted the required roadmap, feature inventory, implementation audit, release checklist, AI Studio requirements/architecture, and reference template catalog. Documentation commit SHA is pending.
+- Committed the required roadmap, feature inventory, implementation audit, release checklist, AI Studio requirements/architecture, and reference template catalog in `fb569ba`.
 - Recorded 77 individually listed public reference templates (35/32/5/5) and the 15 extra required templates. The source page's earlier navigation CTA says 73 while its detailed listing totals 77; the discrepancy is recorded rather than silently resolved. Added a per-tool matrix for 60 named reference workflows; the site advertises 100+ image tools but does not publicly enumerate all of them.
 
 ## Baseline checks
@@ -39,7 +39,7 @@ No command above passed or failed on application code; the required executables 
 
 ## Outstanding requirements
 
-1. Commit this documentation baseline and update current commit SHA here.
+1. Push the dedicated development branch if remote write access is available.
 2. Recover any remaining original milestone requirements from full git history; reconcile each against tests/source, not just README.
 3. Restore a supported local or CI environment with Node/npm and Rust/Cargo/MSVC, then run the baseline exactly and fix genuine failures.
 4. A1: audit geometry fingerprints and search scoring; add mirrored, retessellated, degenerate, unrelated, transformed and cross-format fixtures; measure candidate false positives. Preserve review-only semantics.
