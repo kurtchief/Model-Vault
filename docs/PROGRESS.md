@@ -20,6 +20,7 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 - Confirmed the current upstream default branch hash with the remote; created a dedicated branch from it.
 - Audited package/Cargo/Tauri versions, source tree, migration list, test locations, current CI workflows, validation plan and v1.2 release notes.
 - Recovered the exact ten v1.2 milestone titles and commit IDs from upstream history and mapped each to current source, CI evidence and remaining acceptance in `docs/IMPLEMENTATION-AUDIT.md`.
+- Reconciled original phases 1–10 to their historical commit subjects, current modules and remaining acceptance; added a separate v1.1/v1.8/v1.9 status summary to the implementation audit. A0 remains partial pending full v1.x test/release evidence.
 - Expanded A1 negative-case measurement to compare a box reference against six known nonidentical primitive fixtures at the UI's 80% threshold. Windows CI observed 0/6 candidates; treat this as a small fixture sample, not a library-wide rate.
 - Expanded the cross-format geometry equality fixture from STL/OFF to OBJ and PLY as well; this additional parser coverage is awaiting CI before its result is counted.
 - Found that geometry cancellation only set a flag, leaving an active worker running until completion or its 60-second deadline. Added a worker lifecycle helper that terminates immediately on cancellation, worker errors, unreadable messages, or deadline; added focused cancellation/deadline tests. These changes are unverified because npm and package dependencies are unavailable locally.

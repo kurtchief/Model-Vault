@@ -18,6 +18,27 @@ The historical README also records known functional limits that remain relevant 
 
 Current schema migrations 001–021 cover catalog, scan, archive, printing, organization, semantic embeddings, power, hardening, cache, scheduler, archive state, recursion, thumbnail jobs, relocation history, model sets, reconnect undo, geometry fingerprints, archive hashes, and duplicate review. Tests are present in `tests/`, frontend `src/*.test.ts`, and inline Rust modules. Their presence does not establish successful execution.
 
+## Original phase audit
+
+The phase boundaries below follow the historical commit subjects and the detailed README journal, then compare the claims with current source. “Implemented, unverified” means the capability exists but its acceptance gate has not been demonstrated; later CI coverage does not stand in for the listed runtime and failure cases.
+
+| Phase | History evidence | Current implementation evidence | Status and remaining acceptance |
+|---|---|---|---|
+| 1 — desktop/catalog foundation | `0b2c963`, `9fb6a43` | Tauri 2 shell, React routes, SQLite initialization, WAL/foreign keys, schema migration and source settings | Implemented, unverified. Check clean startup, fresh catalog, schema upgrades and preservation of original files on Windows. |
+| 2 — scanning/indexing | `7eaae5a` | `scanner.rs`, `scan_jobs`, paged library queries, source recursion, per-source schedules | Partial. Cooperative cancellation cannot interrupt a blocked OS/network call; test UNC outage, partial scans, recovery, overlapping roots, cancellation and large libraries. |
+| 3 — gallery/preview | `4db64b9` | `Library.tsx`, `preview.rs`, Three.js viewer, thumbnail queue/cache/workers | Implemented, partial. Verify WebView2/WebGL/WASM/PDF fallback, repeat open/close, memory bounds and every advertised format. |
+| 4 — organization/search | `83a5c0f` | `organization.rs`, tags, collections/model sets, favorites, metadata, saved filters and folder tree | Implemented, partial. SQLite `lower` search is ASCII-only and FTS/full Unicode search is deferred; test large catalogs, filter semantics and relationship retention. |
+| 5 — duplicates/archive handling | `0c3a852`, `c775c20`, `5563975` | Exact file hashes, archive listing/indexing/extraction, archive-member hashes and folder-content reports; A1 geometry candidates | Partial. Archive safety/resource and 7-Zip availability remain unverified; folder reports are not complete equivalence proofs. Geometry is tracked separately below and is review-only. |
+| 6 — CAD/format support | `e531c00`, `8855aa9` | `Formats.ts`, `Cad.worker.ts`, Open Cascade WASM, STL/OBJ/PLY/3MF/AMF/GLB/GLTF/FBX/OFF/STEP/IGES preview paths | Partial. External OBJ/FBX material sidecars, external GLB resources, KTX2/Basis, 3MF geometry identity and all format fixtures remain open; OFF triangulation assumptions need tests. |
+| 7 — printing | `1ca98bd`, `aea616b` | Printer profiles, slicer launch, spool inventory, print history, axis-aligned orientation checks, multi-spool reconciliation | Implemented, unverified. Estimates and printer state are manual; no printer telemetry or auto-print. Validate Windows process invocation, accounting rollback and representative slicers. |
+| 8 — metadata/backup/semantic tools | `1156477`, `a221473`, `70e550b` | Companion/version links, custom thumbnails, batch metadata, backup/restore/portability, semantic metadata index and AI suggestions | Partial. Semantic features do not analyze geometry. Test restore failure injection, path remapping, secrets/consent boundaries, large indexes and preservation of relationships. |
+| 9 — hardening/background services | `02f6fd0`, `3933382`, `3cf44f4`, `8dd20d8`, `da5a725`, `6b33d4b`, `0a50a6f` | Migrations 009–018, integrity checks, schedules, persistent thumbnail failures/cache, archive bounds, CSP, startup safety snapshots, recovery and diagnostics | Partial. Unit suites and run #77 provide limited evidence; Windows service behavior, hidden rendering, interrupted operations, security/CSP and failure recovery still need runtime acceptance. |
+| 10 — deployment/update foundation | `104721e`, `2e0eebc`, `31598db`, `3145d56` | Windows packaging scripts/workflows, native pickers, migration snapshots, updater checks and signed-draft workflow | Partial. No release or tag exists. Signing, installer install/upgrade/rollback, manifest verification and Authenticode are open. Candidate tag version mismatch was corrected locally in `783b862`; workflow execution is unverified. |
+
+### Subsequent v1.x work
+
+The README journal records v1.1 thumbnail persistence and worker parsing, conservative relocation/reconnect, scheduled backups, tray/startup, shared pause and activity summaries, recovery, and SQLite cache maintenance. Current source evidence appears in [FEATURE-INVENTORY.md](FEATURE-INVENTORY.md); gaps include restart/runtime validation, an incomplete unified durable job queue, retry/recovery cases, offline/UNC behavior and large-library measurements. The v1.8 release-readiness plan remains open. Proposed v1.9 physical file management remains absent; it must retain read-only plans, copy verification, explicit approval and durable undo before any file removal is considered.
+
 ## Recovered v1.2 milestone definitions
 
 The ten original v1.2 milestone titles were recovered from `git log` on the upstream history. The commit subjects define the intended scope; acceptance evidence below is checked against current source and the CI results recorded later in this audit.
