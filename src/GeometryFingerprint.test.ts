@@ -33,6 +33,24 @@ describe('geometry candidate fingerprint',()=>{
   // 80% is the UI's default minimum overlap; this known negative must stay below it.
   expect(overlap(a.descriptor,b.descriptor)).toBeLessThan(0.8);
  });
+ it('measures known unrelated shapes below the default candidate threshold',async()=>{
+  const reference=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
+  const unrelated:Array<[string,THREE.BufferGeometry]>=[
+   ['elongated box',new THREE.BoxGeometry(2,3,8)],
+   ['sphere',new THREE.SphereGeometry(1,8,6)],
+   ['cylinder',new THREE.CylinderGeometry(0.8,1.1,3,12)],
+   ['cone',new THREE.ConeGeometry(1,2,16)],
+   ['torus',new THREE.TorusGeometry(1,0.25,8,16)],
+   ['octahedron',new THREE.OctahedronGeometry(1)],
+  ];
+  const falseCandidates:string[]=[];
+  for(const [name,geometry] of unrelated){
+   const candidate=await fingerprintGeometry(new THREE.Mesh(geometry));
+   const score=overlap(reference.descriptor,candidate.descriptor);
+   if(score>=0.8)falseCandidates.push(`${name}: ${score.toFixed(3)}`);
+  }
+  expect(falseCandidates).toEqual([]);
+ });
  it('keeps a regular uniform subdivision as a similar, non-identical tessellation',async()=>{
   const coarse=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
   const subdivided=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4,2,2,2)));
