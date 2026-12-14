@@ -7,7 +7,7 @@ Updated: 2026-12-14 (America/Chicago)
 - Upstream `main` verified via `git ls-remote`: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting branch was clean `main` at the same commit; application version is 1.2.0 in package, Cargo and Tauri metadata.
 - Development branch: `codex/meshory-development`, based directly on that upstream commit.
-- Latest code-and-status commit is `7e876b5c1cbae68958e7c6e4b640a73de7a97e68` (`fix: version geometry cache and cancel workers`) on `codex/meshory-development`, based on `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. It follows `bb99cd6`, which expanded OFF/STL coverage to OBJ and PLY. Neither increment has run in CI. The remote branch and draft PR were last observed at `beb21ca0ded1e99951225e97080851b2c167c492`. An attempted GitHub blob write for the implementation audit was blocked by automated review. No further remote write was attempted; local commits remain intact.
+- Latest local commit is `783b862a6e399cdb42967232915bec990877500c` (`fix: validate candidate release tags against version`); the preceding A1 implementation is `7e876b5c1cbae68958e7c6e4b640a73de7a97e68`. The branch is `codex/meshory-development`, based on `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The A1 additions after `beb21ca` and the candidate workflow change have not run in CI. The remote branch and draft PR were last observed at `beb21ca0ded1e99951225e97080851b2c167c492`. An attempted GitHub blob write for the implementation audit was blocked by automated review. No further remote write was attempted; local commits remain intact.
 - No user changes were present when the original audit began. The current follow-up includes geometry worker and versioned-cache code changes; exact verification remains open.
 
 ## Stage and milestone
