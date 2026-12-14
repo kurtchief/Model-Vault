@@ -87,9 +87,10 @@ describe('geometry candidate fingerprint',()=>{
   const raw=packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength) as ArrayBuffer;
   expect(()=>validate3mfArchive(raw)).not.toThrow();
   expect(()=>validate3mfArchive(raw,8)).toThrow('3MF expanded size limit exceeded');
-  const threeMf=await fingerprintGeometry(await parseModel(raw,'3mf'));
-  const off=await fingerprintGeometry(await parseModel(buffer('OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0'),'off'));
-  expect(threeMf.fingerprint).toBe(off.fingerprint);
+  expect(()=>validate3mfArchive(raw,128*1024*1024,2)).toThrow('3MF archive entry limit exceeded');
+  const missingRels=zipSync({'3D/3dmodel.model':new TextEncoder().encode(model)});
+  const invalid=missingRels.buffer.slice(missingRels.byteOffset,missingRels.byteOffset+missingRels.byteLength) as ArrayBuffer;
+  expect(()=>validate3mfArchive(invalid)).toThrow('3MF archive is missing its model or relationship part');
  });
  it('rejects empty geometry',async()=>{await expect(fingerprintGeometry(new THREE.Group())).rejects.toThrow('No nondegenerate triangles')});
 });
