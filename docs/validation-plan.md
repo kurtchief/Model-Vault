@@ -1,6 +1,16 @@
 # Post-implementation validation plan
 
-Revision: 2026-12-14. This is an acceptance plan, not proof that the gates passed. Baseline commands could not launch in the current environment because npm and Rust/Cargo are missing; see [implementation audit](IMPLEMENTATION-AUDIT.md). Do not mark a row verified until exact commands, environment, output and commit are recorded in [progress](PROGRESS.md).
+Revision: 2026-12-14. This remains an open acceptance plan. Local baseline commands could not launch because npm and Rust/Cargo are missing; PR CI subsequently passed a subset of the gates. See the execution record below and [implementation audit](IMPLEMENTATION-AUDIT.md). Do not mark a row verified until exact commands, environment, output and commit are recorded in [progress](PROGRESS.md).
+
+## Execution record
+
+| Gate / command | Environment and revision | Result |
+|---|---|---|
+| `npm install --no-audit --no-fund`; `npm run build`; `npm test` | GitHub Actions `windows-latest`, Node 22, PR head `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, run [49318431339](https://github.com/kurtchief/Model-Vault/actions/runs/49318431339) | Passed; build completed; Vitest: 27 tests across 8 files. This does not replace installer/runtime validation. |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | GitHub Actions `windows-latest`, stable Rust, same PR head and run | Passed: 26 tests, 0 failed. `cargo fmt -- --check` was not part of this run. |
+| `npm audit --audit-level=high` | GitHub Actions Ubuntu 26.04, PR head `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, run [49318431295](https://github.com/kurtchief/Model-Vault/actions/runs/49318431295) | Passed at the configured high-severity threshold. No npm lockfile is tracked; workflow used `npm install`. |
+| `cargo generate-lockfile --manifest-path src-tauri/Cargo.toml`; `cargo audit --file src-tauri/Cargo.lock` | GitHub Actions Ubuntu 26.04, same PR head and audit run | Audit command exited successfully but emitted six warnings, including unsound `glib 0.18.5`; see [release checklist](RELEASE-CHECKLIST.md). Generated lock was not committed. |
+| Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.

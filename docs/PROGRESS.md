@@ -7,7 +7,7 @@ Updated: 2026-12-14 (America/Chicago)
 - Upstream `main` verified via `git ls-remote`: `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting branch was clean `main` at the same commit; application version is 1.2.0 in package, Cargo and Tauri metadata.
 - Development branch: `codex/meshory-development`, based directly on that upstream commit.
-- Latest application implementation commit: `fcf93a8` (`test: expand geometry fingerprint safety coverage`). Before this progress refresh, local branch HEAD was `857ebd2`; remote `codex/meshory-development` was `22bd5be`, and the file trees matched. Local merges `3617b3b` and `857ebd2` connect the original incremental local history with the GitHub API mirror without rewriting commits. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
+- Latest application implementation commit: `fcf93a8` (`test: expand geometry fingerprint safety coverage`). At the start of this continuation, local HEAD was `5c37acc` and remote `codex/meshory-development` was `68d3c6b`; their file trees matched. Local merge commits connect the incremental history with the GitHub API mirror without rewriting commits. Base source commit remains `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - No user changes were present at start. No source implementation has been modified in this increment.
 
 ## Stage and milestone
@@ -22,10 +22,22 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 - Recorded baseline attempts and blockers below.
 - Committed the required roadmap, feature inventory, implementation audit, release checklist, AI Studio requirements/architecture, and reference template catalog in `fb569ba`.
 - Recorded 77 individually listed public reference templates (35/32/5/5) and the 15 extra required templates. The source page's earlier navigation CTA says 73 while its detailed listing totals 77; the discrepancy is recorded rather than silently resolved. Added a per-tool matrix for 60 named reference workflows; the site advertises 100+ image tools but does not publicly enumerate all of them.
-- A1 source change in progress: added geometry fixtures for reflected signatures, uniformly subdivided boxes, degenerate-only geometry, unrelated sphere/box geometry, equivalent STL/OFF triangles, a real file-hash byte-change check, and a negative aspect-ratio candidate constrained below the default 80% overlap threshold. UI wording now separates approximate candidates from exact SHA-256 duplicates. Test execution is still blocked by missing npm and Cargo.
-- Committed that A1 source increment as `fcf93a8`. Vitest and Rust tests remain unexecuted because npm/Cargo are unavailable.
+- A1 source increment `fcf93a8` added geometry fixtures for reflected signatures, uniformly subdivided boxes, degenerate-only geometry, unrelated sphere/box geometry, equivalent STL/OFF triangles, a real file-hash byte-change check, and a negative aspect-ratio candidate constrained below the default 80% overlap threshold. UI wording separates approximate candidates from exact SHA-256 duplicates.
 - Native `git push` could not authenticate (`fatal: unable to get password from user`). Published a GitHub API mirror on the same branch; remote snapshot `836b62e` was corrected in `54556db` to preserve root `AGENTS.md` and match local canonical blobs. Fetched and merged that remote history as `3617b3b` without rewriting commits; verified the local file tree matches the remote branch tree.
-- Opened draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) to run the repository's PR validation. For head `22bd5be`, Windows validation run `49318004126` and dependency audit run `49318004053` were both `in_progress` at the last check. No result is claimed yet.
+- Opened draft PR [#1](https://github.com/kurtchief/Model-Vault/pull/1) to run repository validation. Latest Windows validation run `49318431339` succeeded on `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`: frontend install/build/Vitest passed and Windows `cargo test` passed (26 tests). Dependency audit run `49318431295` passed its configured exit gate; Rust audit emitted six warnings recorded below.
+
+## CI verification update
+
+| Workflow / exact command | Result on PR head `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160` |
+|---|---|
+| Windows validation #74 / `npm install --no-audit --no-fund` | Passed on `windows-latest` with Node 22. |
+| Windows validation #74 / `npm run build` | Passed. |
+| Windows validation #74 / `npm test` | Passed: 27 tests across 8 files, including 8 geometry fingerprint tests. |
+| Windows validation #74 / `cargo test --manifest-path src-tauri/Cargo.toml` | Passed: 26 tests; 0 failed. |
+| Dependency audit #69 / `npm audit --audit-level=high` | Passed at the configured high-severity threshold. |
+| Dependency audit #69 / generated lock + `cargo audit --file src-tauri/Cargo.lock` | Exit success with six warnings: `chrono 0.4.46` (unmaintained, RUSTSEC-2026-0543), `proc-macro-error 1.0.4` (unmaintained, RUSTSEC-2024-0370), `zbus_names 4.3.5` (unmaintained, RUSTSEC-2026-0371), `zvariant 5.15.1` (unmaintained, RUSTSEC-2026-0370), `zvariant_derive 5.15.1` (unmaintained, RUSTSEC-2026-0372), and `glib 0.18.5` (unsound, RUSTSEC-2024-0429; fixed in >=0.20.0). See the release checklist for scope and follow-up. |
+
+The `glib` advisory concerns `VariantStrIter` and is attached to the transitive GTK/Linux stack; the app's current bundle targets are Windows NSIS/MSI. This is a target-scoped finding, not a blanket resolution: Linux is not packaged by current config, and supported-target dependency review remains open. The audit workflow generates `Cargo.lock` transiently; no lockfile is tracked, so resolution is not yet reproducible.
 
 ## Baseline checks
 
@@ -39,20 +51,20 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 | Python benchmark | Not run: Python WindowsApps alias exists but interpreter was not confirmed. |
 | Windows build/install | Not run in this environment. Existing CI workflows are available. |
 
-No command above passed or failed on application code; the required executables could not launch. Do not claim a test pass until rerun on a provisioned machine or CI.
+These local attempts are not application-code failures. Subsequent CI did pass the frontend build/tests and Rust tests; see the CI verification table. Local formatting and packaging/runtime checks remain blocked.
 
 ## Outstanding requirements
 
-1. Read PR #1 checks; inspect and fix failures, then record the exact run IDs/results. Continue committing locally. Native Git push needs a usable credential; the API-published remote history is linked by local merges and trees matched at the last verification.
+1. Continue A1 acceptance with broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Recover any remaining original milestone requirements from full git history; reconcile each against tests/source, not just README.
-3. Restore a supported local or CI environment with Node/npm and Rust/Cargo/MSVC, then run the baseline exactly and fix genuine failures.
-4. A1: run the new mirror/subdivision/degenerate/unrelated/cross-format fixtures when npm is available; add broader tessellation cases and measure candidate false positives against representative fixtures. Preserve review-only semantics.
-5. A2: close implementation gaps and run offline/UNC/malformed archive, backup/restore injection, worker cancellation/recovery, large-catalog and format fixture checks.
-6. A3: design and implement safe organization plans/journal/copy verification/recovery/undo; test on disposable libraries only.
-7. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
+3. Local environment still lacks npm, Cargo, Rust, and a confirmed Python interpreter. CI ran npm build/tests and Windows cargo tests; run `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, Python benchmarks, and local packaging/runtime checks on a provisioned machine.
+4. A2: close implementation gaps and run offline/UNC/malformed archive, backup/restore injection, worker cancellation/recovery, large-catalog and format fixture checks.
+5. A3: design and implement safe organization plans/journal/copy verification/recovery/undo; test on disposable libraries only.
+6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
+7. Audit Rust warning dependency chains, identify feasible upgrades, and add npm/Cargo lockfiles only with reviewed resolution evidence.
 8. Only when Stage A is stable and external validation is the sole blocker, continue isolated Stage B implementation behind availability and feature controls. Implement a real worker and templates, not gallery-only placeholders.
 9. Complete B0 engine/code/model/output license investigation and hardware compatibility before selecting providers; validate each Tesla T4 independently. Do not deploy to Proxmox or publish production releases without authorization.
 
 ## Resume instructions
 
-Start in `C:\Source\GitHub\Model-Vault`. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, and this file. Run `git status --short --branch`, `git log -5 --oneline --decorate`, and inspect `git diff` before editing. Continue on `codex/meshory-development`; do not reset/rebase/force-push. First provision npm and Rust/Cargo, run the documented baseline and record exact output/commit, then begin the A1 fixture gap. If toolchains remain unavailable, continue read-only audit/design and independent, isolated implementation while marking validation blocked. Commit coherent tested increments and refresh this file with exact commit/test evidence each time.
+Start in `C:\Source\GitHub\Model-Vault`. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, and this file. Run `git status --short --branch`, `git log -5 --oneline --decorate`, and inspect `git diff` before editing. Continue on `codex/meshory-development`; do not reset/rebase/force-push. Continue A1 acceptance and A2 audit, keep release gates open, and refresh this file with exact commit/test evidence after each increment.
