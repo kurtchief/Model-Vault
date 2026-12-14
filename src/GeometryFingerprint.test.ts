@@ -54,12 +54,15 @@ describe('geometry candidate fingerprint',()=>{
   }
   expect(falseCandidates).toEqual([]);
  });
- it('keeps a regular uniform subdivision as a similar, non-identical tessellation',async()=>{
+ it('keeps regular uniform subdivisions as similar, non-identical tessellations',async()=>{
   const coarse=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
-  const subdivided=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4,2,2,2)));
-  expect(coarse.triangleCount).toBe(12);expect(subdivided.triangleCount).toBe(48);
-  expect(coarse.fingerprint).not.toBe(subdivided.fingerprint);
-  expect(overlap(coarse.descriptor,subdivided.descriptor)).toBeCloseTo(1,10);
+  expect(coarse.triangleCount).toBe(12);
+  for(const segments of [2,4,8]){
+   const subdivided=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4,segments,segments,segments)));
+   expect(subdivided.triangleCount).toBe(12*segments*segments);
+   expect(coarse.fingerprint).not.toBe(subdivided.fingerprint);
+   expect(overlap(coarse.descriptor,subdivided.descriptor)).toBeCloseTo(1,10);
+  }
  });
  it('rejects geometry made only of degenerate triangles',async()=>{
   const geometry=new THREE.BufferGeometry();
