@@ -19,6 +19,8 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 - Read root `AGENTS.md` and the supplied request in full. No nested AGENTS.md file was found.
 - Confirmed the current upstream default branch hash with the remote; created a dedicated branch from it.
 - Audited package/Cargo/Tauri versions, source tree, migration list, test locations, current CI workflows, validation plan and v1.2 release notes.
+- Recovered the exact ten v1.2 milestone titles and commit IDs from upstream history and mapped each to current source, CI evidence and remaining acceptance in `docs/IMPLEMENTATION-AUDIT.md`.
+- Expanded A1 negative-case measurement to compare a box reference against six known nonidentical primitive fixtures at the UI's 80% threshold; this new test awaits the next Windows PR run before its result is counted.
 - Recorded baseline attempts and blockers below.
 - Committed the required roadmap, feature inventory, implementation audit, release checklist, AI Studio requirements/architecture, and reference template catalog in `fb569ba`.
 - Recorded 77 individually listed public reference templates (35/32/5/5) and the 15 extra required templates. The source page's earlier navigation CTA says 73 while its detailed listing totals 77; the discrepancy is recorded rather than silently resolved. Added a per-tool matrix for 60 named reference workflows; the site advertises 100+ image tools but does not publicly enumerate all of them.
@@ -39,6 +41,8 @@ Stage A, A1 geometry identity regression coverage. A0 audit documentation is com
 
 The `glib` advisory concerns `VariantStrIter` and is attached to the transitive GTK/Linux stack; the app's current bundle targets are Windows NSIS/MSI. This is a target-scoped finding, not a blanket resolution: Linux is not packaged by current config, and supported-target dependency review remains open. The audit workflow generates `Cargo.lock` transiently; no lockfile is tracked, so resolution is not yet reproducible.
 
+Documentation-only follow-up on remote head `6e0ee7740681967d49050d2bd69abc40e4fd1292` also passed Windows validation run `49322043500` (#75) and dependency audit run `49322043455` (#70). These runs predate the six-fixture expansion above.
+
 ## Baseline checks
 
 | Command | Result |
@@ -56,7 +60,7 @@ These local attempts are not application-code failures. Subsequent CI did pass t
 ## Outstanding requirements
 
 1. Continue A1 acceptance with broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
-2. Recover any remaining original milestone requirements from full git history; reconcile each against tests/source, not just README.
+2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
 3. Local environment still lacks npm, Cargo, Rust, and a confirmed Python interpreter. CI ran npm build/tests and Windows cargo tests; run `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, Python benchmarks, and local packaging/runtime checks on a provisioned machine.
 4. A2: close implementation gaps and run offline/UNC/malformed archive, backup/restore injection, worker cancellation/recovery, large-catalog and format fixture checks.
 5. A3: design and implement safe organization plans/journal/copy verification/recovery/undo; test on disposable libraries only.
