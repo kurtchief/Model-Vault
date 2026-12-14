@@ -6,12 +6,15 @@ use tauri::State;
 const GEOMETRY_ALGORITHM:i64=1;
 #[derive(Serialize)]
 pub struct Candidate {location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:i64,modified_at:String}
+fn geometry_candidates_for_version(c:&rusqlite::Connection,after:i64,algorithm:i64)->Result<Vec<Candidate>,String>{
+ let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=?2 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
+ let rows=s.query_map(params![after,algorithm],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
+ rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+}
 #[tauri::command]
 pub fn geometry_candidates(after:i64,db:State<'_,Database>)->Result<Vec<Candidate>,String>{
  let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off') AND f.size_bytes BETWEEN 1 AND 67108864 AND f.modified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id AND g.algorithm=?2 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format) AND NOT EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id AND e.algorithm=?2 AND e.size_bytes=f.size_bytes AND e.modified_at=f.modified_at) ORDER BY f.id LIMIT 16").map_err(db_err)?;
- let rows=s.query_map(params![after,GEOMETRY_ALGORITHM],|r|Ok(Candidate{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?})).map_err(db_err)?;
- rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+ geometry_candidates_for_version(&c,after,GEOMETRY_ALGORITHM)
 }
 #[tauri::command]
 pub async fn geometry_bytes(location_id:i64,size_bytes:i64,modified_at:String,db:State<'_,Database>)->Result<tauri::ipc::Response,String>{
@@ -89,6 +92,17 @@ pub fn geometry_references(query:String,after:i64,db:State<'_,Database>)->Result
 #[cfg(test)]mod similarity_tests{
  use super::*;
  #[test]fn histogram_bounds(){let mut a=vec![0.0;32];a[0]=1.0;let mut b=vec![0.0;32];b[1]=1.0;assert_eq!(histogram_score(&a,&a),Some(1.0));assert_eq!(histogram_score(&a,&b),Some(0.0));b[0]=1.0;assert_eq!(histogram_score(&a,&b),Some(0.5));assert_eq!(histogram_score(&a,&[]),None);}
+}
+
+#[cfg(test)]mod cache_version_tests{
+ use super::*;
+ #[test]fn old_fingerprints_and_failures_do_not_block_a_new_algorithm_version(){
+  let c=rusqlite::Connection::open_in_memory().unwrap();
+  c.execute_batch("CREATE TABLE assets(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL); CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL,source_id INTEGER NOT NULL,path TEXT NOT NULL,format TEXT NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,available INTEGER NOT NULL); CREATE TABLE geometry_fingerprints(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,format TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); CREATE TABLE geometry_analysis_failures(location_id INTEGER NOT NULL,algorithm INTEGER NOT NULL,size_bytes INTEGER NOT NULL,modified_at TEXT NOT NULL,PRIMARY KEY(location_id,algorithm)); INSERT INTO sources VALUES(1,1); INSERT INTO assets VALUES(1,'cached'),(2,'failed'); INSERT INTO file_locations VALUES(1,1,1,'cached.stl','stl',12,'2026-01-01T00:00:00Z',1),(2,2,1,'failed.obj','obj',12,'2026-01-01T00:00:00Z',1); INSERT INTO geometry_fingerprints VALUES(1,1,12,'2026-01-01T00:00:00Z','stl'); INSERT INTO geometry_analysis_failures VALUES(2,1,12,'2026-01-01T00:00:00Z');").unwrap();
+  assert!(geometry_candidates_for_version(&c,0,1).unwrap().is_empty());
+  let candidates=geometry_candidates_for_version(&c,0,2).unwrap();
+  assert_eq!(candidates.iter().map(|candidate|candidate.location_id).collect::<Vec<_>>(),vec![1,2]);
+ }
 }
 
 #[tauri::command]
