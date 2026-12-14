@@ -30,16 +30,19 @@ fn archive_matches_catalog(meta:&fs::Metadata,size:Option<i64>,modified:Option<&
 }
 #[tauri::command]pub async fn extract_archive_entry(id:i64,index:usize,app:AppHandle)->Result<String,String>{
  tauri::async_runtime::spawn_blocking(move||{
- let (path,format):(String,String)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?};
- let _guard=CACHE_LOCK.lock().map_err(db_err)?;super::file_safety::regular(Path::new(&path))?;
- if format!="zip"{return super::archive_catalog::extract_external(&app,id,index,&path)}
- let mut zip=zip::ZipArchive::new(File::open(path).map_err(db_err)?).map_err(db_err)?;
+ let (path,format,size,modified):(String,String,Option<i64>,Option<String>)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.asset_id=?1 AND f.available=1 AND f.source_id IS NOT NULL AND f.format IN ('zip','7z','rar') ORDER BY f.id LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)?};
+ let _guard=CACHE_LOCK.lock().map_err(db_err)?;let before=super::file_safety::regular(Path::new(&path))?;
+ if !archive_matches_catalog(&before,size,modified.as_deref()){return Err("Archive changed since scan; rescan source".into())}
+ if format!="zip"{let extracted=super::archive_catalog::extract_external(&app,id,index,&path)?;let after=super::file_safety::regular(Path::new(&path))?;if !super::file_safety::unchanged(&before,&after){let _=fs::remove_file(&extracted);return Err("Archive changed during extraction".into())}return Ok(extracted)}
+ let file=File::open(&path).map_err(db_err)?;if !super::file_safety::unchanged(&before,&file.metadata().map_err(db_err)?){return Err("Archive changed while opening".into())}
+ let mut zip=zip::ZipArchive::new(file).map_err(db_err)?;
  if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
  let mut f=zip.by_index(index).map_err(db_err)?;
  let name=f.name().map_err(db_err)?.into_owned();if !safe_name(&name)||!is_model(&name)||f.is_dir()||f.size()>MAX_ENTRY||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or unsupported entry".into())}
  let dest=cache_destination(&app,id,index,&name)?;
  let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
- let result=(||->Result<(),String>{let n=std::io::copy(&mut (&mut f).take(MAX_ENTRY+1),&mut out).map_err(db_err)?;if n>MAX_ENTRY||n!=f.size(){return Err("Unexpected decompressed size".into())}out.flush().map_err(db_err)})();drop(out);
+ let result=(||->Result<(),String>{let n=std::io::copy(&mut (&mut f).take(MAX_ENTRY+1),&mut out).map_err(db_err)?;if n>MAX_ENTRY||n!=f.size(){return Err("Unexpected decompressed size".into())}out.flush().map_err(db_err)})();drop(out);drop(f);drop(zip);
+ let result=result.and_then(|()|{let after=super::file_safety::regular(Path::new(&path))?;if !super::file_safety::unchanged(&before,&after){return Err("Archive changed during extraction".into())}Ok(())});
  if let Err(e)=result{let _=fs::remove_file(&dest);return Err(e)}Ok(dest.to_string_lossy().into_owned())
  }).await.map_err(db_err)?
 }
@@ -62,14 +65,16 @@ pub(crate) fn cache_destination(app:&AppHandle,id:i64,index:usize,name:&str)->Re
 #[tauri::command]
 pub async fn archive_stl_bytes(id:i64,index:usize,app:AppHandle)->Result<tauri::ipc::Response,String>{
  tauri::async_runtime::spawn_blocking(move||{
- let (path,format):(String,String)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('zip','7z','rar')",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?};let before=super::file_safety::regular(Path::new(&path))?;
- if format!="zip"{let members=super::archive_catalog::list_external(&path)?;let m=members.iter().find(|m|m.index==index).ok_or("Missing entry")?;if !m.safe||!m.model||m.size>64*1024*1024||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or oversized entry".into())}let bytes=super::archive_catalog::run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",&path,&m.name],64*1024*1024)?;if bytes.len() as u64!=m.size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}return Ok(tauri::ipc::Response::new(bytes))}
- let mut z=zip::ZipArchive::new(File::open(&path).map_err(db_err)?).map_err(db_err)?;
+ let (path,format,size,modified):(String,String,Option<i64>,Option<String>)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.asset_id=?1 AND f.available=1 AND f.source_id IS NOT NULL AND f.format IN ('zip','7z','rar') ORDER BY f.id LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)?};let before=super::file_safety::regular(Path::new(&path))?;
+ if !archive_matches_catalog(&before,size,modified.as_deref()){return Err("Archive changed since scan; rescan source".into())}
+ if format!="zip"{let members=super::archive_catalog::list_external(&path)?;let m=members.iter().find(|m|m.index==index).ok_or("Missing entry")?;if !m.safe||!m.model||m.size>64*1024*1024||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or oversized entry".into())}let bytes=super::archive_catalog::run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",&path,&m.name],64*1024*1024)?;let after=super::file_safety::regular(Path::new(&path))?;if bytes.len() as u64!=m.size||!super::file_safety::unchanged(&before,&after){return Err("Archive changed or invalid entry size".into())}return Ok(tauri::ipc::Response::new(bytes))}
+ let file=File::open(&path).map_err(db_err)?;if !super::file_safety::unchanged(&before,&file.metadata().map_err(db_err)?){return Err("Archive changed while opening".into())}
+ let mut z=zip::ZipArchive::new(file).map_err(db_err)?;
  if z.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
  let mut f=z.by_index(index).map_err(db_err)?;let size=f.size();let name=f.name().map_err(db_err)?.into_owned();
  if !safe_name(&name)||!is_model(&name)||f.is_dir()||size>64*1024*1024||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or oversized STL entry".into())}
- let mut bytes=Vec::new();(&mut f).take(64*1024*1024+1).read_to_end(&mut bytes).map_err(db_err)?;
- if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&super::file_safety::regular(Path::new(&path))?){return Err("Archive changed or invalid entry size".into())}Ok(tauri::ipc::Response::new(bytes))
+ let mut bytes=Vec::new();(&mut f).take(64*1024*1024+1).read_to_end(&mut bytes).map_err(db_err)?;drop(f);drop(z);
+ let after=super::file_safety::regular(Path::new(&path))?;if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&after){return Err("Archive changed or invalid entry size".into())}Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?
 }
 
