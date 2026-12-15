@@ -420,6 +420,28 @@ def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
         assert client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe}).status_code == 422
 
 
+def test_svg_extrusion_rejects_unsafe_or_unsupported_shapes(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for shape in ('<polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/>',
+                      '<path d="M0 0 H10 V10 H0 Z"/>'):
+            source = ('<svg xmlns="http://www.w3.org/2000/svg">' + shape + '</svg>').encode()
+            digest = upload(client, source)
+            response = client.post("/v1/print/svg", headers=AUTH, json={"sha256":digest,"width_mm":20,"height_mm":3})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            assert report["dimensions_mm"] == pytest.approx([20,20,3])
+        for source in (b'<!DOCTYPE svg><svg/>', b'<svg><path d="M0 0 C1 2 3 4 5 6 Z"/></svg>',
+                       b'<svg><polygon points="0,0 10,10 0,10 10,0"/></svg>',
+                       b'<svg><polygon transform="scale(2)" points="0,0 1,0 0,1"/></svg>'):
+            digest = upload(client, source)
+            response = client.post("/v1/print/svg", headers=AUTH, json={"sha256":digest,"width_mm":20,"height_mm":3})
+            assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

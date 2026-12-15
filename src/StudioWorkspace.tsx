@@ -72,6 +72,9 @@ export function StudioWorkspace(){
  const [wall,setWall]=useState(4);
  const [lip,setLip]=useState(10);
  const [tilt,setTilt]=useState(15);
+ const [svgPath,setSvgPath]=useState('');
+ const [svgWidth,setSvgWidth]=useState(60);
+ const [svgHeight,setSvgHeight]=useState(3);
  const [layered,setLayered]=useState(false);
  const [baseColor,setBaseColor]=useState('#334455');
  const [topColor,setTopColor]=useState('#e0a040');
@@ -168,6 +171,13 @@ export function StudioWorkspace(){
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe});await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function extrudeSvg(){
+  if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100)return;
+  if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
@@ -269,6 +279,13 @@ export function StudioWorkspace(){
      <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
      <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
     <button disabled={!connected||busy||(shape!=='phone_stand'&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {shape!=='phone_stand'&&layered?'3MF assembly':'STL shape'}</button>
+  </section><section className="panel"><h3>SVG extrusion</h3>
+   <p>Supports one closed polygon or absolute straight-line path. Curves, holes, styles and transforms are rejected.</p>
+   <button onClick={()=>void open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]}).then(v=>{if(typeof v==='string')setSvgPath(v)}).catch(e=>setError(String(e)))}>Choose SVG</button>
+   <p>{svgPath?svgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
+   <label>Width (mm)<input type="number" min="1" max="500" step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
+   <label>Height (mm)<input type="number" min="0.1" max="100" step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
+   <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>Extrude SVG copy</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>

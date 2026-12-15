@@ -76,6 +76,13 @@ class BatchWorkflow(BaseModel):
         return self
 
 
+class SvgRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    width_mm: Annotated[float, Field(ge=1, le=500)]
+    height_mm: Annotated[float, Field(ge=0.1, le=100)]
+
+
 def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     root = root or Path(os.environ.get("MESHORY_DATA_DIR", ".data"))
     token = token or os.environ.get("MESHORY_API_TOKEN", "")
@@ -216,6 +223,12 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         require_artifact(body.sha256)
         operation = "image_relief" if body.recipe.operation == "relief" else "image_edit"
         return queue.create({"operation":operation, "sha256":body.sha256, "recipe":body.recipe.model_dump(mode="json")})
+
+    @app.post("/v1/print/svg", status_code=201)
+    def extrude(body: SvgRequest):
+        if require_artifact(body.sha256).stat().st_size > 256 * 1024:
+            raise HTTPException(413, "SVG exceeds 256 KiB")
+        return queue.create({"operation":"svg_extrude", **body.model_dump(mode="json")})
 
     @app.get("/v1/jobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,

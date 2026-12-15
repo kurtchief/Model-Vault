@@ -2,6 +2,12 @@
 
 ## Image Studio and relief
 
+SVG extrusion accepts one polygon or one closed path using absolute M, L, H,
+V and Z commands. Width is measured over the shape bounds, with proportional
+depth and a specified extrusion height. Curves, holes, transforms, styles,
+declarations and self-intersections are rejected. Input is limited to 256 KiB
+and 256 vertices. The generated STL should be reviewed before printing.
+
 Texture preparation exports a ZIP containing square color, OpenGL normal and
 roughness PNG maps and a manifest. Opposing color borders are blended for
 tiling. Normal and roughness maps are derived from luminance and need artistic

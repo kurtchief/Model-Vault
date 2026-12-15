@@ -281,7 +281,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print','image_relief')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print','image_relief','svg_extrude')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -596,6 +596,73 @@ pub async fn studio_generate(
 }
 
 #[tauri::command]
+pub async fn studio_extrude_svg(
+    token: String,
+    svg_path: String,
+    width_mm: f64,
+    height_mm: f64,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !width_mm.is_finite()
+        || !(1.0..=500.0).contains(&width_mm)
+        || !height_mm.is_finite()
+        || !(0.1..=100.0).contains(&height_mm)
+    {
+        return Err("Invalid extrusion dimensions".into());
+    }
+    let path = Path::new(&svg_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 256 * 1024
+        || !path
+            .extension()
+            .is_some_and(|v| v.eq_ignore_ascii_case("svg"))
+    {
+        return Err("Choose an SVG up to 256 KiB".into());
+    }
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(svg_path)
+            .map_err(db_err)?
+            .take(256 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 256 * 1024 {
+            return Err("SVG exceeds 256 KiB".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let result = response_json(
+            client
+                .post(format!("{BASE}/print/svg"))
+                .bearer_auth(token)
+                .json(&json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let parameters = json!({"width_mm":width_mm,"height_mm":height_mm}).to_string();
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'svg_extrude',?3)",
+        params![job_id,hash,parameters]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
 pub async fn studio_submit_batch(
     token: String,
     asset_ids: Vec<i64>,
@@ -788,7 +855,7 @@ pub async fn studio_create_print(
 #[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print','image_relief') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation='svg_extrude' THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print','image_relief','svg_extrude') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)

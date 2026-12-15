@@ -1,5 +1,16 @@
 # Development progress
 
+## Restricted SVG extrusion
+
+Texture preparation is committed as `75e2133`. Printing Studio can extrude a
+single simple SVG polygon or straight-line closed path to STL. The parser rejects
+unsupported commands, transforms, declarations and self-intersections. Complex
+artwork, holes and connected stencil generation remain open.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 21 service tests passed. Next implement the optional authenticated
+MCP integration and expand executable print templates.
+
 ## Texture preparation
 
 Conditional workflows are committed as `331f671`. Image Studio now exports a
