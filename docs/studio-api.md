@@ -1,0 +1,51 @@
+# Local Studio API v1
+
+The optional Studio service listens on `127.0.0.1:8765` by default. Every route
+requires `Authorization: Bearer <session-token>`. Keep the token in the local
+process environment. The desktop bridge accepts the fixed loopback address.
+Remote access needs a separately reviewed TLS and authentication configuration.
+
+## Artifacts and jobs
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /v1/health` | Worker readiness, devices and available operations |
+| `PUT /v1/artifacts/{sha256}` | Upload bytes matching the lowercase SHA-256, up to 64 MiB |
+| `GET /v1/artifacts/{sha256}` | Download artifact bytes and checksum header |
+| `POST /v1/jobs` | Queue STL analysis, transforms, print checks or edits |
+| `GET /v1/jobs?limit=25&offset=0` | Page through persistent job history |
+| `GET /v1/jobs/{id}` | Read request, status, progress, result and events |
+| `POST /v1/jobs/{id}/cancel` | Cancel a queued or running job |
+| `POST /v1/jobs/{id}/resume` | Resume an interrupted job |
+| `POST /v1/jobs/{id}/retry` | Create a child of an unsuccessful job |
+
+Job IDs are 32 lowercase hexadecimal characters. Completed outputs identify
+their artifact with `result.sha256` and `result.format`. Verify the downloaded
+checksum before use. The worker retains jobs and artifacts in its configured
+data directory. A cancellation or interruption may leave earlier completed
+workflow artifacts available for inspection.
+
+## Processing routes
+
+| Method and path | Request |
+| --- | --- |
+| `GET /v1/templates` | List executable workflow templates and parameter schemas |
+| `POST /v1/templates/{id}/run` | `sha256`, optional `scale` and `translation` |
+| `POST /v1/workflows/run` | `sha256` and 1–16 typed `steps` |
+| `POST /v1/workflows/batch` | 1–32 `sources` and shared `steps` |
+| `POST /v1/print/primitives` | A dimensioned plate, disc or phone stand recipe |
+| `POST /v1/print/svg` | `sha256`, `width_mm` and `height_mm` |
+| `POST /v1/images/process` | `sha256` and an image `recipe` |
+| `POST /v1/generation/triposr` | `sha256`, `device`, `resolution` and `seed` when the provider is available |
+
+An STL job includes `operation` and `sha256`. Supported operations are listed
+by the health endpoint. Workflow steps reference `$source` or an earlier
+transform by ID. An optional condition references an earlier analysis step and
+compares `triangles` or `degenerate_triangles` using `gt`, `lt` or `eq`.
+Skipped transforms pass their input through. Skipped analyses have no value.
+
+Image recipes support resize, adjustment, color keying, relief and texture
+packages. The service validates bounds and rejects unsupported inputs. HTTP 401
+indicates missing or invalid authentication, 404 a missing artifact or job,
+409 an invalid job transition, and 422 invalid input. Job processing failures
+are recorded in the job status and error fields.

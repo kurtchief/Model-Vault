@@ -1,5 +1,18 @@
 # Development progress
 
+## Local MCP integration
+
+SVG extrusion is committed as `e1b08ed`. The optional MCP bridge uses the
+official SDK, a separate bearer token and a fixed loopback Studio API endpoint.
+It exposes health, job status and confirmed STL inspection. The bridge rejects
+untrusted origins and hosts. Local setup and REST routes are documented in
+[studio-mcp.md](studio-mcp.md) and [studio-api.md](studio-api.md).
+
+The service suite passed 24 tests with the MCP extra, including protocol,
+authentication and a temporary loopback service test. The locked dependency
+audit found no known vulnerabilities. Independent client setup remains unverified.
+Next extend executable print templates.
+
 ## Restricted SVG extrusion
 
 Texture preparation is committed as `75e2133`. Printing Studio can extrude a

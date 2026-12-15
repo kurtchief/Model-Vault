@@ -8,6 +8,11 @@ dependencies = [
   "uvicorn==0.34.2",
 ]
 
+[project.optional-dependencies]
+mcp = [
+    "mcp==2.3.0",
+]
+
 [dependency-groups]
 dev = ["pytest==9.2.0", "httpx==0.28.1"]
 

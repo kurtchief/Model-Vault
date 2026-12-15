@@ -1,5 +1,9 @@
 # Studio processing service
 
+The optional [local MCP bridge](studio-mcp.md) provides authenticated access
+to a limited set of Studio tools. See the [versioned API reference](studio-api.md)
+for the local REST routes.
+
 ## Image Studio and relief
 
 SVG extrusion accepts one polygon or one closed path using absolute M, L, H,
