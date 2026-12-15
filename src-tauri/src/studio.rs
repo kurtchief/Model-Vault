@@ -344,10 +344,21 @@ fn save_result(
 }
 
 #[tauri::command]
-pub async fn studio_status(token: String, list_jobs: bool) -> Result<Value, String> {
+pub async fn studio_status(
+    token: String,
+    list_jobs: bool,
+    offset: Option<u32>,
+) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
-        let endpoint = if list_jobs { "jobs?limit=25" } else { "health" };
+        let endpoint = if list_jobs {
+            format!(
+                "jobs?limit=25&offset={}",
+                offset.unwrap_or(0).min(1_000_000)
+            )
+        } else {
+            "health".to_string()
+        };
         response_json(
             client
                 .get(format!("{BASE}/{endpoint}"))
@@ -573,6 +584,88 @@ pub async fn studio_generate(
         "INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,NULL,?2,'image_to_3d',?3)",
         params![job_id,hash,parameters]).map_err(db_err)?;
     Ok(result)
+}
+
+#[tauri::command]
+pub async fn studio_submit_batch(
+    token: String,
+    asset_ids: Vec<i64>,
+    steps: Value,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    let unique: std::collections::HashSet<_> = asset_ids.iter().collect();
+    if asset_ids.is_empty()
+        || asset_ids.len() > 32
+        || unique.len() != asset_ids.len()
+        || !steps
+            .as_array()
+            .is_some_and(|s| (1..=16).contains(&s.len()))
+        || steps.to_string().len() > 32768
+    {
+        return Err("Choose 1 to 32 distinct models and a valid workflow".into());
+    }
+    let mut paths = Vec::new();
+    for id in &asset_ids {
+        let path = preview::model_path(*id, &db)?;
+        if !path.to_ascii_lowercase().ends_with(".stl") {
+            return Err("Batch workflows require standalone binary STL models".into());
+        }
+        paths.push(path);
+    }
+    let parameters_steps = steps.clone();
+    let (response, hashes) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut hashes = Vec::new();
+        for path in paths {
+            let bytes = preview::read_preview(&path)?;
+            let hash = format!("{:x}", Sha256::digest(&bytes));
+            response_json(
+                client
+                    .put(format!("{BASE}/artifacts/{hash}"))
+                    .bearer_auth(&token)
+                    .body(bytes)
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            hashes.push(hash);
+        }
+        let response = response_json(
+            client
+                .post(format!("{BASE}/workflows/batch"))
+                .bearer_auth(token)
+                .json(&json!({"sources":hashes,"steps":steps}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((response, hashes))
+    })
+    .await
+    .map_err(db_err)??;
+    let batch_id = response["id"]
+        .as_str()
+        .filter(|s| valid_id(s))
+        .ok_or("Invalid batch ID")?;
+    let jobs = response["job_ids"]
+        .as_array()
+        .filter(|v| v.len() == asset_ids.len())
+        .ok_or("Invalid batch jobs")?;
+    let job_ids: Vec<&str> = jobs
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .filter(|s| valid_id(s))
+                .ok_or("Invalid batch job ID")
+        })
+        .collect::<Result<_, _>>()?;
+    let parameters = json!({"batch_id":batch_id,"steps":parameters_steps}).to_string();
+    let mut connection = db.0.lock().map_err(db_err)?;
+    let tx = connection.transaction().map_err(db_err)?;
+    for ((asset_id, hash), job_id) in asset_ids.iter().zip(hashes.iter()).zip(job_ids) {
+        tx.execute("INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,'workflow',?4)",
+            params![job_id,asset_id,hash,parameters]).map_err(db_err)?;
+    }
+    tx.commit().map_err(db_err)?;
+    Ok(response)
 }
 
 #[tauri::command]

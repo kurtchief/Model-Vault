@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .mesh import MAX_BYTES
 from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue
-from .workflows import TEMPLATES, TemplateParameters, Workflow, template_workflow
+from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
 from .print_primitives import Primitive
 from .image_tools import ImageRecipe
 
@@ -63,6 +63,17 @@ class ImageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     recipe: ImageRecipe
+
+
+class BatchWorkflow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sources: Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]], Field(min_length=1, max_length=32)]
+    steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def validate_steps(self):
+        Workflow(sha256=self.sources[0], steps=self.steps)
+        return self
 
 
 def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
@@ -169,6 +180,15 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         require_artifact(body.sha256)
         return queue.create({"operation": "workflow", **body.model_dump(mode="json")})
 
+    @app.post("/v1/workflows/batch", status_code=201)
+    def run_batch(body: BatchWorkflow):
+        requests = []
+        for source in body.sources:
+            require_artifact(source)
+            workflow = Workflow(sha256=source, steps=body.steps)
+            requests.append({"operation":"workflow", **workflow.model_dump(mode="json")})
+        return queue.create_batch(requests)
+
     @app.post("/v1/generation/triposr", status_code=201)
     def generate_image(body: GenerationRequest):
         if generator is None:
@@ -226,6 +246,6 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         if job["status"] not in ("failed", "cancelled", "interrupted"):
             raise HTTPException(409, "Only unsuccessful jobs can be retried")
         require_artifact(job["request"]["sha256"])
-        return queue.create(job["request"], parent=job_id)
+        return queue.create(job["request"], parent=job_id, batch_id=job["batch_id"])
 
     return app

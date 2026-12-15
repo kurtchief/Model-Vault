@@ -1,5 +1,17 @@
 # Development progress
 
+## Batch workflow submission
+
+The visual editor is committed as `7343627`. Custom workflows can run against
+up to 32 selected STL assets. The service validates the batch before enqueueing
+and retains its identifier on retries. The Processing Center supports pagination.
+Individual jobs remain independently cancellable.
+
+The frontend build, 51 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 18 service tests passed. One service test initially had a
+misplaced assertion and passed after correction. Next add conditional workflow
+execution using prior analysis results.
+
 ## Visual workflow editing
 
 The phone stand template is committed as `9625f0a`. Automation Studio now

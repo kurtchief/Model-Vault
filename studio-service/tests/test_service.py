@@ -339,6 +339,33 @@ def test_phone_stand_profile_is_closed_and_validates_fit(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_batch_is_validated_before_enqueue_and_retains_group_on_retry(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        first = upload(client, stl())
+        second = upload(client, stl(2))
+        body = {"sources":[first, second], "steps":[{"id":"move", "operation":"transform_stl", "scale":2},
+                                                   {"id":"check", "operation":"analyze_stl", "input":"move"}]}
+        bad = {**body, "sources":[first, "0"*64]}
+        assert client.post("/v1/workflows/batch", headers=AUTH, json=bad).status_code == 404
+        assert client.get("/v1/jobs", headers=AUTH).json()["jobs"] == []
+        invalid = {**body, "steps":[{"id":"bad", "operation":"analyze_stl", "input":"missing"}]}
+        assert client.post("/v1/workflows/batch", headers=AUTH, json=invalid).status_code == 422
+        response = client.post("/v1/workflows/batch", headers=AUTH, json=body)
+        assert response.status_code == 201
+        batch = response.json()
+        assert len(batch["job_ids"]) == 2
+        for job_id, digest in zip(batch["job_ids"], (first, second)):
+            job = wait_for(client, job_id)
+            assert job["status"] == "completed" and job["batch_id"] == batch["id"]
+            assert job["request"]["sha256"] == digest
+        broken = upload(client, b"invalid STL")
+        failed_batch = client.post("/v1/workflows/batch", headers=AUTH, json={**body, "sources":[broken]}).json()
+        failed_id = failed_batch["job_ids"][0]
+        assert wait_for(client, failed_id)["status"] == "failed"
+        retry = client.post("/v1/jobs/" + failed_id + "/retry", headers=AUTH).json()
+        assert retry["parent"] == failed_id and retry["batch_id"] == failed_batch["id"]
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

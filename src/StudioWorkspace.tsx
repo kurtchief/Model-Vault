@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
@@ -22,6 +22,7 @@ export function StudioWorkspace(){
  const [connected,setConnected]=useState(false);
  const [health,setHealth]=useState<Health|null>(null);
  const [jobs,setJobs]=useState<Job[]>([]);
+ const [moreJobs,setMoreJobs]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
@@ -36,6 +37,8 @@ export function StudioWorkspace(){
  const [favorites,setFavorites]=useState<string[]>(()=>{try{return typeof window==='undefined'?[]:JSON.parse(localStorage.getItem('meshory.templateFavorites')||'[]')}catch{return []}});
  const [custom,setCustom]=useState(false);
  const [visualWorkflow,setVisualWorkflow]=useState(true);
+ const [batch,setBatch]=useState(false);
+ const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
  const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'>('resize');
@@ -75,8 +78,12 @@ export function StudioWorkspace(){
 
  async function refreshJobs(){
   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
-  setJobs(result.jobs);
+  setJobs(result.jobs);setMoreJobs(result.jobs.length===25);
  }
+ async function loadMoreJobs(){try{
+  const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true,offset:jobs.length});
+  setJobs(old=>[...old,...result.jobs.filter(j=>!old.some(v=>v.id===j.id))]);setMoreJobs(result.jobs.length===25);
+ }catch(e){setError(String(e))}}
  useEffect(()=>{
   if(!connected)return;
   let live=true,busyPoll=false;
@@ -99,7 +106,7 @@ export function StudioWorkspace(){
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function search(){setBusy(true);setError('');try{
   const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format:'stl',availability:'available',archives:'hide'}});
-  setModels(result.models);setSelected('');
+  setModels(result.models);setSelected('');setBatchModels([]);
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function submit(operation:'analyze_stl'|'transform_stl'){
   if(!connected||!selected||!validStudioTransform(scale,translation))return;
@@ -123,6 +130,15 @@ export function StudioWorkspace(){
     scale:custom||!transform?1:scale,translation:custom||!transform?[0,0,0]:translation,
     templateId:custom?null:templateId,steps:custom?customSteps:null});
    await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function runBatch(){
+  if(!connected||!batchModels.length||batchModels.length>32)return;
+  let parsed;try{parsed=parseWorkflowSteps(steps)}catch(e){setError('Invalid workflow: '+String(e));return}
+  if(!confirm(`Send copies of ${batchModels.length} models to the local worker as one batch?`))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit_batch',{token,assetIds:batchModels.map(Number),steps:parsed});
+   setBatchModels([]);await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function inspectPrint(){
@@ -270,11 +286,15 @@ export function StudioWorkspace(){
     {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
    </>}
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
-   <label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-   <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button>
+   {custom&&<label><input type="checkbox" checked={batch} onChange={e=>{setBatch(e.target.checked);setBatchModels([])}}/> Batch up to 32 models</label>}
+   {custom&&batch?<><fieldset><legend>Source models</legend>{models.map(m=><label key={m.id}><input type="checkbox" checked={batchModels.includes(String(m.id))}
+    disabled={batchModels.length>=32&&!batchModels.includes(String(m.id))} onChange={e=>setBatchModels(old=>e.target.checked?[...old,String(m.id)]:old.filter(id=>id!==String(m.id)))}/> {m.name}</label>)}</fieldset>
+    <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
+   <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+    <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
   </>}
   {section==='Processing Center'&&<><h3>Studio jobs</h3>{!connected&&<p>Connect to view service jobs.</p>}{connected&&!jobs.length&&<p>No Studio jobs yet.</p>}
-   {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong><progress max={1} value={j.progress}/>
+   {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong>{j.batch_id&&<p>Batch {j.batch_id.slice(0,8)}</p>}<progress max={1} value={j.progress}/>
     {j.error&&<p role="alert">{j.error}</p>}{j.result?.triangles!==undefined&&<p>{j.result.triangles.toLocaleString()} triangles · {j.result.degenerate_triangles} degenerate</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
      <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
@@ -287,6 +307,7 @@ export function StudioWorkspace(){
      {j.result?.format!=='png'&&<button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button>}
     </>}</div>
     <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}
+   {moreJobs&&<button className="secondary" onClick={()=>void loadMoreJobs()}>Load more jobs</button>}
    <BackgroundActivity/></>}
  </section>
 }

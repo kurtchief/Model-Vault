@@ -69,13 +69,17 @@ class Queue:
                     CREATE TABLE IF NOT EXISTS jobs (
                         id TEXT PRIMARY KEY, request TEXT NOT NULL, parent TEXT,
                         status TEXT NOT NULL, progress REAL NOT NULL DEFAULT 0,
-                        result TEXT, error TEXT, created REAL NOT NULL, updated REAL NOT NULL
+                        result TEXT, error TEXT, created REAL NOT NULL, updated REAL NOT NULL,
+                        batch_id TEXT
                     );
                     CREATE TABLE IF NOT EXISTS events (
                         id INTEGER PRIMARY KEY, job_id TEXT NOT NULL,
                         message TEXT NOT NULL, at REAL NOT NULL
                     );
                 """)
+                if "batch_id" not in {row[1] for row in db.execute("PRAGMA table_info(jobs)")}:
+                    db.execute("ALTER TABLE jobs ADD COLUMN batch_id TEXT")
+                db.execute("CREATE INDEX IF NOT EXISTS jobs_batch ON jobs(batch_id)")
                 db.execute("UPDATE jobs SET status='interrupted', updated=? WHERE status='running'", (time.time(),))
                 db.execute("UPDATE jobs SET status='cancelled', updated=? WHERE status='cancel_requested'", (time.time(),))
             self.stop_event.clear()
@@ -97,14 +101,26 @@ class Queue:
     def event(db, job_id, message):
         db.execute("INSERT INTO events(job_id,message,at) VALUES(?,?,?)", (job_id, message, time.time()))
 
-    def create(self, request: dict, parent=None):
+    def create(self, request: dict, parent=None, batch_id=None):
         job_id, now = uuid.uuid4().hex, time.time()
         with self.connect() as db:
-            db.execute("INSERT INTO jobs(id,request,parent,status,created,updated) VALUES(?,?,?,'queued',?,?)",
-                       (job_id, json.dumps(request), parent, now, now))
+            db.execute("INSERT INTO jobs(id,request,parent,batch_id,status,created,updated) VALUES(?,?,?,?,'queued',?,?)",
+                       (job_id, json.dumps(request), parent, batch_id, now, now))
             self.event(db, job_id, "queued")
         self.wake.set()
         return self.get(job_id)
+
+    def create_batch(self, requests: list[dict]):
+        batch_id, now = uuid.uuid4().hex, time.time()
+        ids = [uuid.uuid4().hex for _ in requests]
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for job_id, request in zip(ids, requests):
+                db.execute("INSERT INTO jobs(id,request,batch_id,status,created,updated) VALUES(?,?,?,'queued',?,?)",
+                           (job_id, json.dumps(request), batch_id, now, now))
+                self.event(db, job_id, "queued")
+        self.wake.set()
+        return {"id": batch_id, "job_ids": ids}
 
     def get(self, job_id):
         with self.connect() as db:
