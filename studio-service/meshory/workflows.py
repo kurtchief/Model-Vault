@@ -15,6 +15,20 @@ Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 
 
+class Condition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    step: StepId
+    metric: Literal["triangles", "degenerate_triangles"]
+    operator: Literal["gt", "lt", "eq"]
+    value: Annotated[int, Field(ge=0, le=2_000_000)]
+
+    def matches(self, results):
+        measured = results.get(self.step, {}).get(self.metric)
+        if measured is None:
+            return False
+        return {"gt": measured > self.value, "lt": measured < self.value, "eq": measured == self.value}[self.operator]
+
+
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: StepId
@@ -22,6 +36,7 @@ class Step(BaseModel):
     input: str = "$source"
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    condition: Condition | None = None
 
     @model_validator(mode="after")
     def validate_parameters(self):
@@ -40,13 +55,17 @@ class Workflow(BaseModel):
     @model_validator(mode="after")
     def validate_connections(self):
         meshes = {"$source"}
-        ids = set()
+        ids, analyses = set(), set()
         for step in self.steps:
             if step.id in ids or step.input not in meshes:
                 raise ValueError("Steps require unique IDs and an earlier mesh input")
+            if step.condition and step.condition.step not in analyses:
+                raise ValueError("Conditions require an earlier analysis step")
             ids.add(step.id)
             if step.operation == "transform_stl":
                 meshes.add(step.id)
+            else:
+                analyses.add(step.id)
         return self
 
 
@@ -81,10 +100,19 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
     workflow = Workflow.model_validate({"sha256": request["sha256"], "steps": request["steps"]})
     meshes = {"$source": workflow.sha256}
     results = []
+    measurements = {}
     count = len(workflow.steps)
     for index, step in enumerate(workflow.steps):
         if cancelled():
             raise Cancelled()
+        if step.condition and not step.condition.matches(measurements):
+            skipped = {"skipped": True}
+            if step.operation == "transform_stl":
+                meshes[step.id] = meshes[step.input]
+                skipped.update({"sha256": meshes[step.input], "format": "stl"})
+            results.append({"id": step.id, "operation": step.operation, "result": skipped})
+            progress((index + 1) / count)
+            continue
         temporary = root / (uuid.uuid4().hex + ".partial") if step.operation == "transform_stl" else None
         try:
             result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
@@ -101,6 +129,8 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                 meshes[step.id] = checksum
                 result["sha256"] = checksum
             results.append({"id": step.id, "operation": step.operation, "result": result})
+            if step.operation == "analyze_stl":
+                measurements[step.id] = result
         finally:
             if temporary:
                 temporary.unlink(missing_ok=True)

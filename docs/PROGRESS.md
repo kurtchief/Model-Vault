@@ -1,5 +1,16 @@
 # Development progress
 
+## Conditional mesh workflows
+
+Batch submission is committed as `6b09d3c`. Workflow nodes can now run based on
+triangle or degenerate-triangle counts from an earlier analysis. Skipped
+transforms pass their input through, and skipped analyses provide no measurement.
+The visual editor protects nodes referenced by conditions.
+
+The frontend build, 52 Vitest tests, IPC checks and 19 service tests passed.
+Native code is unchanged from the preceding 62-test Windows Cargo run.
+Next implement texture preparation and PBR map export.
+
 ## Batch workflow submission
 
 The visual editor is committed as `7343627`. Custom workflows can run against

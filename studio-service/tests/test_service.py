@@ -366,6 +366,26 @@ def test_batch_is_validated_before_enqueue_and_retains_group_on_retry(tmp_path):
         assert retry["parent"] == failed_id and retry["batch_id"] == failed_batch["id"]
 
 
+def test_conditional_workflows_skip_and_pass_mesh_through(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        steps = [
+            {"id":"measure", "operation":"analyze_stl"},
+            {"id":"skip", "operation":"transform_stl", "scale":2,
+             "condition":{"step":"measure", "metric":"triangles", "operator":"gt", "value":10}},
+            {"id":"apply", "operation":"transform_stl", "input":"skip", "scale":3,
+             "condition":{"step":"measure", "metric":"triangles", "operator":"eq", "value":1}},
+            {"id":"check", "operation":"analyze_stl", "input":"apply"},
+        ]
+        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps})
+        assert response.status_code == 201
+        result = wait_for(client, response.json()["id"])["result"]
+        assert result["steps"][1]["result"] == {"skipped":True,"sha256":digest,"format":"stl"}
+        assert result["sha256"] != digest and result["steps"][2]["result"]["sha256"] == result["sha256"]
+        steps[1]["condition"]["step"] = "apply"
+        assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps}).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

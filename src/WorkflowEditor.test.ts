@@ -17,4 +17,11 @@ describe('mesh workflow editing',()=>{
   expect(removed.map(s=>s.input)).toEqual(['$source','$source']);
   expect(parseWorkflowSteps(JSON.stringify(removed))).toEqual(removed);
  });
+ it('requires earlier analysis for conditions and protects referenced nodes',()=>{
+  const steps=parseWorkflowSteps(JSON.stringify([{id:'measure',operation:'analyze_stl'},
+   {id:'move',operation:'transform_stl',condition:{step:'measure',metric:'triangles',operator:'gt',value:10}}]));
+  expect(steps[1].condition?.step).toBe('measure');
+  expect(removeWorkflowStep(steps,'measure')).toEqual(steps);
+  expect(()=>parseWorkflowSteps(JSON.stringify([{id:'move',operation:'transform_stl',condition:{step:'missing',metric:'triangles',operator:'gt',value:1}}]))).toThrow();
+ });
 });
