@@ -27,6 +27,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 class ComfyImageProvider:
     def __init__(self, checkpoint, base=BASE):
         self.checkpoint = checkpoint
+        self.checkpoint_names = (checkpoint,)
         self.base = base
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
@@ -54,9 +55,22 @@ class ComfyImageProvider:
         try:
             info = json.loads(provider.request("/object_info/CheckpointLoaderSimple"))
             names = info["CheckpointLoaderSimple"]["input"]["required"]["ckpt_name"][0]
-            return provider if name in names else None
+            if not isinstance(names, list):
+                return None
+            provider.checkpoint_names = tuple(v for v in names[:128] if isinstance(v,str) and CHECKPOINT.fullmatch(v))
+            return provider if name in provider.checkpoint_names else None
         except (ValueError, KeyError, IndexError, TypeError):
             return None
+
+    def for_checkpoint(self, checkpoint):
+        if checkpoint not in self.checkpoint_names:
+            raise ValueError("Requested local checkpoint is unavailable")
+        selected = object.__new__(ComfyImageProvider)
+        selected.checkpoint = checkpoint
+        selected.checkpoint_names = self.checkpoint_names
+        selected.base = self.base
+        selected.http = self.http
+        return selected
 
     def graph(self, recipe, prefix):
         return {

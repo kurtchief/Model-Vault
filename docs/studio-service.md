@@ -252,8 +252,10 @@ $env:MESHORY_COMFYUI_CHECKPOINT = 'your-checkpoint.safetensors'
 ```
 
 The configured checkpoint must appear in ComfyUI's checkpoint list and have a
-simple filename. Restart the service after changing it. The health response
-reports availability. AI Studio accepts bounded dimensions, steps and a seed;
+simple filename. Restart the service after changing it. Health reports the
+available checkpoint filenames, and AI Studio lets the user choose among them.
+The selected checkpoint is attached to the job and revalidated against that
+local list before execution. AI Studio accepts bounded dimensions, steps and a seed;
 save the generated PNG from Processing Center. It can then be selected for
 TripoSR. The server may retain its own output file. Cancellation removes only
 the matching queued prompt and discards the result. An already running GPU

@@ -78,19 +78,25 @@ def comfy_server():
 
 def test_text_image_protocol_and_validation(tmp_path, monkeypatch, comfy_server):
     provider, state = comfy_server
+    provider.checkpoint_names = ("test.safetensors", "alternate.safetensors")
     monkeypatch.setattr(ComfyImageProvider, "from_environment", lambda: provider)
     with TestClient(create_app(tmp_path, TOKEN)) as client:
-        assert client.get("/v1/health", headers=AUTH).json()["text_image_available"]
+        health = client.get("/v1/health", headers=AUTH).json()
+        assert health["text_image_available"]
+        assert health["text_image_checkpoints"] == ["test.safetensors", "alternate.safetensors"]
         assert client.post("/v1/generation/text-image", json={"prompt": "test"}).status_code == 401
         for invalid in ({"prompt": ""}, {"prompt": "test", "width": 513}, {"prompt": "test", "steps": 41},
-                        {"prompt": "bad\x00text"}, {"prompt": "test", "graph": {}}):
+                        {"prompt": "bad\x00text"}, {"prompt": "test", "graph": {}},
+                        {"prompt": "test", "checkpoint": "../model.safetensors"}):
             assert client.post("/v1/generation/text-image", headers=AUTH, json=invalid).status_code == 422
-        response = client.post("/v1/generation/text-image", headers=AUTH, json={"prompt": "blue cube", "seed": 12})
+        response = client.post("/v1/generation/text-image", headers=AUTH,
+                               json={"prompt": "blue cube", "seed": 12,"checkpoint":"alternate.safetensors"})
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed"
-        assert job["request"]["recipe"]["checkpoint"] == "test.safetensors"
+        assert job["request"]["recipe"]["checkpoint"] == "alternate.safetensors"
         graph = state["graphs"][-1]
+        assert graph["1"]["inputs"]["ckpt_name"] == "alternate.safetensors"
         assert [node["class_type"] for node in graph.values()] == [
             "CheckpointLoaderSimple", "CLIPTextEncode", "CLIPTextEncode", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"]
         assert graph["5"]["inputs"]["seed"] == 12

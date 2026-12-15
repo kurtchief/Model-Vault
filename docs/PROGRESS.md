@@ -1,5 +1,21 @@
 # Development progress
 
+## Local checkpoint selection
+
+The service health response now lists installed ComfyUI checkpoint filenames.
+AI Studio can select a checkpoint for text generation, image-to-image,
+inpainting and text-to-3D. API and queue validation restrict selections to
+filenames reported by the configured local ComfyUI service, and the worker
+rechecks the selected model before execution. Licenses remain the user's
+responsibility and inference remains unverified.
+
+The frontend build, 54 Vitest tests, IPC/CSP checks, 46 service tests and the
+disk-bounded 63-test Windows rlib suite passed. Default static-library linking
+and installer validation remain blocked by workspace disk capacity. The
+original Cargo manifest was restored byte for byte after the Windows tests.
+Next add license, input-size and performance notes for each supported local
+checkpoint before marking its image capabilities available.
+
 ## Seeded image-to-image transformation
 
 Image Studio now exposes local text-guided image transformation with bounded
@@ -11,7 +27,8 @@ graph wiring and source immutability. Real checkpoint inference is not verified.
 The frontend build and 54 Vitest tests passed. Static CSP and IPC checks passed.
 All 46 Studio service tests passed. The disk-bounded rlib-only Windows Cargo
 suite passed 63 tests. Default static-library linking and installer validation
-remain open. Next add checkpoint-specific capability validation and settings.
+remain open. The selected filename is revalidated against the local checkpoint
+list for each queued image generation job.
 
 ## Local masked image editing
 
@@ -27,12 +44,6 @@ IPC/CSP checks and 45 service tests. The rlib-only Windows Cargo suite passed
 63 tests with bounded concurrency. The manifest was restored exactly after
 testing. Default Windows static-library linking remains blocked by workspace
 disk capacity. Stage A release gates are still open.
-
-The frontend build, 54 Vitest tests, IPC and CSP checks, and 45 Studio tests
-passed. Rust formatting and the rlib-only Windows suite passed. The standard
-Windows Cargo test build needs additional disk space because static-library
-creation failed. Next implement licensed local image model selection and
-capability-specific settings for compatible checkpoints.
 
 ## Text-to-3D through a local image
 

@@ -427,6 +427,16 @@ fn valid_digest(value: &str) -> bool {
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
+fn valid_checkpoint(value: &str) -> bool {
+    value.len() >= 13
+        && value.len() <= 128
+        && value.ends_with(".safetensors")
+        && value.as_bytes()[0].is_ascii_alphanumeric()
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b" ._-".contains(&c))
+}
+
 fn print_format(value: Option<String>) -> Result<&'static str, String> {
     match value.as_deref().unwrap_or("stl") {
         "stl" => Ok("stl"),
@@ -911,10 +921,14 @@ pub async fn studio_export(
 pub async fn studio_generate_text(
     token: String,
     recipe: TextImageRecipe,
+    checkpoint: String,
     mesh: Option<TextMeshSettings>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !recipe.valid() || mesh.as_ref().is_some_and(|m| !m.valid()) {
+    if !recipe.valid()
+        || !valid_checkpoint(&checkpoint)
+        || mesh.as_ref().is_some_and(|m| !m.valid())
+    {
         return Err("Invalid text generation settings".into());
     }
     let operation = if mesh.is_some() {
@@ -924,9 +938,10 @@ pub async fn studio_generate_text(
     };
     let body = match mesh {
         Some(settings) => {
-            json!({"image":recipe,"device":settings.device,"resolution":settings.resolution,"seed":settings.seed})
+            json!({"image":recipe,"device":settings.device,"resolution":settings.resolution,"seed":settings.seed,"checkpoint":checkpoint})
         }
-        None => json!(recipe),
+        None => json!({"prompt":recipe.prompt,"negative":recipe.negative,"seed":recipe.seed,
+            "width":recipe.width,"height":recipe.height,"steps":recipe.steps,"checkpoint":checkpoint}),
     };
     let result = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
@@ -1216,10 +1231,11 @@ pub async fn studio_submit_batch(
 pub async fn studio_transform_image(
     token: String,
     image_path: String,
+    checkpoint: String,
     settings: ImageTransformSettings,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !settings.valid() {
+    if !settings.valid() || !valid_checkpoint(&checkpoint) {
         return Err("Invalid image generation settings".into());
     }
     let path = Path::new(&image_path);
@@ -1263,7 +1279,7 @@ pub async fn studio_transform_image(
             client
                 .post(format!("{BASE}/images/transform"))
                 .bearer_auth(token)
-                .json(&json!({"sha256":hash,"settings":settings_payload,"strength":strength}))
+                .json(&json!({"sha256":hash,"settings":settings_payload,"strength":strength,"checkpoint":checkpoint}))
                 .send()
                 .map_err(send_error)?,
         )?;
@@ -1289,10 +1305,11 @@ pub async fn studio_inpaint(
     token: String,
     image_path: String,
     mask_path: String,
+    checkpoint: String,
     settings: InpaintSettings,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !settings.valid() {
+    if !settings.valid() || !valid_checkpoint(&checkpoint) {
         return Err("Invalid inpainting settings".into());
     }
     for path in [&image_path, &mask_path] {
@@ -1336,7 +1353,7 @@ pub async fn studio_inpaint(
             )?;
             digests.push(digest);
         }
-        let body = json!({"sha256":digests[0],"mask_sha256":digests[1],"settings":settings});
+        let body = json!({"sha256":digests[0],"mask_sha256":digests[1],"settings":settings,"checkpoint":checkpoint});
         let result = response_json(
             client
                 .post(format!("{BASE}/images/inpaint"))
@@ -1626,6 +1643,9 @@ mod tests {
         assert!(!valid_id(&"A".repeat(32)));
         assert!(!valid_id("../health"));
         assert!(!valid_digest("abc"));
+        assert!(valid_checkpoint("safe-model.safetensors"));
+        assert!(!valid_checkpoint("../model.safetensors"));
+        assert!(!valid_checkpoint("model.ckpt"));
     }
 
     #[test]

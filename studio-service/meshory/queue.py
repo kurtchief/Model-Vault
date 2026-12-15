@@ -319,16 +319,18 @@ class Queue:
                     raise ValueError("Generation provider is unavailable")
                 result = self.generator.generate(self.artifacts, request, progress, cancelled)
             elif request["operation"] == "text_to_image":
-                if self.text_provider is None or self.text_provider.checkpoint != request["recipe"]["checkpoint"]:
+                if self.text_provider is None:
                     raise ValueError("The configured text-to-image checkpoint is unavailable")
-                result = self.text_provider.generate(request["recipe"], temp, progress, cancelled)
+                provider = self.text_provider.for_checkpoint(request["recipe"]["checkpoint"])
+                result = provider.generate(request["recipe"], temp, progress, cancelled)
             elif request["operation"] == "text_to_3d":
                 recipe = request["recipe"]
-                if self.text_provider is None or self.text_provider.checkpoint != recipe["checkpoint"] or self.generator is None:
+                if self.text_provider is None or self.generator is None:
                     raise ValueError("A configured generation provider is unavailable")
                 if recipe["device"] not in {device["id"] for device in self.generator.devices}:
                     raise ValueError("Requested generation device is unavailable")
-                self.text_provider.generate(recipe["image"], temp, lambda p: report(p * 0.4), cancelled)
+                provider = self.text_provider.for_checkpoint(recipe["checkpoint"])
+                provider.generate(recipe["image"], temp, lambda p: report(p * 0.4), cancelled)
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -341,8 +343,9 @@ class Queue:
                                                  lambda p: report(0.4 + p * 0.6), cancelled)
                 result["intermediate_image_sha256"] = image_hash
             elif request["operation"] == "image_inpaint":
-                if self.text_provider is None or self.text_provider.checkpoint != request["checkpoint"]:
+                if self.text_provider is None:
                     raise ValueError("The configured image generation checkpoint is unavailable")
+                provider = self.text_provider.for_checkpoint(request["checkpoint"])
                 mask = self.artifacts / request["mask_sha256"]
                 digest = hashlib.sha256()
                 with mask.open("rb") as stream:
@@ -352,11 +355,12 @@ class Queue:
                         digest.update(chunk)
                 if digest.hexdigest() != request["mask_sha256"]:
                     raise ValueError("Mask artifact checksum mismatch")
-                result = self.text_provider.inpaint(source, mask, request["settings"], temp, progress, cancelled)
+                result = provider.inpaint(source, mask, request["settings"], temp, progress, cancelled)
             elif request["operation"] == "image_transform":
-                if self.text_provider is None or self.text_provider.checkpoint != request["checkpoint"]:
+                if self.text_provider is None:
                     raise ValueError("The configured image generation checkpoint is unavailable")
-                result = self.text_provider.transform(source, {**request["settings"],"strength":request["strength"]},
+                provider = self.text_provider.for_checkpoint(request["checkpoint"])
+                result = provider.transform(source, {**request["settings"],"strength":request["strength"]},
                                                       temp, progress, cancelled)
             elif request["operation"] == "inspect_print":
                 result = inspect_print(source, request["scale"], progress, cancelled)

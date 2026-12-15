@@ -5,7 +5,7 @@ import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
-type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
+type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
@@ -87,6 +87,7 @@ export function StudioWorkspace(){
  const [textWidth,setTextWidth]=useState(512);
  const [textHeight,setTextHeight]=useState(512);
  const [textSteps,setTextSteps]=useState(20);
+ const [checkpoint,setCheckpoint]=useState('');
  const [printUnits,setPrintUnits]=useState(1);
  const [printFormat,setPrintFormat]=useState<'stl'|'3mf'>('stl');
  const [iterations,setIterations]=useState(1);
@@ -217,7 +218,7 @@ export function StudioWorkspace(){
  async function connect(){setBusy(true);setError('');try{
   const h=await invoke<Health>('studio_status',{token,listJobs:false});
   if(h.api_version!==1||!h.worker_ready)throw Error('Studio worker is not ready');
-  setHealth(h);setConnected(true);
+  setHealth(h);setCheckpoint(h.text_image_checkpoint||h.text_image_checkpoints?.[0]||'');setConnected(true);
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function search(){setBusy(true);setError('');try{
   const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format:'stl',availability:'available',archives:'hide'}});
@@ -340,7 +341,7 @@ export function StudioWorkspace(){
   if(mesh&&!health.generation_available)return;
   if(!confirm(mesh?'Generate a local ComfyUI image and pass it to TripoSR to create a mesh?':'Send this prompt to the configured local ComfyUI server to generate an image?'))return;
   setBusy(true);setError('');try{
-   await invoke('studio_generate_text',{token,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps},
+   await invoke('studio_generate_text',{token,checkpoint,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps},
     mesh:mesh?{device,resolution,seed}:null});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -361,7 +362,7 @@ export function StudioWorkspace(){
    !Number.isInteger(editSteps)||editSteps<1||editSteps>40)return;
   if(!confirm('Send copies of the image and mask to local ComfyUI for inpainting?'))return;
   setBusy(true);setError('');try{
-   await invoke('studio_inpaint',{token,imagePath,maskPath,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps}});
+   await invoke('studio_inpaint',{token,imagePath,maskPath,checkpoint,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps}});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -371,7 +372,7 @@ export function StudioWorkspace(){
    !Number.isInteger(editSteps)||editSteps<1||editSteps>40||!Number.isFinite(styleStrength)||styleStrength<0.05||styleStrength>0.95)return;
   if(!confirm('Send a copy of the selected image to local ComfyUI for a seeded style transformation?'))return;
   setBusy(true);setError('');try{
-   await invoke('studio_transform_image',{token,imagePath,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps,strength:styleStrength}});
+   await invoke('studio_transform_image',{token,imagePath,checkpoint,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps,strength:styleStrength}});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -396,6 +397,7 @@ export function StudioWorkspace(){
    <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
   </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
     <h3>Text to image</h3>{health?.text_image_available?<>
+     <label>Local checkpoint<select value={checkpoint} onChange={e=>setCheckpoint(e.target.value)}>{(health.text_image_checkpoints||[]).map(name=><option key={name} value={name}>{name}</option>)}</select></label>
      <p>Generate a PNG with the configured local ComfyUI checkpoint. Save the result in Processing Center to use it as an image-to-3D input.</p>
      <label>Prompt<textarea maxLength={2048} value={prompt} onChange={e=>setPrompt(e.target.value)}/></label>
      <label>Negative prompt<textarea maxLength={1024} value={negative} onChange={e=>setNegative(e.target.value)}/></label>
@@ -413,6 +415,7 @@ export function StudioWorkspace(){
     <p>Multi-view and sketch generation remain unavailable.</p>
     <button className="secondary" onClick={()=>setSection('Printing Studio')}>Browse print presets</button></>}
   {section==='Image Studio'&&<section className="panel"><h3>Image processing</h3>
+   {health?.text_image_available&&<label>Local checkpoint<select value={checkpoint} onChange={e=>setCheckpoint(e.target.value)}>{(health.text_image_checkpoints||[]).map(name=><option key={name} value={name}>{name}</option>)}</select></label>}
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
    <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='relief'){setInvert(false)}}}>

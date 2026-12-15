@@ -30,7 +30,8 @@ workflow artifacts available for inspection.
 `POST /v1/generation/text-image` accepts `prompt`, optional `negative`, `seed`,
 `width`, `height` and `steps`. Dimensions must be multiples of 64 from 256 to
 1024, and steps must be 1–40. The optional local ComfyUI provider returns 503
-when unavailable. The job records the configured checkpoint and produces PNG.
+when unavailable. An optional `checkpoint` must match a filename in the local
+health checkpoint list. The job records the selected checkpoint and produces PNG.
 
 `POST /v1/generation/text-mesh` accepts an `image` object with the same text
 settings plus `device`, `resolution` and a mesh `seed`. It requires both local

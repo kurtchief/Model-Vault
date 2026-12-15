@@ -79,6 +79,7 @@ class TextSettings(BaseModel):
 class TextImageRequest(TextSettings):
     width: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
     height: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
 
 
 class InpaintRequest(BaseModel):
@@ -86,6 +87,7 @@ class InpaintRequest(BaseModel):
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     mask_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     settings: TextSettings
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
 
 
 class ImageTransformRequest(BaseModel):
@@ -93,6 +95,7 @@ class ImageTransformRequest(BaseModel):
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     settings: TextSettings
     strength: Annotated[float, Field(ge=0.05, le=0.95)] = 0.65
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
 
 
 class TextMeshRequest(BaseModel):
@@ -101,6 +104,7 @@ class TextMeshRequest(BaseModel):
     device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
     resolution: Literal[128, 256] = 128
     seed: Annotated[int, Field(ge=0, le=2**31-1)] = 0
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
 
 
 class ImageRequest(BaseModel):
@@ -205,6 +209,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,
                 "text_image_available": text_provider is not None,
+                "text_image_checkpoint": text_provider.checkpoint if text_provider else None,
+                "text_image_checkpoints": list(text_provider.checkpoint_names) if text_provider else [],
                 "generation_devices": generator.devices if generator else []}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
@@ -335,7 +341,10 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     def generate_text_image(body: TextImageRequest):
         if text_provider is None:
             raise HTTPException(503, "Local text-to-image provider is unavailable")
-        recipe = {**body.model_dump(mode="json"), "checkpoint":text_provider.checkpoint}
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
+        recipe = {**body.model_dump(mode="json"), "checkpoint":checkpoint}
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()
         temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
@@ -352,7 +361,10 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
             raise HTTPException(503, "Local text-to-image and image-to-3D providers are required")
         if body.device not in {device["id"] for device in generator.devices}:
             raise HTTPException(422, "Requested generation device is unavailable")
-        recipe = {**body.model_dump(mode="json"), "checkpoint":text_provider.checkpoint}
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
+        recipe = {**body.model_dump(mode="json"), "checkpoint":checkpoint}
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()
         temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
@@ -367,18 +379,24 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     def inpaint_image(body: InpaintRequest):
         if text_provider is None:
             raise HTTPException(503, "Local image generation provider is unavailable")
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
         require_artifact(body.sha256)
         require_artifact(body.mask_sha256)
         return queue.create({"operation":"image_inpaint", **body.model_dump(mode="json"),
-                             "checkpoint":text_provider.checkpoint})
+                             "checkpoint":checkpoint})
 
     @app.post("/v1/images/transform", status_code=201)
     def transform_image(body: ImageTransformRequest):
         if text_provider is None:
             raise HTTPException(503, "Local image generation provider is unavailable")
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
         require_artifact(body.sha256)
         return queue.create({"operation":"image_transform", **body.model_dump(mode="json"),
-                             "checkpoint":text_provider.checkpoint})
+                             "checkpoint":checkpoint})
 
     @app.post("/v1/print/primitives", status_code=201)
     def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
