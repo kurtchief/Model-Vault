@@ -116,6 +116,13 @@ pub enum PrintRecipe {
         base: f64,
         relief: f64,
     },
+    Keychain {
+        width: f64,
+        depth: f64,
+        height: f64,
+        hole_diameter: f64,
+        edge: f64,
+    },
 }
 
 impl PrintRecipe {
@@ -196,6 +203,22 @@ impl PrintRecipe {
                     && range(depth, 8.0, 150.0)
                     && range(base, 0.8, 20.0)
                     && range(relief, 0.4, 10.0)
+            }
+            Self::Keychain {
+                width,
+                depth,
+                height,
+                hole_diameter,
+                edge,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                range(width, 15.0, 150.0)
+                    && range(depth, 8.0, 80.0)
+                    && range(height, 1.0, 15.0)
+                    && range(hole_diameter, 2.0, 12.0)
+                    && range(edge, 0.8, 10.0)
+                    && hole_diameter + 2.0 * edge < depth
+                    && hole_diameter + 2.0 * edge < width
             }
         }
     }

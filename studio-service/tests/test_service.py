@@ -559,6 +559,25 @@ def test_3mf_conversion_rejects_open_and_cancelled_meshes(tmp_path):
         stl_to_3mf(source, tmp_path / "cancelled.3mf", lambda _: None, lambda: True)
 
 
+def test_keychain_has_offset_hole_and_closed_geometry(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"keychain","width":35,"depth":18,"height":3,"hole_diameter":4,"edge":2}
+        for format in ("stl", "3mf"):
+            response = client.post("/v1/print/primitives?format=" + format, headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["template"] == "X02"
+            assert job["result"]["format"] == format
+            if format == "stl":
+                check = client.post("/v1/jobs", headers=AUTH,
+                                    json={"operation":"inspect_print","sha256":job["result"]["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+                assert report["dimensions_mm"] == pytest.approx([35,18,3])
+        recipe["edge"] = 8
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

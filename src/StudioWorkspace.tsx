@@ -67,12 +67,14 @@ export function StudioWorkspace(){
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
- const [shape,setShape]=useState<'plate'|'disc'|'phone_stand'|'nameplate'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'phone_stand'|'nameplate'|'keychain'>('plate');
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
  const [diameter,setDiameter]=useState(30);
  const [hole,setHole]=useState(0);
+ const [keyHole,setKeyHole]=useState(4);
+ const [keyEdge,setKeyEdge]=useState(2);
  const [slot,setSlot]=useState(12);
  const [standBase,setStandBase]=useState(4);
  const [wall,setWall]=useState(4);
@@ -179,7 +181,8 @@ export function StudioWorkspace(){
  async function createPrint(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
-   const recipe=shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief}:
+   const recipe=shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
+    shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief}:
     shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
@@ -281,13 +284,16 @@ export function StudioWorkspace(){
     <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button></>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
-    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option></select></label>
+    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else{setHeight(3)}}}>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="keychain">Keychain blank · X02</option></select></label>
     {shape!=='disc'?<><label>Width (mm)<input type="number" min={shape==='nameplate'?10:0.01} max={shape==='nameplate'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>Depth (mm)<input type="number" min={shape==='nameplate'?8:0.01} max={shape==='nameplate'?150:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
     <><label>Diameter (mm)<input type="number" min="0.01" max="500" step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
      <label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label></>}
     {shape!=='nameplate'&&<label>Height (mm)<input type="number" min="0.01" max="100" step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
+    {shape==='keychain'&&<><p>The attachment hole sits near the left end. Clearance is measured from the hole edge to the end of the blank.</p>
+     <label>Hole diameter (mm)<input type="number" min="2" max="12" step="any" value={keyHole} onChange={e=>setKeyHole(Number(e.target.value))}/></label>
+     <label>Edge clearance (mm)<input type="number" min="0.8" max="10" step="any" value={keyEdge} onChange={e=>setKeyEdge(Number(e.target.value))}/></label></>}
     {shape==='nameplate'&&<><p>Embossed text uses the bundled Aileron font. Use up to 24 Latin letters, digits or spaces and . _ -.</p>
      <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
      <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>

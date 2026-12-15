@@ -60,10 +60,64 @@ class Disc(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate, Field(discriminator="shape")]
+class Keychain(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["keychain"]
+    width: Annotated[float, Field(ge=15, le=150)]
+    depth: Annotated[float, Field(ge=8, le=80)]
+    height: Annotated[float, Field(ge=1, le=15)]
+    hole_diameter: Annotated[float, Field(ge=2, le=12)]
+    edge: Annotated[float, Field(ge=0.8, le=10)]
+
+    @model_validator(mode="after")
+    def hole_fits(self):
+        if self.hole_diameter + 2*self.edge >= self.depth or self.hole_diameter + 2*self.edge >= self.width:
+            raise ValueError("Attachment hole and edge clearance must fit inside the body")
+        return self
+
+
+Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate | Keychain, Field(discriminator="shape")]
+
+
+def keychain_triangles(recipe):
+    # Cast rays from the offset hole to the rectangular boundary. Include corner
+    # directions so the outer boundary follows the rectangle exactly.
+    x, y, z = recipe["width"]/2, recipe["depth"]/2, recipe["height"]
+    r = recipe["hole_diameter"]/2
+    cx = -x + recipe["edge"] + r
+    corners = [(-x,-y),(x,-y),(x,y),(-x,y)]
+    angles = [math.atan2(b, a-cx) % math.tau for a,b in corners]
+    angles.extend(a for i in range(96) for a in [math.tau*i/96]
+                  if all(abs((a-c+math.pi)%math.tau-math.pi)>1e-7 for c in angles[:4]))
+    angles.sort()
+    outer, inner = [], []
+    for angle in angles:
+        dx, dy = math.cos(angle), math.sin(angle)
+        tx = ((x-cx) if dx > 0 else (-x-cx))/dx if abs(dx)>1e-12 else math.inf
+        ty = (y if dy > 0 else -y)/dy if abs(dy)>1e-12 else math.inf
+        t = min(tx,ty)
+        outer.append((cx+t*dx,t*dy))
+        inner.append((cx+r*dx,r*dy))
+    def at(points, i, h):
+        return (*points[i],h)
+    for i in range(len(angles)):
+        j = (i+1)%len(angles)
+        ob, oj, ot, tj = at(outer,i,0),at(outer,j,0),at(outer,i,z),at(outer,j,z)
+        ib, ij, it, kj = at(inner,i,0),at(inner,j,0),at(inner,i,z),at(inner,j,z)
+        yield ob,oj,tj
+        yield ob,tj,ot
+        yield ib,kj,ij
+        yield ib,it,kj
+        yield ot,tj,kj
+        yield ot,kj,it
+        yield ob,ij,oj
+        yield ob,ib,ij
 
 
 def primitive_triangles(recipe):
+    if recipe["shape"] == "keychain":
+        yield from keychain_triangles(recipe)
+        return
     if recipe["shape"] == "phone_stand":
         yield from stand_triangles(recipe)
         return
@@ -111,4 +165,4 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("Dimensions are too small for binary STL precision")
-    return {**result, "format": "stl", "units": "mm"}
+    return {**result, "format": "stl", "units": "mm", **({"template":"X02"} if recipe["shape"] == "keychain" else {})}

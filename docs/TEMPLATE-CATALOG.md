@@ -101,7 +101,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | ID | Template | Input | Target output | Workflow target | Engine / licensing | Acceptance | Status |
 |---|---|---|---|---|---|---|---|
 | X01 | Custom magnet | Photo/text/logo | STL, 3MF | source → shallow relief/backing → print prep | local adapter TBD; license review required | X | planned |
-| X02 | Keychain | Text/logo/dimensions | STL, 3MF | source → loop and body → print prep | local adapter TBD; license review required | X | planned |
+| X02 | Keychain | Text/logo/dimensions | STL, 3MF | source → loop and body → print prep | local offset-hole blank | X | partial: dimensioned STL/3MF blank; text/logo and physical strength acceptance remain |
 | X03 | Nameplate | Text/font/dimensions | STL, 3MF | text → raised/recessed plate → print prep | Pillow bundled Aileron; [font terms](https://dotcolon.net/fonts/aileron/) | X | partial: dimensioned embossed STL/3MF using the bundled font; font selection and recess remain |
 | X04 | Multicolor wall sign | Text/logo/palette | 3MF | source → separate color geometry → 3MF | local adapter TBD; license review required | X | planned |
 | X05 | Coaster | Text/art/diameter | STL, 3MF | source → relief/coaster body → print prep | local adapter TBD; license review required | X | planned |

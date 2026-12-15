@@ -1,5 +1,19 @@
 # Development progress
 
+## Offset-hole keychain
+
+Single-material 3MF export is committed as `1efbd6e`. X02 now creates a
+dimensioned rectangular keychain blank with an offset attachment hole and
+minimum edge clearance in STL or 3MF. Text and logo integration and physical
+strength testing remain open. The keychain regression checks closed topology,
+dimensions, both formats and invalid clearances.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 30 service tests passed.
+
+Next implement a dimension-driven cylindrical replacement spacer with bore
+clearance and explicit dimensional validation.
+
 ## Single-material 3MF export
 
 Branch `codex/meshory-development` builds on `4054099`. Printing Studio
