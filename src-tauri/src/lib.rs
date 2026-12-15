@@ -55,10 +55,10 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(db_err)?;
-    if version > 23 {
+    if version > 24 {
         return Err("Catalog belongs to a newer ModelVault version".into());
     }
-    if version > 0 && version < 23 {
+    if version > 0 && version < 24 {
         let snapshot = path.with_file_name(format!(
             "pre-migration-v{}-{}.db",
             version,
@@ -299,6 +299,16 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         .map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
+    if version < 24 {
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/024_copy_journal.sql"))
+            .map_err(db_err)?;
+        tx.execute_batch(
+            "INSERT INTO schema_migrations(version) VALUES(24); PRAGMA user_version=24;",
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
     conn.execute("UPDATE scan_schedules SET next_at=unixepoch() WHERE source_id IN (SELECT source_id FROM scan_jobs WHERE status IN ('running','cancelling'))",[]).map_err(db_err)?;
     conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
     Ok(conn)
@@ -522,6 +532,12 @@ pub fn run() {
             geometry_analysis::geometry_references,
             geometry_analysis::geometry_similar,
             file_operations::preview_file_organization,
+            file_operations::copy::prepare_file_copies,
+            file_operations::copy::execute_file_copies,
+            file_operations::copy::file_copy_journal,
+            file_operations::copy::review_file_copy,
+            file_operations::copy::undo_file_copy,
+            file_operations::copy::cancel_file_copies,
             duplicates::hash_duplicates,
             duplicates::cancel_hash,
             duplicates::duplicate_groups,
@@ -625,7 +641,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            23
+            24
         );
         c.execute("INSERT INTO assets(display_name) VALUES('test model')", [])
             .unwrap();
@@ -688,7 +704,7 @@ mod hardening_tests {
         let path = dir.join("catalog.db");
         let c = initialize_db(&path).unwrap();
         c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();
-        c.execute_batch("DROP TABLE archive_index_state;").unwrap();
+        c.execute_batch("DROP TABLE file_copy_items; DROP TABLE file_copy_plans; DROP TABLE archive_index_state;").unwrap();
         c.execute_batch(include_str!("../migrations/012_archive_state.sql"))
             .unwrap();
         drop(c);
@@ -696,7 +712,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            23
+            24
         );
         assert_eq!(
             c.query_row(

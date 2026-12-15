@@ -1,0 +1,703 @@
+use super::{
+    folder_component, normalized, plan_organization, resolve_destination_root, OrganizationRules,
+};
+use crate::{db_err, Database};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+};
+use tauri::{AppHandle, Manager, State};
+
+static COPY_LOCK: Mutex<()> = Mutex::new(());
+static CANCEL_COPY: AtomicBool = AtomicBool::new(false);
+static COPY_RUNNING: AtomicBool = AtomicBool::new(false);
+struct RunningCopy;
+impl Drop for RunningCopy {
+    fn drop(&mut self) {
+        COPY_RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
+#[derive(Serialize)]
+pub struct CopyItem {
+    asset_id: i64,
+    source_path: String,
+    destination_path: String,
+    source_sha256: String,
+    size_bytes: i64,
+    status: String,
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct CopyJournal {
+    id: i64,
+    destination_root: String,
+    project: Option<String>,
+    folder_rule: String,
+    status: String,
+    items: Vec<CopyItem>,
+}
+
+fn read_journal(c: &Connection, id: i64) -> Result<CopyJournal, String> {
+    let (destination_root, project, folder_rule, status) = c
+        .query_row(
+            "SELECT destination_root,project,folder_rule,status FROM file_copy_plans WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .map_err(db_err)?;
+    let mut s = c.prepare("SELECT asset_id,source_path,destination_path,source_sha256,size_bytes,status,error FROM file_copy_items WHERE plan_id=?1 ORDER BY asset_id").map_err(db_err)?;
+    let items = s
+        .query_map([id], |r| {
+            Ok(CopyItem {
+                asset_id: r.get(0)?,
+                source_path: r.get(1)?,
+                destination_path: r.get(2)?,
+                source_sha256: r.get(3)?,
+                size_bytes: r.get(4)?,
+                status: r.get(5)?,
+                error: r.get(6)?,
+            })
+        })
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    Ok(CopyJournal {
+        id,
+        destination_root,
+        project,
+        folder_rule,
+        status,
+        items,
+    })
+}
+
+fn source_catalog(c: &Connection, item: &CopyItem) -> Result<String, String> {
+    c.query_row("SELECT f.format FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.asset_id=?1 AND f.path=?2 AND f.available=1 AND s.enabled=1 AND f.size_bytes=?3",
+        params![item.asset_id,item.source_path,item.size_bytes], |r| r.get(0)).map_err(db_err)
+}
+
+fn prepare(
+    db: &Mutex<Connection>,
+    ids: Vec<i64>,
+    root: String,
+    project: Option<i64>,
+    rules: Option<OrganizationRules>,
+) -> Result<CopyJournal, String> {
+    let plan = plan_organization(ids, root, project, rules, db)?;
+    let mut items = Vec::new();
+    for row in plan.items.iter().filter(|row| row.status == "ready") {
+        let source = row.source_path.as_ref().ok_or("Missing source")?;
+        let destination = row.destination_path.as_ref().ok_or("Missing destination")?;
+        let meta = super::super::file_safety::regular(Path::new(source))?;
+        let size = i64::try_from(meta.len()).map_err(db_err)?;
+        if Some(size) != row.size_bytes {
+            return Err("Source changed while preparing review".into());
+        }
+        let hash = super::super::scanner::stable_hash(Path::new(source), &meta)?;
+        items.push(CopyItem {
+            asset_id: row.asset_id,
+            source_path: source.clone(),
+            destination_path: destination.clone(),
+            source_sha256: hash,
+            size_bytes: size,
+            status: "pending".into(),
+            error: None,
+        });
+    }
+    if items.is_empty() {
+        return Err("No ready files to copy".into());
+    }
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    tx.execute(
+        "INSERT INTO file_copy_plans(destination_root,project,folder_rule,status) VALUES(?1,?2,?3,'prepared')",
+        params![plan.destination_root, plan.project, plan.folder_rule],
+    )
+    .map_err(db_err)?;
+    let id = tx.last_insert_rowid();
+    for item in &items {
+        source_catalog(&tx, item)?;
+        tx.execute("INSERT INTO file_copy_items(plan_id,asset_id,source_path,destination_path,source_sha256,size_bytes,status) VALUES(?1,?2,?3,?4,?5,?6,'pending')",
+            params![id,item.asset_id,item.source_path,item.destination_path,item.source_sha256,item.size_bytes]).map_err(db_err)?;
+    }
+    tx.commit().map_err(db_err)?;
+    read_journal(&c, id)
+}
+
+fn destination_path(
+    journal: &CopyJournal,
+    item: &CopyItem,
+    create_folder: bool,
+) -> Result<PathBuf, String> {
+    let root = resolve_destination_root(&journal.destination_root)?;
+    let parent = folder_component(
+        &journal.folder_rule,
+        journal.project.as_deref(),
+        Path::new(&item.source_path),
+    )?
+    .map(|p| root.join(p))
+    .unwrap_or_else(|| root.clone());
+    let dest = PathBuf::from(&item.destination_path);
+    if dest.parent().map(normalized) != Some(normalized(&parent))
+        || normalized(Path::new(&item.source_path)) == normalized(&dest)
+    {
+        return Err("Destination is outside the reviewed folder".into());
+    }
+    if parent != root && !parent.exists() && create_folder {
+        fs::create_dir(&parent).map_err(db_err)?;
+    }
+    if parent.exists() {
+        resolve_destination_root(&parent.to_string_lossy())?;
+    }
+    Ok(dest)
+}
+
+fn set_item(
+    db: &Mutex<Connection>,
+    plan: i64,
+    asset: i64,
+    status: &str,
+    error: Option<&str>,
+) -> Result<(), String> {
+    db.lock()
+        .map_err(db_err)?
+        .execute(
+            "UPDATE file_copy_items SET status=?3,error=?4 WHERE plan_id=?1 AND asset_id=?2",
+            params![plan, asset, status, error],
+        )
+        .map_err(db_err)?;
+    Ok(())
+}
+
+fn record_completed(db: &Mutex<Connection>, plan: i64, item: &CopyItem) -> Result<(), String> {
+    let meta = super::super::file_safety::regular(Path::new(&item.destination_path))?;
+    let stamp = meta
+        .modified()
+        .ok()
+        .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    let format = source_catalog(&tx, item)?;
+    let existing: Option<i64> = tx
+        .query_row(
+            "SELECT asset_id FROM file_locations WHERE path=?1",
+            [&item.destination_path],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db_err)?;
+    if existing.is_some_and(|id| id != item.asset_id) {
+        return Err("Destination is already linked to another asset".into());
+    }
+    if existing.is_none() {
+        // The next source scan attaches the location to its matching source.
+        tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(?1,NULL,?2,?3,?4,?5,?6,0)",
+            params![item.asset_id,item.destination_path,item.size_bytes,stamp,format,item.source_sha256]).map_err(db_err)?;
+    }
+    tx.execute(
+        "UPDATE file_copy_items SET status='complete',error=NULL WHERE plan_id=?1 AND asset_id=?2",
+        params![plan, item.asset_id],
+    )
+    .map_err(db_err)?;
+    tx.commit().map_err(db_err)
+}
+
+fn copy_one(db: &Mutex<Connection>, journal: &CopyJournal, item: &CopyItem) -> Result<(), String> {
+    let source = Path::new(&item.source_path);
+    let before = super::super::file_safety::regular(source)?;
+    if before.len() != item.size_bytes as u64
+        || super::super::scanner::stable_hash_cancellable(source, &before, &CANCEL_COPY)?
+            != item.source_sha256
+    {
+        return Err("Source differs from the reviewed content".into());
+    }
+    source_catalog(&*db.lock().map_err(db_err)?, item)?;
+    let destination = destination_path(journal, item, true)?;
+    {
+        let c = db.lock().map_err(db_err)?;
+        let exists: bool = c
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1)",
+                [&item.destination_path],
+                |r| r.get(0),
+            )
+            .map_err(db_err)?;
+        if exists {
+            return Err("Destination already exists in the catalog".into());
+        }
+    }
+    set_item(db, journal.id, item.asset_id, "copying", None)?;
+    let mut input = fs::File::open(source).map_err(db_err)?;
+    if !super::super::file_safety::unchanged(&before, &input.metadata().map_err(db_err)?) {
+        return Err("Source changed while opening".into());
+    }
+    // create_new prevents overwrites, including races with other programs.
+    let mut output = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&destination)
+        .map_err(db_err)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 65536];
+    let mut size = 0u64;
+    loop {
+        if CANCEL_COPY.load(Ordering::SeqCst) {
+            return Err("Copy cancelled".into());
+        }
+        let n = input.read(&mut buffer).map_err(db_err)?;
+        if n == 0 {
+            break;
+        }
+        size += n as u64;
+        if size > item.size_bytes as u64 {
+            return Err("Source grew during copy".into());
+        }
+        hasher.update(&buffer[..n]);
+        output.write_all(&buffer[..n]).map_err(db_err)?;
+    }
+    output.sync_all().map_err(db_err)?;
+    drop(output);
+    if size != item.size_bytes as u64
+        || format!("{:x}", hasher.finalize()) != item.source_sha256
+        || !super::super::file_safety::unchanged(
+            &before,
+            &super::super::file_safety::regular(source)?,
+        )
+    {
+        return Err("Source changed during copy".into());
+    }
+    let dest_meta = super::super::file_safety::regular(&destination)?;
+    if super::super::scanner::stable_hash(&destination, &dest_meta)? != item.source_sha256 {
+        return Err("Copied content failed verification".into());
+    }
+    record_completed(db, journal.id, item)
+}
+
+fn execute(db: &Mutex<Connection>, id: i64) -> Result<CopyJournal, String> {
+    let _guard = COPY_LOCK
+        .try_lock()
+        .map_err(|_| "Another copy operation is active")?;
+    CANCEL_COPY.store(false, Ordering::SeqCst);
+    COPY_RUNNING.store(true, Ordering::SeqCst);
+    let _running = RunningCopy;
+    let journal = read_journal(&*db.lock().map_err(db_err)?, id)?;
+    db.lock()
+        .map_err(db_err)?
+        .execute(
+            "UPDATE file_copy_plans SET status='running' WHERE id=?1",
+            [id],
+        )
+        .map_err(db_err)?;
+    for item in &journal.items {
+        if CANCEL_COPY.load(Ordering::SeqCst) {
+            break;
+        }
+        if matches!(item.status.as_str(), "complete" | "undone" | "undoing") {
+            continue;
+        }
+        if item.status == "review" {
+            match fs::symlink_metadata(&item.destination_path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                _ => continue,
+            }
+        }
+        if let Err(error) = copy_one(db, &journal, item) {
+            // An existing output may be partial or belong to another program.
+            // Preserve it for explicit review and never overwrite it.
+            let status = match fs::symlink_metadata(&item.destination_path) {
+                Ok(_) => "review",
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => "failed",
+                Err(_) => "review",
+            };
+            set_item(db, id, item.asset_id, status, Some(&error))?;
+        }
+    }
+    finish_status(db, id)
+}
+
+#[tauri::command]
+pub fn cancel_file_copies() -> Result<(), String> {
+    if !COPY_RUNNING.load(Ordering::SeqCst) {
+        return Err("No copy operation is active".into());
+    }
+    CANCEL_COPY.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+fn finish_status(db: &Mutex<Connection>, id: i64) -> Result<CopyJournal, String> {
+    let c = db.lock().map_err(db_err)?;
+    let remaining: i64 = c
+        .query_row(
+            "SELECT count(*) FROM file_copy_items WHERE plan_id=?1 AND status NOT IN ('complete','undone')",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    let active: i64 = c
+        .query_row(
+            "SELECT count(*) FROM file_copy_items WHERE plan_id=?1 AND status<>'undone'",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    c.execute(
+        "UPDATE file_copy_plans SET status=?2 WHERE id=?1",
+        params![
+            id,
+            if active == 0 {
+                "undone"
+            } else if remaining == 0 {
+                "complete"
+            } else {
+                "review"
+            }
+        ],
+    )
+    .map_err(db_err)?;
+    read_journal(&c, id)
+}
+
+fn review(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, String> {
+    let _guard = COPY_LOCK
+        .try_lock()
+        .map_err(|_| "Another copy operation is active")?;
+    let journal = read_journal(&*db.lock().map_err(db_err)?, id)?;
+    let item = journal
+        .items
+        .iter()
+        .find(|i| i.asset_id == asset)
+        .ok_or("Copy item not found")?;
+    if !matches!(item.status.as_str(), "review" | "copying") {
+        return Err("Item does not need recovery".into());
+    }
+    let dest = destination_path(&journal, item, false)?;
+    let source = Path::new(&item.source_path);
+    let source_meta = super::super::file_safety::regular(source)?;
+    if super::super::scanner::stable_hash(source, &source_meta)? != item.source_sha256 {
+        return Err("Source differs from the reviewed content".into());
+    }
+    let meta = super::super::file_safety::regular(&dest)?;
+    if super::super::scanner::stable_hash(&dest, &meta)? != item.source_sha256 {
+        return Err(
+            "Output differs from the reviewed content; preserve and inspect it manually".into(),
+        );
+    }
+    record_completed(db, id, item)?;
+    finish_status(db, id)
+}
+
+fn undo(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, String> {
+    let _guard = COPY_LOCK
+        .try_lock()
+        .map_err(|_| "Another copy operation is active")?;
+    let journal = read_journal(&*db.lock().map_err(db_err)?, id)?;
+    let item = journal
+        .items
+        .iter()
+        .find(|i| i.asset_id == asset)
+        .ok_or("Copy item not found")?;
+    if !matches!(item.status.as_str(), "complete" | "undoing") {
+        return Err("Only a completed copy can be undone".into());
+    }
+    let source = Path::new(&item.source_path);
+    let dest = destination_path(&journal, item, false)?;
+    let source_meta = super::super::file_safety::regular(source)?;
+    if super::super::scanner::stable_hash(source, &source_meta)? != item.source_sha256 {
+        return Err("Original source is unavailable or changed; undo stopped".into());
+    }
+    {
+        let c = db.lock().map_err(db_err)?;
+        source_catalog(&c, item)?;
+        let linked: bool = c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM file_locations WHERE asset_id=?1 AND path=?2 AND sha256=?3)",
+            params![asset,item.destination_path,item.source_sha256], |r| r.get(0)).map_err(db_err)?;
+        if !linked {
+            return Err("Destination catalog identity changed; undo stopped".into());
+        }
+    }
+    match fs::symlink_metadata(&dest) {
+        Ok(_) => {
+            let meta = super::super::file_safety::regular(&dest)?;
+            if super::super::scanner::stable_hash(&dest, &meta)? != item.source_sha256 {
+                return Err("Destination changed; undo stopped".into());
+            }
+            set_item(db, id, asset, "undoing", None)?;
+            fs::remove_file(&dest).map_err(db_err)?;
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && item.status == "undoing" => {}
+        Err(e) => return Err(format!("Cannot verify destination: {e}")),
+    }
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    tx.execute(
+        "DELETE FROM file_locations WHERE asset_id=?1 AND path=?2 AND sha256=?3",
+        params![asset, item.destination_path, item.source_sha256],
+    )
+    .map_err(db_err)?;
+    tx.execute(
+        "UPDATE file_copy_items SET status='undone',error=NULL WHERE plan_id=?1 AND asset_id=?2",
+        params![id, asset],
+    )
+    .map_err(db_err)?;
+    tx.commit().map_err(db_err)?;
+    drop(c);
+    finish_status(db, id)
+}
+
+#[tauri::command]
+pub async fn prepare_file_copies(
+    ids: Vec<i64>,
+    destination_root: String,
+    project_id: Option<i64>,
+    rules: Option<OrganizationRules>,
+    app: AppHandle,
+) -> Result<CopyJournal, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        prepare(
+            &app.state::<Database>().0,
+            ids,
+            destination_root,
+            project_id,
+            rules,
+        )
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[tauri::command]
+pub async fn execute_file_copies(
+    plan_id: i64,
+    approved: bool,
+    app: AppHandle,
+) -> Result<CopyJournal, String> {
+    if !approved {
+        return Err("Explicit copy approval is required".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || execute(&app.state::<Database>().0, plan_id))
+        .await
+        .map_err(db_err)?
+}
+
+#[tauri::command]
+pub fn file_copy_journal(db: State<'_, Database>) -> Result<Vec<CopyJournal>, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let ids = {
+        let mut s = c
+            .prepare("SELECT id FROM file_copy_plans ORDER BY id DESC LIMIT 20")
+            .map_err(db_err)?;
+        let rows = s.query_map([], |r| r.get::<_, i64>(0)).map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)?
+    };
+    ids.into_iter().map(|id| read_journal(&c, id)).collect()
+}
+
+#[tauri::command]
+pub async fn review_file_copy(
+    plan_id: i64,
+    asset_id: i64,
+    approved: bool,
+    app: AppHandle,
+) -> Result<CopyJournal, String> {
+    if !approved {
+        return Err("Explicit recovery approval is required".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        review(&app.state::<Database>().0, plan_id, asset_id)
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[tauri::command]
+pub async fn undo_file_copy(
+    plan_id: i64,
+    asset_id: i64,
+    approved: bool,
+    app: AppHandle,
+) -> Result<CopyJournal, String> {
+    if !approved {
+        return Err("Explicit undo approval is required".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        undo(&app.state::<Database>().0, plan_id, asset_id)
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+    struct Fixture {
+        root: PathBuf,
+        source: PathBuf,
+        dest: PathBuf,
+        db: Mutex<Connection>,
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            drop(std::mem::replace(
+                &mut self.db,
+                Mutex::new(Connection::open_in_memory().unwrap()),
+            ));
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+    fn fixture() -> Fixture {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-copy-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        fs::create_dir(&root).unwrap();
+        let dest = root.join("destination");
+        fs::create_dir(&dest).unwrap();
+        let source = root.join("model.stl");
+        fs::write(&source, b"original").unwrap();
+        let meta = fs::metadata(&source).unwrap();
+        let stamp = chrono::DateTime::<chrono::Utc>::from(meta.modified().unwrap()).to_rfc3339();
+        let c = crate::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+            .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available) VALUES(1,1,1,?1,?2,?3,'stl',1)",
+            params![source.to_string_lossy().as_ref(),meta.len() as i64,stamp]).unwrap();
+        Fixture {
+            root,
+            source,
+            dest,
+            db: Mutex::new(c),
+        }
+    }
+    fn prepare_fixture(f: &Fixture) -> CopyJournal {
+        prepare(
+            &f.db,
+            vec![1],
+            f.dest.to_string_lossy().into_owned(),
+            None,
+            None,
+        )
+        .unwrap()
+    }
+    #[test]
+    fn copy_preserves_source_and_asset_identity() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let result = execute(&f.db, journal.id).unwrap();
+        assert_eq!(result.status, "complete");
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), b"original");
+        let asset: i64 =
+            f.db.lock()
+                .unwrap()
+                .query_row(
+                    "SELECT asset_id FROM file_locations WHERE path=?1",
+                    [&journal.items[0].destination_path],
+                    |r| r.get(0),
+                )
+                .unwrap();
+        assert_eq!(asset, 1);
+        assert_eq!(undo(&f.db, journal.id, 1).unwrap().status, "undone");
+        assert!(f.source.exists());
+        assert!(!f.dest.join("model.stl").exists());
+    }
+    #[test]
+    fn collisions_and_changed_sources_never_overwrite() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        fs::write(f.dest.join("model.stl"), b"other").unwrap();
+        assert_eq!(
+            execute(&f.db, journal.id).unwrap().items[0].status,
+            "review"
+        );
+        assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), b"other");
+        assert!(review(&f.db, journal.id, 1).is_err());
+        fs::remove_file(f.dest.join("model.stl")).unwrap();
+        fs::write(&f.source, b"changed!").unwrap();
+        assert_eq!(
+            execute(&f.db, journal.id).unwrap().items[0].status,
+            "failed"
+        );
+        assert!(!f.dest.join("model.stl").exists());
+    }
+    #[test]
+    fn interrupted_output_requires_explicit_verified_review() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        fs::write(f.dest.join("model.stl"), b"original").unwrap();
+        set_item(&f.db, journal.id, 1, "copying", None).unwrap();
+        assert_eq!(
+            execute(&f.db, journal.id).unwrap().items[0].status,
+            "review"
+        );
+        assert_eq!(review(&f.db, journal.id, 1).unwrap().status, "complete");
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+    }
+    #[test]
+    fn undo_preserves_changed_output_and_missing_original() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let output = f.dest.join("model.stl");
+        fs::write(&output, b"modified").unwrap();
+        assert!(undo(&f.db, journal.id, 1).is_err());
+        assert_eq!(fs::read(&output).unwrap(), b"modified");
+        fs::write(&output, b"original").unwrap();
+        fs::remove_file(&f.source).unwrap();
+        assert!(undo(&f.db, journal.id, 1).is_err());
+        assert!(output.exists());
+    }
+    #[test]
+    fn reviewed_rules_determine_safe_destination() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare(
+            &f.db,
+            vec![1],
+            f.dest.to_string_lossy().into_owned(),
+            None,
+            Some(OrganizationRules {
+                filename: "id_original".into(),
+                folder: "format".into(),
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            Path::new(&journal.items[0].destination_path),
+            f.dest.join("stl").join("1_model.stl")
+        );
+        assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
+        assert!(f.dest.join("stl").join("1_model.stl").exists());
+        assert!(prepare(
+            &f.db,
+            vec![1],
+            f.dest.to_string_lossy().into_owned(),
+            None,
+            Some(OrganizationRules {
+                filename: "original".into(),
+                folder: "../escape".into()
+            })
+        )
+        .is_err());
+    }
+}

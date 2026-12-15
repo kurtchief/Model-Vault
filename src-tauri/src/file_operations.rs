@@ -1,12 +1,13 @@
 use super::{db_err, Database};
 use rusqlite::OptionalExtension;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
 };
 use tauri::State;
+pub(crate) mod copy;
 
 #[derive(Serialize)]
 pub struct PlannedFile {
@@ -23,9 +24,37 @@ pub struct PlannedFile {
 pub struct OrganizationPlan {
     destination_root: String,
     project: Option<String>,
+    folder_rule: String,
     items: Vec<PlannedFile>,
     ready: usize,
     blocked: usize,
+}
+
+#[derive(Deserialize)]
+pub struct OrganizationRules {
+    filename: String,
+    folder: String,
+}
+
+fn folder_component(
+    rule: &str,
+    project: Option<&str>,
+    source: &Path,
+) -> Result<Option<String>, String> {
+    match rule {
+        "flat" => Ok(None),
+        "project" => Ok(Some(safe_component(
+            project.ok_or("Choose a project for project folders")?,
+        ))),
+        "format" => Ok(Some(safe_component(
+            &source
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("other")
+                .to_ascii_lowercase(),
+        ))),
+        _ => Err("Unknown folder rule".into()),
+    }
 }
 
 fn safe_component(value: &str) -> String {
@@ -129,7 +158,13 @@ fn truncate_utf16(value: &str, limit: usize) -> String {
 }
 
 fn normalized(path: &Path) -> String {
-    path.to_string_lossy().replace('/', "\\").to_lowercase()
+    let text = path.to_string_lossy().replace('/', "\\");
+    let text = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
+    };
+    text.to_lowercase()
 }
 
 fn resolve_destination_root(path: &str) -> Result<PathBuf, String> {
@@ -154,7 +189,18 @@ fn resolve_destination_root(path: &str) -> Result<PathBuf, String> {
     if !metadata.is_dir() {
         return Err("Destination must be an existing folder".into());
     }
-    fs::canonicalize(input).map_err(db_err)
+    let canonical = fs::canonicalize(input).map_err(db_err)?;
+    #[cfg(windows)]
+    {
+        let text = canonical.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            return Ok(PathBuf::from(format!(r"\\{rest}")));
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return Ok(PathBuf::from(rest));
+        }
+    }
+    Ok(canonical)
 }
 
 fn source_status(path: &str, size: Option<i64>, modified: Option<&str>) -> (String, String) {
@@ -198,7 +244,18 @@ pub fn preview_file_organization(
     ids: Vec<i64>,
     destination_root: String,
     project_id: Option<i64>,
+    rules: Option<OrganizationRules>,
     db: State<'_, Database>,
+) -> Result<OrganizationPlan, String> {
+    plan_organization(ids, destination_root, project_id, rules, &db.0)
+}
+
+fn plan_organization(
+    ids: Vec<i64>,
+    destination_root: String,
+    project_id: Option<i64>,
+    rules: Option<OrganizationRules>,
+    db: &std::sync::Mutex<rusqlite::Connection>,
 ) -> Result<OrganizationPlan, String> {
     if ids.is_empty()
         || ids.len() > 100
@@ -207,7 +264,7 @@ pub fn preview_file_organization(
         return Err("Select 1–100 unique models".into());
     }
     let root = resolve_destination_root(&destination_root)?;
-    let connection = db.0.lock().map_err(db_err)?;
+    let connection = db.lock().map_err(db_err)?;
     let project = if let Some(id) = project_id {
         Some(
             connection
@@ -221,6 +278,14 @@ pub fn preview_file_organization(
     } else {
         None
     };
+    let rules = rules.unwrap_or_else(|| OrganizationRules {
+        filename: "original".into(),
+        folder: if project.is_some() { "project" } else { "flat" }.into(),
+    });
+    if !matches!(rules.filename.as_str(), "original" | "id_original" | "id") {
+        return Err("Unknown filename rule".into());
+    }
+    folder_component(&rules.folder, project.as_deref(), Path::new("model.stl"))?;
 
     let mut raw = Vec::with_capacity(ids.len());
     for asset_id in ids {
@@ -280,14 +345,24 @@ pub fn preview_file_organization(
             }
         }
 
-        let safe_name = safe_component(
-            Path::new(&path)
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or(&name),
-        );
-        let project_folder = project.as_deref().map(safe_component);
-        let directory = project_folder
+        let original = Path::new(&path)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&name);
+        let filename = match rules.filename.as_str() {
+            "id_original" => format!("{asset_id}_{original}"),
+            "id" => format!(
+                "{asset_id}.{}",
+                Path::new(&path)
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("model")
+            ),
+            _ => original.to_owned(),
+        };
+        let safe_name = safe_component(&filename);
+        let folder = folder_component(&rules.folder, project.as_deref(), Path::new(&path))?;
+        let directory = folder
             .as_ref()
             .map(|part| root.join(part))
             .unwrap_or_else(|| root.clone());
@@ -298,7 +373,7 @@ pub fn preview_file_organization(
             status = "same_path".into();
             detail = "Source and destination are the same path".into();
         }
-        if status == "ready" && project_folder.is_some() {
+        if status == "ready" && folder.is_some() {
             match fs::symlink_metadata(&directory) {
                 Ok(metadata) => {
                     if metadata.file_type().is_symlink() {
@@ -315,11 +390,11 @@ pub fn preview_file_organization(
                     }
                     if status == "ready" && !metadata.is_dir() {
                         status = "destination_folder_conflict".into();
-                        detail = "The project folder name is occupied by a file".into();
+                        detail = "The destination folder name is occupied by a file".into();
                     }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    detail = "Project folder would need creation after approval".into();
+                    detail = "Destination folder would need creation after approval".into();
                 }
                 Err(error) => {
                     status = "destination_unavailable".into();
@@ -372,6 +447,7 @@ pub fn preview_file_organization(
     Ok(OrganizationPlan {
         destination_root: root.to_string_lossy().into_owned(),
         project,
+        folder_rule: rules.folder,
         items,
         ready,
         blocked,

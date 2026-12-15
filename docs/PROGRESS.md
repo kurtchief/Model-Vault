@@ -3,6 +3,7 @@
 ## Windows validation and archive content identity
 
 - Branch `codex/meshory-development`, starting commit `e57bdc304a0c4ca15bfa4340e98cba3443203703`.
+  Archive and Windows validation increment `31289cb97efe799d3fa39baca1b0f68bf7c515ee`.
 - The installed Node 26.15.0, npm 11.21.3, Rust and Cargo 1.100.1 work in
   Windows PowerShell. Initialize the Visual Studio 2022 developer environment
   for MSVC builds. No system tools were installed.
@@ -28,7 +29,19 @@
   32 MiB archive reuse test.
 - `cargo check --locked`, `cargo test --locked`, `cargo fmt --check` and
   `cargo clippy --locked --all-targets` completed. Clippy reported seven
-  warnings. A development-only unsigned Windows bundle is being attempted.
+  warnings. An unsigned debug Windows build generated both NSIS and MSI
+  installers under `src-tauri/target/debug/bundle`. These omit bundled
+  7-Zip and do not establish release readiness.
+- Debug installer SHA-256 values were
+  `73FEF71F26006B8B0C91E531C579E8D05ED26FBB00C1C3785059AB85C8781EB7`
+  for EXE and `8B5148D9A2B89C74E9920709030E2F3F38F9ABEDA1AD1CEE10B0C6C50CC77BD3`
+  for MSI. Installation and upgrades remain untested.
+- A3 now has persisted copy reviews, configurable naming and folder rules,
+  explicit approval, cancellation, verified copy, interruption review and
+  individually approved undo. See [file organization](file-organization.md).
+  Windows validation passed 45 Cargo tests, 38 Vitest tests, frontend build,
+  Cargo check and Rust formatting. Copy tests cover collisions, changed
+  sources, interrupted outputs, undo safeguards and destination rules.
 - Full installer packaging requires the 7-Zip redistribution files used by
   `scripts/Build-Windows.ps1`. They were absent from the standard location.
   Rust advisory auditing also requires `cargo-audit`, which is not installed.
@@ -37,8 +50,9 @@
 
 ### Next implementation
 
-Complete A3 approved copy-only consolidation with a durable journal and
-recovery, then implement reviewed undo and continue the A4 validation gates.
+Exercise A3 with permission failures, disk-full, network outages and
+symlink/reparse points on disposable Windows libraries. Continue the A4
+validation gates, including catalog benchmarks and restore failure injection.
 Stage B remains provisional until the Stage A implementation gates are met.
 
 Updated: 2026-12-14 (America/Chicago)
