@@ -97,6 +97,13 @@ pub enum PrintRecipe {
         lip: f64,
         tilt: f64,
     },
+    Nameplate {
+        text: String,
+        width: f64,
+        depth: f64,
+        base: f64,
+        relief: f64,
+    },
 }
 
 impl PrintRecipe {
@@ -159,6 +166,24 @@ impl PrintRecipe {
                     && tilt.is_finite()
                     && (0.0..=30.0).contains(&tilt)
                     && wall * 2.0 + slot + (h - base) * tilt.to_radians().tan() < depth
+            }
+            Self::Nameplate {
+                text,
+                width,
+                depth,
+                base,
+                relief,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                (1..=24).contains(&text.len())
+                    && text.bytes().any(|c| c.is_ascii_alphanumeric())
+                    && text
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b" ._-".contains(&c))
+                    && range(width, 10.0, 300.0)
+                    && range(depth, 8.0, 150.0)
+                    && range(base, 0.8, 20.0)
+                    && range(relief, 0.4, 10.0)
             }
         }
     }

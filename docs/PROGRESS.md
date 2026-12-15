@@ -1,5 +1,16 @@
 # Development progress
 
+## Embossed nameplate
+
+The optional local MCP bridge is committed as `79a43d9`. Printing Studio now
+creates X03 nameplates from text and dimensions using a bounded height field
+and Pillow's bundled Aileron font. The STL is closed and retains the recipe.
+Font selection, recessed lettering and 3MF remain open.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 25 service tests passed. The nameplate test checks topology and
+dimensions. Next add the lithophane preset and more print templates.
+
 ## Local MCP integration
 
 SVG extrusion is committed as `e1b08ed`. The optional MCP bridge uses the

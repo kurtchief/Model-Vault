@@ -102,7 +102,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 |---|---|---|---|---|---|---|---|
 | X01 | Custom magnet | Photo/text/logo | STL, 3MF | source → shallow relief/backing → print prep | local adapter TBD; license review required | X | planned |
 | X02 | Keychain | Text/logo/dimensions | STL, 3MF | source → loop and body → print prep | local adapter TBD; license review required | X | planned |
-| X03 | Nameplate | Text/font/dimensions | STL, 3MF | text → raised/recessed plate → print prep | local adapter TBD; font license review required | X | planned |
+| X03 | Nameplate | Text/font/dimensions | STL, 3MF | text → raised/recessed plate → print prep | Pillow bundled Aileron; [font terms](https://dotcolon.net/fonts/aileron/) | X | partial: dimensioned embossed STL using the bundled font; font selection, recess and 3MF remain |
 | X04 | Multicolor wall sign | Text/logo/palette | 3MF | source → separate color geometry → 3MF | local adapter TBD; license review required | X | planned |
 | X05 | Coaster | Text/art/diameter | STL, 3MF | source → relief/coaster body → print prep | local adapter TBD; license review required | X | planned |
 | X06 | Lightbox | Image/size/light source | STL, 3MF | image → panel/frame/channel → fit review | local adapter TBD; license review required | X | planned |

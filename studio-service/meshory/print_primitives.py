@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 from .phone_stand import PhoneStand, stand_triangles
+from .nameplate import Nameplate, create_nameplate
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -59,7 +60,7 @@ class Disc(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | PhoneStand, Field(discriminator="shape")]
+Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate, Field(discriminator="shape")]
 
 
 def primitive_triangles(recipe):
@@ -96,6 +97,8 @@ def primitive_triangles(recipe):
 
 
 def create_primitive(recipe: dict, destination: Path, progress, cancelled):
+    if recipe["shape"] == "nameplate":
+        return create_nameplate(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
     with destination.open("xb") as output:
         output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))

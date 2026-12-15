@@ -442,6 +442,22 @@ def test_svg_extrusion_rejects_unsafe_or_unsupported_shapes(tmp_path):
             assert wait_for(client, response.json()["id"])["status"] == "failed"
 
 
+def test_nameplate_template_embosses_closed_geometry(tmp_path):
+    recipe = {"shape":"nameplate", "text":"Workshop 12", "width":100, "depth":30, "base":2, "relief":1}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X03"
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([100,30,3])
+        recipe["text"] = "!!!"
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

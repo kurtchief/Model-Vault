@@ -52,14 +52,15 @@ def read_image(source: Path):
 
 
 def relief_triangles(image, recipe):
-    if recipe["width_mm"] * image.height / image.width > 500:
+    depth_mm = recipe.get("depth_mm", recipe["width_mm"] * image.height / image.width)
+    if depth_mm > 500:
         raise ValueError("Relief depth exceeds 500 mm")
     width = recipe["resolution"]
-    height = max(2, min(96, round(width * image.height / image.width)))
+    height = max(2, min(recipe.get("max_rows", 96), round(width * image.height / image.width)))
     field = image.convert("L").resize((width, height), Image.Resampling.LANCZOS)
     pixels = field.load()
     dx = recipe["width_mm"] / (width - 1)
-    dy = recipe["width_mm"] * image.height / image.width / (height - 1)
+    dy = depth_mm / (height - 1)
 
     def vertex(x, y, top):
         value = pixels[x, height-1-y] / 255
