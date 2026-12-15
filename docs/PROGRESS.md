@@ -1,5 +1,16 @@
 # Development progress
 
+## Bounded mesh reduction
+
+The two-material 3MF increment is committed as `9ceae65`. Model Workshop now
+offers vertex clustering with a configurable cell size. It drops collapsed,
+duplicate and inverted faces, reports the number removed and rejects empty
+results. This operation can change topology and requires inspection.
+
+The frontend build, 49 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 15 service tests passed. Slicer and WebView checks remain open.
+Next implement image-derived relief geometry and expand the executable catalog.
+
 ## Two-material print assemblies
 
 The mesh editing increment is committed as `88b7db9`. Printing Studio can now

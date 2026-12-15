@@ -191,9 +191,9 @@ class Queue:
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
                 result = run_workflow(self.artifacts, request, progress, cancelled)
-            elif request["operation"] in ("smooth_stl", "fill_triangle_holes"):
+            elif request["operation"] in ("smooth_stl", "fill_triangle_holes", "cluster_stl"):
                 result = edit_stl(source, temp, request["operation"], request["iterations"],
-                                  request["strength"], progress, cancelled)
+                                  request["strength"], request.get("cell_size", 0), progress, cancelled)
             elif request["operation"] == "create_print":
                 create = create_material_3mf if request["recipe"].get("materials") else create_primitive
                 result = create(request["recipe"], temp, progress, cancelled)
@@ -201,7 +201,7 @@ class Queue:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
                                      request["scale"], tuple(request["translation"]), progress, cancelled)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "create_print"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "create_print"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

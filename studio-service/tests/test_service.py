@@ -267,6 +267,24 @@ def test_material_3mf_contains_two_closed_solids(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_clustering_reduces_faces_and_rejects_empty_output(tmp_path):
+    triangles = [((0,0,0),(1,0,0),(0,1,0)), ((0,0,0),(0.01,0,0),(0,0.01,0))]
+    original = b"cluster".ljust(80,b"\0") + struct.pack("<I",2) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for p in face for v in p), 0) for face in triangles)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        request = {"operation":"cluster_stl", "sha256":digest, "cell_size":0.1}
+        job = wait_for(client, client.post("/v1/jobs", headers=AUTH, json=request).json()["id"])
+        assert job["status"] == "completed" and job["result"]["removed_triangles"] == 1
+        assert job["result"]["triangles"] == 1
+        request["cell_size"] = 10
+        failed = wait_for(client, client.post("/v1/jobs", headers=AUTH, json=request).json()["id"])
+        assert failed["status"] == "failed"
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        request["cell_size"] = 0
+        assert client.post("/v1/jobs", headers=AUTH, json=request).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

@@ -18,6 +18,7 @@ const BASE: &str = "http://127.0.0.1:8765/v1";
 pub struct EditOptions {
     iterations: u32,
     strength: f64,
+    cell_size: Option<f64>,
 }
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
@@ -204,7 +205,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','create_print'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -553,7 +554,12 @@ pub async fn studio_submit(
 ) -> Result<Value, String> {
     if !matches!(
         operation.as_str(),
-        "analyze_stl" | "transform_stl" | "inspect_print" | "smooth_stl" | "fill_triangle_holes"
+        "analyze_stl"
+            | "transform_stl"
+            | "inspect_print"
+            | "smooth_stl"
+            | "fill_triangle_holes"
+            | "cluster_stl"
     ) || !scale.is_finite()
         || scale <= 0.0
         || scale > 1_000_000.0
@@ -562,16 +568,26 @@ pub async fn studio_submit(
             .any(|v| !v.is_finite() || v.abs() > 1_000_000.0)
         || (operation == "analyze_stl" && (scale != 1.0 || translation != [0.0; 3]))
         || (operation == "inspect_print" && translation != [0.0; 3])
-        || (matches!(operation.as_str(), "smooth_stl" | "fill_triangle_holes")
-            && (scale != 1.0 || translation != [0.0; 3]))
+        || (matches!(
+            operation.as_str(),
+            "smooth_stl" | "fill_triangle_holes" | "cluster_stl"
+        ) && (scale != 1.0 || translation != [0.0; 3]))
         || (operation == "smooth_stl"
             && !edit_options.is_some_and(|e| {
                 (1..=10).contains(&e.iterations)
                     && e.strength.is_finite()
                     && e.strength > 0.0
                     && e.strength <= 1.0
+                    && e.cell_size.is_none()
             }))
-        || (operation != "smooth_stl" && edit_options.is_some())
+        || (operation == "cluster_stl"
+            && !edit_options.is_some_and(|e| {
+                e.iterations == 1
+                    && e.strength == 0.25
+                    && e.cell_size
+                        .is_some_and(|v| v.is_finite() && (0.000001..=1_000_000.0).contains(&v))
+            }))
+        || (!matches!(operation.as_str(), "smooth_stl" | "cluster_stl") && edit_options.is_some())
     {
         return Err("Invalid Studio operation parameters".into());
     }
@@ -615,7 +631,8 @@ pub async fn studio_submit(
             ("workflows/run".to_string(), json!({"sha256":hash,"steps":steps}))
         } else {
             ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation,
-                "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength)}))
+                "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength),
+                "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0)}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
             .json(&payload)

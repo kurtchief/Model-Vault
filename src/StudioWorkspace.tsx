@@ -42,6 +42,7 @@ export function StudioWorkspace(){
  const [printUnits,setPrintUnits]=useState(1);
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
+ const [cellSize,setCellSize]=useState(0.5);
  const [shape,setShape]=useState<'plate'|'disc'>('plate');
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
@@ -113,13 +114,14 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'){
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'){
   if(!connected||!selected)return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
+  if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
   if(!confirm('Send a copy of this model to the local worker for editing?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_submit',{token,assetId:Number(selected),operation,scale:1,translation:[0,0,0],
-    editOptions:operation==='smooth_stl'?{iterations,strength}:null});
+    editOptions:operation==='smooth_stl'?{iterations,strength}:operation==='cluster_stl'?{iterations:1,strength:0.25,cell_size:cellSize}:null});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -179,7 +181,10 @@ export function StudioWorkspace(){
    <label>Smoothing iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label>
    <label>Smoothing strength<input type="number" min="0.01" max="1" step="any" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label>
    <div className="view-angles"><button disabled={!connected||!selected||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
-    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill triangular holes</button></div></>}
+     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill triangular holes</button></div>
+    <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
+    <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
+    <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button></>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
    <label>Shape<select value={shape} onChange={e=>setShape(e.target.value as 'plate'|'disc')}><option value="plate">Plate</option><option value="disc">Disc</option></select></label>

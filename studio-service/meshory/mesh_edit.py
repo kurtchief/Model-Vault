@@ -21,7 +21,7 @@ def normal(points):
     return tuple(x / length for x in cross)
 
 
-def edit_stl(source: Path, destination: Path, operation: str, iterations: int, strength: float,
+def edit_stl(source: Path, destination: Path, operation: str, iterations: int, strength: float, cell_size: float,
              progress, cancelled) -> dict:
     def checkpoint(value):
         if cancelled():
@@ -57,6 +57,7 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
                 edges[tuple(sorted((a,b)))].append((a,b))
 
     added = 0
+    removed = 0
     if operation == "smooth_stl":
         neighbors = [set() for _ in vertices]
         pinned = set()
@@ -82,6 +83,44 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
             current = normal([vertices[v] for v in face])
             if sum(a*b for a,b in zip(current, previous)) <= 0:
                 raise ValueError("Smoothing would invert a triangle")
+    elif operation == "cluster_stl":
+        if not math.isfinite(cell_size) or cell_size <= 0:
+            raise ValueError("A positive clustering cell size is required")
+        origin = tuple(min(p[a] for p in vertices) for a in range(3))
+        groups, mapping = {}, []
+        for i, point in enumerate(vertices):
+            if i % 1024 == 0:
+                checkpoint(0.1 + 0.25 * i / len(vertices))
+            key = tuple(math.floor((point[a] - origin[a]) / cell_size) for a in range(3))
+            if key not in groups:
+                groups[key] = (len(groups), [])
+            index, members = groups[key]
+            members.append(point)
+            mapping.append(index)
+        clustered = [tuple(sum(p[a] for p in members) / len(members) for a in range(3))
+                     for _, members in groups.values()]
+        kept, kept_attributes, seen_faces = [], [], set()
+        for i, face in enumerate(faces):
+            if i % 1024 == 0:
+                checkpoint(0.35 + 0.35 * i / len(faces))
+            mapped = tuple(mapping[v] for v in face)
+            key = frozenset(mapped)
+            if len(key) < 3 or key in seen_faces:
+                continue
+            try:
+                before = normal([vertices[v] for v in face])
+                after = normal([clustered[v] for v in mapped])
+            except ValueError:
+                continue
+            if sum(a*b for a,b in zip(before, after)) <= 0:
+                continue
+            kept.append(mapped)
+            kept_attributes.append(attributes[i])
+            seen_faces.add(key)
+        if not kept:
+            raise ValueError("Clustering removed every triangle; choose a smaller cell size")
+        removed = len(faces) - len(kept)
+        vertices, faces, attributes = clustered, kept, kept_attributes
     elif operation == "fill_triangle_holes":
         boundary = defaultdict(list)
         for directions in edges.values():
@@ -129,4 +168,4 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
     checked = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.9 + p*0.1), cancelled)
     if checked["degenerate_triangles"]:
         raise ValueError("Edited STL contains degenerate triangles after rounding")
-    return {**checked, "added_triangles": added, "format": "stl"}
+    return {**checked, "added_triangles": added, "removed_triangles": removed, "format": "stl"}
