@@ -35,6 +35,7 @@ workflow artifacts available for inspection.
 | `POST /v1/workflows/batch` | 1–32 `sources` and shared `steps` |
 | `POST /v1/print/primitives` | A dimensioned plate, disc or phone stand recipe |
 | `POST /v1/print/svg` | `sha256`, `width_mm` and `height_mm` |
+| `POST /v1/print/cookie-cutter` | SVG `sha256`, `width_mm`, `height_mm`, `wall_mm` and `tip_mm` |
 | `POST /v1/images/process` | `sha256` and an image `recipe` |
 | `POST /v1/generation/triposr` | `sha256`, `device`, `resolution` and `seed` when the provider is available |
 
@@ -49,3 +50,9 @@ packages. The service validates bounds and rejects unsupported inputs. HTTP 401
 indicates missing or invalid authentication, 404 a missing artifact or job,
 409 an invalid job transition, and 422 invalid input. Job processing failures
 are recorded in the job status and error fields.
+
+The print primitive, SVG, cookie cutter and image processing routes accept
+`?format=stl` (default) or `?format=3mf`. Image processing accepts 3MF only
+for relief. Multimaterial recipes always produce 3MF. Single-material 3MF
+conversion requires a closed, consistently wound binary mesh of at most
+100,000 triangles. Validate the output in the intended slicer.

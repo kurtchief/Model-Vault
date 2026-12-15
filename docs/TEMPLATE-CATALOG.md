@@ -28,7 +28,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | P08 | Printing — Marble Statue of You | Person photo | STL, 3MF | photo → statue → print prep | E0 | P | planned |
 | P09 | Printing — Fantasy Warrior of You | Person photo | STL, 3MF | photo → fantasy figurine → print prep | E0 | P | planned |
 | P10 | Printing — Hero Miniature of You | Person photo | STL, 3MF | photo → 32 mm hero → print prep | E0 | P | planned |
-| P11 | Printing — Instant Lithophane Maker | Photo | STL, 3MF | image → relief depth map → print-ready lithophane | local inverted luminance height field | P | partial: dimensioned STL preset; 3MF and physical lighting acceptance remain |
+| P11 | Printing — Instant Lithophane Maker | Photo | STL, 3MF | image → relief depth map → print-ready lithophane | local inverted luminance height field | P | partial: dimensioned STL/3MF preset; physical lighting and slicer acceptance remain |
 | P12 | Printing — Pet Memorial | Pet photo | STL, 3MF | photo → memorial figurine → print prep | E0 | P | planned |
 | P13 | Printing — House Miniature | Home photo | STL, 3MF | photo → house miniature → print prep | E0 | P | planned |
 | P14 | Printing — Car Scale Model | Car photo | STL, 3MF | photo → vehicle model → scale and print prep | E0 | P | planned |
@@ -48,7 +48,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | P28 | Printing — Anime Figure | Character description | STL, 3MF | text → anime figure → print prep | E0 | P | planned |
 | P29 | Printing — Cosplay Prop | Prop description/sketch | STL, 3MF | sketch/text → full-size prop → print prep | E0 | P | planned |
 | P30 | Printing — Character Planter & Vase | Character description | STL, 3MF | text → hollow planter/vase → wall check and print prep | E0 | P | planned |
-| P31 | Printing — Instant Cookie Cutter Maker | Shape/drawing | STL, 3MF | drawing → cutter geometry → print prep | local convex SVG outline and tapered wall | P | partial: closed STL from convex SVG; concave outlines, 3MF and physical acceptance remain |
+| P31 | Printing — Instant Cookie Cutter Maker | Shape/drawing | STL, 3MF | drawing → cutter geometry → print prep | local convex SVG outline and tapered wall | P | partial: closed STL/3MF from convex SVG; concave outlines and physical acceptance remain |
 | P32 | Printing — Kid's Drawing to Toy | Child's drawing | STL, 3MF | drawing → toy model → print prep | E0 | P | planned |
 | P33 | Printing — Halloween Costume Figurine | Person/pet photo | STL, 3MF | photo → seasonal figure → print prep | E0 | P | planned |
 | P34 | Printing — Pumpkin Portrait | Face photo | STL, 3MF | photo → carved pumpkin portrait → print prep | E0 | P | planned |
@@ -102,7 +102,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 |---|---|---|---|---|---|---|---|
 | X01 | Custom magnet | Photo/text/logo | STL, 3MF | source → shallow relief/backing → print prep | local adapter TBD; license review required | X | planned |
 | X02 | Keychain | Text/logo/dimensions | STL, 3MF | source → loop and body → print prep | local adapter TBD; license review required | X | planned |
-| X03 | Nameplate | Text/font/dimensions | STL, 3MF | text → raised/recessed plate → print prep | Pillow bundled Aileron; [font terms](https://dotcolon.net/fonts/aileron/) | X | partial: dimensioned embossed STL using the bundled font; font selection, recess and 3MF remain |
+| X03 | Nameplate | Text/font/dimensions | STL, 3MF | text → raised/recessed plate → print prep | Pillow bundled Aileron; [font terms](https://dotcolon.net/fonts/aileron/) | X | partial: dimensioned embossed STL/3MF using the bundled font; font selection and recess remain |
 | X04 | Multicolor wall sign | Text/logo/palette | 3MF | source → separate color geometry → 3MF | local adapter TBD; license review required | X | planned |
 | X05 | Coaster | Text/art/diameter | STL, 3MF | source → relief/coaster body → print prep | local adapter TBD; license review required | X | planned |
 | X06 | Lightbox | Image/size/light source | STL, 3MF | image → panel/frame/channel → fit review | local adapter TBD; license review required | X | planned |
@@ -113,7 +113,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | X11 | Gridfinity organizer | Bin dimensions/grid options | STL, 3MF | parameters → organizer geometry → fit report | local parametric adapter TBD; license review required | X | planned |
 | X12 | Stencil | SVG/image/text/material thickness | SVG, STL, 3MF | source → connected stencil paths → extrusion/print prep | local straight-line SVG extrusion implemented | X | partial: single simple polygon extrusion; stencil bridges, holes and 3MF remain |
 | X13 | Multicolor logo | Logo/palette | 3MF | logo → separated color solids → 3MF | local adapter TBD; license review required | X | planned |
-| X14 | Phone stand | Device dimensions/angle | STL, 3MF | parameters → stand geometry → fit/stability checks | local profile extrusion; STL implemented | X | partial: dimensioned STL and slot/depth constraints; physical stability and 3MF acceptance remain |
+| X14 | Phone stand | Device dimensions/angle | STL, 3MF | parameters → stand geometry → fit/stability checks | local profile extrusion; STL implemented | X | partial: dimensioned STL/3MF and slot/depth constraints; physical stability and slicer acceptance remain |
 | X15 | Decorative insert | Opening dimensions/pattern | STL, 3MF | dimensions/style → insert geometry → fit check | local parametric adapter TBD; license review required | X | planned |
 
 ## Source and status rules

@@ -15,7 +15,7 @@ from .workflows import run_workflow
 from .print_checks import inspect_print
 from .mesh_edit import edit_stl
 from .print_primitives import create_primitive
-from .print_3mf import create_material_3mf
+from .print_3mf import create_material_3mf, stl_to_3mf
 from .image_tools import process_image
 from .svg_extrude import extrude_svg
 from .cookie_cutter import create_cutter
@@ -176,6 +176,7 @@ class Queue:
 
     def execute(self, job_id, request):
         temp = self.artifacts / (uuid.uuid4().hex + ".partial")
+        converted = self.artifacts / (uuid.uuid4().hex + ".partial")
         last_progress = -1
 
         def cancelled():
@@ -184,12 +185,18 @@ class Queue:
             with self.connect() as db:
                 return db.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()[0] == "cancel_requested"
 
-        def progress(value):
+        def report(value):
             nonlocal last_progress
             if value - last_progress >= 0.05 or value == 1:
                 with self.connect() as db:
                     db.execute("UPDATE jobs SET progress=?,updated=? WHERE id=?", (value, time.time(), job_id))
                 last_progress = value
+
+        def progress(value):
+            report(value * 0.55 if request.get("output_format") == "3mf" else value)
+
+        def conversion_progress(value):
+            report(0.55 + 0.45 * value)
 
         status, result, error = "failed", None, None
         try:
@@ -227,6 +234,9 @@ class Queue:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
                                      request["scale"], tuple(request["translation"]), progress, cancelled)
+            if request.get("output_format") == "3mf" and result.get("format") != "3mf":
+                result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
+                os.replace(converted, temp)
             if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "create_print", "image_edit", "image_relief", "svg_extrude", "cookie_cutter"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
@@ -238,6 +248,7 @@ class Queue:
                 os.replace(temp, self.artifacts / checksum)
                 result["sha256"] = checksum
                 result.setdefault("format", "stl")
+            report(1)
             status = "completed"
         except Cancelled:
             status = "interrupted" if self.stop_event.is_set() else "cancelled"
@@ -250,6 +261,7 @@ class Queue:
         finally:
             try:
                 temp.unlink(missing_ok=True)
+                converted.unlink(missing_ok=True)
             except OSError:
                 error = "Temporary artifact cleanup failed"
         with self.connect() as db:

@@ -498,6 +498,67 @@ def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_p
         assert wait_for(client, response.json()["id"])["status"] == "failed"
 
 
+def test_single_material_3mf_exports_are_closed_and_reproducible(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from PIL import Image
+
+    def check_package(client, response):
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["format"] == "3mf"
+        data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert set(package.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            model = ET.fromstring(package.read("3D/3dmodel.model"))
+            ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+            vertices = model.findall(".//m:vertex", ns)
+            triangles = model.findall(".//m:triangle", ns)
+            assert model.attrib["unit"] == "millimeter" and len(triangles) >= 4
+            edges = {}
+            for triangle in triangles:
+                face = [int(triangle.attrib[k]) for k in ("v1","v2","v3")]
+                assert len(set(face)) == 3 and max(face) < len(vertices)
+                for a,b in zip(face, face[1:] + face[:1]):
+                    edge = tuple(sorted((a,b)))
+                    edges[edge] = edges.get(edge,0) + (1 if a < b else -1)
+            assert all(winding == 0 for winding in edges.values())
+        return job["result"]["sha256"]
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"phone_stand","width":80,"depth":100,"height":35,"slot":12,
+                  "base":4,"wall":4,"lip":8,"tilt":15}
+        hashes = [check_package(client, client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe))
+                  for _ in range(2)]
+        assert hashes[0] == hashes[1]
+        svg = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
+        check_package(client, client.post("/v1/print/cookie-cutter?format=3mf", headers=AUTH,
+                                          json={"sha256":svg,"width_mm":30,"height_mm":15,"wall_mm":1.5,"tip_mm":0.5}))
+        check_package(client, client.post("/v1/print/svg?format=3mf", headers=AUTH,
+                                          json={"sha256":svg,"width_mm":20,"height_mm":3}))
+        image = io.BytesIO()
+        Image.new("L", (2,2), 128).save(image, format="PNG")
+        source = upload(client, image.getvalue())
+        check_package(client, client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                          json={"sha256":source,"recipe":{"operation":"relief","resolution":4}}))
+        assert client.post("/v1/images/process?format=3mf", headers=AUTH,
+                           json={"sha256":source,"recipe":{"operation":"resize"}}).status_code == 422
+        assert client.post("/v1/print/primitives?format=invalid", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_3mf_conversion_rejects_open_and_cancelled_meshes(tmp_path):
+    from meshory.print_3mf import stl_to_3mf
+
+    source = tmp_path / "open.stl"
+    source.write_bytes(stl())
+    with pytest.raises(ValueError, match="closed"):
+        stl_to_3mf(source, tmp_path / "open.3mf", lambda _: None, lambda: False)
+    with pytest.raises(Cancelled):
+        stl_to_3mf(source, tmp_path / "cancelled.3mf", lambda _: None, lambda: True)
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

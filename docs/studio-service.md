@@ -1,10 +1,15 @@
 # Studio processing service
 
+Print primitives, SVG extrusion, cookie cutters and image relief can export
+single-material 3MF as well as STL. The converter checks finite coordinates,
+duplicate faces and closed, consistently wound edges. It supports up to
+100,000 triangles. Slicer and physical print acceptance remain open.
+
 The X03 nameplate template creates a closed STL with embossed text on a
 dimensioned base. It uses Pillow's bundled Aileron font and supports up to
 24 Latin letters, digits, spaces and `._-`. The lettering is sampled into a
-height field, so edges depend on grid resolution. Font selection, recessed text
-and 3MF remain open. See the [font terms](https://dotcolon.net/fonts/aileron/).
+height field, so edges depend on grid resolution. Font selection and recessed
+text remain open. See the [font terms](https://dotcolon.net/fonts/aileron/).
 
 The optional [local MCP bridge](studio-mcp.md) provides authenticated access
 to a limited set of Studio tools. See the [versioned API reference](studio-api.md)

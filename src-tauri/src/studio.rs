@@ -249,6 +249,14 @@ fn valid_digest(value: &str) -> bool {
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
+fn print_format(value: Option<String>) -> Result<&'static str, String> {
+    match value.as_deref().unwrap_or("stl") {
+        "stl" => Ok("stl"),
+        "3mf" => Ok("3mf"),
+        _ => Err("Unsupported print format".into()),
+    }
+}
+
 fn write_new_model(path: &Path, bytes: &[u8], format: &str) -> Result<(), String> {
     if !path.is_absolute()
         || !path
@@ -520,8 +528,7 @@ pub async fn studio_export(
             } else {
                 "png"
             }
-        } else if job["request"]["operation"] == "create_print" && job["result"]["format"] == "3mf"
-        {
+        } else if job["result"]["format"] == "3mf" {
             "3mf"
         } else {
             "stl"
@@ -639,8 +646,10 @@ pub async fn studio_extrude_svg(
     width_mm: f64,
     height_mm: f64,
     cutter: Option<CutterOptions>,
+    output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
+    let format = print_format(output_format)?;
     if !width_mm.is_finite()
         || !(1.0..=500.0).contains(&width_mm)
         || !height_mm.is_finite()
@@ -692,7 +701,7 @@ pub async fn studio_extrude_svg(
         } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm})) };
         let result = response_json(
             client
-                .post(format!("{BASE}/{endpoint}"))
+                .post(format!("{BASE}/{endpoint}?format={format}"))
                 .bearer_auth(token)
                 .json(&payload)
                 .send()
@@ -706,7 +715,9 @@ pub async fn studio_extrude_svg(
         .as_str()
         .filter(|id| valid_id(id))
         .ok_or("Invalid Studio job response")?;
-    let parameters = json!({"width_mm":width_mm,"height_mm":height_mm,"cutter":cutter}).to_string();
+    let parameters =
+        json!({"width_mm":width_mm,"height_mm":height_mm,"cutter":cutter,"format":format})
+            .to_string();
     let operation = if cutter.is_some() {
         "cookie_cutter"
     } else {
@@ -805,8 +816,13 @@ pub async fn studio_process_image(
     token: String,
     image_path: String,
     recipe: ImageRecipe,
+    output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
+    let format = print_format(output_format)?;
+    if format == "3mf" && recipe.operation != "relief" {
+        return Err("3MF output requires relief".into());
+    }
     if !recipe.valid() {
         return Err("Invalid image processing settings".into());
     }
@@ -826,7 +842,7 @@ pub async fn studio_process_image(
     } else {
         "image_edit"
     };
-    let parameters = serde_json::to_string(&recipe).map_err(db_err)?;
+    let parameters = json!({"recipe":recipe,"format":format}).to_string();
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let mut bytes = Vec::new();
@@ -851,7 +867,7 @@ pub async fn studio_process_image(
         )?;
         let result = response_json(
             client
-                .post(format!("{BASE}/images/process"))
+                .post(format!("{BASE}/images/process?format={format}"))
                 .bearer_auth(token)
                 .json(&json!({"sha256":hash,"recipe":recipe}))
                 .send()
@@ -875,8 +891,24 @@ pub async fn studio_process_image(
 pub async fn studio_create_print(
     token: String,
     recipe: PrintRecipe,
+    output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
+    let requested_format = print_format(output_format)?;
+    let format = if matches!(
+        &recipe,
+        PrintRecipe::Plate {
+            materials: Some(_),
+            ..
+        } | PrintRecipe::Disc {
+            materials: Some(_),
+            ..
+        }
+    ) {
+        "3mf"
+    } else {
+        requested_format
+    };
     if !recipe.clone().valid() {
         return Err("Invalid print dimensions".into());
     }
@@ -885,7 +917,7 @@ pub async fn studio_create_print(
         let client = client(&token)?;
         response_json(
             client
-                .post(format!("{BASE}/print/primitives"))
+                .post(format!("{BASE}/print/primitives?format={format}"))
                 .bearer_auth(token)
                 .json(&submitted_recipe)
                 .send()
@@ -904,7 +936,7 @@ pub async fn studio_create_print(
         .ok_or("Invalid recipe checksum")?;
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'create_print',?3)",
-        params![job_id,source_hash,serde_json::to_string(&recipe).map_err(db_err)?]).map_err(db_err)?;
+        params![job_id,source_hash,json!({"recipe":recipe,"format":format}).to_string()]).map_err(db_err)?;
     Ok(result)
 }
 

@@ -1,5 +1,17 @@
 # Development progress
 
+## Single-material 3MF export
+
+Branch `codex/meshory-development` builds on `4054099`. Printing Studio
+can export primitives, SVG extrusions, cutters and image relief as STL or
+single-material 3MF. Conversion checks closed, consistently wound edges and
+rejects duplicate or non-finite faces. Multimaterial recipes retain their
+existing 3MF assembly output. Slicer and physical print acceptance remain open.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 29 service tests passed. Next implement a dimensioned
+keychain with an offset attachment hole and validate its mesh.
+
 ## Lithophane and cookie cutter presets
 
 The nameplate is committed as `aedb6fe`. The P11 preset creates an inverted

@@ -221,7 +221,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         return queue.create({"operation": "image_to_3d", **body.model_dump(mode="json")})
 
     @app.post("/v1/print/primitives", status_code=201)
-    def create_print_primitive(body: Primitive):
+    def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         recipe = body.model_dump(mode="json")
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()
@@ -231,25 +231,28 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
             os.replace(temporary, queue.artifacts / checksum)
         finally:
             temporary.unlink(missing_ok=True)
-        return queue.create({"operation": "create_print", "sha256": checksum, "recipe": recipe})
+        return queue.create({"operation": "create_print", "sha256": checksum, "recipe": recipe, "output_format":output_format})
 
     @app.post("/v1/images/process", status_code=201)
-    def process_image(body: ImageRequest):
+    def process_image(body: ImageRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         require_artifact(body.sha256)
+        if output_format == "3mf" and body.recipe.operation != "relief":
+            raise HTTPException(422, "3MF requires a relief operation")
         operation = "image_relief" if body.recipe.operation == "relief" else "image_edit"
-        return queue.create({"operation":operation, "sha256":body.sha256, "recipe":body.recipe.model_dump(mode="json")})
+        return queue.create({"operation":operation, "sha256":body.sha256, "recipe":body.recipe.model_dump(mode="json"),
+                             "output_format":output_format})
 
     @app.post("/v1/print/svg", status_code=201)
-    def extrude(body: SvgRequest):
+    def extrude(body: SvgRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         if require_artifact(body.sha256).stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
-        return queue.create({"operation":"svg_extrude", **body.model_dump(mode="json")})
+        return queue.create({"operation":"svg_extrude", **body.model_dump(mode="json"), "output_format":output_format})
 
     @app.post("/v1/print/cookie-cutter", status_code=201)
-    def cookie_cutter(body: CutterRequest):
+    def cookie_cutter(body: CutterRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         if require_artifact(body.sha256).stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
-        return queue.create({"operation":"cookie_cutter", **body.model_dump(mode="json")})
+        return queue.create({"operation":"cookie_cutter", **body.model_dump(mode="json"), "output_format":output_format})
 
     @app.get("/v1/jobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,

@@ -12,6 +12,11 @@ type Template={id:string;name:string;version:number;transform:boolean};
 const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
 type Section=typeof sections[number];
 
+function PrintFormatChoice({value,onChange}:{value:'stl'|'3mf';onChange:(v:'stl'|'3mf')=>void}){
+ return <label>Output format<select value={value} onChange={e=>onChange(e.target.value as typeof value)}>
+  <option value="stl">STL</option><option value="3mf">3MF</option></select></label>;
+}
+
 export function validStudioTransform(scale:number,translation:number[]):boolean {
  return Number.isFinite(scale)&&scale>0&&scale<=1_000_000&&translation.length===3&&translation.every(v=>Number.isFinite(v)&&Math.abs(v)<=1_000_000);
 }
@@ -58,6 +63,7 @@ export function StudioWorkspace(){
  const [resolution,setResolution]=useState(128);
  const [seed,setSeed]=useState(0);
  const [printUnits,setPrintUnits]=useState(1);
+ const [printFormat,setPrintFormat]=useState<'stl'|'3mf'>('stl');
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
@@ -177,7 +183,7 @@ export function StudioWorkspace(){
     shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
-   await invoke('studio_create_print',{token,recipe});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_create_print',{token,recipe,outputFormat:(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function extrudeSvg(){
@@ -186,7 +192,7 @@ export function StudioWorkspace(){
   if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,
-    cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null});await refreshJobs();setSection('Processing Center');
+    cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null,outputFormat:printFormat});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
@@ -217,7 +223,7 @@ export function StudioWorkspace(){
    width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert:imageOperation==='lithophane'||invert,
    normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':null};
   setBusy(true);setError('');try{
-   await invoke('studio_process_image',{token,imagePath,recipe});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:(imageOperation==='relief'||imageOperation==='lithophane')?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  function chooseImage(){
@@ -257,6 +263,7 @@ export function StudioWorkspace(){
    {(imageOperation==='relief'||imageOperation==='lithophane')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
     {([['Width (mm)',reliefWidth,setReliefWidth,1,500],['Base (mm)',baseMm,setBaseMm,0.1,50],['Relief (mm)',reliefMm,setReliefMm,0.1,50],['Grid width',grid,setGrid,2,96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
+   {(imageOperation==='relief'||imageOperation==='lithophane')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
    <button disabled={!connected||!imagePath||busy} onClick={()=>void processImage()}>Process image copy</button>
   </section>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
@@ -292,7 +299,8 @@ export function StudioWorkspace(){
     {(shape==='plate'||shape==='disc')&&layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>
      <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
      <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
-    <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {(shape==='plate'||shape==='disc')&&layered?'3MF assembly':'STL shape'}</button>
+    {!((shape==='plate'||shape==='disc')&&layered)&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
+    <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
    <p>Supports one closed polygon or absolute straight-line path. Curves, holes, styles and transforms are rejected.</p>
    <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Cookie cutter · P31</label>
@@ -303,6 +311,7 @@ export function StudioWorkspace(){
    <p>{svgPath?svgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
    <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
    <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
+   <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
    <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':'Extrude SVG copy'}</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
