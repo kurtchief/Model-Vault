@@ -1,5 +1,9 @@
 # Development progress
 
+Branch `codex/meshory-development` continues from the existing local history.
+The outgoing inventory and publication review blocker are recorded in
+[Synchronization review](SYNC-REVIEW.md). No remote write was attempted.
+
 ## Bounded mesh reduction
 
 The two-material 3MF increment is committed as `9ceae65`. Model Workshop now
