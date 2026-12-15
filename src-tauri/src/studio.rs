@@ -20,18 +20,28 @@ pub struct EditOptions {
     strength: f64,
 }
 
-#[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LayerMaterials {
+    base_color: String,
+    top_color: String,
+    top_height: f64,
+}
+
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "shape", rename_all = "lowercase", deny_unknown_fields)]
 pub enum PrintRecipe {
     Plate {
         width: f64,
         depth: f64,
         height: f64,
+        materials: Option<LayerMaterials>,
     },
     Disc {
         diameter: f64,
         height: f64,
         hole_diameter: f64,
+        materials: Option<LayerMaterials>,
     },
 }
 
@@ -39,22 +49,39 @@ impl PrintRecipe {
     fn valid(self) -> bool {
         let dimension = |v: f64| v.is_finite() && v > 0.0 && v <= 500.0;
         let height = |v: f64| v.is_finite() && v > 0.0 && v <= 100.0;
+        let layers = |m: Option<LayerMaterials>, h: f64| {
+            m.is_none_or(|m| {
+                let color = |c: &str| {
+                    c.len() == 7
+                        && c.as_bytes()[0] == b'#'
+                        && c.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+                };
+                color(&m.base_color)
+                    && color(&m.top_color)
+                    && !m.base_color.eq_ignore_ascii_case(&m.top_color)
+                    && height(m.top_height)
+                    && m.top_height < h
+            })
+        };
         match self {
             Self::Plate {
                 width,
                 depth,
                 height: h,
-            } => dimension(width) && dimension(depth) && height(h),
+                materials,
+            } => dimension(width) && dimension(depth) && height(h) && layers(materials, h),
             Self::Disc {
                 diameter,
                 height: h,
                 hole_diameter,
+                materials,
             } => {
                 dimension(diameter)
                     && height(h)
                     && hole_diameter.is_finite()
                     && hole_diameter >= 0.0
                     && hole_diameter < diameter
+                    && layers(materials, h)
             }
         }
     }
@@ -343,7 +370,7 @@ pub async fn studio_export(
         let digest = job["result"]["sha256"]
             .as_str()
             .filter(|s| valid_digest(s))
-            .ok_or("This job has no exportable STL")?;
+            .ok_or("This job has no exportable model")?;
         let response = client
             .get(format!("{BASE}/artifacts/{digest}"))
             .bearer_auth(token)
@@ -362,11 +389,17 @@ pub async fn studio_export(
         }
         let format = if job["request"]["operation"] == "image_to_3d" {
             "glb"
+        } else if job["request"]["operation"] == "create_print" && job["result"]["format"] == "3mf"
+        {
+            "3mf"
         } else {
             "stl"
         };
         if format == "glb" && (bytes.len() < 12 || &bytes[..4] != b"glTF") {
             return Err("Invalid generated GLB".into());
+        }
+        if format == "3mf" && !bytes.starts_with(b"PK\x03\x04") {
+            return Err("Invalid generated 3MF".into());
         }
         Ok::<_, String>((bytes, digest.to_string(), source_hash, format))
     })
@@ -466,16 +499,17 @@ pub async fn studio_create_print(
     recipe: PrintRecipe,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !recipe.valid() {
+    if !recipe.clone().valid() {
         return Err("Invalid print dimensions".into());
     }
+    let submitted_recipe = recipe.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         response_json(
             client
                 .post(format!("{BASE}/print/primitives"))
                 .bearer_auth(token)
-                .json(&recipe)
+                .json(&submitted_recipe)
                 .send()
                 .map_err(send_error)?,
         )

@@ -1,5 +1,14 @@
 # Studio processing service
 
+## Material-layer 3MF output
+
+The Printing Studio can create a two-layer plate or disc as a core 3MF
+assembly. Each layer is a closed solid with its own base material and display
+color. The assembly preserves the shared position of the layers. Colors are
+material hints and require filament/extruder assignment in the slicer.
+Representative slicer import and printing remain unverified. The feature does
+not yet support arbitrary inlays, lettering or painted regions.
+
 The optional service runs independently of ModelVault. The CPU worker analyzes
 and transforms binary STL files. An optional TripoSR adapter supports single-image
 GLB generation with a separately provisioned engine. The library works without

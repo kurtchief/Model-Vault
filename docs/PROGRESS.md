@@ -1,5 +1,17 @@
 # Development progress
 
+## Two-material print assemblies
+
+The mesh editing increment is committed as `88b7db9`. Printing Studio can now
+export a plate or disc as a two-solid 3MF assembly with separate base materials.
+Tests check package structure, closed oriented edges, layer heights and invalid
+parameters. Slicer import and physical filament assignment remain unverified.
+
+The frontend build, 49 Vitest tests, IPC checks and 14 service tests passed.
+The first Rust build exposed an ownership error in recipe submission. It was
+corrected, and 62 Windows Cargo tests and Rust formatting passed. Next implement bounded
+mesh reduction and extend the executable print workflows.
+
 ## Mesh editing and printable primitives
 
 The workflow and generation increment is committed as `e372250` on

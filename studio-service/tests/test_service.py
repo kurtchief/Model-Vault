@@ -230,6 +230,43 @@ def test_dimensioned_print_primitives_are_closed(tmp_path):
                            json={"shape":"disc", "diameter":10, "height":2, "hole_diameter":10}).status_code == 422
 
 
+def test_material_3mf_contains_two_closed_solids(tmp_path):
+    import io
+    from collections import defaultdict
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+
+    recipe = {"shape":"disc", "diameter":30, "hole_diameter":4, "height":3,
+              "materials":{"base_color":"#123456", "top_color":"#ABCDEF", "top_height":1}}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        job = wait_for(client, client.post("/v1/print/primitives", headers=AUTH, json=recipe).json()["id"])
+        assert job["status"] == "completed" and job["result"]["format"] == "3mf"
+        data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert package.testzip() is None
+            assert set(package.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            model = ET.fromstring(package.read("3D/3dmodel.model"))
+        ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        assert model.attrib["unit"] == "millimeter"
+        assert len(model.findall("m:resources/m:basematerials/m:base", ns)) == 2
+        objects = model.findall("m:resources/m:object", ns)
+        assert len(objects) == 3 and objects[2].find("m:components", ns) is not None
+        for index, obj in enumerate(objects[:2]):
+            assert obj.attrib["pindex"] == str(index)
+            vertices = obj.findall("m:mesh/m:vertices/m:vertex", ns)
+            zs = {float(v.attrib["z"]) for v in vertices}
+            assert zs == ({0,2} if index == 0 else {2,3})
+            edges = defaultdict(list)
+            for face in obj.findall("m:mesh/m:triangles/m:triangle", ns):
+                a,b,c = (int(face.attrib[key]) for key in ("v1","v2","v3"))
+                assert len({a,b,c}) == 3 and max(a,b,c) < len(vertices)
+                for x,y in ((a,b),(b,c),(c,a)):
+                    edges[tuple(sorted((x,y)))].append((x,y))
+            assert all(len(pair) == 2 and pair[0] == pair[1][::-1] for pair in edges.values())
+        recipe["materials"]["top_height"] = 3
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

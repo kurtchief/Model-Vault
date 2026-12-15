@@ -15,6 +15,7 @@ from .workflows import run_workflow
 from .print_checks import inspect_print
 from .mesh_edit import edit_stl
 from .print_primitives import create_primitive
+from .print_3mf import create_material_3mf
 
 
 class ServiceLock:
@@ -194,7 +195,8 @@ class Queue:
                 result = edit_stl(source, temp, request["operation"], request["iterations"],
                                   request["strength"], progress, cancelled)
             elif request["operation"] == "create_print":
-                result = create_primitive(request["recipe"], temp, progress, cancelled)
+                create = create_material_3mf if request["recipe"].get("materials") else create_primitive
+                result = create(request["recipe"], temp, progress, cancelled)
             else:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
@@ -209,7 +211,7 @@ class Queue:
                 checksum = digest.hexdigest()
                 os.replace(temp, self.artifacts / checksum)
                 result["sha256"] = checksum
-                result["format"] = "stl"
+                result.setdefault("format", "stl")
             status = "completed"
         except Cancelled:
             status = "interrupted" if self.stop_event.is_set() else "cancelled"

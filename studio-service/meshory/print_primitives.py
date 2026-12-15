@@ -12,6 +12,18 @@ from .mesh_edit import normal
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
+Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
+class LayerMaterials(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    base_color: Color
+    top_color: Color
+    top_height: Height
+
+    def validate_height(self, height):
+        if self.top_height >= height or self.base_color.lower() == self.top_color.lower():
+            raise ValueError("Material layers need distinct colors and positive base height")
 
 
 class Plate(BaseModel):
@@ -20,6 +32,13 @@ class Plate(BaseModel):
     width: Dimension
     depth: Dimension
     height: Height
+    materials: LayerMaterials | None = None
+
+    @model_validator(mode="after")
+    def material_layers(self):
+        if self.materials:
+            self.materials.validate_height(self.height)
+        return self
 
 
 class Disc(BaseModel):
@@ -28,11 +47,14 @@ class Disc(BaseModel):
     diameter: Dimension
     height: Height
     hole_diameter: Annotated[float, Field(ge=0, le=500)] = 0
+    materials: LayerMaterials | None = None
 
     @model_validator(mode="after")
     def hole_fits(self):
         if self.hole_diameter >= self.diameter:
             raise ValueError("Hole diameter must be smaller than the disc")
+        if self.materials:
+            self.materials.validate_height(self.height)
         return self
 
 

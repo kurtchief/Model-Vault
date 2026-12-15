@@ -48,6 +48,10 @@ export function StudioWorkspace(){
  const [height,setHeight]=useState(3);
  const [diameter,setDiameter]=useState(30);
  const [hole,setHole]=useState(0);
+ const [layered,setLayered]=useState(false);
+ const [baseColor,setBaseColor]=useState('#334455');
+ const [topColor,setTopColor]=useState('#e0a040');
+ const [topHeight,setTopHeight]=useState(1);
 
  async function refreshJobs(){
   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
@@ -121,7 +125,8 @@ export function StudioWorkspace(){
  }
  async function createPrint(){
   if(!connected)return;
-  const recipe=shape==='plate'?{shape,width,depth,height}:{shape,diameter,height,hole_diameter:hole};
+   const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
+   const recipe=shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -132,7 +137,7 @@ export function StudioWorkspace(){
  }
  async function exportJob(id:string,importToLibrary:boolean,format:string){try{
   setNotice('');setError('');
-  const extension=format==='glb'?'glb':'stl';
+   const extension=format==='glb'||format==='3mf'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
    await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary});
@@ -183,7 +188,11 @@ export function StudioWorkspace(){
     <><label>Diameter (mm)<input type="number" min="0.01" max="500" step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
      <label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label></>}
    <label>Height (mm)<input type="number" min="0.01" max="100" step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>
-   <button disabled={!connected||busy} onClick={()=>void createPrint()}>Create STL shape</button>
+    <label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>
+    {layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>
+     <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
+     <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
+    <button disabled={!connected||busy||(layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {layered?'3MF assembly':'STL shape'}</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
