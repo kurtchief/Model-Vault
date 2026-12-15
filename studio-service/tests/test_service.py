@@ -386,6 +386,40 @@ def test_conditional_workflows_skip_and_pass_mesh_through(tmp_path):
         assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps}).status_code == 422
 
 
+def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
+    import io
+    import json
+    from zipfile import ZipFile
+    from PIL import Image
+
+    image = Image.new("RGB", (32,32))
+    image.putdata([(x*7,y*7,(x+y)*3) for y in range(32) for x in range(32)])
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, buffer.getvalue())
+        recipe = {"operation":"texture", "width":32, "normal_strength":2}
+        outputs = []
+        for _ in range(2):
+            response = client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["format"] == "zip"
+            outputs.append(job["result"]["sha256"])
+        assert outputs[0] == outputs[1]
+        data = client.get("/v1/artifacts/" + outputs[0], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert set(package.namelist()) == {"color.png", "normal.png", "roughness.png", "manifest.json"}
+            assert json.loads(package.read("manifest.json"))["normal_convention"] == "OpenGL"
+            for name in ("color.png", "normal.png", "roughness.png"):
+                with Image.open(io.BytesIO(package.read(name))) as result:
+                    assert result.size == (32,32)
+            with Image.open(io.BytesIO(package.read("color.png"))) as color:
+                assert all(color.getpixel((0,y)) == color.getpixel((31,y)) for y in range(32))
+                assert all(color.getpixel((x,0)) == color.getpixel((x,31)) for x in range(32))
+        recipe["width"] = 8
+        assert client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe}).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

@@ -41,7 +41,7 @@ export function StudioWorkspace(){
  const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'>('resize');
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
  const [contrast,setContrast]=useState(1);
@@ -53,6 +53,7 @@ export function StudioWorkspace(){
  const [reliefMm,setReliefMm]=useState(3);
  const [grid,setGrid]=useState(64);
  const [invert,setInvert]=useState(false);
+ const [normalStrength,setNormalStrength]=useState(1);
  const [device,setDevice]=useState('cpu');
  const [resolution,setResolution]=useState(128);
  const [seed,setSeed]=useState(0);
@@ -175,7 +176,7 @@ export function StudioWorkspace(){
  }
  async function exportJob(id:string,importToLibrary:boolean,format:string){try{
   setNotice('');setError('');
-   const extension=format==='glb'||format==='3mf'||format==='png'?format:'stl';
+   const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
    await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary});
@@ -194,7 +195,7 @@ export function StudioWorkspace(){
   if(!connected||!imagePath)return;
   if(!confirm('Send a copy of the selected image to the local worker?'))return;
   const recipe={operation:imageOperation,width:imageWidth,brightness,contrast,saturation,key_color:keyColor,tolerance,
-   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert};
+   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert,normal_strength:normalStrength};
   setBusy(true);setError('');try{
    await invoke('studio_process_image',{token,imagePath,recipe});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -224,9 +225,12 @@ export function StudioWorkspace(){
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
    <label>Operation<select value={imageOperation} onChange={e=>setImageOperation(e.target.value as typeof imageOperation)}>
-    <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option><option value="relief">Print relief</option>
+    <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option><option value="relief">Print relief</option><option value="texture">PBR texture package</option>
    </select></label>
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
+   {imageOperation==='texture'&&<><p>Creates square, border-blended color, normal and roughness maps. Roughness is estimated from inverse luminance.</p>
+    <label>Texture size (pixels)<input type="number" min="16" max="1024" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>
+    <label>Normal strength<input type="number" min="0.1" max="5" step="0.1" value={normalStrength} onChange={e=>setNormalStrength(Number(e.target.value))}/></label></>}
    {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
    {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
     <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
@@ -304,7 +308,7 @@ export function StudioWorkspace(){
     {['failed','cancelled','interrupted'].includes(j.status)&&<button onClick={()=>void action(j.id,'retry')}>Retry</button>}
     {j.status==='completed'&&j.result?.sha256&&<>
      <button onClick={()=>void exportJob(j.id,false,j.result?.format??'stl')}>Save output copy</button>
-     {j.result?.format!=='png'&&<button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button>}
+     {!['png','zip'].includes(j.result?.format??'')&&<button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button>}
     </>}</div>
     <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}
    {moreJobs&&<button className="secondary" onClick={()=>void loadMoreJobs()}>Load more jobs</button>}

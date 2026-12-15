@@ -1,5 +1,16 @@
 # Development progress
 
+## Texture preparation
+
+Conditional workflows are committed as `331f671`. Image Studio now exports a
+ZIP with square color, OpenGL normal and roughness maps plus a derivation
+manifest. Opposing color borders are blended for tiling. Roughness is a
+luminance-based estimate. UV unwrapping and painting remain open.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 20 service tests passed. Texture tests cover matching borders,
+map dimensions and repeatable output. Next implement bounded SVG extrusion.
+
 ## Conditional mesh workflows
 
 Batch submission is committed as `6b09d3c`. Workflow nodes can now run based on

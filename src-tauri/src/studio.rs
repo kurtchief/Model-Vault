@@ -36,6 +36,7 @@ pub struct ImageRecipe {
     relief_mm: f64,
     resolution: u32,
     invert: bool,
+    normal_strength: f64,
 }
 
 impl ImageRecipe {
@@ -43,8 +44,10 @@ impl ImageRecipe {
         let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
         matches!(
             self.operation.as_str(),
-            "resize" | "adjust" | "chroma_key" | "relief"
+            "resize" | "adjust" | "chroma_key" | "relief" | "texture"
         ) && (2..=2048).contains(&self.width)
+            && (self.operation != "texture" || (16..=1024).contains(&self.width))
+            && range(self.normal_strength, 0.1, 5.0)
             && [self.brightness, self.contrast, self.saturation]
                 .iter()
                 .all(|v| range(*v, 0.1, 3.0))
@@ -475,7 +478,11 @@ pub async fn studio_export(
         let format = if job["request"]["operation"] == "image_to_3d" {
             "glb"
         } else if job["request"]["operation"] == "image_edit" {
-            "png"
+            if job["result"]["format"] == "zip" {
+                "zip"
+            } else {
+                "png"
+            }
         } else if job["request"]["operation"] == "create_print" && job["result"]["format"] == "3mf"
         {
             "3mf"
@@ -485,8 +492,8 @@ pub async fn studio_export(
         if format == "glb" && (bytes.len() < 12 || &bytes[..4] != b"glTF") {
             return Err("Invalid generated GLB".into());
         }
-        if format == "3mf" && !bytes.starts_with(b"PK\x03\x04") {
-            return Err("Invalid generated 3MF".into());
+        if matches!(format, "3mf" | "zip") && !bytes.starts_with(b"PK\x03\x04") {
+            return Err("Invalid generated package".into());
         }
         if format == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
             return Err("Invalid generated PNG".into());
@@ -495,8 +502,10 @@ pub async fn studio_export(
     })
     .await
     .map_err(db_err)??;
-    if import && format == "png" {
-        return Err("Image outputs can be saved as files. Model import requires a mesh".into());
+    if import && matches!(format, "png" | "zip") {
+        return Err(
+            "Image and texture outputs can be saved as files. Model import requires a mesh".into(),
+        );
     }
     save_result(
         &mut *db.0.lock().map_err(db_err)?,

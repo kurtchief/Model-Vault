@@ -6,17 +6,18 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from PIL import Image, ImageChops, ImageEnhance, ImageOps
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
+from .textures import make_texture_package
 
 MAX_PIXELS = 4_194_304
 
 
 class ImageRecipe(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["resize", "adjust", "chroma_key", "relief"]
+    operation: Literal["resize", "adjust", "chroma_key", "relief", "texture"]
     width: Annotated[int, Field(ge=2, le=2048)] = 512
     brightness: Annotated[float, Field(ge=0.1, le=3)] = 1
     contrast: Annotated[float, Field(ge=0.1, le=3)] = 1
@@ -28,6 +29,13 @@ class ImageRecipe(BaseModel):
     relief_mm: Annotated[float, Field(ge=0.1, le=50)] = 3
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
+    normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
+
+    @model_validator(mode="after")
+    def texture_size(self):
+        if self.operation == "texture" and not 16 <= self.width <= 1024:
+            raise ValueError("Texture size must be between 16 and 1024 pixels")
+        return self
 
 
 def read_image(source: Path):
@@ -79,6 +87,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
     if cancelled():
         raise Cancelled()
     operation = recipe["operation"]
+    if operation == "texture":
+        return make_texture_package(image, destination, recipe["width"], recipe["normal_strength"], progress, cancelled)
     if operation == "relief":
         triangles = list(relief_triangles(image, recipe))
         with destination.open("xb") as output:

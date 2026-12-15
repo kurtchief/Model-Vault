@@ -2,6 +2,11 @@
 
 ## Image Studio and relief
 
+Texture preparation exports a ZIP containing square color, OpenGL normal and
+roughness PNG maps and a manifest. Opposing color borders are blended for
+tiling. Normal and roughness maps are derived from luminance and need artistic
+review. These outputs can be saved to disk for use in a material editor.
+
 Image Studio accepts a single PNG or JPEG, bounded to 4,194,304 pixels and
 4096 pixels per side. It provides resizing, brightness/contrast/saturation
 adjustment, and solid-color keying. PNG exports discard source metadata. Color
