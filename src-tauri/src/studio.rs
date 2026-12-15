@@ -33,6 +33,8 @@ pub struct CutterOptions {
 pub struct ImageRecipe {
     operation: String,
     width: u32,
+    #[serde(default = "default_scale_factor")]
+    scale_factor: u8,
     brightness: f64,
     contrast: f64,
     saturation: f64,
@@ -47,13 +49,24 @@ pub struct ImageRecipe {
     template_id: Option<String>,
 }
 
+fn default_scale_factor() -> u8 {
+    2
+}
+
 impl ImageRecipe {
     fn valid(&self) -> bool {
         let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
         matches!(
             self.operation.as_str(),
-            "resize" | "adjust" | "chroma_key" | "relief" | "texture" | "remove_background"
+            "resize"
+                | "adjust"
+                | "chroma_key"
+                | "relief"
+                | "texture"
+                | "remove_background"
+                | "upscale"
         ) && (2..=2048).contains(&self.width)
+            && matches!(self.scale_factor, 2 | 4)
             && (self.operation != "texture" || (16..=1024).contains(&self.width))
             && range(self.normal_strength, 0.1, 5.0)
             && self

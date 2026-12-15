@@ -40,6 +40,9 @@ adjustment, and solid-color keying. PNG exports discard source metadata. Color
 keying uses the maximum RGB channel difference and preserves existing alpha.
 These tools run locally without a generation provider.
 
+Upscaling uses Lanczos interpolation at 2× or 4× and preserves alpha.
+The result is limited to 4,194,304 pixels and 4096 pixels per side.
+
 ## Optional semantic background removal
 
 Image Studio can use a separately provisioned CPU rembg U²-Net provider. The

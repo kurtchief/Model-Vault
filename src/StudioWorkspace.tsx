@@ -56,7 +56,8 @@ export function StudioWorkspace(){
  const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'remove_background'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'remove_background'|'upscale'>('resize');
+ const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
  const [contrast,setContrast]=useState(1);
@@ -280,7 +281,7 @@ export function StudioWorkspace(){
  async function processImage(){
   if(!connected||!imagePath)return;
   if(!confirm('Send a copy of the selected image to the local worker?'))return;
-  const recipe={operation:imageOperation==='lithophane'?'relief':imageOperation,width:imageWidth,brightness,contrast,saturation,key_color:keyColor,tolerance,
+  const recipe={operation:imageOperation==='lithophane'?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
    width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert:imageOperation==='lithophane'||invert,
    normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':null};
   setBusy(true);setError('');try{
@@ -314,11 +315,15 @@ export function StudioWorkspace(){
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
    <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='relief'){setInvert(false)}}}>
      <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option>
+     <option value="upscale">Upscale image</option>
      <option value="remove_background" disabled={!health?.background_removal_available}>Remove background with U²-Net</option>
      <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="texture">PBR texture package</option>
    </select></label>
     {!health?.background_removal_available&&<p>Semantic background removal requires the optional local rembg provider.</p>}
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
+    {imageOperation==='upscale'&&<><p>Lanczos interpolation enlarges the image up to 4 megapixels.</p>
+     <label>Scale factor<select value={upscaleFactor} onChange={e=>setUpscaleFactor(Number(e.target.value) as 2|4)}>
+      <option value={2}>2×</option><option value={4}>4×</option></select></label></>}
    {imageOperation==='texture'&&<><p>Creates square, border-blended color, normal and roughness maps. Roughness is estimated from inverse luminance.</p>
     <label>Texture size (pixels)<input type="number" min="16" max="1024" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>
     <label>Normal strength<input type="number" min="0.1" max="5" step="0.1" value={normalStrength} onChange={e=>setNormalStrength(Number(e.target.value))}/></label></>}

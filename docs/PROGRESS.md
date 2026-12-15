@@ -1,5 +1,16 @@
 # Development progress
 
+## Bounded image upscaling
+
+The optional rembg provider is committed as `5db00eb`. Image Studio now
+supports 2× and 4× Lanczos upscaling with alpha preservation and output limits.
+Learned upscaling remains open.
+
+The frontend build, 53 Vitest tests, IPC checks, Rust formatting and 39
+service tests passed. The first Windows Cargo run had one disk-full failure
+during migration testing. The complete rerun with `--test-threads=2` passed
+all 62 tests. Next add persistent, versioned user workflow recipes.
+
 ## Optional semantic background removal
 
 Recessed lettering is committed as `756d443`. Image Studio now offers an

@@ -17,8 +17,9 @@ MAX_PIXELS = 4_194_304
 
 class ImageRecipe(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["resize", "adjust", "chroma_key", "relief", "texture", "remove_background"]
+    operation: Literal["resize", "adjust", "chroma_key", "relief", "texture", "remove_background", "upscale"]
     width: Annotated[int, Field(ge=2, le=2048)] = 512
+    scale_factor: Literal[2, 4] = 2
     brightness: Annotated[float, Field(ge=0.1, le=3)] = 1
     contrast: Annotated[float, Field(ge=0.1, le=3)] = 1
     saturation: Annotated[float, Field(ge=0.1, le=3)] = 1
@@ -112,6 +113,11 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         if height > 2048 or recipe["width"] * height > MAX_PIXELS:
             raise ValueError("Resized image exceeds output limits")
         image = image.resize((recipe["width"], height), Image.Resampling.LANCZOS)
+    elif operation == "upscale":
+        width, height = (v * recipe["scale_factor"] for v in image.size)
+        if max(width, height) > 4096 or width * height > MAX_PIXELS:
+            raise ValueError("Upscaled image exceeds output limits")
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
     elif operation == "adjust":
         alpha = image.getchannel("A")
         image = image.convert("RGB")

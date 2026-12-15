@@ -753,6 +753,32 @@ def test_rembg_runner_uses_only_verified_local_model(tmp_path, monkeypatch):
     assert runner.main() == 2
 
 
+def test_upscale_preserves_alpha_and_bounds_output(tmp_path):
+    import io
+    from PIL import Image
+
+    image = Image.new("RGBA", (8,6), (30,60,90,100))
+    data = io.BytesIO()
+    image.save(data, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, data.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":{"operation":"upscale","scale_factor":4}})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["dimensions_px"] == [32,24]
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(output)) as result:
+            assert result.mode == "RGBA" and result.getchannel("A").getextrema() == (100,100)
+        assert client.post("/v1/images/process", headers=AUTH,
+                           json={"sha256":digest,"recipe":{"operation":"upscale","scale_factor":3}}).status_code == 422
+        oversized = io.BytesIO()
+        Image.new("RGB", (1025,1025)).save(oversized, format="PNG")
+        digest = upload(client, oversized.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":{"operation":"upscale","scale_factor":2}})
+        assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")
