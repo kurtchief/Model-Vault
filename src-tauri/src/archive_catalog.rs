@@ -656,4 +656,26 @@ mod content_tests {
         eprintln!("32 MiB archive verification took {:?}", start.elapsed());
         assert_eq!(count(&f, "archive_members"), 1);
     }
+    #[test]
+    fn traversal_entries_are_never_marked_safe() {
+        let f = fixture(&zip_bytes("../escape.stl", b"mesh"));
+        let entries = index_sync(&f.db, 1).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert!(!entries[0].safe);
+    }
+    #[test]
+    fn excessive_entry_count_is_rejected_without_publishing() {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for index in 0..10001 {
+            zip.start_file(
+                format!("{index}.stl"),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+        }
+        let f = fixture(&zip.finish().unwrap().into_inner());
+        assert!(index_sync(&f.db, 1).is_err());
+        assert_eq!(count(&f, "archive_index_state"), 0);
+        assert_eq!(count(&f, "archive_members"), 0);
+    }
 }

@@ -42,17 +42,25 @@
   Windows validation passed 45 Cargo tests, 38 Vitest tests, frontend build,
   Cargo check and Rust formatting. Copy tests cover collisions, changed
   sources, interrupted outputs, undo safeguards and destination rules.
+- The A3 increment was committed as
+  `56a338c3e3a3ea3bbf24830defa0be3137ea8ae4`.
 - Full installer packaging requires the 7-Zip redistribution files used by
   `scripts/Build-Windows.ps1`. They were absent from the standard location.
-  Rust advisory auditing also requires `cargo-audit`, which is not installed.
+- The A4 follow-up passed 50 Cargo tests, formatting, Clippy with seven
+  warnings, and the static IPC/CSP check. The DOM-backed 3MF loader test
+  passed alongside 38 other Vitest tests. The frontend build passed.
+- Project-local cargo-audit 0.23.0 reported six advisory warnings and no
+  vulnerabilities. Only the direct chrono maintenance warning applies to
+  the Windows dependency tree. See [validation](validation-plan.md) for
+  the advisory IDs and remaining review.
 - Publication remains subject to review of the previously denied implementation
   audit upload. No remote write has been retried.
 
 ### Next implementation
 
 Exercise A3 with permission failures, disk-full, network outages and
-symlink/reparse points on disposable Windows libraries. Continue the A4
-validation gates, including catalog benchmarks and restore failure injection.
+symlink/reparse points on disposable Windows libraries. Continue format and
+runtime validation, including actual WebView and installer upgrade checks.
 Stage B remains provisional until the Stage A implementation gates are met.
 
 Updated: 2026-12-14 (America/Chicago)

@@ -1,8 +1,59 @@
 # Post-implementation validation plan
 
-Revision: 2026-12-14. This remains an open acceptance plan. Local baseline commands could not launch because npm and Rust/Cargo are missing; PR CI subsequently passed a subset of the gates. See the execution record below and [implementation audit](IMPLEMENTATION-AUDIT.md). Do not mark a row verified until exact commands, environment, output and commit are recorded in [progress](PROGRESS.md).
+Revision: 2026-12-15. This remains an open acceptance plan. The Windows tools
+are available in the development environment. See the execution record below
+and [implementation audit](IMPLEMENTATION-AUDIT.md). Earlier launch failures
+are retained as historical evidence. Record exact commands, environment,
+output and commit in [progress](PROGRESS.md).
 
 ## Execution record
+
+### Windows development validation, 2026-12-15
+
+The local development branch at `56a338c3e3a3ea3bbf24830defa0be3137ea8ae4`
+passed `npm ci`, `npm run build`, 38 Vitest tests, `cargo check --locked`,
+45 Cargo tests and `cargo fmt --check`. Node 26.15.0, npm 11.21.3 and
+Rust/Cargo 1.100.1 were used. An earlier Clippy run completed with seven
+warnings. `npm audit --audit-level=high` reported zero vulnerabilities.
+
+An unsigned `tauri build --debug --bundles nsis,msi` at
+`31289cb97efe799d3fa39baca1b0f68bf7c515ee` produced both installers.
+The verified copies are in `artifacts/validation/`. They omit bundled
+7-Zip and have not been installed or upgraded. The release packaging
+script requires the 7-Zip redistribution files. Production signing and
+update verification remain open.
+
+`node scripts/benchmark_catalog.mjs <count>` ran the same synthetic SQL
+workload as the Python benchmark because Python was unavailable. Results
+were measured on Windows x64, Xeon Gold 6248R, 6 logical CPUs and 32 GiB RAM.
+The database is temporary and contains synthetic records only.
+
+| Models | Insert | Size | Count | First page | Last page | Substring | Quick check |
+|---|---|---|---|---|---|---|---|
+| 10,000 | 0.377s | 2.6 MiB | 0.001s | <0.001s | 0.001s | 0.002s | 0.011s |
+| 100,000 | 4.545s | 24.4 MiB | 0.006s | <0.001s | 0.006s | 0.022s | 0.096s |
+| 500,000 | 25.350s | 124.4 MiB | 0.029s | <0.001s | 0.025s | 0.107s | 0.467s |
+
+These measurements cover SQLite queries only. Application startup, rendering,
+network scanning, memory use and installation remain separate runtime gates.
+`npm run check:ipc` checks literal command registration and static CSP and
+capability settings. Dynamic calls and argument types require manual review.
+
+The A4 follow-up passed 50 Cargo tests, including injected restore rollback,
+invalid restore quarantine, archive traversal and entry-count limits.
+`cargo fmt --check` and `cargo clippy --locked --all-targets` completed.
+Clippy reported seven warnings. A DOM-backed 3MF/OFF comparison passed with
+39 total Vitest tests. The frontend build and static IPC check passed.
+
+Project-local `cargo-audit 0.23.0 audit --file src-tauri/Cargo.lock`
+reported no vulnerabilities and six warnings. The Windows dependency tree
+includes chrono (RUSTSEC-2026-0543, unmaintained). Other targets also
+include proc-macro-error (RUSTSEC-2024-0370), zbus_names
+(RUSTSEC-2026-0371), zvariant (RUSTSEC-2026-0370), zvariant_derive
+(RUSTSEC-2026-0372) and glib (RUSTSEC-2024-0429, unsound). Review
+upstream replacements and Linux applicability before release. No advisory
+was suppressed. The affected Windows dependency paths were checked with
+`cargo tree --target x86_64-pc-windows-msvc --invert`.
 
 | Gate / command | Environment and revision | Result |
 |---|---|---|

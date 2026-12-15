@@ -211,6 +211,86 @@ pub fn restore_catalog(
     ))
 }
 static RESTORE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+    struct Directory(std::path::PathBuf);
+    impl Directory {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "modelvault-restore-test-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+        fn catalog(&self, name: &str, asset: &str) -> std::path::PathBuf {
+            let path = self.0.join(name);
+            let c = crate::initialize_db(&path).unwrap();
+            c.execute("INSERT INTO assets(display_name) VALUES(?1)", [asset])
+                .unwrap();
+            path
+        }
+    }
+    impl Drop for Directory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    fn asset(path: &Path) -> String {
+        Connection::open(path)
+            .unwrap()
+            .query_row("SELECT display_name FROM assets LIMIT 1", [], |r| r.get(0))
+            .unwrap()
+    }
+    #[test]
+    fn failed_restore_recovers_original_catalog() {
+        let dir = Directory::new();
+        let current = dir.catalog("catalog.db", "original");
+        dir.catalog("restore-pending.db", "replacement");
+        let result = apply_pending_with(&current, |_, dest| {
+            dest.execute("DELETE FROM assets", []).unwrap();
+            Err("injected restore failure".into())
+        })
+        .unwrap()
+        .unwrap();
+        assert!(result.contains("original catalog recovered"));
+        assert_eq!(asset(&current), "original");
+        assert!(fs::read_dir(&dir.0).unwrap().any(|e| e
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("restore-failed-")));
+    }
+    #[test]
+    fn invalid_staged_restore_is_quarantined() {
+        let dir = Directory::new();
+        let current = dir.catalog("catalog.db", "original");
+        fs::write(dir.0.join("restore-pending.db"), b"invalid database").unwrap();
+        let result = apply_pending(&current).unwrap().unwrap();
+        assert!(result.contains("quarantined"));
+        assert_eq!(asset(&current), "original");
+    }
+    #[test]
+    fn successful_restore_retains_safety_and_applied_copies() {
+        let dir = Directory::new();
+        let current = dir.catalog("catalog.db", "original");
+        dir.catalog("restore-pending.db", "replacement");
+        assert!(apply_pending(&current)
+            .unwrap()
+            .unwrap()
+            .contains("successfully"));
+        assert_eq!(asset(&current), "replacement");
+        let names: Vec<_> = fs::read_dir(&dir.0)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(names.iter().any(|n| n.starts_with("startup-pre-restore-")));
+        assert!(names.iter().any(|n| n.starts_with("restore-applied-")));
+    }
+}
 fn copy_database(source: &Connection, dest: &mut Connection) -> Result<(), String> {
     let backup = rusqlite::backup::Backup::new(source, dest).map_err(db_err)?;
     backup
@@ -218,6 +298,13 @@ fn copy_database(source: &Connection, dest: &mut Connection) -> Result<(), Strin
         .map_err(db_err)
 }
 pub fn apply_pending(path: &Path) -> Result<Option<String>, String> {
+    apply_pending_with(path, copy_database)
+}
+
+fn apply_pending_with(
+    path: &Path,
+    restore: impl FnOnce(&Connection, &mut Connection) -> Result<(), String>,
+) -> Result<Option<String>, String> {
     let pending = path.with_file_name("restore-pending.db");
     if !pending.exists() {
         return Ok(None);
@@ -251,7 +338,7 @@ pub fn apply_pending(path: &Path) -> Result<Option<String>, String> {
         dest.execute("VACUUM INTO ?1", [safety.to_string_lossy().as_ref()])
             .map_err(db_err)?;
     }
-    let result = copy_database(&source, &mut dest).and_then(|_| validate(&dest));
+    let result = restore(&source, &mut dest).and_then(|_| validate(&dest));
     drop(dest);
     drop(source);
     if let Err(e) = result {
