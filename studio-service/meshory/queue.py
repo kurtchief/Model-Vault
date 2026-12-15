@@ -19,6 +19,7 @@ from .print_3mf import create_material_3mf, stl_to_3mf
 from .image_tools import process_image
 from .svg_extrude import extrude_svg
 from .cookie_cutter import create_cutter
+from .segmentation import split_stl
 
 
 class ServiceLock:
@@ -320,6 +321,8 @@ class Queue:
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
                 result = run_workflow(self.artifacts, request, progress, cancelled)
+            elif request["operation"] == "split_stl":
+                result = split_stl(source, temp, progress, cancelled)
             elif request["operation"] in ("smooth_stl", "fill_triangle_holes", "cluster_stl"):
                 result = edit_stl(source, temp, request["operation"], request["iterations"],
                                   request["strength"], request.get("cell_size", 0), progress, cancelled)
@@ -345,7 +348,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "create_print", "image_edit", "image_relief", "svg_extrude", "cookie_cutter"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "svg_extrude", "cookie_cutter"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

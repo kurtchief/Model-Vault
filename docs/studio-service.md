@@ -1,5 +1,10 @@
 # Studio processing service
 
+Model Workshop can segment binary STL into edge-connected parts. The
+download is a ZIP of unchanged triangle records and a JSON manifest with
+per-part bounds and SHA-256. Segmentation supports 50,000 triangles and
+128 parts. Vertices touching at a point alone do not connect parts.
+
 Print primitives, SVG extrusion, cookie cutters and image relief can export
 single-material 3MF as well as STL. The converter checks finite coordinates,
 duplicate faces and closed, consistently wound edges. It supports up to

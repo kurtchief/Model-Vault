@@ -55,7 +55,7 @@ Sources: [public tools](https://www.3daistudio.com/Tools), [public templates](ht
 | T19 | Quad remesh / retopology | Mesh + face target → quad mesh | choose count/topology, process, inspect/export | E0 | Face-count tolerance and topology report pass | planned |
 | T20 | Batch remesh | Model set + shared settings → derived meshes | queue bounded items, track per-item results/retry | E0 | Partial failure does not lose successes or overwrite sources | planned |
 | T21 | LOD generation | Mesh + targets → LOD set | generate levels, compare, export package | E0 | Triangle targets/monotonic levels and format exports validate | planned |
-| T22 | 3D segmentation | Mesh/image → labeled submeshes | segment, review labels, export parts | E0 | Parts are selectable and topology/coordinates retained | planned |
+| T22 | 3D segmentation | Mesh → submeshes | split edge-connected parts, export | Local binary STL segmentation | Verify part coordinates, triangle preservation and manifest | partial: edge-connected STL parts export with checksums and bounds; semantic segmentation remains |
 | T23 | GLB compression | GLB + target settings → optimized GLB | inspect, compress, compare, export | E0 | Reopen compressed output and measure size/visual tolerance | planned |
 | T24 | Format conversion | Model → selected format | capability matrix, convert, reopen result | E0 | Per-format round-trip fixtures and explicit unsupported formats | planned |
 | T25 | Repair / print check | Mesh → repaired mesh + report | analyze manifold/thickness, propose repair, preview/export | E0 | Bad fixtures identified; repaired output rechecked in slicer | planned |

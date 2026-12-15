@@ -804,6 +804,39 @@ def test_saved_recipe_versions_validate_and_survive_restart(tmp_path):
         assert client.get(f"/v1/recipes/{recipe_id}?version=3", headers=AUTH).status_code == 404
 
 
+def test_segmentation_exports_edge_connected_parts(tmp_path):
+    import io
+    import json
+    from zipfile import ZipFile
+    from meshory.segmentation import split_stl
+
+    triangles = [((0,0,0),(1,0,0),(0,1,0)), ((1,0,0),(1,1,0),(0,1,0)),
+                 ((5,0,0),(6,0,0),(5,1,0))]
+    records = [struct.pack("<12fH",0,0,1,*(v for p in tri for v in p),0) for tri in triangles]
+    data = b"fixture".ljust(80,b"\0") + struct.pack("<I",len(records)) + b"".join(records)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, data)
+        hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH, json={"operation":"split_stl","sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["parts"] == 2
+            hashes.append(job["result"]["sha256"])
+        assert hashes[0] == hashes[1]
+        package = client.get("/v1/artifacts/" + hashes[0], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            assert [p["triangles"] for p in manifest["parts"]] == [2,1]
+            assert archive.read("part-001.stl")[84:] == b"".join(records[:2])
+            assert archive.read("part-002.stl")[84:] == records[2]
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"split_stl","sha256":digest,"scale":2}).status_code == 422
+    source = tmp_path / "source.stl"
+    source.write_bytes(data)
+    with pytest.raises(Cancelled):
+        split_stl(source, tmp_path / "partial.zip", lambda _:None, lambda:True)
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

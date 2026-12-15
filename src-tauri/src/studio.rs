@@ -747,6 +747,8 @@ pub async fn studio_export(
                 } else {
                     "png"
                 }
+            } else if job["result"]["format"] == "zip" {
+                "zip"
             } else if job["result"]["format"] == "3mf" {
                 "3mf"
             } else {
@@ -1202,6 +1204,7 @@ pub async fn studio_submit(
             | "smooth_stl"
             | "fill_triangle_holes"
             | "cluster_stl"
+            | "split_stl"
     ) || !scale.is_finite()
         || scale <= 0.0
         || scale > 1_000_000.0
@@ -1212,7 +1215,7 @@ pub async fn studio_submit(
         || (operation == "inspect_print" && translation != [0.0; 3])
         || (matches!(
             operation.as_str(),
-            "smooth_stl" | "fill_triangle_holes" | "cluster_stl"
+            "smooth_stl" | "fill_triangle_holes" | "cluster_stl" | "split_stl"
         ) && (scale != 1.0 || translation != [0.0; 3]))
         || (operation == "smooth_stl"
             && !edit_options.is_some_and(|e| {

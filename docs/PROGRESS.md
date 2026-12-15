@@ -1,5 +1,16 @@
 # Development progress
 
+## Connected-component segmentation
+
+Versioned workflow recipes are committed as `7c3fa75`. Model Workshop now
+exports edge-connected binary STL parts in a ZIP with bounds and checksums.
+The source triangle records are preserved. The operation supports up to
+50,000 triangles and 128 parts. Semantic segmentation remains open.
+
+The frontend build, 54 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 41 service tests passed. Next evaluate a local ComfyUI
+text-to-image provider with a fixed, bounded workflow and explicit opt-in.
+
 ## Saved workflow recipes
 
 Image upscaling is committed as `26b6069`. Automation Studio can save

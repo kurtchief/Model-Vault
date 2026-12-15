@@ -252,7 +252,7 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'){
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'split_stl'){
   if(!connected||!selected)return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
   if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
@@ -389,7 +389,9 @@ export function StudioWorkspace(){
      <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill triangular holes</button></div>
     <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
     <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
-    <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button></>}
+    <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
+    <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
+    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button></>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
    {!connected?<p>Connect to load executable presets.</p>:<>
     <label>Search presets<input value={printQuery} onChange={e=>setPrintQuery(e.target.value)}/></label>
