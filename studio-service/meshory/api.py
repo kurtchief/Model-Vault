@@ -19,6 +19,7 @@ from .queue import Queue
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
 from .print_primitives import Primitive
 from .image_tools import ImageRecipe
+from .print_gallery import print_gallery
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -186,7 +187,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     @app.get("/v1/templates")
     def templates():
         return {"templates": [{"id": key, **value, "parameter_schema": TemplateParameters.model_json_schema()}
-                              for key, value in TEMPLATES.items()]}
+                              for key, value in TEMPLATES.items()],
+                "print_templates": print_gallery(CutterRequest.model_json_schema())}
 
     @app.post("/v1/templates/{template_id}/run", status_code=201)
     def run_template(template_id: str, body: TemplateParameters):

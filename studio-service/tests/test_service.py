@@ -650,6 +650,15 @@ def test_schedules_coalesce_missed_runs_and_do_not_overlap(tmp_path):
     assert len(queue.list_jobs(100, 0)) == 1
 
 
+def test_print_gallery_exposes_versioned_schemas(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.get("/v1/templates", headers=AUTH)
+        presets = response.json()["print_templates"]
+        assert {p["id"] for p in presets} == {"P11","P31","X02","X03","X10","X14","X15"}
+        assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
+        assert len({p["editor"] for p in presets}) == len(presets)
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

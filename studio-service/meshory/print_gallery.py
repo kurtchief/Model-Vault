@@ -1,0 +1,21 @@
+"""Executable print presets and the schemas used by their processing routes."""
+
+from .decorative_insert import DecorativeInsert
+from .image_tools import ImageRecipe
+from .nameplate import Nameplate
+from .phone_stand import PhoneStand
+from .print_primitives import Keychain, Spacer
+
+
+def print_gallery(cutter_schema):
+    presets = [
+        ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
+        ("P31", "Instant cookie cutter maker", "svg", "Convex SVG outline with a tapered wall.", cutter_schema),
+        ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
+        ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),
+        ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance.", Spacer.model_json_schema()),
+        ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),
+        ("X15", "Decorative insert", "decorative_insert", "Patterned insert with per-side clearance.", DecorativeInsert.model_json_schema()),
+    ]
+    return [{"id":id, "name":name, "version":1, "editor":editor, "description":description,
+             "parameter_schema":schema} for id,name,editor,description,schema in presets]

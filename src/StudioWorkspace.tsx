@@ -9,6 +9,12 @@ type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:str
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
+type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
+export function filterPrintTemplates(templates:PrintTemplate[],query:string,favorites:string[],favoritesOnly:boolean){
+ const term=query.trim().toLowerCase();
+ return templates.filter(t=>(t.id+' '+t.name+' '+t.description).toLowerCase().includes(term)
+  &&(!favoritesOnly||favorites.includes('print:'+t.id)));
+}
 type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
 const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
 type Section=typeof sections[number];
@@ -38,6 +44,9 @@ export function StudioWorkspace(){
  const [scale,setScale]=useState(1);
  const [translation,setTranslation]=useState([0,0,0]);
  const [templates,setTemplates]=useState<Template[]>([]);
+ const [printTemplates,setPrintTemplates]=useState<PrintTemplate[]>([]);
+ const [printQuery,setPrintQuery]=useState('');
+ const [favoritesOnly,setFavoritesOnly]=useState(false);
  const [templateQuery,setTemplateQuery]=useState('');
  const [templateId,setTemplateId]=useState('inspect_stl');
  const [favorites,setFavorites]=useState<string[]>(()=>{try{return typeof window==='undefined'?[]:JSON.parse(localStorage.getItem('meshory.templateFavorites')||'[]')}catch{return []}});
@@ -146,7 +155,7 @@ export function StudioWorkspace(){
   return()=>{live=false;clearInterval(timer)};
  },[connected,token]);
  useEffect(()=>{if(!connected){setTemplates([]);return}let live=true;
-  void invoke<{templates:Template[]}>('studio_templates',{token}).then(v=>{if(live)setTemplates(v.templates)}).catch(e=>{if(live)setError(String(e))});
+  void invoke<{templates:Template[];print_templates:PrintTemplate[]}>('studio_templates',{token}).then(v=>{if(live){setTemplates(v.templates);setPrintTemplates(v.print_templates??[])}}).catch(e=>{if(live)setError(String(e))});
   return()=>{live=false};
  },[connected,token]);
 
@@ -234,6 +243,19 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
+ function openPrintTemplate(template:PrintTemplate){
+  switch(template.editor){
+   case 'image':setImageOperation('lithophane');setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true);setSection('Image Studio');return;
+   case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
+   case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
+   case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
+   case 'spacer':setShape('spacer');setHeight(8);break;
+   case 'phone_stand':setShape('phone_stand');setWidth(60);setDepth(80);setHeight(55);break;
+   case 'decorative_insert':setShape('decorative_insert');setWidth(40);setDepth(30);break;
+   default:return;
+  }
+  setLayered(false);setSection('Printing Studio');
+ }
  async function action(id:string,action:'cancel'|'retry'|'resume'){
   setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
  }
@@ -284,7 +306,8 @@ export function StudioWorkspace(){
    <label>Seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
    <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
   </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
-   <p>Text, multi-view and sketch providers remain unavailable.</p></>}
+    <p>Text, multi-view and sketch providers remain unavailable.</p>
+    <button className="secondary" onClick={()=>setSection('Printing Studio')}>Browse print presets</button></>}
   {section==='Image Studio'&&<section className="panel"><h3>Image processing</h3>
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
@@ -317,7 +340,17 @@ export function StudioWorkspace(){
     <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
     <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
     <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button></>}
-  {section==='Printing Studio'&&<><section className="panel"><h3>Dimensioned print shapes</h3>
+  {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
+   {!connected?<p>Connect to load executable presets.</p>:<>
+    <label>Search presets<input value={printQuery} onChange={e=>setPrintQuery(e.target.value)}/></label>
+    <label><input type="checkbox" checked={favoritesOnly} onChange={e=>setFavoritesOnly(e.target.checked)}/> Favorites only</label>
+    {filterPrintTemplates(printTemplates,printQuery,favorites,favoritesOnly).map(t=><article key={t.id}>
+      <strong>{t.id} · {t.name} v{t.version}</strong><p>{t.description}</p>
+      <button onClick={()=>openPrintTemplate(t)}>Open preset</button>
+      <button className="secondary" aria-label={'Favorite '+t.name} aria-pressed={favorites.includes('print:'+t.id)}
+       onClick={()=>favorite('print:'+t.id)}>{favorites.includes('print:'+t.id)?'★':'☆'}</button></article>)}
+   </>}
+  </section><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
     <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else{setHeight(3)}}}>
      <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option></select></label>

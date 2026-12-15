@@ -1,11 +1,18 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, filterPrintTemplates} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
 
 describe('Studio workspace',()=>{
+ it('filters print presets by name, ID and favorites',()=>{
+  const presets=[{id:'X02',name:'Keychain',version:1,editor:'keychain',description:'Offset hole'},
+   {id:'X03',name:'Nameplate',version:1,editor:'nameplate',description:'Embossed text'}];
+  expect(filterPrintTemplates(presets,' x02 ',[],false)).toEqual([presets[0]]);
+  expect(filterPrintTemplates(presets,'TEXT',[],false)).toEqual([presets[1]]);
+  expect(filterPrintTemplates(presets,'',['print:X03'],true)).toEqual([presets[1]]);
+ });
  it('starts disconnected and communicates unavailable generation',()=>{
   const html=renderToStaticMarkup(<StudioWorkspace/>);
   expect(html).toContain('Connect local processing service');

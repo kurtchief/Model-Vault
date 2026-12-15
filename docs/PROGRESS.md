@@ -1,5 +1,16 @@
 # Development progress
 
+## Executable print gallery
+
+Recurring workflows are committed as `77f2872`. Printing Studio now lists
+seven versioned presets with parameter schemas, search and favorites. Opening
+a preset selects its editor without starting processing. The gallery covers
+the currently implemented portions of P11, P31, X02, X03, X10, X14 and X15.
+
+The frontend build, 53 Vitest tests, IPC checks and 35 service tests passed.
+Rust source was unchanged from the preceding 62-test Windows run. Next add
+recessed nameplate lettering and verify its closed geometry.
+
 ## Recurring workflows
 
 The decorative insert is committed as `53205bb`. Automation Studio can
