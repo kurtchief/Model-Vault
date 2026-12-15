@@ -8,11 +8,15 @@ material libraries, texture count and aggregate bytes. Remote URLs are refused.
 
 The glTF and GLB preview paths support local buffer and image companions.
 GLB JSON chunks are inspected before loading and external URLs are rejected.
+FBX preview discovers local image references in ASCII and binary video
+records. Ambiguous names and paths outside the model folder are rejected.
 Missing or rejected companions produce a preview error. Geometry analysis
 continues to use the mesh alone. Background thumbnails currently use the mesh
 without external material sidecars, so their colors may differ from the
-interactive preview. FBX external materials and KTX2/Basis decoding remain open.
+interactive preview. glTF and GLB Basis textures use the bundled transcoder
+and WebGL capability detection. Actual GPU transcoding and FBX texture
+rendering in WebView2 remain unverified.
 
-Tests cover material colors, path resolution, rejected external references
-and native file access restrictions. Real WebView2 texture rendering and
-network-library behavior still require runtime validation.
+Tests cover material colors, path resolution, rejected external references,
+FBX binary and ASCII reference discovery, and native file access restrictions.
+Network-library behavior still requires runtime validation.

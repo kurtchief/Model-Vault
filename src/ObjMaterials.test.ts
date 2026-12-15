@@ -27,7 +27,7 @@ describe('OBJ material companions', () => {
 
   it('rejects external texture references before attempting to read them', async () => {
     const read = vi.fn(async () => bytes('newmtl red\nmap_Kd https://example.com/red.png'));
-    await expect(parseObjWithMaterials(obj, read)).rejects.toThrow('Unsafe OBJ companion path');
+    await expect(parseObjWithMaterials(obj, read)).rejects.toThrow('Unsafe model companion path');
     expect(read).toHaveBeenCalledTimes(1);
   });
 });

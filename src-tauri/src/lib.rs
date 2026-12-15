@@ -632,6 +632,88 @@ pub fn run() {
 mod hardening_tests {
     use super::*;
     #[test]
+    fn upgrades_every_schema_preserving_catalog_relationships() {
+        let migrations = [
+            include_str!("../migrations/001_initial.sql"),
+            include_str!("../migrations/002_scan.sql"),
+            include_str!("../migrations/003_organization.sql"),
+            include_str!("../migrations/004_archives.sql"),
+            include_str!("../migrations/005_printing.sql"),
+            include_str!("../migrations/006_print_details.sql"),
+            include_str!("../migrations/007_power.sql"),
+            include_str!("../migrations/008_embeddings.sql"),
+            include_str!("../migrations/009_hardening.sql"),
+            include_str!("../migrations/010_cache.sql"),
+            include_str!("../migrations/011_scheduler.sql"),
+            include_str!("../migrations/012_archive_state.sql"),
+            include_str!("../migrations/013_source_recursion.sql"),
+            include_str!("../migrations/014_thumbnail_members.sql"),
+            include_str!("../migrations/015_thumbnail_jobs.sql"),
+            include_str!("../migrations/016_relocation_history.sql"),
+            include_str!("../migrations/017_model_sets.sql"),
+            include_str!("../migrations/018_reconnect_undo.sql"),
+            include_str!("../migrations/019_geometry_fingerprints.sql"),
+            include_str!("../migrations/020_archive_hashes.sql"),
+            include_str!("../migrations/021_duplicate_review.sql"),
+            include_str!("../migrations/022_geometry_content_hash.sql"),
+            include_str!("../migrations/023_archive_content_hash.sql"),
+            include_str!("../migrations/024_copy_journal.sql"),
+        ];
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-migration-matrix-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        fs::create_dir(&root).unwrap();
+        let builder = Connection::open(root.join("builder.db")).unwrap();
+        builder.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        for (index, migration) in migrations.iter().enumerate() {
+            let version = index + 1;
+            builder.execute_batch(migration).unwrap();
+            builder
+                .execute(
+                    "INSERT OR IGNORE INTO schema_migrations(version) VALUES(?1)",
+                    [version as i64],
+                )
+                .unwrap();
+            builder
+                .execute_batch(&format!("PRAGMA user_version={version};"))
+                .unwrap();
+            if version == 1 {
+                builder
+                    .execute_batch(
+                        "INSERT INTO assets(id,display_name) VALUES(1,'Existing model');
+                     INSERT INTO tags(id,name) VALUES(1,'Existing tag');
+                     INSERT INTO asset_tags VALUES(1,1);
+                     INSERT INTO collections(id,name) VALUES(1,'Existing collection');
+                     INSERT INTO collection_items VALUES(1,1);",
+                    )
+                    .unwrap();
+            }
+            let path = root.join(format!("v{version}.db"));
+            builder
+                .execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()])
+                .unwrap();
+            let upgraded = initialize_db(&path).unwrap();
+            let result: (i64, String, i64, i64) = upgraded
+                .query_row(
+                    "SELECT (SELECT user_version FROM pragma_user_version),display_name,
+                 (SELECT count(*) FROM asset_tags WHERE asset_id=1),
+                 (SELECT count(*) FROM collection_items WHERE asset_id=1) FROM assets WHERE id=1",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .unwrap();
+            assert_eq!(
+                result,
+                (24, "Existing model".into(), 1, 1),
+                "schema {version}"
+            );
+        }
+        drop(builder);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
     fn migrations_and_reopen() {
         let dir = std::env::temp_dir().join(format!(
             "modelvault-test-{}-{}",

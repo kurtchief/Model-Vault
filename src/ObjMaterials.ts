@@ -11,12 +11,12 @@ const imageTypes: Record<string, string> = {
 // the resolved path and rejects links and reparse points.
 export function companionPath(directory: string, reference: string): string {
   const value = reference.trim().replace(/\\/g, '/');
-  if (!value || /^[\/:]|[?:#\u0000-\u001f]/.test(value)) throw Error('Unsafe OBJ companion path');
+  if (!value || /^[\/:]|[?:#\u0000-\u001f]/.test(value)) throw Error('Unsafe model companion path');
   const parts = directory.split('/').filter(Boolean);
   for (const part of value.split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') {
-      if (!parts.length) throw Error('OBJ companion escapes model folder');
+      if (!parts.length) throw Error('Model companion escapes model folder');
       parts.pop();
     } else parts.push(part);
   }

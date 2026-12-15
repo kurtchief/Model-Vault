@@ -259,6 +259,81 @@ pub async fn semantic_search(
 mod tests {
     use super::*;
     #[test]
+    fn metadata_fingerprint_changes_with_tags_and_notes() {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE assets(id INTEGER PRIMARY KEY,display_name TEXT,description TEXT,notes TEXT);
+             CREATE TABLE tags(id INTEGER PRIMARY KEY,name TEXT);
+             CREATE TABLE asset_tags(asset_id INTEGER,tag_id INTEGER);
+             INSERT INTO assets VALUES(1,'Bracket','Mount','');
+             INSERT INTO tags VALUES(1,'hardware');
+             INSERT INTO asset_tags VALUES(1,1);",
+        ).unwrap();
+        let read = || {
+            c.query_row(
+                &format!("SELECT {META} FROM assets a WHERE a.id=1"),
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .unwrap()
+        };
+        let initial = fingerprint(&read());
+        c.execute("UPDATE tags SET name='fixture' WHERE id=1", [])
+            .unwrap();
+        let changed = fingerprint(&read());
+        assert_ne!(initial, changed);
+        c.execute("UPDATE assets SET notes='revised' WHERE id=1", [])
+            .unwrap();
+        assert_ne!(changed, fingerprint(&read()));
+    }
+
+    #[test]
+    fn embedding_responses_are_ordered_and_validated() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpListener;
+        fn response(body: &'static str) -> (u16, std::thread::JoinHandle<()>) {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let thread = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    if line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse::<usize>().unwrap();
+                    }
+                }
+                let mut input = vec![0; length];
+                std::io::Read::read_exact(&mut reader, &mut input).unwrap();
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+            });
+            (port, thread)
+        }
+        let config = |port| AiConfig {
+            port,
+            model: String::new(),
+            embedding_model: "test".into(),
+            provider: "openai".into(),
+            endpoint: String::new(),
+            token: String::new(),
+        };
+        let (port, thread) =
+            response(r#"{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}"#);
+        assert_eq!(
+            embed(&config(port), vec!["a".into(), "b".into()]).unwrap(),
+            vec![vec![1., 0.], vec![0., 1.]]
+        );
+        thread.join().unwrap();
+        let (port, thread) = response(r#"{"data":[{"index":0,"embedding":[0,0]}]}"#);
+        assert!(embed(&config(port), vec!["a".into()]).is_err());
+        thread.join().unwrap();
+    }
+    #[test]
     fn cosine_checks() {
         assert_eq!(cosine(&[1., 0.], &[1., 0.]), Some(1.));
         assert_eq!(cosine(&[0.], &[1.]), None);

@@ -1,5 +1,22 @@
 # Development progress
 
+## Latest Windows verification
+
+On `codex/meshory-development`, the current format and validation increment
+passed `npm run build`, `npm test` (47 tests), `npm run check:ipc` (163
+literal payloads, seven dynamic calls for manual review), `npm run test:cad`
+(STEP and IGES), `cargo fmt --manifest-path src-tauri/Cargo.toml --check`
+and `cargo test --manifest-path src-tauri/Cargo.toml --locked` (59 tests).
+The Rust checks used the Visual Studio developer environment and disabled
+debug symbols and incremental compilation to conserve disk space. Vite
+reported existing CAD externalization and chunk-size warnings. Browser GPU
+and Windows WebView rendering remain unverified.
+
+The next task is isolated Studio backend development with a project-local
+Python runtime. The Windows Store Python aliases do not provide an installed
+interpreter in this execution environment. The existing catalog remains usable
+without Python. Stage A release acceptance remains provisional.
+
 ## Windows validation and archive content identity
 
 - Branch `codex/meshory-development`, starting commit `e57bdc304a0c4ca15bfa4340e98cba3443203703`.
@@ -70,12 +87,25 @@
   Windows tests cover pause/cancel and rejection of a disposable junction.
 - GLB previews now inspect their JSON chunk and load bounded local external
   resources. A synthetic GLB fixture exercises the actual Three.js loader.
+- The Windows suite passed 57 tests including every schema upgrade from
+  version 1 through 24, injected storage failures and copy recovery.
+  Static IPC validation checks 162 literal payloads, with seven dynamic
+  calls requiring manual review. STEP and IGES OpenCascade smoke tests passed.
+- The glTF viewer now configures the bundled Basis transcoder when the
+  KHR_texture_basisu extension is present. GPU and WebView2 validation
+  remains open.
+- FBX preview discovers bounded local texture references in ASCII and
+  binary files. Reference-discovery fixtures cover both binary node
+  widths and embedded content. WebView2 rendering remains unverified.
+- Copy tests inject storage, permission and network failures. Semantic
+  index tests check metadata fingerprint changes and local embedding
+  response validation.
 
 ### Next implementation
 
-Exercise A3 with permission failures, disk-full, network outages and
-symlink/reparse points on disposable Windows libraries. Continue format and
-runtime validation, including actual WebView and installer upgrade checks.
+Validate A3 on real network shares and with Windows permission and disk-full
+failures. Continue format and runtime validation, including actual WebView
+and installer upgrade checks.
 Stage B remains provisional until the Stage A implementation gates are met.
 
 Updated: 2026-12-14 (America/Chicago)

@@ -18,6 +18,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm test
+      - run: npm run test:cad
+      - run: npm run check:ipc
         if: success() || failure()
   backend:
     runs-on: windows-latest

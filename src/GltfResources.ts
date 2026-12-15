@@ -1,5 +1,12 @@
+type GltfDocument = {
+  buffers?: { uri?: unknown }[];
+  images?: { uri?: unknown }[];
+  extensionsUsed?: string[];
+  extensionsRequired?: string[];
+};
+
 // Read the JSON chunk without changing the GLB binary payload.
-export function gltfResourceUris(raw: ArrayBuffer, format: 'gltf' | 'glb'): string[] {
+export function gltfDocument(raw: ArrayBuffer, format: 'gltf' | 'glb'): GltfDocument {
   let json: string;
   if (format === 'glb') {
     if (raw.byteLength < 20) throw Error('Invalid GLB header');
@@ -14,10 +21,16 @@ export function gltfResourceUris(raw: ArrayBuffer, format: 'gltf' | 'glb'): stri
   } else {
     json = new TextDecoder().decode(raw);
   }
-  const document: { buffers?: { uri?: unknown }[]; images?: { uri?: unknown }[] } = JSON.parse(json);
+  const document: GltfDocument = JSON.parse(json);
   if (!document || typeof document !== 'object' ||
       (document.buffers !== undefined && !Array.isArray(document.buffers)) ||
-      (document.images !== undefined && !Array.isArray(document.images))) throw Error('Invalid glTF resources');
+      (document.images !== undefined && !Array.isArray(document.images)) ||
+      (document.extensionsUsed !== undefined && !Array.isArray(document.extensionsUsed)) ||
+      (document.extensionsRequired !== undefined && !Array.isArray(document.extensionsRequired))) throw Error('Invalid glTF resources');
+  return document;
+}
+
+export function gltfResourceUris(raw: ArrayBuffer, format: 'gltf' | 'glb', document = gltfDocument(raw, format)): string[] {
   const uris = new Set<string>();
   for (const resource of [...(document.buffers ?? []), ...(document.images ?? [])]) {
     if (!resource || typeof resource !== 'object' || resource.uri === undefined) continue;

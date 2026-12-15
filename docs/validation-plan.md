@@ -36,14 +36,21 @@ The database is temporary and contains synthetic records only.
 
 These measurements cover SQLite queries only. Application startup, rendering,
 network scanning, memory use and installation remain separate runtime gates.
-`npm run check:ipc` checks literal command registration and static CSP and
-capability settings. Dynamic calls and argument types require manual review.
+`npm run check:ipc` checks literal command registration, argument names and
+static CSP and capability settings. Dynamic calls, spread payloads and
+argument types require manual review.
 
 The A4 follow-up passed 50 Cargo tests, including injected restore rollback,
 invalid restore quarantine, archive traversal and entry-count limits.
 `cargo fmt --check` and `cargo clippy --locked --all-targets` completed.
 Clippy reported seven warnings. A DOM-backed 3MF/OFF comparison passed with
 39 total Vitest tests. The frontend build and static IPC check passed.
+
+Later Windows validation passed 57 Cargo tests, including the schema 1–24
+upgrade matrix, junction rejection, scan pause/cancel and injected copy
+failures. `npm run test:cad` passed STEP and IGES smoke tests using fixtures
+shipped with the locked OpenCascade dependency. Actual WebView2 rendering,
+Basis GPU transcoding and physical network/disk failure tests remain open.
 
 Project-local `cargo-audit 0.23.0 audit --file src-tauri/Cargo.lock`
 reported no vulnerabilities and six warnings. The Windows dependency tree

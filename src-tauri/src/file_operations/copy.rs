@@ -284,6 +284,14 @@ fn copy_one(db: &Mutex<Connection>, journal: &CopyJournal, item: &CopyItem) -> R
 }
 
 fn execute(db: &Mutex<Connection>, id: i64) -> Result<CopyJournal, String> {
+    execute_with(db, id, copy_one)
+}
+
+fn execute_with(
+    db: &Mutex<Connection>,
+    id: i64,
+    mut copy: impl FnMut(&Mutex<Connection>, &CopyJournal, &CopyItem) -> Result<(), String>,
+) -> Result<CopyJournal, String> {
     let _guard = COPY_LOCK
         .try_lock()
         .map_err(|_| "Another copy operation is active")?;
@@ -311,7 +319,7 @@ fn execute(db: &Mutex<Connection>, id: i64) -> Result<CopyJournal, String> {
                 _ => continue,
             }
         }
-        if let Err(error) = copy_one(db, &journal, item) {
+        if let Err(error) = copy(db, &journal, item) {
             // An existing output may be partial or belong to another program.
             // Preserve it for explicit review and never overwrite it.
             let status = match fs::symlink_metadata(&item.destination_path) {
@@ -617,6 +625,34 @@ mod tests {
         assert_eq!(undo(&f.db, journal.id, 1).unwrap().status, "undone");
         assert!(f.source.exists());
         assert!(!f.dest.join("model.stl").exists());
+    }
+    #[test]
+    fn injected_storage_failures_preserve_original_and_require_review() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let result = execute_with(&f.db, journal.id, |_, _, item| {
+            fs::write(&item.destination_path, b"ori").unwrap();
+            Err("Injected disk full".into())
+        })
+        .unwrap();
+        assert_eq!(result.items[0].status, "review");
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), b"ori");
+        assert!(review(&f.db, journal.id, 1).is_err());
+    }
+    #[test]
+    fn injected_unavailable_destination_can_be_retried() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        for error in ["Injected permission denied", "Injected network unavailable"] {
+            let result = execute_with(&f.db, journal.id, |_, _, _| Err(error.into())).unwrap();
+            assert_eq!(result.items[0].status, "failed");
+            assert_eq!(fs::read(&f.source).unwrap(), b"original");
+            assert!(!f.dest.join("model.stl").exists());
+        }
+        assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
     }
     #[test]
     fn collisions_and_changed_sources_never_overwrite() {

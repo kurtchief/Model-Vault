@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "check:ipc": "node scripts/check-ipc.mjs",
+    "test:cad": "node scripts/check-cad-engine.cjs",
+    "check:ipc": "node scripts/check-ipc.mjs && node scripts/check-ipc-arguments.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

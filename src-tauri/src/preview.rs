@@ -61,7 +61,7 @@ pub async fn model_companion(
 ) -> Result<tauri::ipc::Response, String> {
     let (path, format): (String, String) = {
         let c = db.0.lock().map_err(db_err)?;
-        c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('gltf','glb','obj') LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?
+        c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('gltf','glb','obj','fbx') LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?
     };
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = read_model_companion(&path, &relative, &format)?;
@@ -95,7 +95,7 @@ fn read_model_companion(path: &str, relative: &str, format: &str) -> Result<Vec<
         ext.as_str(),
         "bin" | "png" | "jpg" | "jpeg" | "webp" | "bmp" | "ktx2"
     ) || (format == "obj" && ext == "mtl"))
-        || !matches!(format, "gltf" | "glb" | "obj")
+        || !matches!(format, "gltf" | "glb" | "obj" | "fbx")
     {
         return Err("Unsupported companion type".into());
     }
@@ -181,6 +181,11 @@ mod companion_tests {
             read_model_companion(model, "textures/color.png", "obj").unwrap(),
             b"image"
         );
+        assert_eq!(
+            read_model_companion(model, "textures/color.png", "fbx").unwrap(),
+            b"image"
+        );
+        assert!(read_model_companion(model, "material.mtl", "fbx").is_err());
         assert!(read_model_companion(model, "material.mtl", "gltf").is_err());
         for path in [
             "../outside.png",

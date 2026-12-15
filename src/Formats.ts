@@ -8,12 +8,16 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 import {invoke} from '@tauri-apps/api/core';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import type {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url';
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url';
+import basisJs from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
+import basisWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import {unzipSync,strFromU8} from 'fflate';
 import {parseObjWithMaterials} from './ObjMaterials';
-import {gltfResourceUris} from './GltfResources';
+import {gltfDocument,gltfResourceUris} from './GltfResources';
+import {fbxTextures} from './FbxResources';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -48,20 +52,49 @@ export async function parseModel(raw:ArrayBuffer,format:string,id=0):Promise<THR
  case '3mf':return new ThreeMFLoader(manager()).parse(raw);
  case 'amf':return new AMFLoader(manager()).parse(raw);
  case 'glb':case 'gltf':return loadGltf(id,raw,format);
- case 'fbx':return new FBXLoader(manager()).parse(raw,'');
+ case 'fbx':return id?loadFbx(id,raw):new FBXLoader(manager()).parse(raw,'');
  case 'step':case 'stp':case 'iges':case 'igs':return cad(raw,format);
  default:throw Error('Unsupported preview format');
  }
 }
 
+async function loadFbx(id:number,raw:ArrayBuffer){
+ const urls=new Map<string,string>();let total=0;
+ const mgr=new THREE.LoadingManager().setURLModifier(url=>urls.get(url)??localResource(url));
+ let started=false,failed=false,finish:()=>void=()=>{};
+ const loaded=new Promise<void>(resolve=>{finish=resolve});
+ mgr.onStart=()=>{started=true};mgr.onError=()=>{failed=true};mgr.onLoad=()=>finish();
+ try{
+  for(const texture of fbxTextures(raw)){
+   const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:texture.relative});
+   total+=bytes.byteLength;if(total>128*1024*1024)throw Error('FBX texture budget exceeded');
+   urls.set(texture.loaderName,URL.createObjectURL(new Blob([bytes])));
+  }
+  const object=new FBXLoader(mgr).parse(raw,'');
+  if(started){let timer:ReturnType<typeof setTimeout>|undefined;try{
+   await Promise.race([loaded,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('FBX texture loading timed out')),30000)})]);
+  }finally{if(timer)clearTimeout(timer)}}
+  if(failed)throw Error('FBX texture loading failed');
+  return object;
+ }finally{for(const url of urls.values())URL.revokeObjectURL(url)}
+}
+
 async function loadGltf(id:number,raw:ArrayBuffer,format:string){
  const urls=new Map<string,string>();
- const mgr=new THREE.LoadingManager().setURLModifier(url=>{if(url.endsWith('/draco_wasm_wrapper.js'))return dracoJs;if(url.endsWith('/draco_decoder.wasm'))return dracoWasm;return urls.get(url)??localResource(url)});
+ const mgr=new THREE.LoadingManager().setURLModifier(url=>{if(url.endsWith('/draco_wasm_wrapper.js'))return dracoJs;if(url.endsWith('/draco_decoder.wasm'))return dracoWasm;if(url.endsWith('/basis_transcoder.js'))return basisJs;if(url.endsWith('/basis_transcoder.wasm'))return basisWasm;return urls.get(url)??localResource(url)});
  const draco=new DRACOLoader(mgr).setDecoderPath('/modelvault-draco/').setDecoderConfig({type:'wasm'});const loader=new GLTFLoader(mgr).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
+ let basis:KTX2Loader|undefined;let probe:THREE.WebGLRenderer|undefined;
  try{
- let total=0;for(const uri of gltfResourceUris(raw,format as 'gltf'|'glb')){if(!id)throw Error('External glTF resources require a catalog model');const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:decodeURIComponent(uri)});total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');urls.set(uri,URL.createObjectURL(new Blob([bytes])))}
+ const document=gltfDocument(raw,format as 'gltf'|'glb');
+ if(document.extensionsUsed?.includes('KHR_texture_basisu')||document.extensionsRequired?.includes('KHR_texture_basisu')){
+  const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js');
+  probe=new THREE.WebGLRenderer({antialias:false});
+  basis=new KTX2Loader(mgr).setTranscoderPath('/modelvault-basis/').setWorkerLimit(2).detectSupport(probe);
+  loader.setKTX2Loader(basis);
+ }
+ let total=0;for(const uri of gltfResourceUris(raw,format as 'gltf'|'glb',document)){if(!id)throw Error('External glTF resources require a catalog model');const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:decodeURIComponent(uri)});total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');urls.set(uri,URL.createObjectURL(new Blob([bytes])))}
  return (await loader.parseAsync(raw,'')).scene;
- }finally{draco.dispose();for(const url of urls.values())URL.revokeObjectURL(url)}
+ }finally{draco.dispose();if(basis?.transcoderPending)basis.dispose();probe?.dispose();probe?.forceContextLoss();for(const url of urls.values())URL.revokeObjectURL(url)}
 }
 export async function packageMetadata(id:number):Promise<string>{
  const raw=await invoke<ArrayBuffer>('model_bytes',{id});const files=unzipSync(new Uint8Array(raw),{filter:f=>f.name.toLowerCase().endsWith('.model')&&f.originalSize<=8*1024*1024});const key=Object.keys(files).find(k=>k.toLowerCase()==='3d/3dmodel.model')??Object.keys(files)[0];if(!key)return '3MF model metadata unavailable';const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');const root=xml.documentElement;const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));return ['Unit: '+(root.getAttribute('unit')??'millimeter'),'Build items: '+xml.getElementsByTagNameNS('*','item').length,...fields].join(' · ')
