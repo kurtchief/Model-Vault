@@ -78,12 +78,26 @@ provenance under the configured data directory.
 | `POST /v1/templates/{id}/run` | Run a built-in recipe with a source checksum and parameters |
 | `POST /v1/workflows/run` | Run a validated sequence of up to 16 typed mesh steps |
 | `POST /v1/generation/triposr` | Queue an image checksum, device, resolution and seed when TripoSR is configured |
+| `POST /v1/print/primitives` | Create a dimensioned plate or disc, optionally with a center hole |
 
 `analyze_stl` reports bounds, triangle count and degeneracy. `transform_stl`
 applies uniform scale and translation, recomputes normals and returns a new
 artifact checksum. The original remains unchanged. Input must be a complete
 binary STL with finite values. Only one CPU job runs at a time. Progress and
 cancellation are checked between bounded blocks. Resume restarts processing.
+
+`inspect_print` checks exact-coordinate edge topology and dimensions for up to
+100,000 triangles. Set `scale` to millimeters per model unit. It does not check
+wall thickness or self-intersections. `smooth_stl` and `fill_triangle_holes`
+edit up to 50,000 triangles and produce new files. Smoothing pins boundary,
+nonmanifold and inconsistently wound edges. Hole filling handles only isolated
+three-edge boundary loops with consistent winding. Edits that create degenerate
+or inverted triangles during smoothing are rejected. Review every output.
+
+The print primitive endpoint accepts millimeter dimensions for a plate or disc.
+Discs may include a center hole. The recipe is stored as a checksum-addressed
+input and the output can be imported into the catalog. These shapes have no
+lettering, texture or slicer settings. Validate them in your slicer before use.
 
 Automation Studio exposes the three current recipes, search, favorites and a
 JSON editor for custom steps. A step may consume `$source` or an earlier

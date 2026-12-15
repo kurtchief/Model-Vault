@@ -13,6 +13,8 @@ from pathlib import Path
 from .mesh import Cancelled, process_stl
 from .workflows import run_workflow
 from .print_checks import inspect_print
+from .mesh_edit import edit_stl
+from .print_primitives import create_primitive
 
 
 class ServiceLock:
@@ -188,18 +190,26 @@ class Queue:
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
                 result = run_workflow(self.artifacts, request, progress, cancelled)
+            elif request["operation"] in ("smooth_stl", "fill_triangle_holes"):
+                result = edit_stl(source, temp, request["operation"], request["iterations"],
+                                  request["strength"], progress, cancelled)
+            elif request["operation"] == "create_print":
+                result = create_primitive(request["recipe"], temp, progress, cancelled)
             else:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
                                      request["scale"], tuple(request["translation"]), progress, cancelled)
-                if transform:
-                    digest = hashlib.sha256()
-                    with temp.open("rb") as stream:
-                        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                            digest.update(chunk)
-                    checksum = digest.hexdigest()
-                    os.replace(temp, self.artifacts / checksum)
-                    result["sha256"] = checksum
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "create_print"):
+                digest = hashlib.sha256()
+                with temp.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        if cancelled():
+                            raise Cancelled()
+                        digest.update(chunk)
+                checksum = digest.hexdigest()
+                os.replace(temp, self.artifacts / checksum)
+                result["sha256"] = checksum
+                result["format"] = "stl"
             status = "completed"
         except Cancelled:
             status = "interrupted" if self.stop_event.is_set() else "cancelled"

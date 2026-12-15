@@ -40,6 +40,14 @@ export function StudioWorkspace(){
  const [resolution,setResolution]=useState(128);
  const [seed,setSeed]=useState(0);
  const [printUnits,setPrintUnits]=useState(1);
+ const [iterations,setIterations]=useState(1);
+ const [strength,setStrength]=useState(0.25);
+ const [shape,setShape]=useState<'plate'|'disc'>('plate');
+ const [width,setWidth]=useState(40);
+ const [depth,setDepth]=useState(25);
+ const [height,setHeight]=useState(3);
+ const [diameter,setDiameter]=useState(30);
+ const [hole,setHole]=useState(0);
 
  async function refreshJobs(){
   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
@@ -101,6 +109,23 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'){
+  if(!connected||!selected)return;
+  if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
+  if(!confirm('Send a copy of this model to the local worker for editing?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation,scale:1,translation:[0,0,0],
+    editOptions:operation==='smooth_stl'?{iterations,strength}:null});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function createPrint(){
+  if(!connected)return;
+  const recipe=shape==='plate'?{shape,width,depth,height}:{shape,diameter,height,hole_diameter:hole};
+  setBusy(true);setError('');try{
+   await invoke('studio_create_print',{token,recipe});await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
  function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
  async function action(id:string,action:'cancel'|'retry'|'resume'){
   setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
@@ -144,8 +169,22 @@ export function StudioWorkspace(){
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
    <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
-   <div className="view-angles"><button disabled={!connected||!selected||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div></>}
-  {section==='Printing Studio'&&<><section className="panel"><h3>Binary STL print checks</h3>
+   <div className="view-angles"><button disabled={!connected||!selected||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div>
+   <h3>Mesh editing</h3><p>Supports up to 50,000 triangles. Smoothing pins boundary and nonmanifold edges. Hole filling handles triangular boundaries only.</p>
+   <label>Smoothing iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label>
+   <label>Smoothing strength<input type="number" min="0.01" max="1" step="any" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label>
+   <div className="view-angles"><button disabled={!connected||!selected||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
+    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill triangular holes</button></div></>}
+  {section==='Printing Studio'&&<><section className="panel"><h3>Dimensioned print shapes</h3>
+   <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
+   <label>Shape<select value={shape} onChange={e=>setShape(e.target.value as 'plate'|'disc')}><option value="plate">Plate</option><option value="disc">Disc</option></select></label>
+   {shape==='plate'?<><label>Width (mm)<input type="number" min="0.01" max="500" step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+    <label>Depth (mm)<input type="number" min="0.01" max="500" step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
+    <><label>Diameter (mm)<input type="number" min="0.01" max="500" step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
+     <label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label></>}
+   <label>Height (mm)<input type="number" min="0.01" max="100" step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>
+   <button disabled={!connected||busy} onClick={()=>void createPrint()}>Create STL shape</button>
+  </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>

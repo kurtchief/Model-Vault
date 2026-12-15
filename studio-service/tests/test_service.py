@@ -187,6 +187,49 @@ def test_print_topology_closed_open_and_scaled(tmp_path):
         assert not result["closed_consistent_edges"] and result["boundary_edges"] == 3
 
 
+def test_mesh_edits_preserve_source_and_fill_only_triangular_boundary(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
+    faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]
+
+    def binary(triangles):
+        return b"tetra".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+            struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in triangles)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        original = binary(faces[:-1])
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation":"fill_triangle_holes", "sha256":digest})
+        filled = wait_for(client, response.json()["id"])
+        assert filled["status"] == "completed" and filled["result"]["added_triangles"] == 1
+        output = filled["result"]["sha256"]
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":output})
+        assert wait_for(client, check.json()["id"])["result"]["closed_consistent_edges"]
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"smooth_stl", "sha256":output, "iterations":2, "strength":0.1})
+        smoothed = wait_for(client, response.json()["id"])
+        assert smoothed["status"] == "completed" and smoothed["result"]["sha256"] != output
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"smooth_stl", "sha256":digest, "iterations":11}).status_code == 422
+
+
+def test_dimensioned_print_primitives_are_closed(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for recipe in ({"shape":"plate", "width":40, "depth":20, "height":3},
+                       {"shape":"disc", "diameter":30, "height":3},
+                       {"shape":"disc", "diameter":30, "height":3, "hole_diameter":4}):
+            response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["units"] == "mm"
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            topology = wait_for(client, check.json()["id"])["result"]
+            assert topology["closed_consistent_edges"] and topology["signed_volume_mm3"] > 0
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={"shape":"disc", "diameter":10, "height":2, "hole_diameter":10}).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

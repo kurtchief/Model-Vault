@@ -13,6 +13,53 @@ use tauri::State;
 
 const BASE: &str = "http://127.0.0.1:8765/v1";
 
+#[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditOptions {
+    iterations: u32,
+    strength: f64,
+}
+
+#[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(tag = "shape", rename_all = "lowercase", deny_unknown_fields)]
+pub enum PrintRecipe {
+    Plate {
+        width: f64,
+        depth: f64,
+        height: f64,
+    },
+    Disc {
+        diameter: f64,
+        height: f64,
+        hole_diameter: f64,
+    },
+}
+
+impl PrintRecipe {
+    fn valid(self) -> bool {
+        let dimension = |v: f64| v.is_finite() && v > 0.0 && v <= 500.0;
+        let height = |v: f64| v.is_finite() && v > 0.0 && v <= 100.0;
+        match self {
+            Self::Plate {
+                width,
+                depth,
+                height: h,
+            } => dimension(width) && dimension(depth) && height(h),
+            Self::Disc {
+                diameter,
+                height: h,
+                hole_diameter,
+            } => {
+                dimension(diameter)
+                    && height(h)
+                    && hole_diameter.is_finite()
+                    && hole_diameter >= 0.0
+                    && hole_diameter < diameter
+            }
+        }
+    }
+}
+
 fn client(token: &str) -> Result<Client, String> {
     if token.len() < 32 || token.len() > 512 || token.chars().any(char::is_control) {
         return Err("Enter a valid Studio service token".into());
@@ -130,7 +177,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation='image_to_3d') AND operation IN ('transform_stl','workflow','image_to_3d'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','create_print'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -414,9 +461,45 @@ pub async fn studio_generate(
 }
 
 #[tauri::command]
+pub async fn studio_create_print(
+    token: String,
+    recipe: PrintRecipe,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !recipe.valid() {
+        return Err("Invalid print dimensions".into());
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        response_json(
+            client
+                .post(format!("{BASE}/print/primitives"))
+                .bearer_auth(token)
+                .json(&recipe)
+                .send()
+                .map_err(send_error)?,
+        )
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let source_hash = result["request"]["sha256"]
+        .as_str()
+        .filter(|s| valid_digest(s))
+        .ok_or("Invalid recipe checksum")?;
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'create_print',?3)",
+        params![job_id,source_hash,serde_json::to_string(&recipe).map_err(db_err)?]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,'Image input',r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
@@ -431,11 +514,12 @@ pub async fn studio_submit(
     translation: [f64; 3],
     template_id: Option<String>,
     steps: Option<Value>,
+    edit_options: Option<EditOptions>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     if !matches!(
         operation.as_str(),
-        "analyze_stl" | "transform_stl" | "inspect_print"
+        "analyze_stl" | "transform_stl" | "inspect_print" | "smooth_stl" | "fill_triangle_holes"
     ) || !scale.is_finite()
         || scale <= 0.0
         || scale > 1_000_000.0
@@ -444,6 +528,16 @@ pub async fn studio_submit(
             .any(|v| !v.is_finite() || v.abs() > 1_000_000.0)
         || (operation == "analyze_stl" && (scale != 1.0 || translation != [0.0; 3]))
         || (operation == "inspect_print" && translation != [0.0; 3])
+        || (matches!(operation.as_str(), "smooth_stl" | "fill_triangle_holes")
+            && (scale != 1.0 || translation != [0.0; 3]))
+        || (operation == "smooth_stl"
+            && !edit_options.is_some_and(|e| {
+                (1..=10).contains(&e.iterations)
+                    && e.strength.is_finite()
+                    && e.strength > 0.0
+                    && e.strength <= 1.0
+            }))
+        || (operation != "smooth_stl" && edit_options.is_some())
     {
         return Err("Invalid Studio operation parameters".into());
     }
@@ -453,6 +547,8 @@ pub async fn studio_submit(
             "inspect_stl" | "transform_stl" | "transform_inspect"
         )
     }) || (template_id.is_some() && steps.is_some())
+        || ((template_id.is_some() || steps.is_some())
+            && !matches!(operation.as_str(), "analyze_stl" | "transform_stl"))
         || steps.as_ref().is_some_and(|v| {
             !v.as_array().is_some_and(|a| (1..=16).contains(&a.len()))
                 || v.to_string().len() > 32768
@@ -465,7 +561,7 @@ pub async fn studio_submit(
         return Err("Studio currently accepts standalone binary STL models".into());
     }
     let parameters =
-        json!({"scale":scale,"translation":translation,"template":template_id,"steps":steps})
+        json!({"scale":scale,"translation":translation,"template":template_id,"steps":steps,"edit_options":edit_options})
             .to_string();
     let operation_copy = if template_id.is_some() || steps.is_some() {
         "workflow".to_string()
@@ -484,7 +580,8 @@ pub async fn studio_submit(
         } else if let Some(steps) = steps {
             ("workflows/run".to_string(), json!({"sha256":hash,"steps":steps}))
         } else {
-            ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation}))
+            ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation,
+                "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength)}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
             .json(&payload)

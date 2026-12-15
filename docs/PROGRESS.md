@@ -1,5 +1,19 @@
 # Development progress
 
+## Mesh editing and printable primitives
+
+The workflow and generation increment is committed as `e372250` on
+`codex/meshory-development`. The next increment adds bounded binary STL
+smoothing, triangular hole repair, and dimension-driven closed plates and discs
+with optional through holes. Studio jobs retain the source recipe and settings.
+Smoothing rejects inverted triangles and pins boundary and nonmanifold edges.
+Larger holes, general repair, thickness and slicer validation remain open.
+
+The frontend build, 49 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 13 service tests passed. The service test runner emitted a
+Starlette deprecation warning. Desktop interaction remains unverified.
+Next implement bounded mesh reduction and printable material geometry.
+
 ## Studio workflows, generation adapter and print checks
 
 The catalog provenance increment is committed as `f07786e`. Automation Studio

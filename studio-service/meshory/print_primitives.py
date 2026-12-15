@@ -1,0 +1,85 @@
+"""Dimension-driven, closed binary STL primitives in millimeters."""
+
+import math
+import struct
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .mesh import Cancelled, process_stl
+from .mesh_edit import normal
+
+Dimension = Annotated[float, Field(gt=0, le=500)]
+Height = Annotated[float, Field(gt=0, le=100)]
+
+
+class Plate(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["plate"]
+    width: Dimension
+    depth: Dimension
+    height: Height
+
+
+class Disc(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["disc"]
+    diameter: Dimension
+    height: Height
+    hole_diameter: Annotated[float, Field(ge=0, le=500)] = 0
+
+    @model_validator(mode="after")
+    def hole_fits(self):
+        if self.hole_diameter >= self.diameter:
+            raise ValueError("Hole diameter must be smaller than the disc")
+        return self
+
+
+Primitive = Annotated[Plate | Disc, Field(discriminator="shape")]
+
+
+def primitive_triangles(recipe):
+    if recipe["shape"] == "plate":
+        x,y,z = recipe["width"]/2, recipe["depth"]/2, recipe["height"]
+        v = [(-x,-y,0),(x,-y,0),(x,y,0),(-x,y,0),(-x,-y,z),(x,-y,z),(x,y,z),(-x,y,z)]
+        for a,b,c in ((0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),
+                      (1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,0,4),(3,4,7)):
+            yield v[a],v[b],v[c]
+        return
+    count, radius, height = 96, recipe["diameter"]/2, recipe["height"]
+    hole = recipe["hole_diameter"]/2
+    def circle(r,z):
+        return [(r*math.cos(2*math.pi*i/count),r*math.sin(2*math.pi*i/count),z) for i in range(count)]
+    bottom, top = circle(radius,0), circle(radius,height)
+    inner_bottom, inner_top = circle(hole,0), circle(hole,height)
+    for i in range(count):
+        j = (i+1)%count
+        yield bottom[i],bottom[j],top[j]
+        yield bottom[i],top[j],top[i]
+        if hole:
+            yield inner_top[i],top[i],top[j]
+            yield inner_top[i],top[j],inner_top[j]
+            yield inner_bottom[i],bottom[j],bottom[i]
+            yield inner_bottom[i],inner_bottom[j],bottom[j]
+            yield inner_bottom[i],inner_top[j],inner_bottom[j]
+            yield inner_bottom[i],inner_top[i],inner_top[j]
+        else:
+            yield (0,0,height),top[i],top[j]
+            yield (0,0,0),bottom[j],bottom[i]
+
+
+def create_primitive(recipe: dict, destination: Path, progress, cancelled):
+    triangles = list(primitive_triangles(recipe))
+    with destination.open("xb") as output:
+        output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
+        for i, points in enumerate(triangles):
+            if i % 64 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.5 * i/len(triangles))
+            output.write(struct.pack("<12fH", *normal(points), *(x for p in points for x in p), 0))
+    result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
+    if result["degenerate_triangles"]:
+        raise ValueError("Dimensions are too small for binary STL precision")
+    return {**result, "format": "stl", "units": "mm"}

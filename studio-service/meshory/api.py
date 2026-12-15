@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import json
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -16,6 +17,7 @@ from .mesh import MAX_BYTES
 from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue
 from .workflows import TEMPLATES, TemplateParameters, Workflow, template_workflow
+from .print_primitives import Primitive
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -23,10 +25,12 @@ JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
 
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["analyze_stl", "transform_stl", "inspect_print"]
+    operation: Literal["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes"]
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    iterations: Annotated[int, Field(ge=1, le=10)] = 1
+    strength: Annotated[float, Field(gt=0, le=1)] = 0.25
 
     @model_validator(mode="after")
     def validate_transform(self):
@@ -36,6 +40,10 @@ class JobRequest(BaseModel):
             raise ValueError("Analysis does not accept transforms")
         if self.operation == "inspect_print" and any(self.translation):
             raise ValueError("Print checks do not accept translation")
+        if self.operation in ("smooth_stl", "fill_triangle_holes") and (self.scale != 1 or any(self.translation)):
+            raise ValueError("Mesh edits do not accept transforms")
+        if self.operation != "smooth_stl" and (self.iterations != 1 or self.strength != 0.25):
+            raise ValueError("Smoothing parameters require a smoothing operation")
         return self
 
 
@@ -88,7 +96,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         return {"api_version": 1, "service_version": "0.1.0", "worker_ready": bool(queue.worker and queue.worker.is_alive()),
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": 1}] +
                            ([d for d in generator.devices if d["id"] != "cpu"] if generator else []),
-                "operations": ["analyze_stl", "transform_stl", "inspect_print"], "max_artifact_bytes": MAX_BYTES,
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "generation_devices": generator.devices if generator else []}
 
@@ -159,6 +167,19 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
             raise HTTPException(422, "Requested device is unavailable")
         require_artifact(body.sha256)
         return queue.create({"operation": "image_to_3d", **body.model_dump(mode="json")})
+
+    @app.post("/v1/print/primitives", status_code=201)
+    def create_print_primitive(body: Primitive):
+        recipe = body.model_dump(mode="json")
+        encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
+        checksum = hashlib.sha256(encoded).hexdigest()
+        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
+        try:
+            temporary.write_bytes(encoded)
+            os.replace(temporary, queue.artifacts / checksum)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return queue.create({"operation": "create_print", "sha256": checksum, "recipe": recipe})
 
     @app.get("/v1/jobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,
