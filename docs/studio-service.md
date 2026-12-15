@@ -266,6 +266,11 @@ Input dimensions must match and range from 256 to 1024 on each side. ComfyUI
 keeps uploaded inputs in its own input directory. The service does not delete
 server-owned inputs. The original local image remains unchanged.
 
+Image-to-image transformation uses the checkpoint's VAE and a bounded denoise
+strength from 0.05 to 0.95. Inputs have the same 256–1024 pixel-side limit.
+This is a seeded generative transformation. Preservation of details depends on
+the configured checkpoint and remains subject to review.
+
 When TripoSR is also enabled, AI Studio can generate a mesh through a local
 text-to-image-to-3D sequence. Processing Center can save the intermediate PNG.
 Both settings and the checkpoint are recorded. The intermediate artifact is

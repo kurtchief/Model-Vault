@@ -109,6 +109,8 @@ def test_text_image_unavailable_and_cancelled(tmp_path, monkeypatch, comfy_serve
         assert client.post("/v1/generation/text-image", headers=AUTH, json={"prompt": "test"}).status_code == 503
         assert client.post("/v1/images/inpaint", headers=AUTH, json={"sha256":"0"*64,
             "mask_sha256":"1"*64,"settings":{"prompt":"test"}}).status_code == 503
+        assert client.post("/v1/images/transform", headers=AUTH, json={"sha256":"0"*64,
+            "settings":{"prompt":"test"}}).status_code == 503
     with pytest.raises(Cancelled):
         provider.generate({"prompt":"x","negative":"","width":512,"height":512,"seed":0,"steps":1},
                           tmp_path / "unused", lambda _: None, lambda: True)
@@ -185,3 +187,27 @@ def test_masked_inpaint_preserves_unmasked_pixels_and_checks_inputs(tmp_path, mo
         with pytest.raises(ValueError):
             provider.inpaint(source_file, corrupt, {"prompt": "test", "negative": "", "seed": 0, "steps": 4},
                              tmp_path / "corrupt-output.png", lambda _: None, lambda: False)
+
+
+def test_image_to_image_transform_records_strength_and_keeps_source(tmp_path, monkeypatch, comfy_server):
+    provider, state = comfy_server
+    monkeypatch.setattr(ComfyImageProvider, "from_environment", lambda: provider)
+    source = io.BytesIO()
+    Image.new("RGB", (512, 512), "red").save(source, format="PNG")
+    original = source.getvalue()
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        digest = upload(client, original)
+        for strength in (0, 0.96):
+            assert client.post("/v1/images/transform", headers=AUTH,
+                json={"sha256": digest,"strength":strength,"settings":{"prompt":"painted"}}).status_code == 422
+        response = client.post("/v1/images/transform", headers=AUTH,
+            json={"sha256":digest,"strength":0.35,"settings":{"prompt":"painted","seed":12}})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        graph = state["graphs"][-1]
+        assert graph["4"]["class_type"] == "LoadImage"
+        assert graph["8"]["class_type"] == "VAEEncode"
+        assert graph["5"]["inputs"]["latent_image"] == ["8",0]
+        assert graph["5"]["inputs"]["denoise"] == 0.35
+        assert client.get("/v1/artifacts/"+digest, headers=AUTH).content == original

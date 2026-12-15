@@ -41,6 +41,10 @@ providers. The result contains a GLB checksum and `intermediate_image_sha256`.
 256–1024 pixel dimensions are required. The local ComfyUI provider returns a
 new PNG with pixels outside the mask preserved from the source.
 
+`POST /v1/images/transform` accepts an image artifact checksum, the text
+`settings` and `strength` from 0.05 to 0.95. It returns a new PNG at the input
+dimensions and preserves the source artifact.
+
 | Method and path | Request |
 | --- | --- |
 | `GET /v1/templates` | List executable workflow templates and parameter schemas |

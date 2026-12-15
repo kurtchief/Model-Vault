@@ -65,6 +65,30 @@ pub struct InpaintSettings {
     steps: u32,
 }
 
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImageTransformSettings {
+    prompt: String,
+    negative: String,
+    seed: u32,
+    steps: u32,
+    strength: f64,
+}
+
+impl ImageTransformSettings {
+    fn valid(&self) -> bool {
+        InpaintSettings {
+            prompt: self.prompt.clone(),
+            negative: self.negative.clone(),
+            seed: self.seed,
+            steps: self.steps,
+        }
+        .valid()
+            && self.strength.is_finite()
+            && (0.05..=0.95).contains(&self.strength)
+    }
+}
+
 impl InpaintSettings {
     fn valid(&self) -> bool {
         TextImageRecipe {
@@ -823,7 +847,7 @@ pub async fn studio_export(
                 "glb"
             } else if matches!(
                 job["request"]["operation"].as_str(),
-                Some("text_to_image" | "image_inpaint")
+                Some("text_to_image" | "image_inpaint" | "image_transform")
             ) {
                 "png"
             } else if job["request"]["operation"] == "image_edit" {
@@ -1186,6 +1210,78 @@ pub async fn studio_submit_batch(
     }
     tx.commit().map_err(db_err)?;
     Ok(response)
+}
+
+#[tauri::command]
+pub async fn studio_transform_image(
+    token: String,
+    image_path: String,
+    settings: ImageTransformSettings,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !settings.valid() {
+        return Err("Invalid image generation settings".into());
+    }
+    let path = Path::new(&image_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 64 * 1024 * 1024
+        || !path.extension().is_some_and(|v| {
+            v.eq_ignore_ascii_case("png")
+                || v.eq_ignore_ascii_case("jpg")
+                || v.eq_ignore_ascii_case("jpeg")
+        })
+    {
+        return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+    }
+    let parameters = serde_json::to_string(&settings).map_err(db_err)?;
+    let strength = settings.strength;
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(image_path)
+            .map_err(db_err)?
+            .take(64 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 64 * 1024 * 1024
+            || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+        {
+            return Err("Invalid PNG or JPEG image".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let settings_payload = json!({"prompt":settings.prompt,"negative":settings.negative,
+            "seed":settings.seed,"steps":settings.steps});
+        let result = response_json(
+            client
+                .post(format!("{BASE}/images/transform"))
+                .bearer_auth(token)
+                .json(&json!({"sha256":hash,"settings":settings_payload,"strength":strength}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let parameters = json!({"settings":serde_json::from_str::<Value>(&parameters).map_err(db_err)?,
+        "checkpoint":result["request"]["checkpoint"]})
+    .to_string();
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'image_transform',?3)",
+        params![job_id,hash,parameters]).map_err(db_err)?;
+    Ok(result)
 }
 
 #[tauri::command]
@@ -1567,6 +1663,22 @@ mod tests {
             negative: String::new(),
             seed: 0,
             steps: 41
+        }
+        .valid());
+        assert!(ImageTransformSettings {
+            prompt: "paint".into(),
+            negative: String::new(),
+            seed: 0,
+            steps: 20,
+            strength: 0.5
+        }
+        .valid());
+        assert!(!ImageTransformSettings {
+            prompt: "paint".into(),
+            negative: String::new(),
+            seed: 0,
+            steps: 20,
+            strength: 1.0
         }
         .valid());
     }

@@ -492,6 +492,7 @@ pub fn run() {
             studio::studio_generate_text,
             studio::studio_process_image,
             studio::studio_inpaint,
+            studio::studio_transform_image,
             studio::studio_extrude_svg,
             studio::studio_submit_batch,
             studio::studio_create_print,

@@ -353,6 +353,11 @@ class Queue:
                 if digest.hexdigest() != request["mask_sha256"]:
                     raise ValueError("Mask artifact checksum mismatch")
                 result = self.text_provider.inpaint(source, mask, request["settings"], temp, progress, cancelled)
+            elif request["operation"] == "image_transform":
+                if self.text_provider is None or self.text_provider.checkpoint != request["checkpoint"]:
+                    raise ValueError("The configured image generation checkpoint is unavailable")
+                result = self.text_provider.transform(source, {**request["settings"],"strength":request["strength"]},
+                                                      temp, progress, cancelled)
             elif request["operation"] == "inspect_print":
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
@@ -384,7 +389,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "svg_extrude", "cookie_cutter"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

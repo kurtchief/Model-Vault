@@ -88,6 +88,13 @@ class InpaintRequest(BaseModel):
     settings: TextSettings
 
 
+class ImageTransformRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    settings: TextSettings
+    strength: Annotated[float, Field(ge=0.05, le=0.95)] = 0.65
+
+
 class TextMeshRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     image: TextImageRequest
@@ -363,6 +370,14 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         require_artifact(body.sha256)
         require_artifact(body.mask_sha256)
         return queue.create({"operation":"image_inpaint", **body.model_dump(mode="json"),
+                             "checkpoint":text_provider.checkpoint})
+
+    @app.post("/v1/images/transform", status_code=201)
+    def transform_image(body: ImageTransformRequest):
+        if text_provider is None:
+            raise HTTPException(503, "Local image generation provider is unavailable")
+        require_artifact(body.sha256)
+        return queue.create({"operation":"image_transform", **body.model_dump(mode="json"),
                              "checkpoint":text_provider.checkpoint})
 
     @app.post("/v1/print/primitives", status_code=201)

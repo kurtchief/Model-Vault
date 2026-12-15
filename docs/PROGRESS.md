@@ -1,5 +1,18 @@
 # Development progress
 
+## Seeded image-to-image transformation
+
+Image Studio now exposes local text-guided image transformation with bounded
+denoise strength, seed and step count. A fixed ComfyUI VAE-encode and sampling
+graph produces a new PNG while preserving the uploaded source. The selected
+checkpoint is recorded. Synthetic server tests verify request validation,
+graph wiring and source immutability. Real checkpoint inference is not verified.
+
+The frontend build and 54 Vitest tests passed. Static CSP and IPC checks passed.
+All 46 Studio service tests passed. The disk-bounded rlib-only Windows Cargo
+suite passed 63 tests. Default static-library linking and installer validation
+remain open. Next add checkpoint-specific capability validation and settings.
+
 ## Local masked image editing
 
 Image Studio now accepts a source image, a same-size mask, and a prompt for
@@ -16,10 +29,10 @@ testing. Default Windows static-library linking remains blocked by workspace
 disk capacity. Stage A release gates are still open.
 
 The frontend build, 54 Vitest tests, IPC and CSP checks, and 45 Studio tests
-passed. Rust formatting and the rlib-only Windows suite are being verified for
-this increment. The standard Windows Cargo test build needs additional disk
-space because static-library creation failed. Next add non-destructive seeded
-image-to-image style transfer to the local provider.
+passed. Rust formatting and the rlib-only Windows suite passed. The standard
+Windows Cargo test build needs additional disk space because static-library
+creation failed. Next implement licensed local image model selection and
+capability-specific settings for compatible checkpoints.
 
 ## Text-to-3D through a local image
 

@@ -170,3 +170,22 @@ class ComfyImageProvider:
             result.save(output, format="PNG")
         progress(1)
         return {"format":"png","dimensions_px":list(image.size),"engine":"comfyui","checkpoint":self.checkpoint}
+
+    def transform(self, source, recipe, destination, progress, cancelled):
+        image = read_image(source)
+        if any(v < 256 or v > 1024 or v % 8 for v in image.size):
+            raise ValueError("Image transforms require 256–1024 pixels per side in multiples of 8")
+        if cancelled():
+            raise Cancelled()
+        image_name = self.upload_png(image.convert("RGB"))
+        prefix = "Meshory_" + uuid.uuid4().hex
+        graph = self.graph({**recipe,"width":image.width,"height":image.height}, prefix)
+        graph["4"] = {"class_type":"LoadImage","inputs":{"image":image_name}}
+        graph["8"] = {"class_type":"VAEEncode","inputs":{"pixels":["4",0],"vae":["1",2]}}
+        graph["5"]["inputs"]["latent_image"] = ["8",0]
+        graph["5"]["inputs"]["denoise"] = recipe["strength"]
+        data = self.run_graph(graph, prefix, image.size, progress, cancelled)
+        with destination.open("xb") as output:
+            output.write(data)
+        progress(1)
+        return {"format":"png","dimensions_px":list(image.size),"engine":"comfyui","checkpoint":self.checkpoint}

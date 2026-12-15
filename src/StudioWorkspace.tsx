@@ -63,6 +63,7 @@ export function StudioWorkspace(){
  const [editNegative,setEditNegative]=useState('');
  const [editSeed,setEditSeed]=useState(0);
  const [editSteps,setEditSteps]=useState(20);
+ const [styleStrength,setStyleStrength]=useState(0.65);
  const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'remove_background'|'upscale'>('resize');
  const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
  const [imageWidth,setImageWidth]=useState(512);
@@ -364,6 +365,16 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function transformImage(){
+  if(!connected||!health?.text_image_available||!imagePath||!editPrompt.trim()||editPrompt.length>2048||
+   editNegative.length>1024||!Number.isInteger(editSeed)||editSeed<0||editSeed>2147483647||
+   !Number.isInteger(editSteps)||editSteps<1||editSteps>40||!Number.isFinite(styleStrength)||styleStrength<0.05||styleStrength>0.95)return;
+  if(!confirm('Send a copy of the selected image to local ComfyUI for a seeded style transformation?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_transform_image',{token,imagePath,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps,strength:styleStrength}});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
  function chooseImage(){
   void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)));
  }
@@ -435,6 +446,10 @@ export function StudioWorkspace(){
     <label>Seed<input type="number" min="0" max="2147483647" value={editSeed} onChange={e=>setEditSeed(Number(e.target.value))}/></label>
     <label>Steps<input type="number" min="1" max="40" value={editSteps} onChange={e=>setEditSteps(Number(e.target.value))}/></label>
     <button disabled={!imagePath||!maskPath||!editPrompt.trim()||busy} onClick={()=>void inpaint()}>Generate edited image</button>
+    <h3>Image-to-image style transfer</h3>
+    <p>Creates a new PNG using the selected source as a latent image. The configured checkpoint must support the input dimensions, which are limited to 256–1024 pixels per side.</p>
+    <label>Change strength<input type="number" min="0.05" max="0.95" step="0.05" value={styleStrength} onChange={e=>setStyleStrength(Number(e.target.value))}/></label>
+    <button disabled={!imagePath||!editPrompt.trim()||busy} onClick={()=>void transformImage()}>Transform image copy</button>
    </>:<p>Configure the optional local ComfyUI provider to enable masked editing.</p>}
   </section>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
