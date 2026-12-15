@@ -598,6 +598,25 @@ def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_decorative_insert_respects_opening_and_pattern(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"decorative_insert","opening_width":40,"opening_depth":30,
+                  "clearance":0.3,"base":2,"relief":1,"pattern":"diamond","repeats":4}
+        hashes = []
+        for pattern in ("diamond","ribs"):
+            recipe["pattern"] = pattern
+            response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["template"] == "X15"
+            assert job["result"]["fit_report"] == pytest.approx({"width_mm":39.4,"depth_mm":29.4,
+                                                                 "clearance_per_side_mm":0.3})
+            hashes.append(job["result"]["sha256"])
+        assert hashes[0] != hashes[1]
+        recipe["repeats"] = 11
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

@@ -1,5 +1,16 @@
 # Development progress
 
+## Decorative insert
+
+The spacer is committed as `7a43656`. X15 creates a rectangular insert from
+opening dimensions with per-side clearance and diamond or ribbed relief.
+STL and 3MF outputs include the intended fit dimensions. Physical fit remains
+unverified.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 32 service tests passed. Next add durable, bounded recurring
+workflow schedules that run only while the Studio service is active.
+
 ## Dimension-driven spacer
 
 The offset-hole keychain is committed as `88639a8`. X10 now supports a

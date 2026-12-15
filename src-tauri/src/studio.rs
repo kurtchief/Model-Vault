@@ -129,6 +129,16 @@ pub enum PrintRecipe {
         clearance: f64,
         height: f64,
     },
+    #[serde(rename = "decorative_insert")]
+    DecorativeInsert {
+        opening_width: f64,
+        opening_depth: f64,
+        clearance: f64,
+        base: f64,
+        relief: f64,
+        pattern: String,
+        repeats: u8,
+    },
 }
 
 impl PrintRecipe {
@@ -240,6 +250,24 @@ impl PrintRecipe {
                     && range(height, 1.0, 100.0)
                     && bore >= 1.0
                     && (outer_diameter - bore) / 2.0 >= 0.8
+            }
+            Self::DecorativeInsert {
+                opening_width,
+                opening_depth,
+                clearance,
+                base,
+                relief,
+                pattern,
+                repeats,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                range(opening_width, 10.0, 300.0)
+                    && range(opening_depth, 10.0, 300.0)
+                    && range(clearance, 0.1, 2.0)
+                    && range(base, 1.0, 20.0)
+                    && range(relief, 0.4, 5.0)
+                    && matches!(pattern.as_str(), "diamond" | "ribs")
+                    && (2..=10).contains(&repeats)
             }
         }
     }

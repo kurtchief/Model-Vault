@@ -11,6 +11,7 @@ from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 from .phone_stand import PhoneStand, stand_triangles
 from .nameplate import Nameplate, create_nameplate
+from .decorative_insert import DecorativeInsert, create_insert
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -92,7 +93,7 @@ class Spacer(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate | Keychain | Spacer, Field(discriminator="shape")]
+Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate | Keychain | Spacer | DecorativeInsert, Field(discriminator="shape")]
 
 
 def keychain_triangles(recipe):
@@ -174,6 +175,8 @@ def primitive_triangles(recipe):
 def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     if recipe["shape"] == "nameplate":
         return create_nameplate(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "decorative_insert":
+        return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
     with destination.open("xb") as output:
         output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
