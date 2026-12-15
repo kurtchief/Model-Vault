@@ -1,5 +1,46 @@
 # Development progress
 
+## Windows validation and archive content identity
+
+- Branch `codex/meshory-development`, starting commit `e57bdc304a0c4ca15bfa4340e98cba3443203703`.
+- The installed Node 26.15.0, npm 11.21.3, Rust and Cargo 1.100.1 work in
+  Windows PowerShell. Initialize the Visual Studio 2022 developer environment
+  for MSVC builds. No system tools were installed.
+- The repository lacked tracked lockfiles and the Windows icon. Generated
+  project lockfiles and the icon using the repository script. Corrected a
+  duplicate restore command that prevented Rust compilation. Applied Rust
+  formatting across the existing source.
+- Initial debug test compilation exhausted the system drive. Cleaned the
+  verified project Cargo target directory and rebuilt with
+  `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0` and
+  `CARGO_INCREMENTAL=0`. This reduced build output sufficiently.
+- A clean `npm ci --no-audit --no-fund`, `npm run build` and `npm test`
+  passed with 38 tests. `npm audit --audit-level=high` reported zero
+  vulnerabilities. Vite reported externalized Node modules in the CAD
+  dependency and a large chunk warning.
+- Migration 23 binds archive indexes and member hashes to streamed source
+  SHA-256. Source changes invalidate member and thumbnail caches. Archive
+  reads verify the indexed content before returning it. See
+  [archive cache verification](archive-cache.md) for performance tradeoffs.
+- Windows Cargo tests passed 40 cases after correcting the simulated v18
+  upgrade fixture. This includes same-size and same-timestamp replacements,
+  unavailable sources, interrupted publication, stale geometry caches and a
+  32 MiB archive reuse test.
+- `cargo check --locked`, `cargo test --locked`, `cargo fmt --check` and
+  `cargo clippy --locked --all-targets` completed. Clippy reported seven
+  warnings. A development-only unsigned Windows bundle is being attempted.
+- Full installer packaging requires the 7-Zip redistribution files used by
+  `scripts/Build-Windows.ps1`. They were absent from the standard location.
+  Rust advisory auditing also requires `cargo-audit`, which is not installed.
+- Publication remains subject to review of the previously denied implementation
+  audit upload. No remote write has been retried.
+
+### Next implementation
+
+Complete A3 approved copy-only consolidation with a durable journal and
+recovery, then implement reviewed undo and continue the A4 validation gates.
+Stage B remains provisional until the Stage A implementation gates are met.
+
 Updated: 2026-12-14 (America/Chicago)
 
 ## Repository state

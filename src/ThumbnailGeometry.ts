@@ -4,7 +4,7 @@ import type {PreviewModel} from './Preview';
 type Mesh={kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number};
 export const workerFormats=['stl','obj','ply','off'];
 export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
- const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex});
+ const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
  const worker=new Worker(new URL('./Thumbnail.worker.ts',import.meta.url),{type:'module'});
  const meshes=await new Promise<Mesh[]>((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};
@@ -30,7 +30,7 @@ export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
 let offscreenUnavailable=false;
 export async function workerRender(m:PreviewModel):Promise<string|undefined>{
  if(offscreenUnavailable||typeof OffscreenCanvas==='undefined')return undefined;
- const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex});
+ const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
  const worker=new Worker(new URL('./ThumbnailRender.worker.ts',import.meta.url),{type:'module'});
  return new Promise((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};

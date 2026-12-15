@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm test
         if: success() || failure()
@@ -28,12 +28,12 @@ jobs:
         with:
           node-version: '22'
       - uses: dtolnay/rust-toolchain@stable
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - shell: pwsh
         run: ./scripts/New-Icon.ps1
       - shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Set-Content dist/index.html '<html><body>Backend test fixture</body></html>'
-          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

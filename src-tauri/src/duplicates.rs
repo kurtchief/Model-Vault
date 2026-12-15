@@ -1,16 +1,33 @@
-use super::{Database,db_err};
-use serde::Serialize;
-use std::sync::atomic::{AtomicBool,Ordering};
-use tauri::{AppHandle,Manager,State};
+use super::{db_err, Database};
 use rusqlite::params;
-#[derive(Default)]pub struct HashState{running:AtomicBool,cancel:AtomicBool}
-#[derive(Serialize)]pub struct HashReport{hashed:usize,errors:Vec<String>,cancelled:bool}
-fn hash_file(path:&str,cancelled:&AtomicBool)->Result<String,String>{
- let path=std::path::Path::new(path);let meta=super::file_safety::regular(path)?;super::scanner::stable_hash_cancellable(path,&meta,cancelled)
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Manager, State};
+#[derive(Default)]
+pub struct HashState {
+    running: AtomicBool,
+    cancel: AtomicBool,
 }
-struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self.0.store(false,Ordering::SeqCst);}}
-#[tauri::command]pub async fn hash_duplicates(app:AppHandle)->Result<HashReport,String>{
- tauri::async_runtime::spawn_blocking(move||{
+#[derive(Serialize)]
+pub struct HashReport {
+    hashed: usize,
+    errors: Vec<String>,
+    cancelled: bool,
+}
+fn hash_file(path: &str, cancelled: &AtomicBool) -> Result<String, String> {
+    let path = std::path::Path::new(path);
+    let meta = super::file_safety::regular(path)?;
+    super::scanner::stable_hash_cancellable(path, &meta, cancelled)
+}
+struct Reset<'a>(&'a AtomicBool);
+impl Drop for Reset<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+#[tauri::command]
+pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
+    tauri::async_runtime::spawn_blocking(move||{
  let state=app.state::<HashState>();if state.running.swap(true,Ordering::SeqCst){return Err("Hashing already running".into())}let _reset=Reset(&state.running);state.cancel.store(false,Ordering::SeqCst);
  let db=app.state::<Database>();
  let rows={let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT id,path,size_bytes,modified_at FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM file_locations WHERE available=1 AND source_id IS NOT NULL GROUP BY size_bytes HAVING count(*)>1)").map_err(db_err)?;let r=s.query_map([],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<i64>>(2)?,r.get::<_,Option<String>>(3)?))).map_err(db_err)?;r.collect::<Result<Vec<_>,_>>().map_err(db_err)?};
@@ -30,23 +47,133 @@ struct Reset<'a>(&'a AtomicBool);impl Drop for Reset<'_>{fn drop(&mut self){self
  }Ok(report)
  }).await.map_err(db_err)?
 }
-#[tauri::command]pub fn cancel_hash(state:State<'_,HashState>){state.cancel.store(true,Ordering::SeqCst);}
-#[derive(Serialize)]pub struct Duplicate{hash:String,id:i64,name:String,path:String,size_bytes:i64,location_id:i64}
-#[tauri::command]pub fn duplicate_groups(db:State<'_,Database>)->Result<Vec<Duplicate>,String>{
- let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT f.sha256,a.id,a.display_name,f.path,f.size_bytes,f.id FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.available=1 AND f.source_id IS NOT NULL AND f.sha256 IN (SELECT sha256 FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) ORDER BY f.sha256,f.path").map_err(db_err)?;
- let rows=s.query_map([],|r|Ok(Duplicate{hash:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,size_bytes:r.get(4)?,location_id:r.get(5)?})).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
-}
-#[cfg(test)]mod tests{use super::*;use sha2::{Digest,Sha256};#[test]fn sha_known(){assert_eq!(format!("{:x}",Sha256::digest(b"abc")),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");}
-#[test]fn file_hashes_distinguish_exact_bytes(){use std::io::Write;let nonce=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();let path=std::env::temp_dir().join(format!("modelvault-hash-{}-{nonce}.bin",std::process::id()));let path_text=path.to_str().expect("temporary path is Unicode");let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&path).expect("create unique temporary fixture");file.write_all(b"abc").expect("write fixture");drop(file);let first=hash_file(path_text,&AtomicBool::new(false)).expect("hash fixture");assert_eq!(first,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");std::fs::write(&path,b"abd").expect("change fixture bytes");assert_ne!(hash_file(path_text,&AtomicBool::new(false)).expect("rehash changed fixture"),first);std::fs::remove_file(path).expect("remove temporary fixture");}
-#[test]fn exact_hash_can_be_cancelled_before_read(){let nonce=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();let path=std::env::temp_dir().join(format!("modelvault-cancel-hash-{}-{nonce}.bin",std::process::id()));std::fs::write(&path,b"fixture").unwrap();let err=hash_file(path.to_str().unwrap(),&AtomicBool::new(true)).unwrap_err();assert!(err.contains("cancelled"));std::fs::remove_file(path).unwrap();}}
-
-#[derive(Serialize)]pub struct ReviewDetail{location_id:i64,id:i64,name:String,path:String,format:String,size_bytes:Option<i64>,modified_at:Option<String>,available:bool,hash:Option<String>,favorite:bool,description:String,notes:String,preview_safe:bool,tags:i64,collections:i64,projects:i64,prints:i64,companions:i64,print_settings:bool,custom_thumbnail:bool,versions:i64}
 #[tauri::command]
-pub fn duplicate_review_details(location_ids:Vec<i64>,db:State<'_,Database>)->Result<Vec<ReviewDetail>,String>{
- if location_ids.len()>2||location_ids.is_empty(){return Err("Select one or two locations".into())}
- let c=db.0.lock().map_err(db_err)?;let mut result=Vec::new();
- for id in location_ids{
- let row=c.query_row("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,f.sha256,a.favorite,a.description,a.notes,(SELECT count(*) FROM file_locations x WHERE x.asset_id=a.id AND x.available=1 AND x.source_id IS NOT NULL)=1,(SELECT count(*) FROM asset_tags WHERE asset_id=a.id),(SELECT count(*) FROM collection_items WHERE asset_id=a.id),(SELECT count(*) FROM model_set_items WHERE asset_id=a.id),(SELECT count(*) FROM print_history WHERE asset_id=a.id),(SELECT count(*) FROM companions WHERE asset_id=a.id),EXISTS(SELECT 1 FROM model_print_settings WHERE asset_id=a.id),EXISTS(SELECT 1 FROM custom_thumbnails WHERE asset_id=a.id),(SELECT count(*) FROM model_versions WHERE asset_id=a.id OR related_id=a.id) FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND s.enabled=1",[id],|r|Ok(ReviewDetail{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?,available:r.get(7)?,hash:r.get(8)?,favorite:r.get(9)?,description:r.get(10)?,notes:r.get(11)?,preview_safe:r.get(12)?,tags:r.get(13)?,collections:r.get(14)?,projects:r.get(15)?,prints:r.get(16)?,companions:r.get(17)?,print_settings:r.get(18)?,custom_thumbnail:r.get(19)?,versions:r.get(20)?})).map_err(db_err)?;
- result.push(row);
- }Ok(result)
+pub fn cancel_hash(state: State<'_, HashState>) {
+    state.cancel.store(true, Ordering::SeqCst);
+}
+#[derive(Serialize)]
+pub struct Duplicate {
+    hash: String,
+    id: i64,
+    name: String,
+    path: String,
+    size_bytes: i64,
+    location_id: i64,
+}
+#[tauri::command]
+pub fn duplicate_groups(db: State<'_, Database>) -> Result<Vec<Duplicate>, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let mut s=c.prepare("SELECT f.sha256,a.id,a.display_name,f.path,f.size_bytes,f.id FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.available=1 AND f.source_id IS NOT NULL AND f.sha256 IN (SELECT sha256 FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*)>1) ORDER BY f.sha256,f.path").map_err(db_err)?;
+    let rows = s
+        .query_map([], |r| {
+            Ok(Duplicate {
+                hash: r.get(0)?,
+                id: r.get(1)?,
+                name: r.get(2)?,
+                path: r.get(3)?,
+                size_bytes: r.get(4)?,
+                location_id: r.get(5)?,
+            })
+        })
+        .map_err(db_err)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sha2::{Digest, Sha256};
+    #[test]
+    fn sha_known() {
+        assert_eq!(
+            format!("{:x}", Sha256::digest(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+    #[test]
+    fn file_hashes_distinguish_exact_bytes() {
+        use std::io::Write;
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "modelvault-hash-{}-{nonce}.bin",
+            std::process::id()
+        ));
+        let path_text = path.to_str().expect("temporary path is Unicode");
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .expect("create unique temporary fixture");
+        file.write_all(b"abc").expect("write fixture");
+        drop(file);
+        let first = hash_file(path_text, &AtomicBool::new(false)).expect("hash fixture");
+        assert_eq!(
+            first,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        std::fs::write(&path, b"abd").expect("change fixture bytes");
+        assert_ne!(
+            hash_file(path_text, &AtomicBool::new(false)).expect("rehash changed fixture"),
+            first
+        );
+        std::fs::remove_file(path).expect("remove temporary fixture");
+    }
+    #[test]
+    fn exact_hash_can_be_cancelled_before_read() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "modelvault-cancel-hash-{}-{nonce}.bin",
+            std::process::id()
+        ));
+        std::fs::write(&path, b"fixture").unwrap();
+        let err = hash_file(path.to_str().unwrap(), &AtomicBool::new(true)).unwrap_err();
+        assert!(err.contains("cancelled"));
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[derive(Serialize)]
+pub struct ReviewDetail {
+    location_id: i64,
+    id: i64,
+    name: String,
+    path: String,
+    format: String,
+    size_bytes: Option<i64>,
+    modified_at: Option<String>,
+    available: bool,
+    hash: Option<String>,
+    favorite: bool,
+    description: String,
+    notes: String,
+    preview_safe: bool,
+    tags: i64,
+    collections: i64,
+    projects: i64,
+    prints: i64,
+    companions: i64,
+    print_settings: bool,
+    custom_thumbnail: bool,
+    versions: i64,
+}
+#[tauri::command]
+pub fn duplicate_review_details(
+    location_ids: Vec<i64>,
+    db: State<'_, Database>,
+) -> Result<Vec<ReviewDetail>, String> {
+    if location_ids.len() > 2 || location_ids.is_empty() {
+        return Err("Select one or two locations".into());
+    }
+    let c = db.0.lock().map_err(db_err)?;
+    let mut result = Vec::new();
+    for id in location_ids {
+        let row=c.query_row("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,f.sha256,a.favorite,a.description,a.notes,(SELECT count(*) FROM file_locations x WHERE x.asset_id=a.id AND x.available=1 AND x.source_id IS NOT NULL)=1,(SELECT count(*) FROM asset_tags WHERE asset_id=a.id),(SELECT count(*) FROM collection_items WHERE asset_id=a.id),(SELECT count(*) FROM model_set_items WHERE asset_id=a.id),(SELECT count(*) FROM print_history WHERE asset_id=a.id),(SELECT count(*) FROM companions WHERE asset_id=a.id),EXISTS(SELECT 1 FROM model_print_settings WHERE asset_id=a.id),EXISTS(SELECT 1 FROM custom_thumbnails WHERE asset_id=a.id),(SELECT count(*) FROM model_versions WHERE asset_id=a.id OR related_id=a.id) FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND s.enabled=1",[id],|r|Ok(ReviewDetail{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?,available:r.get(7)?,hash:r.get(8)?,favorite:r.get(9)?,description:r.get(10)?,notes:r.get(11)?,preview_safe:r.get(12)?,tags:r.get(13)?,collections:r.get(14)?,projects:r.get(15)?,prints:r.get(16)?,companions:r.get(17)?,print_settings:r.get(18)?,custom_thumbnail:r.get(19)?,versions:r.get(20)?})).map_err(db_err)?;
+        result.push(row);
+    }
+    Ok(result)
 }

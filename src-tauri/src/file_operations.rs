@@ -362,7 +362,8 @@ pub fn preview_file_organization(
     for (mut item, key) in raw {
         if item.status == "ready" && key.as_ref().is_some_and(|key| collisions.contains(key)) {
             item.status = "plan_collision".into();
-            item.detail = "Multiple selected models map to this destination; revise the plan".into();
+            item.detail =
+                "Multiple selected models map to this destination; revise the plan".into();
         }
         items.push(item);
     }

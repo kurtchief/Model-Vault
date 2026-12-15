@@ -1,231 +1,779 @@
-use super::{Database,db_err};
-use rusqlite::{params,Connection,OptionalExtension};
+use super::{db_err, Database};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use std::{fs,path::{Path,PathBuf},sync::Mutex};
-use tauri::{Manager,State,AppHandle};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use tauri::{AppHandle, Manager, State};
 
-fn format(path:&Path)->Option<String>{
- let ext=path.extension()?.to_str()?.to_ascii_lowercase();
- matches!(ext.as_str(),"stl"|"obj"|"3mf"|"step"|"stp"|"iges"|"igs"|"ply"|"glb"|"gltf"|"fbx"|"amf"|"off"|"scad"|"blend"|"zip"|"7z"|"rar").then_some(ext)
+fn format(path: &Path) -> Option<String> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "stl"
+            | "obj"
+            | "3mf"
+            | "step"
+            | "stp"
+            | "iges"
+            | "igs"
+            | "ply"
+            | "glb"
+            | "gltf"
+            | "fbx"
+            | "amf"
+            | "off"
+            | "scad"
+            | "blend"
+            | "zip"
+            | "7z"
+            | "rar"
+    )
+    .then_some(ext)
 }
 #[derive(Serialize)]
-pub struct Job {id:i64,source_id:Option<i64>,status:String,discovered:i64,errors:i64}
+pub struct Job {
+    id: i64,
+    source_id: Option<i64>,
+    status: String,
+    discovered: i64,
+    errors: i64,
+}
 #[derive(Serialize)]
-pub struct Model {id:i64,name:String,path:String,format:String,size_bytes:Option<i64>,modified_at:Option<String>,available:bool}
+pub struct Model {
+    id: i64,
+    name: String,
+    path: String,
+    format: String,
+    size_bytes: Option<i64>,
+    modified_at: Option<String>,
+    available: bool,
+}
 #[derive(Serialize)]
-pub struct Library {total:i64,models:Vec<Model>}
-#[tauri::command]
-pub fn library_page(offset:u32,db:State<'_,Database>)->Result<Library,String>{
- let c=db.0.lock().map_err(db_err)?;
- let total=c.query_row("SELECT count(*) FROM file_locations WHERE source_id IS NOT NULL",[],|r|r.get(0)).map_err(db_err)?;
- let mut s=c.prepare("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL ORDER BY a.display_name COLLATE NOCASE,f.id LIMIT 100 OFFSET ?1").map_err(db_err)?;
- let models=s.query_map([offset],|r|Ok(Model{id:r.get(0)?,name:r.get(1)?,path:r.get(2)?,format:r.get(3)?,size_bytes:r.get(4)?,modified_at:r.get(5)?,available:r.get(6)?})).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
- Ok(Library{total,models})
+pub struct Library {
+    total: i64,
+    models: Vec<Model>,
 }
 #[tauri::command]
-pub fn scan_jobs(db:State<'_,Database>)->Result<Vec<Job>,String>{
- let c=db.0.lock().map_err(db_err)?;
- let mut s=c.prepare("SELECT id,source_id,status,discovered,errors FROM scan_jobs ORDER BY id DESC LIMIT 100").map_err(db_err)?;
- let rows=s.query_map([],|r|Ok(Job{id:r.get(0)?,source_id:r.get(1)?,status:r.get(2)?,discovered:r.get(3)?,errors:r.get(4)?})).map_err(db_err)?;
- rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
+pub fn library_page(offset: u32, db: State<'_, Database>) -> Result<Library, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let total = c
+        .query_row(
+            "SELECT count(*) FROM file_locations WHERE source_id IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    let mut s=c.prepare("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL ORDER BY a.display_name COLLATE NOCASE,f.id LIMIT 100 OFFSET ?1").map_err(db_err)?;
+    let models = s
+        .query_map([offset], |r| {
+            Ok(Model {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                path: r.get(2)?,
+                format: r.get(3)?,
+                size_bytes: r.get(4)?,
+                modified_at: r.get(5)?,
+                available: r.get(6)?,
+            })
+        })
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    Ok(Library { total, models })
 }
 #[tauri::command]
-pub fn cancel_scan(id:i64,db:State<'_,Database>)->Result<(),String>{
- db.0.lock().map_err(db_err)?.execute("UPDATE scan_jobs SET status='cancelling' WHERE id=?1 AND status='running'",[id]).map_err(db_err)?;Ok(())
+pub fn scan_jobs(db: State<'_, Database>) -> Result<Vec<Job>, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let mut s=c.prepare("SELECT id,source_id,status,discovered,errors FROM scan_jobs ORDER BY id DESC LIMIT 100").map_err(db_err)?;
+    let rows = s
+        .query_map([], |r| {
+            Ok(Job {
+                id: r.get(0)?,
+                source_id: r.get(1)?,
+                status: r.get(2)?,
+                discovered: r.get(3)?,
+                errors: r.get(4)?,
+            })
+        })
+        .map_err(db_err)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
 }
 #[tauri::command]
-pub fn start_scan(source_id:i64,app:AppHandle,db:State<'_,Database>)->Result<i64,String>{
- let c=db.0.lock().map_err(db_err)?;
- let active:i64=c.query_row("SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",[],|r|r.get(0)).map_err(db_err)?;
- if active>0{return Err("Another scan is already active".into());}
- let (root,include_subfolders):(String,bool)=c.query_row("SELECT path,include_subfolders FROM sources WHERE id=?1 AND enabled=1",[source_id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?;
- c.execute("INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",[source_id]).map_err(db_err)?;
- let id=c.last_insert_rowid();drop(c);
- std::thread::spawn(move||{
- let state=app.state::<Database>();
- let result=scan(&state.0,source_id,id,PathBuf::from(root),include_subfolders);
- if let Err(ref e)=result{super::scheduler::log(&state,"error",&format!("Scan {id}: {e}"));}else{super::scheduler::log(&state,"info",&format!("Scan {id} ended"));}
- if let Ok(c)=state.0.lock(){
- if let Err(e)=result {let _=record_error(&c,id,"", &e);let _=c.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",[id]);}
- };
- });Ok(id)
+pub fn cancel_scan(id: i64, db: State<'_, Database>) -> Result<(), String> {
+    db.0.lock()
+        .map_err(db_err)?
+        .execute(
+            "UPDATE scan_jobs SET status='cancelling' WHERE id=?1 AND status='running'",
+            [id],
+        )
+        .map_err(db_err)?;
+    Ok(())
 }
-fn record_error(c:&Connection,id:i64,path:&str,message:&str)->Result<(),String>{
- c.execute("INSERT INTO scan_errors(job_id,path,message) SELECT ?1,?2,?3 WHERE (SELECT errors FROM scan_jobs WHERE id=?1)<10000",params![id,path,message]).map_err(db_err)?;
- c.execute("UPDATE scan_jobs SET errors=errors+1 WHERE id=?1",[id]).map_err(db_err)?;Ok(())
+#[tauri::command]
+pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Result<i64, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let active: i64 = c
+        .query_row(
+            "SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    if active > 0 {
+        return Err("Another scan is already active".into());
+    }
+    let (root, include_subfolders): (String, bool) = c
+        .query_row(
+            "SELECT path,include_subfolders FROM sources WHERE id=?1 AND enabled=1",
+            [source_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(db_err)?;
+    c.execute(
+        "INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",
+        [source_id],
+    )
+    .map_err(db_err)?;
+    let id = c.last_insert_rowid();
+    drop(c);
+    std::thread::spawn(move || {
+        let state = app.state::<Database>();
+        let result = scan(
+            &state.0,
+            source_id,
+            id,
+            PathBuf::from(root),
+            include_subfolders,
+        );
+        if let Err(ref e) = result {
+            super::scheduler::log(&state, "error", &format!("Scan {id}: {e}"));
+        } else {
+            super::scheduler::log(&state, "info", &format!("Scan {id} ended"));
+        }
+        if let Ok(c) = state.0.lock() {
+            if let Err(e) = result {
+                let _ = record_error(&c, id, "", &e);
+                let _=c.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",[id]);
+            }
+        };
+    });
+    Ok(id)
+}
+fn record_error(c: &Connection, id: i64, path: &str, message: &str) -> Result<(), String> {
+    c.execute("INSERT INTO scan_errors(job_id,path,message) SELECT ?1,?2,?3 WHERE (SELECT errors FROM scan_jobs WHERE id=?1)<10000",params![id,path,message]).map_err(db_err)?;
+    c.execute("UPDATE scan_jobs SET errors=errors+1 WHERE id=?1", [id])
+        .map_err(db_err)?;
+    Ok(())
 }
 // Only self-contained formats are eligible for automatic content-based relocation.
-fn relocation_format(ext:&str)->bool{matches!(ext,"stl"|"ply"|"off"|"3mf"|"amf"|"step"|"stp"|"iges"|"igs"|"zip"|"7z"|"rar")}
-pub(crate) fn stable_hash(path:&Path,meta:&fs::Metadata)->Result<String,String>{
- stable_hash_inner(path,meta,None)
+fn relocation_format(ext: &str) -> bool {
+    matches!(
+        ext,
+        "stl"
+            | "ply"
+            | "off"
+            | "3mf"
+            | "amf"
+            | "step"
+            | "stp"
+            | "iges"
+            | "igs"
+            | "zip"
+            | "7z"
+            | "rar"
+    )
 }
-pub(crate) fn stable_hash_cancellable(path:&Path,meta:&fs::Metadata,cancelled:&std::sync::atomic::AtomicBool)->Result<String,String>{
- stable_hash_inner(path,meta,Some(cancelled))
+pub(crate) fn stable_hash(path: &Path, meta: &fs::Metadata) -> Result<String, String> {
+    stable_hash_inner(path, meta, None)
 }
-fn stable_hash_inner(path:&Path,meta:&fs::Metadata,cancelled:Option<&std::sync::atomic::AtomicBool>)->Result<String,String>{
- use sha2::{Digest,Sha256};use std::io::Read;
- let was_cancelled=||cancelled.is_some_and(|flag|flag.load(std::sync::atomic::Ordering::SeqCst));
- if was_cancelled(){return Err("Hashing cancelled".into())}
- let safe_before=super::file_safety::regular(path)?;
- if !super::file_safety::unchanged(meta,&safe_before){return Err("File changed before hashing".into())}
- let mut file=fs::File::open(path).map_err(db_err)?;let before=file.metadata().map_err(db_err)?;
- if !super::file_safety::unchanged(&safe_before,&before){return Err("File changed before hashing".into())}
- let mut h=Sha256::new();let mut buf=vec![0u8;65536];loop{if was_cancelled(){return Err("Hashing cancelled".into())}let n=file.read(&mut buf).map_err(db_err)?;if n==0{break}h.update(&buf[..n]);}
- if was_cancelled(){return Err("Hashing cancelled".into())}
- let after=file.metadata().map_err(db_err)?;let safe_after=super::file_safety::regular(path)?;
- if !super::file_safety::unchanged(&before,&after)||!super::file_safety::unchanged(&before,&safe_after){return Err("File changed during hashing".into())}
- Ok(format!("{:x}",h.finalize()))
+pub(crate) fn stable_hash_cancellable(
+    path: &Path,
+    meta: &fs::Metadata,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<String, String> {
+    stable_hash_inner(path, meta, Some(cancelled))
 }
-fn invalidate_changed_geometry_cache(c:&Connection,path:&Path,ext:&str,meta:&fs::Metadata,size:i64,modified:Option<&str>,known_hash:Option<&str>)->Result<(),String>{
- if !matches!(ext,"stl"|"obj"|"ply"|"off"|"3mf")||!(1..=67108864).contains(&size){return Ok(())}
- let path_text=path.to_str().ok_or("Unsupported non-Unicode path")?;
- let location:Option<i64>=c.query_row("SELECT f.id FROM file_locations f WHERE f.path=?1 AND f.size_bytes=?2 AND f.modified_at IS ?3 AND f.format=?4 AND f.available=1 AND (EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id) OR EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id))",params![path_text,size,modified,ext],|r|r.get(0)).optional().map_err(db_err)?;
- let Some(location)=location else{return Ok(())};
- let mut statement=c.prepare("SELECT source_sha256 FROM geometry_fingerprints WHERE location_id=?1 UNION ALL SELECT source_sha256 FROM geometry_analysis_failures WHERE location_id=?1").map_err(db_err)?;
- let stored=statement.query_map([location],|r|r.get::<_,String>(0)).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
- drop(statement);
- let safe_meta=super::file_safety::regular(path)?;
- if safe_meta.len()!=meta.len()||safe_meta.modified().ok()!=meta.modified().ok(){return Err("File changed during source scan".into())}
- let current_hash=if let Some(hash)=known_hash{hash.to_owned()}else{stable_hash(path,&safe_meta)?};
- if stored.iter().any(|hash|hash!=&current_hash){
-  c.execute("DELETE FROM geometry_fingerprints WHERE location_id=?1",[location]).map_err(db_err)?;
-  c.execute("DELETE FROM geometry_analysis_failures WHERE location_id=?1",[location]).map_err(db_err)?;
- }
- Ok(())
+fn stable_hash_inner(
+    path: &Path,
+    meta: &fs::Metadata,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let was_cancelled =
+        || cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst));
+    if was_cancelled() {
+        return Err("Hashing cancelled".into());
+    }
+    let safe_before = super::file_safety::regular(path)?;
+    if !super::file_safety::unchanged(meta, &safe_before) {
+        return Err("File changed before hashing".into());
+    }
+    let mut file = fs::File::open(path).map_err(db_err)?;
+    let before = file.metadata().map_err(db_err)?;
+    if !super::file_safety::unchanged(&safe_before, &before) {
+        return Err("File changed before hashing".into());
+    }
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 65536];
+    loop {
+        if was_cancelled() {
+            return Err("Hashing cancelled".into());
+        }
+        let n = file.read(&mut buf).map_err(db_err)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    if was_cancelled() {
+        return Err("Hashing cancelled".into());
+    }
+    let after = file.metadata().map_err(db_err)?;
+    let safe_after = super::file_safety::regular(path)?;
+    if !super::file_safety::unchanged(&before, &after)
+        || !super::file_safety::unchanged(&before, &safe_after)
+    {
+        return Err("File changed during hashing".into());
+    }
+    Ok(format!("{:x}", h.finalize()))
+}
+fn invalidate_changed_geometry_cache(
+    c: &Connection,
+    path: &Path,
+    ext: &str,
+    meta: &fs::Metadata,
+    size: i64,
+    modified: Option<&str>,
+    known_hash: Option<&str>,
+) -> Result<(), String> {
+    if !matches!(ext, "stl" | "obj" | "ply" | "off" | "3mf") || !(1..=67108864).contains(&size) {
+        return Ok(());
+    }
+    let path_text = path.to_str().ok_or("Unsupported non-Unicode path")?;
+    let location:Option<i64>=c.query_row("SELECT f.id FROM file_locations f WHERE f.path=?1 AND f.size_bytes=?2 AND f.modified_at IS ?3 AND f.format=?4 AND f.available=1 AND (EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id) OR EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id))",params![path_text,size,modified,ext],|r|r.get(0)).optional().map_err(db_err)?;
+    let Some(location) = location else {
+        return Ok(());
+    };
+    let mut statement=c.prepare("SELECT source_sha256 FROM geometry_fingerprints WHERE location_id=?1 UNION ALL SELECT source_sha256 FROM geometry_analysis_failures WHERE location_id=?1").map_err(db_err)?;
+    let stored = statement
+        .query_map([location], |r| r.get::<_, String>(0))
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    drop(statement);
+    let safe_meta = super::file_safety::regular(path)?;
+    if safe_meta.len() != meta.len() || safe_meta.modified().ok() != meta.modified().ok() {
+        return Err("File changed during source scan".into());
+    }
+    let current_hash = if let Some(hash) = known_hash {
+        hash.to_owned()
+    } else {
+        stable_hash(path, &safe_meta)?
+    };
+    if stored.iter().any(|hash| hash != &current_hash) {
+        c.execute(
+            "DELETE FROM geometry_fingerprints WHERE location_id=?1",
+            [location],
+        )
+        .map_err(db_err)?;
+        c.execute(
+            "DELETE FROM geometry_analysis_failures WHERE location_id=?1",
+            [location],
+        )
+        .map_err(db_err)?;
+    }
+    Ok(())
 }
 // A missing file is not sufficient evidence if its source root is inaccessible.
-pub(crate) fn confirmed_missing(path:&Path,root:&Path)->bool{
- if !fs::metadata(root).map(|m|m.is_dir()).unwrap_or(false){return false}
- matches!(fs::symlink_metadata(path),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+pub(crate) fn confirmed_missing(path: &Path, root: &Path) -> bool {
+    if !fs::metadata(root).map(|m| m.is_dir()).unwrap_or(false) {
+        return false;
+    }
+    matches!(fs::symlink_metadata(path),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
 }
-fn relocation_candidate(c:&Connection,_source:i64,path:&str,ext:&str,size:i64,hash:&str)->Result<Option<i64>,String>{
- let mut s=c.prepare("SELECT f.id,f.path,s.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.sha256=?1 AND f.size_bytes=?2 AND f.format=?3 AND f.path<>?4 AND s.enabled=1 ORDER BY f.id LIMIT 2").map_err(db_err)?;
- let rows=s.query_map(params![hash,size,ext,path],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).map_err(db_err)?.collect::<Result<Vec<_>,_>>().map_err(db_err)?;
- if rows.len()!=1{return Ok(None)}
- let (id,old,root)=&rows[0];
- // Require a completed prior scan, including when the source changes.
- let eligible:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN scan_jobs j ON j.id=f.seen_job WHERE f.id=?1 AND j.status='completed')",[id],|r|r.get(0)).map_err(db_err)?;
- if eligible&&confirmed_missing(Path::new(old),Path::new(root)){Ok(Some(*id))}else{Ok(None)}
+fn relocation_candidate(
+    c: &Connection,
+    _source: i64,
+    path: &str,
+    ext: &str,
+    size: i64,
+    hash: &str,
+) -> Result<Option<i64>, String> {
+    let mut s=c.prepare("SELECT f.id,f.path,s.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.sha256=?1 AND f.size_bytes=?2 AND f.format=?3 AND f.path<>?4 AND s.enabled=1 ORDER BY f.id LIMIT 2").map_err(db_err)?;
+    let rows = s
+        .query_map(params![hash, size, ext, path], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    if rows.len() != 1 {
+        return Ok(None);
+    }
+    let (id, old, root) = &rows[0];
+    // Require a completed prior scan, including when the source changes.
+    let eligible:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN scan_jobs j ON j.id=f.seen_job WHERE f.id=?1 AND j.status='completed')",[id],|r|r.get(0)).map_err(db_err)?;
+    if eligible && confirmed_missing(Path::new(old), Path::new(root)) {
+        Ok(Some(*id))
+    } else {
+        Ok(None)
+    }
 }
-fn index_file(c:&mut Connection,source:i64,job:i64,path:&Path,ext:&str,meta:&fs::Metadata,hash:Option<&str>)->Result<(),String>{
- let p=path.to_str().ok_or("Unsupported non-Unicode path")?;
- let name=path.file_name().and_then(|s|s.to_str()).ok_or("Invalid filename")?;
- let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
- let size=i64::try_from(meta.len()).map_err(db_err)?;
- invalidate_changed_geometry_cache(c,path,ext,meta,size,modified.as_deref(),hash)?;
- let tx=c.transaction().map_err(db_err)?;
- let existing:Option<(i64,Option<i64>)>=tx.query_row("SELECT asset_id,source_id FROM file_locations WHERE path=?1",[p],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_err)?;
- if let Some((asset,owner))=existing {
- if owner.is_some() && owner!=Some(source){return Ok(());}
- tx.execute("DELETE FROM archive_index_state WHERE asset_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
- tx.execute("DELETE FROM archive_members WHERE archive_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
- tx.execute("UPDATE file_locations SET sha256=CASE WHEN size_bytes IS ?1 AND modified_at IS ?2 THEN coalesce(?7,sha256) ELSE ?7 END,size_bytes=?1,modified_at=?2,format=?3,available=1,seen_job=?4,source_id=?5 WHERE path=?6",params![size,modified,ext,job,source,p,hash]).map_err(db_err)?;
- }else{
- let relocated=if let Some(hash)=hash{relocation_candidate(&tx,source,p,ext,size,hash)?}else{None};
- if let Some(id)=relocated{
- tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) SELECT asset_id,id,path,?1,source_id,?2,?3 FROM file_locations WHERE id=?4",params![p,source,hash,id]).map_err(db_err)?;
- tx.execute("UPDATE file_locations SET path=?1,source_id=?2,size_bytes=?3,modified_at=?4,format=?5,available=1,seen_job=?6,sha256=?7 WHERE id=?8",params![p,source,size,modified,ext,job,hash,id]).map_err(db_err)?;
- }else{
- tx.execute("INSERT INTO assets(display_name) VALUES(?1)",[name]).map_err(db_err)?;
- let asset=tx.last_insert_rowid();
- tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,seen_job,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![asset,source,p,size,modified,ext,job,hash]).map_err(db_err)?;
- }}
- tx.execute("UPDATE scan_jobs SET discovered=discovered+1 WHERE id=?1",[job]).map_err(db_err)?;
- tx.commit().map_err(db_err)
+fn index_file(
+    c: &mut Connection,
+    source: i64,
+    job: i64,
+    path: &Path,
+    ext: &str,
+    meta: &fs::Metadata,
+    hash: Option<&str>,
+) -> Result<(), String> {
+    let p = path.to_str().ok_or("Unsupported non-Unicode path")?;
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Invalid filename")?;
+    let modified = meta
+        .modified()
+        .ok()
+        .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+    let size = i64::try_from(meta.len()).map_err(db_err)?;
+    invalidate_changed_geometry_cache(c, path, ext, meta, size, modified.as_deref(), hash)?;
+    let tx = c.transaction().map_err(db_err)?;
+    let existing: Option<(i64, Option<i64>)> = tx
+        .query_row(
+            "SELECT asset_id,source_id FROM file_locations WHERE path=?1",
+            [p],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(db_err)?;
+    if let Some((asset, owner)) = existing {
+        if owner.is_some() && owner != Some(source) {
+            return Ok(());
+        }
+        tx.execute("DELETE FROM archive_index_state WHERE asset_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
+        tx.execute("DELETE FROM archive_members WHERE archive_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
+        tx.execute("UPDATE file_locations SET sha256=CASE WHEN size_bytes IS ?1 AND modified_at IS ?2 THEN coalesce(?7,sha256) ELSE ?7 END,size_bytes=?1,modified_at=?2,format=?3,available=1,seen_job=?4,source_id=?5 WHERE path=?6",params![size,modified,ext,job,source,p,hash]).map_err(db_err)?;
+    } else {
+        let relocated = if let Some(hash) = hash {
+            relocation_candidate(&tx, source, p, ext, size, hash)?
+        } else {
+            None
+        };
+        if let Some(id) = relocated {
+            tx.execute("INSERT INTO relocation_history(asset_id,location_id,old_path,new_path,old_source_id,new_source_id,sha256) SELECT asset_id,id,path,?1,source_id,?2,?3 FROM file_locations WHERE id=?4",params![p,source,hash,id]).map_err(db_err)?;
+            tx.execute("UPDATE file_locations SET path=?1,source_id=?2,size_bytes=?3,modified_at=?4,format=?5,available=1,seen_job=?6,sha256=?7 WHERE id=?8",params![p,source,size,modified,ext,job,hash,id]).map_err(db_err)?;
+        } else {
+            tx.execute("INSERT INTO assets(display_name) VALUES(?1)", [name])
+                .map_err(db_err)?;
+            let asset = tx.last_insert_rowid();
+            tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,seen_job,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![asset,source,p,size,modified,ext,job,hash]).map_err(db_err)?;
+        }
+    }
+    tx.execute(
+        "UPDATE scan_jobs SET discovered=discovered+1 WHERE id=?1",
+        [job],
+    )
+    .map_err(db_err)?;
+    tx.commit().map_err(db_err)
 }
-fn scan(db:&Mutex<Connection>,source:i64,job:i64,root:PathBuf,include_subfolders:bool)->Result<(),String>{
- if let Ok(meta)=fs::symlink_metadata(&root){if !meta.is_dir()||meta.file_type().is_symlink(){return Err("Unsafe source root".into())}
- #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Err("Source root is a reparse point".into())}}}
- let fingerprinting=super::relocation::enabled(&*db.lock().map_err(db_err)?)?;
- let mut dirs=vec![root];
- while let Some(dir)=dirs.pop(){
- let status:String=db.lock().map_err(db_err)?.query_row("SELECT status FROM scan_jobs WHERE id=?1",[job],|r|r.get(0)).map_err(db_err)?;
- if status!="running"{break;}
- let entries=match fs::read_dir(&dir){Ok(e)=>e,Err(e)=>{record_error(&*db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e.to_string())?;continue;}};
- for entry in entries{
- let status:String=db.lock().map_err(db_err)?.query_row("SELECT status FROM scan_jobs WHERE id=?1",[job],|r|r.get(0)).map_err(db_err)?;
- if status!="running"{break;}
- let result=(||->Result<(),String>{
- let entry=entry.map_err(db_err)?;let path=entry.path();let meta=fs::symlink_metadata(&path).map_err(db_err)?;
- if meta.file_type().is_symlink(){return Ok(());}
- #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes() & 0x400 !=0{return Ok(());}}
- if meta.is_dir(){
-  if include_subfolders{dirs.push(path);}
- }else if meta.is_file(){
-  if let Some(ext)=format(&path){
-   let size=i64::try_from(meta.len()).map_err(db_err)?;
-   let modified=meta.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
-   let bounded_geometry=matches!(ext.as_str(),"stl"|"obj"|"ply"|"off"|"3mf")&&(1..=67108864).contains(&size);
-   let known:bool={let c=db.lock().map_err(db_err)?;c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",params![path.to_string_lossy().as_ref(),size,modified],|r|r.get(0)).map_err(db_err)?};
-   let should_hash=(fingerprinting&&relocation_format(&ext)&&(!known||bounded_geometry))||(bounded_geometry&&known);
-   let hash=if should_hash{Some(stable_hash(&path,&meta)?)}else{None};
-   let mut c=db.lock().map_err(db_err)?;index_file(&mut c,source,job,&path,&ext,&meta,hash.as_deref())?;drop(c);
-   if matches!(ext.as_str(),"zip"|"7z"|"rar"){
-    let id:Option<i64>={let c=db.lock().map_err(db_err)?;c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?};
-    if let Some(id)=id{if let Err(e)=super::archive_catalog::index_if_changed(db,id){let c=db.lock().map_err(db_err)?;c.execute("INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",[format!("Archive inspection: {}: {}",path.display(),e)]).map_err(db_err)?;}}
-   }
-  }
- }
- Ok(())})();
- if let Err(e)=result{record_error(&*db.lock().map_err(db_err)?,job,&dir.to_string_lossy(),&e)?;}
- }
- }
- let mut c=db.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;
- let (status,errors):(String,i64)=tx.query_row("SELECT status,errors FROM scan_jobs WHERE id=?1",[job],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?;
- let final_status=if status=="cancelling"{"cancelled"}else if errors>0{"partial"}else{"completed"};
- if final_status=="completed"{tx.execute("UPDATE file_locations SET available=0 WHERE source_id=?1 AND seen_job IS NOT ?2",params![source,job]).map_err(db_err)?;}
- tx.execute("UPDATE scan_jobs SET status=?1,finished_at=CURRENT_TIMESTAMP WHERE id=?2",params![final_status,job]).map_err(db_err)?;
- tx.commit().map_err(db_err)
+fn scan(
+    db: &Mutex<Connection>,
+    source: i64,
+    job: i64,
+    root: PathBuf,
+    include_subfolders: bool,
+) -> Result<(), String> {
+    if let Ok(meta) = fs::symlink_metadata(&root) {
+        if !meta.is_dir() || meta.file_type().is_symlink() {
+            return Err("Unsafe source root".into());
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 {
+                return Err("Source root is a reparse point".into());
+            }
+        }
+    }
+    let fingerprinting = super::relocation::enabled(&*db.lock().map_err(db_err)?)?;
+    let mut dirs = vec![root];
+    while let Some(dir) = dirs.pop() {
+        let status: String = db
+            .lock()
+            .map_err(db_err)?
+            .query_row("SELECT status FROM scan_jobs WHERE id=?1", [job], |r| {
+                r.get(0)
+            })
+            .map_err(db_err)?;
+        if status != "running" {
+            break;
+        }
+        let entries = match fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) => {
+                record_error(
+                    &*db.lock().map_err(db_err)?,
+                    job,
+                    &dir.to_string_lossy(),
+                    &e.to_string(),
+                )?;
+                continue;
+            }
+        };
+        for entry in entries {
+            let status: String = db
+                .lock()
+                .map_err(db_err)?
+                .query_row("SELECT status FROM scan_jobs WHERE id=?1", [job], |r| {
+                    r.get(0)
+                })
+                .map_err(db_err)?;
+            if status != "running" {
+                break;
+            }
+            let result = (|| -> Result<(), String> {
+                let entry = entry.map_err(db_err)?;
+                let path = entry.path();
+                let meta = fs::symlink_metadata(&path).map_err(db_err)?;
+                if meta.file_type().is_symlink() {
+                    return Ok(());
+                }
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::MetadataExt;
+                    if meta.file_attributes() & 0x400 != 0 {
+                        return Ok(());
+                    }
+                }
+                if meta.is_dir() {
+                    if include_subfolders {
+                        dirs.push(path);
+                    }
+                } else if meta.is_file() {
+                    if let Some(ext) = format(&path) {
+                        let size = i64::try_from(meta.len()).map_err(db_err)?;
+                        let modified = meta
+                            .modified()
+                            .ok()
+                            .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+                        let bounded_geometry =
+                            matches!(ext.as_str(), "stl" | "obj" | "ply" | "off" | "3mf")
+                                && (1..=67108864).contains(&size);
+                        let known: bool = {
+                            let c = db.lock().map_err(db_err)?;
+                            c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",params![path.to_string_lossy().as_ref(),size,modified],|r|r.get(0)).map_err(db_err)?
+                        };
+                        let should_hash = (fingerprinting
+                            && relocation_format(&ext)
+                            && (!known || bounded_geometry))
+                            || (bounded_geometry && known);
+                        let hash = if should_hash {
+                            Some(stable_hash(&path, &meta)?)
+                        } else {
+                            None
+                        };
+                        let mut c = db.lock().map_err(db_err)?;
+                        index_file(&mut c, source, job, &path, &ext, &meta, hash.as_deref())?;
+                        drop(c);
+                        if matches!(ext.as_str(), "zip" | "7z" | "rar") {
+                            let id: Option<i64> = {
+                                let c = db.lock().map_err(db_err)?;
+                                c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?
+                            };
+                            if let Some(id) = id {
+                                if let Err(e) = super::archive_catalog::index_if_changed(db, id) {
+                                    let c = db.lock().map_err(db_err)?;
+                                    c.execute("INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",[format!("Archive inspection: {}: {}",path.display(),e)]).map_err(db_err)?;
+                                }
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            })();
+            if let Err(e) = result {
+                record_error(
+                    &*db.lock().map_err(db_err)?,
+                    job,
+                    &dir.to_string_lossy(),
+                    &e,
+                )?;
+            }
+        }
+    }
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    let (status, errors): (String, i64) = tx
+        .query_row(
+            "SELECT status,errors FROM scan_jobs WHERE id=?1",
+            [job],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(db_err)?;
+    let final_status = if status == "cancelling" {
+        "cancelled"
+    } else if errors > 0 {
+        "partial"
+    } else {
+        "completed"
+    };
+    if final_status == "completed" {
+        tx.execute(
+            "UPDATE file_locations SET available=0 WHERE source_id=?1 AND seen_job IS NOT ?2",
+            params![source, job],
+        )
+        .map_err(db_err)?;
+    }
+    tx.execute(
+        "UPDATE scan_jobs SET status=?1,finished_at=CURRENT_TIMESTAMP WHERE id=?2",
+        params![final_status, job],
+    )
+    .map_err(db_err)?;
+    tx.commit().map_err(db_err)
 }
 #[cfg(test)]
-mod tests{
- use super::*;
- #[test] fn extensions(){assert_eq!(format(Path::new("part.STL")).as_deref(),Some("stl"));assert!(format(Path::new("notes.txt")).is_none());}
- #[test] fn same_size_same_timestamp_content_replacement_invalidates_geometry_and_exact_hash_caches(){
- let root=std::env::temp_dir().join(format!("modelvault-geometry-content-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));fs::create_dir_all(&root).unwrap();
- let path=root.join("model.stl");fs::write(&path,b"content-AAA").unwrap();let before=fs::symlink_metadata(&path).unwrap();let modified=before.modified().unwrap();let modified_text=chrono::DateTime::<chrono::Utc>::from(modified).to_rfc3339();let size=before.len() as i64;let old_hash=stable_hash(&path,&before).unwrap();
- let c=super::super::initialize_db(&root.join("catalog.db")).unwrap();c.execute("INSERT INTO sources(id,path) VALUES(1,?1)",[root.to_string_lossy().as_ref()]).unwrap();c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')",[]).unwrap();c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();c.execute("INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",params![size,modified_text,"a".repeat(64),old_hash]).unwrap();c.execute("INSERT INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) VALUES(1,1,?1,?2,'old failure','stl',?3)",params![size,modified_text,old_hash]).unwrap();c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",[]).unwrap();
- fs::write(&path,b"content-BBB").unwrap();std::fs::OpenOptions::new().write(true).open(&path).unwrap().set_times(std::fs::FileTimes::new().set_modified(modified)).unwrap();let after=fs::symlink_metadata(&path).unwrap();assert_eq!(after.len(),before.len());assert_eq!(after.modified().unwrap(),modified);let new_hash=stable_hash(&path,&after).unwrap();assert_ne!(old_hash,new_hash);
- let db=Mutex::new(c);scan(&db,1,1,root.clone(),false).unwrap();let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT sha256 FROM file_locations WHERE id=1",[],|r|r.get::<_,String>(0)).unwrap(),new_hash);assert_eq!(c.query_row("SELECT count(*) FROM geometry_fingerprints",[],|r|r.get::<_,i64>(0)).unwrap(),0);assert_eq!(c.query_row("SELECT count(*) FROM geometry_analysis_failures",[],|r|r.get::<_,i64>(0)).unwrap(),0);drop(c);drop(db);fs::remove_dir_all(root).unwrap();
- }
- #[test] fn recursion_scope(){
- let root=std::env::temp_dir().join(format!("modelvault-scope-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
- fs::create_dir_all(root.join("nested")).unwrap();
- fs::write(root.join("root.stl"),b"test").unwrap();fs::write(root.join("nested/child.stl"),b"test").unwrap();
- let c=super::super::initialize_db(&root.join("catalog.db")).unwrap();
- c.execute("INSERT INTO sources(id,path) VALUES(1,?1)",[root.to_string_lossy().as_ref()]).unwrap();
- c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",[]).unwrap();
- let db=Mutex::new(c);scan(&db,1,1,root.clone(),false).unwrap();
- {let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT count(*) FROM file_locations WHERE available=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",[]).unwrap();}
- scan(&db,1,2,root.clone(),true).unwrap();
- assert_eq!(db.lock().unwrap().query_row("SELECT count(*) FROM file_locations WHERE available=1",[],|r|r.get::<_,i64>(0)).unwrap(),2);
- drop(db);fs::remove_dir_all(root).unwrap();
- }
- #[test] fn rename_preserves_identity_and_copy_does_not_merge(){
- let root=std::env::temp_dir().join(format!("modelvault-move-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
- fs::create_dir_all(&root).unwrap();fs::write(root.join("old.stl"),b"model").unwrap();
- let c=super::super::initialize_db(&root.join("catalog.db")).unwrap();
- c.execute("INSERT INTO sources(id,path) VALUES(1,?1)",[root.to_string_lossy().as_ref()]).unwrap();
- let db=Mutex::new(c);
- for job in 1..=3{
- if job==2{fs::rename(root.join("old.stl"),root.join("new.stl")).unwrap();}
- if job==3{fs::copy(root.join("new.stl"),root.join("copy.stl")).unwrap();}
- {let c=db.lock().unwrap();c.execute("INSERT INTO scan_jobs(id,source_id,status) VALUES(?1,1,'running')",[job]).unwrap();}
- scan(&db,1,job,root.clone(),true).unwrap();
- let c=db.lock().unwrap();
- if job==1{c.execute("UPDATE assets SET favorite=1 WHERE id=1",[]).unwrap();}
- if job==2{assert_eq!(c.query_row("SELECT count(*) FROM relocation_history WHERE asset_id=1 AND old_path<>new_path",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert_eq!(c.query_row("SELECT favorite FROM assets WHERE id=1",[],|r|r.get::<_,i64>(0)).unwrap(),1);assert!(c.query_row("SELECT path FROM file_locations WHERE asset_id=1",[],|r|r.get::<_,String>(0)).unwrap().ends_with("new.stl"));}
- if job==3{assert_eq!(c.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0)).unwrap(),2);}
- }
- drop(db);fs::remove_dir_all(root).unwrap();
- }
- #[test] fn missing_source_preserves_catalog(){
- let c=Connection::open_in_memory().unwrap();
- c.execute_batch(include_str!("../migrations/001_initial.sql")).unwrap();
- c.execute_batch(include_str!("../migrations/002_scan.sql")).unwrap();c.execute_batch(include_str!("../migrations/003_organization.sql")).unwrap();c.execute_batch(include_str!("../migrations/004_archives.sql")).unwrap();
- c.execute_batch("INSERT INTO sources(id,path) VALUES(1,'missing'); INSERT INTO assets(id,display_name) VALUES(1,'part'); INSERT INTO file_locations(asset_id,source_id,path) VALUES(1,1,'part.stl'); INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running');").unwrap();
- c.execute_batch("CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);").unwrap();
- let db=Mutex::new(c);scan(&db,1,1,PathBuf::from("nonexistent-modelvault-test-folder"),true).unwrap();
- let c=db.lock().unwrap();assert_eq!(c.query_row("SELECT available FROM file_locations",[],|r|r.get::<_,i64>(0)).unwrap(),1);
- }
+mod tests {
+    use super::*;
+    #[test]
+    fn extensions() {
+        assert_eq!(format(Path::new("part.STL")).as_deref(), Some("stl"));
+        assert!(format(Path::new("notes.txt")).is_none());
+    }
+    #[test]
+    fn same_size_same_timestamp_content_replacement_invalidates_geometry_and_exact_hash_caches() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-geometry-content-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("model.stl");
+        fs::write(&path, b"content-AAA").unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        let modified = before.modified().unwrap();
+        let modified_text = chrono::DateTime::<chrono::Utc>::from(modified).to_rfc3339();
+        let size = before.len() as i64;
+        let old_hash = stable_hash(&path, &before).unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+            .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
+        c.execute("INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",params![size,modified_text,"a".repeat(64),old_hash]).unwrap();
+        c.execute("INSERT INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) VALUES(1,1,?1,?2,'old failure','stl',?3)",params![size,modified_text,old_hash]).unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+        fs::write(&path, b"content-BBB").unwrap();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+        let after = fs::symlink_metadata(&path).unwrap();
+        assert_eq!(after.len(), before.len());
+        assert_eq!(after.modified().unwrap(), modified);
+        let new_hash = stable_hash(&path, &after).unwrap();
+        assert_ne!(old_hash, new_hash);
+        let db = Mutex::new(c);
+        scan(&db, 1, 1, root.clone(), false).unwrap();
+        let c = db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT sha256 FROM file_locations WHERE id=1", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .unwrap(),
+            new_hash
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM geometry_fingerprints", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM geometry_analysis_failures", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn recursion_scope() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-scope-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(root.join("nested")).unwrap();
+        fs::write(root.join("root.stl"), b"test").unwrap();
+        fs::write(root.join("nested/child.stl"), b"test").unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+        scan(&db, 1, 1, root.clone(), false).unwrap();
+        {
+            let c = db.lock().unwrap();
+            assert_eq!(
+                c.query_row(
+                    "SELECT count(*) FROM file_locations WHERE available=1",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
+            c.execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",
+                [],
+            )
+            .unwrap();
+        }
+        scan(&db, 1, 2, root.clone(), true).unwrap();
+        assert_eq!(
+            db.lock()
+                .unwrap()
+                .query_row(
+                    "SELECT count(*) FROM file_locations WHERE available=1",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+            2
+        );
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn rename_preserves_identity_and_copy_does_not_merge() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-move-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("old.stl"), b"model").unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+        for job in 1..=3 {
+            if job == 2 {
+                fs::rename(root.join("old.stl"), root.join("new.stl")).unwrap();
+            }
+            if job == 3 {
+                fs::copy(root.join("new.stl"), root.join("copy.stl")).unwrap();
+            }
+            {
+                let c = db.lock().unwrap();
+                c.execute(
+                    "INSERT INTO scan_jobs(id,source_id,status) VALUES(?1,1,'running')",
+                    [job],
+                )
+                .unwrap();
+            }
+            scan(&db, 1, job, root.clone(), true).unwrap();
+            let c = db.lock().unwrap();
+            if job == 1 {
+                c.execute("UPDATE assets SET favorite=1 WHERE id=1", [])
+                    .unwrap();
+            }
+            if job == 2 {
+                assert_eq!(c.query_row("SELECT count(*) FROM relocation_history WHERE asset_id=1 AND old_path<>new_path",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+                assert_eq!(
+                    c.query_row("SELECT count(*) FROM assets", [], |r| r.get::<_, i64>(0))
+                        .unwrap(),
+                    1
+                );
+                assert_eq!(
+                    c.query_row("SELECT favorite FROM assets WHERE id=1", [], |r| r
+                        .get::<_, i64>(0))
+                        .unwrap(),
+                    1
+                );
+                assert!(c
+                    .query_row(
+                        "SELECT path FROM file_locations WHERE asset_id=1",
+                        [],
+                        |r| r.get::<_, String>(0)
+                    )
+                    .unwrap()
+                    .ends_with("new.stl"));
+            }
+            if job == 3 {
+                assert_eq!(
+                    c.query_row("SELECT count(*) FROM assets", [], |r| r.get::<_, i64>(0))
+                        .unwrap(),
+                    2
+                );
+            }
+        }
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn missing_source_preserves_catalog() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(include_str!("../migrations/001_initial.sql"))
+            .unwrap();
+        c.execute_batch(include_str!("../migrations/002_scan.sql"))
+            .unwrap();
+        c.execute_batch(include_str!("../migrations/003_organization.sql"))
+            .unwrap();
+        c.execute_batch(include_str!("../migrations/004_archives.sql"))
+            .unwrap();
+        c.execute_batch("INSERT INTO sources(id,path) VALUES(1,'missing'); INSERT INTO assets(id,display_name) VALUES(1,'part'); INSERT INTO file_locations(asset_id,source_id,path) VALUES(1,1,'part.stl'); INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running');").unwrap();
+        c.execute_batch(
+            "CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);",
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+        scan(
+            &db,
+            1,
+            1,
+            PathBuf::from("nonexistent-modelvault-test-folder"),
+            true,
+        )
+        .unwrap();
+        let c = db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT available FROM file_locations", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+    }
 }
