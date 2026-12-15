@@ -1,5 +1,23 @@
 # Development progress
 
+## Isolated Studio service
+
+The format and validation increment is committed as `c5d4143` on
+`codex/meshory-development`. Stage A remains a provisional implementation
+candidate with installer, hardware, real network and WebView acceptance open.
+No production release or remote write was performed.
+
+The isolated `studio-service` now provides an authenticated versioned FastAPI
+API, a durable single-CPU job queue, cancellation, retry and restart recovery,
+checksummed artifacts and binary STL analysis/transforms. It has no GPU or
+generation adapter and is not connected to the desktop UI. See
+[service setup and limits](studio-service.md). A checksum-verified uv release
+and managed Python 3.12.16 were installed in the ignored project validation
+directory without changing system tools. The service uses `uv.lock`.
+
+Next implement the opt-in desktop connection and job review, followed by
+source/derived catalog relationships and the remaining Studio capabilities.
+
 ## Latest Windows verification
 
 On `codex/meshory-development`, the current format and validation increment

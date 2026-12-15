@@ -9,3 +9,7 @@ src-tauri/icons/*
 !src-tauri/icons/icon.ico
 !src-tauri/icons/source.png
 artifacts/validation/
+studio-service/.venv/
+studio-service/.data/
+studio-service/**/__pycache__/
+studio-service/.pytest_cache/

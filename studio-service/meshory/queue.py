@@ -1,0 +1,212 @@
+"""Single-process durable CPU job queue and content-addressed artifact store."""
+
+import hashlib
+import json
+import os
+import sqlite3
+import threading
+import time
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+
+from .mesh import Cancelled, process_stl
+
+
+class ServiceLock:
+    def __init__(self, path: Path):
+        self.file = path.open("a+b")
+        try:
+            self.file.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.file.close()
+            raise RuntimeError("Another Studio service owns this data directory") from None
+
+    def close(self):
+        self.file.close()
+
+
+class Queue:
+    def __init__(self, root: Path):
+        self.root = root
+        self.artifacts = root / "artifacts"
+        self.artifacts.mkdir(parents=True, exist_ok=True)
+        self.database = root / "jobs.sqlite3"
+        self.stop_event = threading.Event()
+        self.wake = threading.Event()
+        self.lock = None
+        self.worker = None
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.database, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def start(self):
+        self.lock = ServiceLock(self.root / "service.lock")
+        try:
+            with self.connect() as db:
+                db.executescript("""
+                    PRAGMA journal_mode=WAL;
+                    CREATE TABLE IF NOT EXISTS jobs (
+                        id TEXT PRIMARY KEY, request TEXT NOT NULL, parent TEXT,
+                        status TEXT NOT NULL, progress REAL NOT NULL DEFAULT 0,
+                        result TEXT, error TEXT, created REAL NOT NULL, updated REAL NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS events (
+                        id INTEGER PRIMARY KEY, job_id TEXT NOT NULL,
+                        message TEXT NOT NULL, at REAL NOT NULL
+                    );
+                """)
+                db.execute("UPDATE jobs SET status='interrupted', updated=? WHERE status='running'", (time.time(),))
+                db.execute("UPDATE jobs SET status='cancelled', updated=? WHERE status='cancel_requested'", (time.time(),))
+            self.stop_event.clear()
+            self.worker = threading.Thread(target=self.run, daemon=True, name="meshory-cpu")
+            self.worker.start()
+        except BaseException:
+            self.lock.close()
+            raise
+
+    def close(self):
+        self.stop_event.set()
+        self.wake.set()
+        if self.worker:
+            self.worker.join()
+        if self.lock:
+            self.lock.close()
+
+    @staticmethod
+    def event(db, job_id, message):
+        db.execute("INSERT INTO events(job_id,message,at) VALUES(?,?,?)", (job_id, message, time.time()))
+
+    def create(self, request: dict, parent=None):
+        job_id, now = uuid.uuid4().hex, time.time()
+        with self.connect() as db:
+            db.execute("INSERT INTO jobs(id,request,parent,status,created,updated) VALUES(?,?,?,'queued',?,?)",
+                       (job_id, json.dumps(request), parent, now, now))
+            self.event(db, job_id, "queued")
+        self.wake.set()
+        return self.get(job_id)
+
+    def get(self, job_id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+            if not row:
+                return None
+            data = dict(row)
+            data["request"] = json.loads(data["request"])
+            data["result"] = json.loads(data["result"]) if data["result"] else None
+            data["events"] = [dict(e) for e in db.execute(
+                "SELECT message,at FROM events WHERE job_id=? ORDER BY id", (job_id,))]
+            return data
+
+    def list_jobs(self, limit, offset):
+        with self.connect() as db:
+            ids = [row[0] for row in db.execute(
+                "SELECT id FROM jobs ORDER BY created DESC,id DESC LIMIT ? OFFSET ?", (limit, offset))]
+        return [self.get(job_id) for job_id in ids]
+
+    def change(self, job_id, action):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
+            if not row:
+                return False
+            status = row[0]
+            if action == "cancel" and status in ("queued", "running"):
+                new = "cancelled" if status == "queued" else "cancel_requested"
+            elif action == "resume" and status == "interrupted":
+                new = "queued"
+            else:
+                return False
+            db.execute("UPDATE jobs SET status=?, updated=? WHERE id=?", (new, time.time(), job_id))
+            self.event(db, job_id, new)
+        self.wake.set()
+        return True
+
+    def run(self):
+        while not self.stop_event.is_set():
+            with self.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT id,request FROM jobs WHERE status='queued' ORDER BY created,id LIMIT 1").fetchone()
+                if row:
+                    db.execute("UPDATE jobs SET status='running', updated=? WHERE id=?", (time.time(), row[0]))
+                    self.event(db, row[0], "running")
+            if not row:
+                self.wake.wait(0.5)
+                self.wake.clear()
+                continue
+            self.execute(row[0], json.loads(row[1]))
+
+    def execute(self, job_id, request):
+        temp = self.artifacts / (uuid.uuid4().hex + ".partial")
+        last_progress = -1
+
+        def cancelled():
+            if self.stop_event.is_set():
+                return True
+            with self.connect() as db:
+                return db.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()[0] == "cancel_requested"
+
+        def progress(value):
+            nonlocal last_progress
+            if value - last_progress >= 0.05 or value == 1:
+                with self.connect() as db:
+                    db.execute("UPDATE jobs SET progress=?,updated=? WHERE id=?", (value, time.time(), job_id))
+                last_progress = value
+
+        status, result, error = "failed", None, None
+        try:
+            source = self.artifacts / request["sha256"]
+            digest = hashlib.sha256()
+            with source.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    if cancelled():
+                        raise Cancelled()
+                    digest.update(chunk)
+            if digest.hexdigest() != request["sha256"]:
+                raise ValueError("Source artifact checksum mismatch")
+            transform = request["operation"] == "transform_stl"
+            result = process_stl(source, temp if transform else None,
+                                 request["scale"], tuple(request["translation"]), progress, cancelled)
+            if transform:
+                digest = hashlib.sha256()
+                with temp.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                checksum = digest.hexdigest()
+                os.replace(temp, self.artifacts / checksum)
+                result["sha256"] = checksum
+            status = "completed"
+        except Cancelled:
+            status = "interrupted" if self.stop_event.is_set() else "cancelled"
+        except ValueError as exc:
+            error = str(exc)
+        except OSError:
+            error = "Artifact storage is unavailable"
+        except Exception:
+            error = "Processing failed"
+        finally:
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError:
+                error = "Temporary artifact cleanup failed"
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()[0]
+            if current == "cancel_requested":
+                status, result = "cancelled", None
+            db.execute("UPDATE jobs SET status=?,result=?,error=?,updated=? WHERE id=?",
+                       (status, json.dumps(result) if status == "completed" else None, error, time.time(), job_id))
+            self.event(db, job_id, status)
