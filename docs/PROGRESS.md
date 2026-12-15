@@ -1,5 +1,19 @@
 # Development progress
 
+## Studio catalog provenance
+
+The desktop connection is committed as `098e82b`. Schema 25 records Studio
+runs and derived assets. A transformed STL can be saved and imported into an
+enabled library source with explicit destination selection. Model details show
+source and derived relationships and recorded settings. The original remains
+unchanged. A failed catalog registration leaves the saved file for scanning.
+
+Windows Cargo tests passed 62 cases including source scope, checksum linkage,
+collision protection and the full migration matrix through schema 25.
+Formatting, frontend build, 49 Vitest tests and IPC checks passed. WebView
+interaction remains unverified. The next increment is the versioned workflow
+runner and its desktop template gallery.
+
 ## Experimental desktop Studio workspace
 
 The isolated service is committed as `eebf1d9`. Its seven tests passed after

@@ -21,6 +21,7 @@ export function StudioWorkspace(){
  const [health,setHealth]=useState<Health|null>(null);
  const [jobs,setJobs]=useState<Job[]>([]);
  const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const [query,setQuery]=useState('');
  const [models,setModels]=useState<Model[]>([]);
@@ -63,9 +64,13 @@ export function StudioWorkspace(){
  async function action(id:string,action:'cancel'|'retry'|'resume'){
   setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
  }
- async function exportJob(id:string){try{
+ async function exportJob(id:string,importToLibrary:boolean){try{
+  setNotice('');setError('');
   const destination=await save({defaultPath:'studio-result.stl',filters:[{name:'STL',extensions:['stl']}]});
-  if(typeof destination==='string')await invoke('studio_export',{token,jobId:id,destination});
+  if(typeof destination==='string'){
+   await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary});
+   setNotice(importToLibrary?'STL saved and linked to its source in the library.':'STL copy saved.');
+  }
  }catch(e){setError(String(e))}}
 
  return <section className="panel"><h2>Meshory Studio</h2>
@@ -74,6 +79,7 @@ export function StudioWorkspace(){
    <label>Service token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} minLength={32} required/></label><button disabled={busy}>Connect</button></form>:
    <div className="view-angles"><span className="pill">Local CPU worker connected</span><button className="secondary" onClick={()=>{setConnected(false);setToken('');setHealth(null);setJobs([])}}>Disconnect</button></div>}
   {error&&<p role="alert">{error}</p>}
+  {notice&&<p role="status">{notice}</p>}
   {section==='AI Studio'&&<><h3>Generation capabilities</h3><p>{health?.generation_available?'Generation provider available.':'No generation provider is available in this service version.'}</p><p>Image, text and sketch generation require an installed and approved engine.</p></>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
@@ -88,7 +94,7 @@ export function StudioWorkspace(){
     <div className="view-angles">{['queued','running'].includes(j.status)&&<button onClick={()=>void action(j.id,'cancel')}>Cancel</button>}
     {j.status==='interrupted'&&<button onClick={()=>void action(j.id,'resume')}>Resume</button>}
     {['failed','cancelled','interrupted'].includes(j.status)&&<button onClick={()=>void action(j.id,'retry')}>Retry</button>}
-    {j.status==='completed'&&j.result?.sha256&&<button onClick={()=>void exportJob(j.id)}>Save STL copy</button>}</div>
+    {j.status==='completed'&&j.result?.sha256&&<><button onClick={()=>void exportJob(j.id,false)}>Save STL copy</button><button onClick={()=>void exportJob(j.id,true)}>Save and import to library</button></>}</div>
     <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}
    <BackgroundActivity/></>}
  </section>

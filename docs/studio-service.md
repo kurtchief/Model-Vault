@@ -11,8 +11,12 @@ endpoint on port 8765. Provider adapters and remote connections remain in develo
 The Model Workshop searches indexed STL models and submits a copy after
 confirmation. The Processing Center displays job events and supports cancellation,
 retry and resume. Completed transforms can be saved to a new STL file. Existing
-destinations are rejected. Automatic catalog import and source relationships
-remain planned. The Printing Studio opens the existing printing workspace.
+destinations are rejected. Choose Save and import to library to place a result
+inside an enabled library source. The destination must match its folder scope.
+The catalog records the source asset, source checksum, operation, settings and
+derived checksum. The relationship is visible in model details. If catalog
+registration fails after writing, the saved file is retained for a source scan.
+The Printing Studio opens the existing printing workspace.
 
 ## Local development
 
