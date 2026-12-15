@@ -12,6 +12,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url';
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url';
 import {unzipSync,strFromU8} from 'fflate';
+import {parseObjWithMaterials} from './ObjMaterials';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -38,7 +39,9 @@ export async function loadModel(id:number,format:string):Promise<THREE.Object3D>
 export async function parseModel(raw:ArrayBuffer,format:string,id=0):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
  switch(format){
  case 'stl':return mesh(new STLLoader().parse(raw));
- case 'obj':return new OBJLoader(manager()).parse(text());
+ case 'obj':return id
+  ? parseObjWithMaterials(text(),relative=>invoke<ArrayBuffer>('model_companion',{id,relative}))
+  : new OBJLoader(manager()).parse(text());
  case 'ply':{const g=new PLYLoader().parse(raw);if(!g.index){return new THREE.Points(g,new THREE.PointsMaterial({size:0.02,vertexColors:!!g.getAttribute('color'),color:0x86a8ed}))}return mesh(g)}
  case 'off':return mesh(parseOff(text()));
  case '3mf':return new ThreeMFLoader(manager()).parse(raw);

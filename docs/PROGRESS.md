@@ -55,6 +55,11 @@
   the advisory IDs and remaining review.
 - Publication remains subject to review of the previously denied implementation
   audit upload. No remote write has been retried.
+- The A2 interactive OBJ preview now reads bounded local MTL and texture
+  companions through the native path validator. Windows tests passed 51 Cargo
+  and 42 Vitest cases, frontend build and Rust formatting. Background
+  thumbnail sidecars and real WebView2 texture rendering remain open.
+  See [model sidecars](model-sidecars.md).
 
 ### Next implementation
 

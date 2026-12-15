@@ -59,71 +59,158 @@ pub async fn model_companion(
     relative: String,
     db: State<'_, Database>,
 ) -> Result<tauri::ipc::Response, String> {
-    let path: String = {
+    let (path, format): (String, String) = {
         let c = db.0.lock().map_err(db_err)?;
-        c.query_row("SELECT path FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format='gltf'",[id],|r|r.get(0)).map_err(db_err)?
+        c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('gltf','obj') LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?
     };
     tauri::async_runtime::spawn_blocking(move || {
-        use std::path::{Component, Path};
-        if relative.is_empty()
-            || relative.contains(':')
-            || relative.contains('\\')
-            || relative.contains('?')
-            || relative.contains('#')
-            || relative.chars().any(|c| c.is_control())
-        {
-            return Err("Invalid companion path".into());
-        }
-        let rel = Path::new(&relative);
-        if !rel.components().all(|c| matches!(c, Component::Normal(_))) {
-            return Err("Unsafe companion path".into());
-        }
-        let ext = rel
-            .extension()
-            .and_then(|x| x.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if !matches!(
-            ext.as_str(),
-            "bin" | "png" | "jpg" | "jpeg" | "webp" | "bmp" | "ktx2"
-        ) {
-            return Err("Unsupported companion type".into());
-        }
-        let base = Path::new(&path)
-            .parent()
-            .ok_or("Missing parent")?
-            .canonicalize()
-            .map_err(db_err)?;
-        let mut candidate = base.clone();
-        for component in rel.components() {
-            candidate.push(component.as_os_str());
-            let meta = fs::symlink_metadata(&candidate).map_err(db_err)?;
-            if meta.file_type().is_symlink() {
-                return Err("Companion symlink rejected".into());
-            }
-            #[cfg(windows)]
-            {
-                use std::os::windows::fs::MetadataExt;
-                if meta.file_attributes() & 0x400 != 0 {
-                    return Err("Companion reparse point rejected".into());
-                }
-            }
-        }
-        let resolved = candidate.canonicalize().map_err(db_err)?;
-        if !resolved.starts_with(&base) || !resolved.is_file() {
-            return Err("Companion outside model folder".into());
-        }
-        let mut bytes = Vec::new();
-        fs::File::open(resolved)
-            .map_err(db_err)?
-            .take(MAX_BYTES + 1)
-            .read_to_end(&mut bytes)
-            .map_err(db_err)?;
-        if bytes.len() as u64 > MAX_BYTES {
-            return Err("Companion size limit exceeded".into());
-        }
+        let bytes = read_model_companion(&path, &relative, &format)?;
         Ok(tauri::ipc::Response::new(bytes))
     })
     .await
     .map_err(db_err)?
+}
+
+fn read_model_companion(path: &str, relative: &str, format: &str) -> Result<Vec<u8>, String> {
+    use std::path::{Component, Path};
+    if relative.is_empty()
+        || relative.contains(':')
+        || relative.contains('\\')
+        || relative.contains('?')
+        || relative.contains('#')
+        || relative.chars().any(|c| c.is_control())
+    {
+        return Err("Invalid companion path".into());
+    }
+    let rel = Path::new(&relative);
+    if !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+        return Err("Unsafe companion path".into());
+    }
+    let ext = rel
+        .extension()
+        .and_then(|x| x.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !(matches!(
+        ext.as_str(),
+        "bin" | "png" | "jpg" | "jpeg" | "webp" | "bmp" | "ktx2"
+    ) || (format == "obj" && ext == "mtl"))
+        || !matches!(format, "gltf" | "obj")
+    {
+        return Err("Unsupported companion type".into());
+    }
+    let base = Path::new(&path)
+        .parent()
+        .ok_or("Missing parent")?
+        .canonicalize()
+        .map_err(db_err)?;
+    let mut candidate = base.clone();
+    for component in rel.components() {
+        candidate.push(component.as_os_str());
+        let meta = fs::symlink_metadata(&candidate).map_err(db_err)?;
+        if meta.file_type().is_symlink() {
+            return Err("Companion symlink rejected".into());
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 {
+                return Err("Companion reparse point rejected".into());
+            }
+        }
+    }
+    let resolved = candidate.canonicalize().map_err(db_err)?;
+    if !resolved.starts_with(&base) || !resolved.is_file() {
+        return Err("Companion outside model folder".into());
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(resolved)
+        .map_err(db_err)?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(db_err)?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("Companion size limit exceeded".into());
+    }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod companion_tests {
+    use super::read_model_companion;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            let root = std::env::temp_dir().join(format!(
+                "modelvault-companion-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ));
+            fs::create_dir(&root).unwrap();
+            Self(root)
+        }
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn reads_only_allowed_files_beneath_the_model_folder() {
+        let temp = Fixture::new();
+        let folder = temp.path().join("models");
+        fs::create_dir_all(folder.join("textures")).unwrap();
+        fs::write(folder.join("model.obj"), b"v 0 0 0").unwrap();
+        fs::write(folder.join("material.mtl"), b"newmtl red").unwrap();
+        fs::write(folder.join("textures").join("color.png"), b"image").unwrap();
+        fs::write(temp.path().join("outside.png"), b"outside").unwrap();
+        let model = folder.join("model.obj");
+        let model = model.to_str().unwrap();
+        assert_eq!(
+            read_model_companion(model, "material.mtl", "obj").unwrap(),
+            b"newmtl red"
+        );
+        assert_eq!(
+            read_model_companion(model, "textures/color.png", "obj").unwrap(),
+            b"image"
+        );
+        assert!(read_model_companion(model, "material.mtl", "gltf").is_err());
+        for path in [
+            "../outside.png",
+            "/outside.png",
+            "https://example.com/a.png",
+            "textures\\color.png",
+            "a.png?x",
+            "secret.txt",
+        ] {
+            assert!(read_model_companion(model, path, "obj").is_err(), "{path}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_linked_companion() {
+        use std::os::unix::fs::symlink;
+        let temp = Fixture::new();
+        fs::write(temp.path().join("outside.png"), b"outside").unwrap();
+        fs::create_dir(temp.path().join("models")).unwrap();
+        symlink(
+            temp.path().join("outside.png"),
+            temp.path().join("models/link.png"),
+        )
+        .unwrap();
+        assert!(read_model_companion(
+            temp.path().join("models/model.obj").to_str().unwrap(),
+            "link.png",
+            "obj"
+        )
+        .is_err());
+    }
 }
