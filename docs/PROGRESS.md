@@ -1,5 +1,16 @@
 # Development progress
 
+## Recessed nameplates
+
+The searchable preset gallery is committed as `b2f8834`. X03 now supports
+recessed lettering with a specified material thickness beneath the text.
+The regression checks the inverted height field. Font selection and physical
+print acceptance remain open.
+
+The frontend build, 53 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 36 service tests passed. Next integrate an opt-in, locally
+provisioned semantic background-removal provider.
+
 ## Executable print gallery
 
 Recurring workflows are committed as `77f2872`. Printing Studio now lists

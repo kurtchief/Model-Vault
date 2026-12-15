@@ -20,6 +20,7 @@ class Nameplate(BaseModel):
     depth: Annotated[float, Field(ge=8, le=150)]
     base: Annotated[float, Field(ge=0.8, le=20)]
     relief: Annotated[float, Field(ge=0.4, le=10)]
+    recessed: bool = False
 
     @model_validator(mode="after")
     def check_text(self):
@@ -52,7 +53,8 @@ def create_nameplate(recipe, destination, progress, cancelled):
     y = (depth-(bottom-top))/2-top
     draw.text((x,y), recipe["text"], fill=255, font=font)
     triangles = list(relief_triangles(image, {"resolution":width,"width_mm":recipe["width"],
-        "depth_mm":recipe["depth"],"max_rows":152,"base_mm":recipe["base"],"relief_mm":recipe["relief"],"invert":False}))
+        "depth_mm":recipe["depth"],"max_rows":152,"base_mm":recipe["base"],"relief_mm":recipe["relief"],
+        "invert":recipe.get("recessed", False)}))
     with destination.open("xb") as output:
         output.write(b"Meshory embossed nameplate mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
         for i, points in enumerate(triangles):
@@ -64,4 +66,4 @@ def create_nameplate(recipe, destination, progress, cancelled):
     result = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.8+0.2*p), cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("Nameplate dimensions exceed STL precision")
-    return {**result,"format":"stl","units":"mm","template":"X03"}
+    return {**result,"format":"stl","units":"mm","template":"X03","recessed":recipe.get("recessed", False)}

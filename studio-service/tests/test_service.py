@@ -659,6 +659,25 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
         assert len({p["editor"] for p in presets}) == len(presets)
 
 
+def test_recessed_nameplate_inverts_text_and_preserves_base(tmp_path):
+    from collections import Counter
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"nameplate","text":"A","width":50,"depth":15,"base":2,"relief":1}
+        counts = []
+        for recessed in (False, True):
+            response = client.post("/v1/print/primitives", headers=AUTH, json={**recipe,"recessed":recessed})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["recessed"] == recessed
+            data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+            heights = Counter(round(v, 4) for record in struct.iter_unpack("<12fH",data[84:])
+                              for v in (record[5],record[8],record[11]) if v > 0)
+            assert min(heights) == 2 and max(heights) == 3
+            counts.append(heights)
+        assert counts[0][2] > counts[0][3]
+        assert counts[1][3] > counts[1][2]
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

@@ -115,6 +115,8 @@ pub enum PrintRecipe {
         depth: f64,
         base: f64,
         relief: f64,
+        #[serde(default)]
+        recessed: bool,
     },
     Keychain {
         width: f64,
@@ -208,6 +210,7 @@ impl PrintRecipe {
                 depth,
                 base,
                 relief,
+                ..
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 (1..=24).contains(&text.len())

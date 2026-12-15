@@ -101,6 +101,7 @@ export function StudioWorkspace(){
  const [plateText,setPlateText]=useState('Name');
  const [plateBase,setPlateBase]=useState(2);
  const [plateRelief,setPlateRelief]=useState(1);
+ const [plateRecessed,setPlateRecessed]=useState(false);
  const [svgPath,setSvgPath]=useState('');
  const [svgWidth,setSvgWidth]=useState(60);
  const [svgHeight,setSvgHeight]=useState(3);
@@ -226,7 +227,7 @@ export function StudioWorkspace(){
    const recipe=shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
-    shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief}:
+    shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed}:
     shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
@@ -367,10 +368,12 @@ export function StudioWorkspace(){
     {shape==='keychain'&&<><p>The attachment hole sits near the left end. Clearance is measured from the hole edge to the end of the blank.</p>
      <label>Hole diameter (mm)<input type="number" min="2" max="12" step="any" value={keyHole} onChange={e=>setKeyHole(Number(e.target.value))}/></label>
      <label>Edge clearance (mm)<input type="number" min="0.8" max="10" step="any" value={keyEdge} onChange={e=>setKeyEdge(Number(e.target.value))}/></label></>}
-    {shape==='nameplate'&&<><p>Embossed text uses the bundled Aileron font. Use up to 24 Latin letters, digits or spaces and . _ -.</p>
+    {shape==='nameplate'&&<><p>Text uses the bundled Aileron font. Use up to 24 Latin letters, digits or spaces and . _ -.</p>
      <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
      <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>
-     <label>Letter height (mm)<input type="number" min="0.4" max="10" step="any" value={plateRelief} onChange={e=>setPlateRelief(Number(e.target.value))}/></label></>}
+     <label>Letter depth or height (mm)<input type="number" min="0.4" max="10" step="any" value={plateRelief} onChange={e=>setPlateRelief(Number(e.target.value))}/></label>
+     <label><input type="checkbox" checked={plateRecessed} onChange={e=>setPlateRecessed(e.target.checked)}/> Recessed lettering</label>
+     {plateRecessed&&<p>Base thickness is the material remaining beneath the deepest lettering.</p>}</>}
     {shape==='phone_stand'&&<><p>Set the slot to the device thickness including its case. Check fit and stability before printing.</p>
      {([['Slot width (mm)',slot,setSlot,0.1,500],['Base thickness (mm)',standBase,setStandBase,0.1,100],['Wall thickness (mm)',wall,setWall,0.1,100],['Lip height (mm)',lip,setLip,0.1,100],['Back tilt (degrees)',tilt,setTilt,0,30]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     </>}
