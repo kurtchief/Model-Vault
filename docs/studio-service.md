@@ -2,8 +2,17 @@
 
 The optional service runs independently of ModelVault. The current CPU worker
 analyzes and transforms binary STL files. It does not generate models or use
-GPUs. The library works without the service or Python. ModelVault integration
-and provider adapters remain in development.
+GPUs. The library works without the service or Python. Enable the experimental
+Meshory Studio workspace in Settings to connect to the local service. Enter the
+session token in the connection form. ModelVault holds it in memory for the
+current workspace session. The desktop bridge accepts only the fixed loopback
+endpoint on port 8765. Provider adapters and remote connections remain in development.
+
+The Model Workshop searches indexed STL models and submits a copy after
+confirmation. The Processing Center displays job events and supports cancellation,
+retry and resume. Completed transforms can be saved to a new STL file. Existing
+destinations are rejected. Automatic catalog import and source relationships
+remain planned. The Printing Studio opens the existing printing workspace.
 
 ## Local development
 

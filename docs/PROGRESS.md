@@ -1,5 +1,22 @@
 # Development progress
 
+## Experimental desktop Studio workspace
+
+The isolated service is committed as `eebf1d9`. Its seven tests passed after
+updating FastAPI and pytest to resolve the advisories identified by pip-audit.
+The final audit reported no known vulnerabilities.
+
+The opt-in workspace connects to the fixed local service endpoint, searches
+indexed STL files, submits reviewed copies and displays job status and events.
+It supports cancellation, retry, resume and checksum-verified export to a new
+file. Printing reuses the existing workspace. Tokens remain in memory. The
+frontend build and 49 Vitest tests passed, along with 170 literal IPC payload
+checks. Windows Cargo tests passed 61 cases and Rust formatting passed.
+Desktop WebView interaction remains a manual acceptance gate.
+
+Next add catalog import with durable source and derived relationships, then
+implement executable versioned workflows. Generation providers remain unavailable.
+
 ## Isolated Studio service
 
 The format and validation increment is committed as `c5d4143` on

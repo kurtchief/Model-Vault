@@ -21,6 +21,7 @@ mod printing;
 mod relocation;
 mod scanner;
 mod scheduler;
+mod studio;
 mod thumbnail_jobs;
 mod updates;
 use rusqlite::{params, Connection};
@@ -473,6 +474,10 @@ pub fn run() {
         })
         .on_window_event(background::window_event)
         .invoke_handler(tauri::generate_handler![
+            studio::studio_status,
+            studio::studio_job_action,
+            studio::studio_export,
+            studio::studio_submit,
             monitor::folder_monitoring,
             monitor::set_folder_monitoring,
             background::startup_settings,
