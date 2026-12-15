@@ -78,10 +78,17 @@ class Queue:
                         id INTEGER PRIMARY KEY, job_id TEXT NOT NULL,
                         message TEXT NOT NULL, at REAL NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS schedules (
+                        id TEXT PRIMARY KEY, request TEXT NOT NULL, interval_seconds INTEGER NOT NULL,
+                        enabled INTEGER NOT NULL, next_run REAL NOT NULL, created REAL NOT NULL
+                    );
                 """)
                 if "batch_id" not in {row[1] for row in db.execute("PRAGMA table_info(jobs)")}:
                     db.execute("ALTER TABLE jobs ADD COLUMN batch_id TEXT")
+                if "schedule_id" not in {row[1] for row in db.execute("PRAGMA table_info(jobs)")}:
+                    db.execute("ALTER TABLE jobs ADD COLUMN schedule_id TEXT")
                 db.execute("CREATE INDEX IF NOT EXISTS jobs_batch ON jobs(batch_id)")
+                db.execute("CREATE INDEX IF NOT EXISTS jobs_schedule ON jobs(schedule_id,status)")
                 db.execute("UPDATE jobs SET status='interrupted', updated=? WHERE status='running'", (time.time(),))
                 db.execute("UPDATE jobs SET status='cancelled', updated=? WHERE status='cancel_requested'", (time.time(),))
             self.stop_event.clear()
@@ -103,11 +110,11 @@ class Queue:
     def event(db, job_id, message):
         db.execute("INSERT INTO events(job_id,message,at) VALUES(?,?,?)", (job_id, message, time.time()))
 
-    def create(self, request: dict, parent=None, batch_id=None):
+    def create(self, request: dict, parent=None, batch_id=None, schedule_id=None):
         job_id, now = uuid.uuid4().hex, time.time()
         with self.connect() as db:
-            db.execute("INSERT INTO jobs(id,request,parent,batch_id,status,created,updated) VALUES(?,?,?,?,'queued',?,?)",
-                       (job_id, json.dumps(request), parent, batch_id, now, now))
+            db.execute("INSERT INTO jobs(id,request,parent,batch_id,schedule_id,status,created,updated) VALUES(?,?,?,?,?,'queued',?,?)",
+                       (job_id, json.dumps(request), parent, batch_id, schedule_id, now, now))
             self.event(db, job_id, "queued")
         self.wake.set()
         return self.get(job_id)
@@ -142,6 +149,58 @@ class Queue:
                 "SELECT id FROM jobs ORDER BY created DESC,id DESC LIMIT ? OFFSET ?", (limit, offset))]
         return [self.get(job_id) for job_id in ids]
 
+    def create_schedule(self, request, interval):
+        schedule_id, now = uuid.uuid4().hex, time.time()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT COUNT(*) FROM schedules").fetchone()[0] >= 32:
+                raise ValueError("At most 32 schedules are supported")
+            db.execute("INSERT INTO schedules VALUES(?,?,?,?,?,?)",
+                       (schedule_id, json.dumps(request), interval, 1, now+interval, now))
+        self.wake.set()
+        return self.schedule(schedule_id)
+
+    def schedule(self, schedule_id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM schedules WHERE id=?", (schedule_id,)).fetchone()
+        if not row:
+            return None
+        result = dict(row)
+        result["request"] = json.loads(result["request"])
+        result["enabled"] = bool(result["enabled"])
+        return result
+
+    def list_schedules(self):
+        with self.connect() as db:
+            ids = [row[0] for row in db.execute("SELECT id FROM schedules ORDER BY created,id")]
+        return [self.schedule(i) for i in ids]
+
+    def change_schedule(self, schedule_id, action):
+        with self.connect() as db:
+            if action == "delete":
+                changed = db.execute("DELETE FROM schedules WHERE id=?", (schedule_id,)).rowcount
+            else:
+                changed = db.execute("UPDATE schedules SET enabled=?,next_run=?+interval_seconds WHERE id=?",
+                                     (action == "resume", time.time(), schedule_id)).rowcount
+        self.wake.set()
+        return bool(changed)
+
+    def enqueue_due(self, now):
+        # Coalesce missed intervals and avoid overlapping runs of one schedule.
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            due = db.execute("SELECT id,request,interval_seconds FROM schedules WHERE enabled=1 AND next_run<=?",
+                             (now,)).fetchall()
+            for schedule_id, request, interval in due:
+                active = db.execute("SELECT 1 FROM jobs WHERE schedule_id=? AND status IN ('queued','running','cancel_requested') LIMIT 1",
+                                    (schedule_id,)).fetchone()
+                if not active:
+                    job_id = uuid.uuid4().hex
+                    db.execute("INSERT INTO jobs(id,request,schedule_id,status,created,updated) VALUES(?,?,?,'queued',?,?)",
+                               (job_id, request, schedule_id, now, now))
+                    self.event(db, job_id, "queued by schedule")
+                db.execute("UPDATE schedules SET next_run=? WHERE id=?", (now+interval, schedule_id))
+
     def change(self, job_id, action):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -162,6 +221,7 @@ class Queue:
 
     def run(self):
         while not self.stop_event.is_set():
+            self.enqueue_due(time.time())
             with self.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT id,request FROM jobs WHERE status='queued' ORDER BY created,id LIMIT 1").fetchone()

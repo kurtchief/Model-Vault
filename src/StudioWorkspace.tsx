@@ -9,6 +9,7 @@ type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:str
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
+type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
 const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
 type Section=typeof sections[number];
 
@@ -101,6 +102,30 @@ export function StudioWorkspace(){
  const [baseColor,setBaseColor]=useState('#334455');
  const [topColor,setTopColor]=useState('#e0a040');
  const [topHeight,setTopHeight]=useState(1);
+ const [schedules,setSchedules]=useState<Schedule[]>([]);
+ const [intervalSeconds,setIntervalSeconds]=useState(3600);
+
+ async function refreshSchedules(){
+  const result=await invoke<{schedules:Schedule[]}>('studio_schedules',{token,action:'list'});
+  setSchedules(result.schedules);
+ }
+ useEffect(()=>{if(connected&&section==='Automation Studio')void refreshSchedules().catch(e=>setError(String(e)));},
+  [connected,section,token]);
+ async function scheduleWorkflow(){
+  if(!connected||!selected||!Number.isInteger(intervalSeconds)||intervalSeconds<60||intervalSeconds>86400)return;
+  let parsed;try{parsed=parseWorkflowSteps(steps)}catch(e){setError(String(e));return}
+  if(!confirm('Copy this model to the local service and schedule recurring runs while it is active?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_schedules',{token,action:'create',assetId:Number(selected),steps:parsed,intervalSeconds});
+   await refreshSchedules();
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function changeSchedule(id:string,action:'pause'|'resume'|'delete'){
+  if(action==='delete'&&!confirm('Delete this recurring schedule? Existing jobs will remain.'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_schedules',{token,action,scheduleId:id});await refreshSchedules();
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
 
  async function refreshJobs(){
   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
@@ -361,6 +386,18 @@ export function StudioWorkspace(){
     <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
    <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
     <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
+    {custom&&!batch&&<section className="panel"><h3>Recurring workflow</h3>
+     <p>Runs while the Studio service is active. Missed intervals are combined and overlapping runs are skipped.</p>
+     <label>Interval (seconds)<input type="number" min="60" max="86400" step="1" value={intervalSeconds} onChange={e=>setIntervalSeconds(Number(e.target.value))}/></label>
+     <button disabled={!connected||!selected||busy||!Number.isInteger(intervalSeconds)||intervalSeconds<60||intervalSeconds>86400} onClick={()=>void scheduleWorkflow()}>Create schedule</button>
+    </section>}
+    {connected&&<section className="panel"><h3>Saved schedules</h3><button className="secondary" onClick={()=>void refreshSchedules().catch(e=>setError(String(e)))}>Refresh</button>
+     {!schedules.length&&<p>No recurring workflows.</p>}
+     {schedules.map(s=><article key={s.id}><p>{s.enabled?'Active':'Paused'} · Every {s.interval_seconds} seconds</p>
+      {s.enabled&&<p>Next run {new Date(s.next_run*1000).toLocaleString()}</p>}
+      <button disabled={busy} onClick={()=>void changeSchedule(s.id,s.enabled?'pause':'resume')}>{s.enabled?'Pause':'Resume'}</button>
+      <button className="secondary" disabled={busy} onClick={()=>void changeSchedule(s.id,'delete')}>Delete schedule</button></article>)}
+    </section>}
   </>}
   {section==='Processing Center'&&<><h3>Studio jobs</h3>{!connected&&<p>Connect to view service jobs.</p>}{connected&&!jobs.length&&<p>No Studio jobs yet.</p>}
    {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong>{j.batch_id&&<p>Batch {j.batch_id.slice(0,8)}</p>}<progress max={1} value={j.progress}/>

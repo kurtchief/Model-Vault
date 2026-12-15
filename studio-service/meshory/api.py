@@ -76,6 +76,10 @@ class BatchWorkflow(BaseModel):
         return self
 
 
+class ScheduleRequest(Workflow):
+    interval_seconds: Annotated[int, Field(ge=60, le=86400)]
+
+
 class SvgRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -211,6 +215,25 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
             requests.append({"operation":"workflow", **workflow.model_dump(mode="json")})
         return queue.create_batch(requests)
 
+    @app.post("/v1/schedules", status_code=201)
+    def create_schedule(body: ScheduleRequest):
+        require_artifact(body.sha256)
+        request = {"operation":"workflow", **body.model_dump(mode="json", exclude={"interval_seconds"})}
+        try:
+            return queue.create_schedule(request, body.interval_seconds)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.get("/v1/schedules")
+    def list_schedules():
+        return {"schedules": queue.list_schedules()}
+
+    @app.post("/v1/schedules/{schedule_id}/{action}")
+    def change_schedule(schedule_id: JobId, action: Literal["pause", "resume", "delete"]):
+        if not queue.change_schedule(schedule_id, action):
+            raise HTTPException(404, "Schedule not found")
+        return {"ok":True}
+
     @app.post("/v1/generation/triposr", status_code=201)
     def generate_image(body: GenerationRequest):
         if generator is None:
@@ -283,6 +306,6 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         if job["status"] not in ("failed", "cancelled", "interrupted"):
             raise HTTPException(409, "Only unsuccessful jobs can be retried")
         require_artifact(job["request"]["sha256"])
-        return queue.create(job["request"], parent=job_id, batch_id=job["batch_id"])
+        return queue.create(job["request"], parent=job_id, batch_id=job["batch_id"], schedule_id=job["schedule_id"])
 
     return app

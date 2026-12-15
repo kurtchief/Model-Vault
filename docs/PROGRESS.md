@@ -1,5 +1,17 @@
 # Development progress
 
+## Recurring workflows
+
+The decorative insert is committed as `53205bb`. Automation Studio can
+create, pause, resume and delete recurring custom workflows. The service
+persists schedules and job history, coalesces missed intervals and prevents
+overlap. Scheduled exports retain the source association. Schedules run only
+while the service is active.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 34 service tests passed. Next expose executable print recipes
+in a searchable gallery with clear capability limits.
+
 ## Decorative insert
 
 The spacer is committed as `7a43656`. X15 creates a rectangular insert from

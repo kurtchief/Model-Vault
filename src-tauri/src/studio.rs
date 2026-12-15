@@ -508,6 +508,88 @@ pub async fn studio_templates(token: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
+pub async fn studio_schedules(
+    token: String,
+    action: String,
+    schedule_id: Option<String>,
+    asset_id: Option<i64>,
+    steps: Option<Value>,
+    interval_seconds: Option<u32>,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if action == "create" {
+        let asset = asset_id.ok_or("Choose a source model")?;
+        let steps = steps
+            .filter(|v| {
+                v.as_array().is_some_and(|a| (1..=16).contains(&a.len()))
+                    && v.to_string().len() <= 32768
+            })
+            .ok_or("Invalid workflow steps")?;
+        let interval = interval_seconds
+            .filter(|v| (60..=86400).contains(v))
+            .ok_or("Invalid interval")?;
+        let path = preview::model_path(asset, &db)?;
+        if !path.to_ascii_lowercase().ends_with(".stl") {
+            return Err("Schedules require standalone binary STL models".into());
+        }
+        let parameters = json!({"steps":steps,"interval_seconds":interval}).to_string();
+        let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+            let client = client(&token)?;
+            let bytes = preview::read_preview(&path)?;
+            let hash = format!("{:x}", Sha256::digest(&bytes));
+            response_json(
+                client
+                    .put(format!("{BASE}/artifacts/{hash}"))
+                    .bearer_auth(&token)
+                    .body(bytes)
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            let result = response_json(
+                client
+                    .post(format!("{BASE}/schedules"))
+                    .bearer_auth(token)
+                    .json(&json!({"sha256":hash,"steps":steps,"interval_seconds":interval}))
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            Ok::<_, String>((result, hash))
+        })
+        .await
+        .map_err(db_err)??;
+        let id = result["id"]
+            .as_str()
+            .filter(|s| valid_id(s))
+            .ok_or("Invalid schedule ID")?;
+        db.0.lock().map_err(db_err)?.execute(
+            "INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,'workflow',?4)",
+            params![id,asset,hash,parameters]).map_err(db_err)?;
+        return Ok(result);
+    }
+    let endpoint = match action.as_str() {
+        "list" if schedule_id.is_none() => "schedules".to_string(),
+        "pause" | "resume" | "delete" => {
+            let id = schedule_id
+                .filter(|s| valid_id(s))
+                .ok_or("Invalid schedule ID")?;
+            format!("schedules/{id}/{action}")
+        }
+        _ => return Err("Invalid schedule action".into()),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let request = if action == "list" {
+            client.get(format!("{BASE}/{endpoint}"))
+        } else {
+            client.post(format!("{BASE}/{endpoint}"))
+        };
+        response_json(request.bearer_auth(token).send().map_err(send_error)?)
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[tauri::command]
 pub async fn studio_job_action(
     token: String,
     job_id: String,
@@ -555,76 +637,91 @@ pub async fn studio_export(
         return Err("Invalid Studio job ID".into());
     }
     let id = job_id.clone();
-    let (bytes, digest, source_hash, format) = tauri::async_runtime::spawn_blocking(move || {
-        let client = client(&token)?;
-        let job = response_json(
-            client
-                .get(format!("{BASE}/jobs/{job_id}"))
-                .bearer_auth(&token)
-                .send()
-                .map_err(send_error)?,
-        )?;
-        if job["status"] != "completed" {
-            return Err("Only completed jobs can be exported".into());
-        }
-        let source_hash = job["request"]["sha256"]
-            .as_str()
-            .filter(|s| valid_digest(s))
-            .ok_or("Invalid Studio source checksum")?
-            .to_string();
-        let digest = job["result"]["sha256"]
-            .as_str()
-            .filter(|s| valid_digest(s))
-            .ok_or("This job has no exportable model")?;
-        let response = client
-            .get(format!("{BASE}/artifacts/{digest}"))
-            .bearer_auth(token)
-            .send()
-            .map_err(send_error)?;
-        if !response.status().is_success() {
-            return Err("Could not download Studio artifact".into());
-        }
-        let mut bytes = Vec::new();
-        response
-            .take(64 * 1024 * 1024 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(db_err)?;
-        if bytes.len() > 64 * 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != digest {
-            return Err("Studio artifact checksum or size is invalid".into());
-        }
-        let format = if job["request"]["operation"] == "image_to_3d" {
-            "glb"
-        } else if job["request"]["operation"] == "image_edit" {
-            if job["result"]["format"] == "zip" {
-                "zip"
-            } else {
-                "png"
+    let (bytes, digest, source_hash, format, schedule_id) =
+        tauri::async_runtime::spawn_blocking(move || {
+            let client = client(&token)?;
+            let job = response_json(
+                client
+                    .get(format!("{BASE}/jobs/{job_id}"))
+                    .bearer_auth(&token)
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            if job["status"] != "completed" {
+                return Err("Only completed jobs can be exported".into());
             }
-        } else if job["result"]["format"] == "3mf" {
-            "3mf"
-        } else {
-            "stl"
-        };
-        if format == "glb" && (bytes.len() < 12 || &bytes[..4] != b"glTF") {
-            return Err("Invalid generated GLB".into());
-        }
-        if matches!(format, "3mf" | "zip") && !bytes.starts_with(b"PK\x03\x04") {
-            return Err("Invalid generated package".into());
-        }
-        if format == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-            return Err("Invalid generated PNG".into());
-        }
-        Ok::<_, String>((bytes, digest.to_string(), source_hash, format))
-    })
-    .await
-    .map_err(db_err)??;
+            let source_hash = job["request"]["sha256"]
+                .as_str()
+                .filter(|s| valid_digest(s))
+                .ok_or("Invalid Studio source checksum")?
+                .to_string();
+            let digest = job["result"]["sha256"]
+                .as_str()
+                .filter(|s| valid_digest(s))
+                .ok_or("This job has no exportable model")?;
+            let response = client
+                .get(format!("{BASE}/artifacts/{digest}"))
+                .bearer_auth(token)
+                .send()
+                .map_err(send_error)?;
+            if !response.status().is_success() {
+                return Err("Could not download Studio artifact".into());
+            }
+            let mut bytes = Vec::new();
+            response
+                .take(64 * 1024 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(db_err)?;
+            if bytes.len() > 64 * 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != digest {
+                return Err("Studio artifact checksum or size is invalid".into());
+            }
+            let format = if job["request"]["operation"] == "image_to_3d" {
+                "glb"
+            } else if job["request"]["operation"] == "image_edit" {
+                if job["result"]["format"] == "zip" {
+                    "zip"
+                } else {
+                    "png"
+                }
+            } else if job["result"]["format"] == "3mf" {
+                "3mf"
+            } else {
+                "stl"
+            };
+            if format == "glb" && (bytes.len() < 12 || &bytes[..4] != b"glTF") {
+                return Err("Invalid generated GLB".into());
+            }
+            if matches!(format, "3mf" | "zip") && !bytes.starts_with(b"PK\x03\x04") {
+                return Err("Invalid generated package".into());
+            }
+            if format == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+                return Err("Invalid generated PNG".into());
+            }
+            let schedule_id = if job["request"]["operation"] == "workflow" {
+                job["schedule_id"]
+                    .as_str()
+                    .filter(|s| valid_id(s))
+                    .map(str::to_owned)
+            } else {
+                None
+            };
+            Ok::<_, String>((bytes, digest.to_string(), source_hash, format, schedule_id))
+        })
+        .await
+        .map_err(db_err)??;
     if import && matches!(format, "png" | "zip") {
         return Err(
             "Image and texture outputs can be saved as files. Model import requires a mesh".into(),
         );
     }
+    let mut connection = db.0.lock().map_err(db_err)?;
+    if let Some(schedule) = schedule_id {
+        connection.execute(
+            "INSERT OR IGNORE INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) SELECT ?1,source_asset_id,source_sha256,operation,parameters FROM studio_runs WHERE job_id=?2 AND source_sha256=?3 AND operation='workflow'",
+            params![id,schedule,source_hash]).map_err(db_err)?;
+    }
     save_result(
-        &mut *db.0.lock().map_err(db_err)?,
+        &mut connection,
         Path::new(&destination),
         &bytes,
         &id,

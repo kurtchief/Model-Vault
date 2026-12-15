@@ -33,6 +33,9 @@ workflow artifacts available for inspection.
 | `POST /v1/templates/{id}/run` | `sha256`, optional `scale` and `translation` |
 | `POST /v1/workflows/run` | `sha256` and 1–16 typed `steps` |
 | `POST /v1/workflows/batch` | 1–32 `sources` and shared `steps` |
+| `POST /v1/schedules` | Workflow `sha256`, `steps` and `interval_seconds` (60–86400) |
+| `GET /v1/schedules` | List recurring workflows |
+| `POST /v1/schedules/{id}/{action}` | Pause, resume or delete using `pause`, `resume` or `delete` |
 | `POST /v1/print/primitives` | A dimensioned plate, disc or phone stand recipe |
 | `POST /v1/print/svg` | `sha256`, `width_mm` and `height_mm` |
 | `POST /v1/print/cookie-cutter` | SVG `sha256`, `width_mm`, `height_mm`, `wall_mm` and `tip_mm` |
@@ -56,3 +59,8 @@ The print primitive, SVG, cookie cutter and image processing routes accept
 for relief. Multimaterial recipes always produce 3MF. Single-material 3MF
 conversion requires a closed, consistently wound binary mesh of at most
 100,000 triangles. Validate the output in the intended slicer.
+
+Schedules run only while the service is active. At most 32 can be stored.
+Missed intervals are coalesced into one run, and an active run prevents
+another run of the same schedule. Pausing or deleting affects future runs
+and leaves existing jobs available in history.

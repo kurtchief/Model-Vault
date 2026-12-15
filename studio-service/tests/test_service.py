@@ -617,6 +617,39 @@ def test_decorative_insert_respects_opening_and_pattern(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_schedules_validate_pause_and_delete(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        body = {"sha256":digest,"steps":[{"id":"inspect","operation":"analyze_stl"}],"interval_seconds":60}
+        assert client.post("/v1/schedules", json=body).status_code == 401
+        assert client.post("/v1/schedules", headers=AUTH, json={**body,"interval_seconds":59}).status_code == 422
+        response = client.post("/v1/schedules", headers=AUTH, json=body)
+        assert response.status_code == 201
+        schedule_id = response.json()["id"]
+        assert client.post(f"/v1/schedules/{schedule_id}/pause", headers=AUTH).status_code == 200
+        assert not client.get("/v1/schedules", headers=AUTH).json()["schedules"][0]["enabled"]
+        assert client.post(f"/v1/schedules/{schedule_id}/resume", headers=AUTH).status_code == 200
+        assert client.post(f"/v1/schedules/{schedule_id}/delete", headers=AUTH).status_code == 200
+        assert client.get("/v1/schedules", headers=AUTH).json()["schedules"] == []
+
+
+def test_schedules_coalesce_missed_runs_and_do_not_overlap(tmp_path):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    request = {"operation":"workflow","sha256":"0"*64,"steps":[{"id":"inspect","operation":"analyze_stl"}]}
+    schedule = queue.create_schedule(request, 60)
+    now = schedule["next_run"] + 3600
+    queue.enqueue_due(now)
+    queue.enqueue_due(now + 61)
+    jobs = queue.list_jobs(100, 0)
+    assert len(jobs) == 1 and jobs[0]["schedule_id"] == schedule["id"]
+    assert queue.schedule(schedule["id"])["next_run"] == now + 121
+    queue.change_schedule(schedule["id"], "pause")
+    queue.enqueue_due(now + 10000)
+    assert len(queue.list_jobs(100, 0)) == 1
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")
