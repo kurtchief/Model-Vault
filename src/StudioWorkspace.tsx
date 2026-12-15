@@ -3,6 +3,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {open,save} from '@tauri-apps/plugin-dialog';
 import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
+import {WorkflowEditor,parseWorkflowSteps} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
@@ -34,6 +35,7 @@ export function StudioWorkspace(){
  const [templateId,setTemplateId]=useState('inspect_stl');
  const [favorites,setFavorites]=useState<string[]>(()=>{try{return typeof window==='undefined'?[]:JSON.parse(localStorage.getItem('meshory.templateFavorites')||'[]')}catch{return []}});
  const [custom,setCustom]=useState(false);
+ const [visualWorkflow,setVisualWorkflow]=useState(true);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
  const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'>('resize');
@@ -110,7 +112,7 @@ export function StudioWorkspace(){
  async function runWorkflow(){
   if(!connected||!selected)return;
   let customSteps:unknown;
-  try{if(custom){customSteps=JSON.parse(steps);if(!Array.isArray(customSteps)||!customSteps.length||customSteps.length>16)throw Error('Use 1 to 16 steps')}}catch(e){setError('Invalid workflow JSON: '+String(e));return}
+  try{if(custom)customSteps=parseWorkflowSteps(steps)}catch(e){setError('Invalid workflow JSON: '+String(e));return}
   const selectedTemplate=templates.find(t=>t.id===templateId);
   if(!custom&&!selectedTemplate)return;
   const transform=custom||selectedTemplate?.transform;
@@ -262,7 +264,8 @@ export function StudioWorkspace(){
     <button className="secondary" aria-label={'Favorite '+t.name} aria-pressed={favorites.includes(t.id)} onClick={()=>favorite(t.id)}>{favorites.includes(t.id)?'★':'☆'}</button>
    </span>)}</div>
    <label><input type="checkbox" checked={custom} onChange={e=>setCustom(e.target.checked)}/> Edit custom workflow</label>
-   {custom?<label>Workflow steps (JSON)<textarea rows={8} value={steps} onChange={e=>setSteps(e.target.value)}/></label>:templates.find(t=>t.id===templateId)?.transform&&<>
+   {custom?<><label><input type="checkbox" checked={visualWorkflow} onChange={e=>setVisualWorkflow(e.target.checked)}/> Visual editor</label>
+    {visualWorkflow?<WorkflowEditor value={steps} onChange={setSteps}/>:<label>Workflow steps (JSON)<textarea rows={8} value={steps} onChange={e=>setSteps(e.target.value)}/></label>}</>:templates.find(t=>t.id===templateId)?.transform&&<>
     <label>Uniform scale<input type="number" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
     {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
    </>}

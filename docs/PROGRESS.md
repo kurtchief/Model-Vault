@@ -1,5 +1,16 @@
 # Development progress
 
+## Visual workflow editing
+
+The phone stand template is committed as `9625f0a`. Automation Studio now
+edits mesh workflows as connected nodes with typed inputs, branching, parameter
+controls and safe reconnection on removal. JSON editing remains available.
+Conditional execution and batch submission remain open.
+
+The frontend build, 51 Vitest tests and IPC checks passed. The native and
+service code is unchanged from the preceding validated increment.
+Next add batch submission and persistent grouping.
+
 Branch `codex/meshory-development` continues from the existing local history.
 The outgoing inventory and publication review blocker are recorded in
 [Synchronization review](SYNC-REVIEW.md). No remote write was attempted.
