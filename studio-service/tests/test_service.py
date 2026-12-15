@@ -779,6 +779,31 @@ def test_upscale_preserves_alpha_and_bounds_output(tmp_path):
         assert wait_for(client, response.json()["id"])["status"] == "failed"
 
 
+def test_saved_recipe_versions_validate_and_survive_restart(tmp_path):
+    document = {"schema_version":1,"name":"Scale and inspect","steps":[
+        {"id":"scale","operation":"transform_stl","scale":2},
+        {"id":"inspect","operation":"analyze_stl","input":"scale"}]}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.post("/v1/recipes", json=document).status_code == 401
+        response = client.post("/v1/recipes", headers=AUTH, json=document)
+        assert response.status_code == 201 and response.json()["version"] == 1
+        recipe_id = response.json()["id"]
+        updated = {**document,"steps":[{"id":"inspect","operation":"analyze_stl"}]}
+        assert client.post(f"/v1/recipes/{recipe_id}/versions", headers=AUTH,
+                           json={**updated,"name":"Other"}).status_code == 409
+        response = client.post(f"/v1/recipes/{recipe_id}/versions", headers=AUTH, json=updated)
+        assert response.status_code == 201 and response.json()["version"] == 2
+        assert client.post("/v1/recipes", headers=AUTH,
+                           json={**document,"steps":[{"id":"bad","operation":"analyze_stl","input":"missing"}]}).status_code == 422
+        assert client.post("/v1/recipes", headers=AUTH, json={**document,"schema_version":2}).status_code == 422
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/recipes", headers=AUTH).json()["recipes"][0]["version"] == 2
+        first = client.get(f"/v1/recipes/{recipe_id}?version=1", headers=AUTH).json()
+        assert first["document"]["steps"][0]["scale"] == 2
+        assert client.get(f"/v1/recipes/{recipe_id}", headers=AUTH).json()["version"] == 2
+        assert client.get(f"/v1/recipes/{recipe_id}?version=3", headers=AUTH).status_code == 404
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

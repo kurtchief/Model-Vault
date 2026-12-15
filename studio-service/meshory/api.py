@@ -82,6 +82,18 @@ class ScheduleRequest(Workflow):
     interval_seconds: Annotated[int, Field(ge=60, le=86400)]
 
 
+class RecipeDocument(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[1]
+    name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")]
+    steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def validate_steps(self):
+        Workflow(sha256="0"*64, steps=self.steps)
+        return self
+
+
 class SvgRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -226,6 +238,33 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         request = {"operation":"workflow", **body.model_dump(mode="json", exclude={"interval_seconds"})}
         try:
             return queue.create_schedule(request, body.interval_seconds)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.get("/v1/recipes")
+    def list_recipes():
+        return {"recipes":queue.list_recipes()}
+
+    @app.post("/v1/recipes", status_code=201)
+    def create_recipe(body: RecipeDocument):
+        try:
+            return queue.save_recipe(body.model_dump(mode="json"))
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.get("/v1/recipes/{recipe_id}")
+    def get_recipe(recipe_id: JobId, version: Annotated[int | None, Query(ge=1, le=32)] = None):
+        recipe = queue.recipe(recipe_id, version)
+        if recipe is None:
+            raise HTTPException(404, "Recipe version not found")
+        return recipe
+
+    @app.post("/v1/recipes/{recipe_id}/versions", status_code=201)
+    def version_recipe(recipe_id: JobId, body: RecipeDocument):
+        try:
+            return queue.save_recipe(body.model_dump(mode="json"), recipe_id)
+        except KeyError:
+            raise HTTPException(404, "Recipe not found") from None
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
 

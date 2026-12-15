@@ -486,6 +486,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             studio::studio_status,
             studio::studio_templates,
+            studio::studio_recipes,
             studio::studio_schedules,
             studio::studio_generate,
             studio::studio_process_image,

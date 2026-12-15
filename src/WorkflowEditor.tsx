@@ -32,6 +32,16 @@ export function parseWorkflowSteps(json:string):MeshStep[]{
  });
 }
 
+export function parseRecipeDocument(json:string):{schema_version:1;name:string;steps:MeshStep[]}{
+ if(json.length>32768)throw Error('Recipe document is too large');
+ const value:unknown=JSON.parse(json);
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid recipe document');
+ const doc=value as Record<string,unknown>;
+ if(Object.keys(doc).some(k=>!['schema_version','name','steps'].includes(k))||doc.schema_version!==1||
+  typeof doc.name!=='string'||!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$/.test(doc.name))throw Error('Invalid recipe name or schema version');
+ return {schema_version:1,name:doc.name,steps:parseWorkflowSteps(JSON.stringify(doc.steps))};
+}
+
 export function removeWorkflowStep(steps:MeshStep[],id:string):MeshStep[]{
  const removed=steps.find(s=>s.id===id);
  if(!removed||steps.length===1||steps.some(s=>s.condition?.step===id))return steps;

@@ -1,7 +1,14 @@
 import {describe,expect,it} from 'vitest';
-import {addWorkflowStep,parseWorkflowSteps,removeWorkflowStep} from './WorkflowEditor';
+import {addWorkflowStep,parseWorkflowSteps,removeWorkflowStep,parseRecipeDocument} from './WorkflowEditor';
 
 describe('mesh workflow editing',()=>{
+ it('imports versioned recipe documents with validated steps',()=>{
+  const doc={schema_version:1,name:'Inspect model',steps:[{id:'inspect',operation:'analyze_stl'}]};
+  expect(parseRecipeDocument(JSON.stringify(doc)).steps[0].input).toBe('$source');
+  expect(()=>parseRecipeDocument(JSON.stringify({...doc,schema_version:2}))).toThrow();
+  expect(()=>parseRecipeDocument(JSON.stringify({...doc,name:'../bad'}))).toThrow();
+  expect(()=>parseRecipeDocument(JSON.stringify({...doc,steps:[]}))).toThrow();
+ });
  it('validates typed connections and transform bounds',()=>{
   const valid=parseWorkflowSteps(JSON.stringify([{id:'move',operation:'transform_stl',scale:2},{id:'check',operation:'analyze_stl',input:'move'}]));
   expect(valid[1].translation).toEqual([0,0,0]);

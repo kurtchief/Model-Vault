@@ -1,5 +1,17 @@
 # Development progress
 
+## Saved workflow recipes
+
+Image upscaling is committed as `26b6069`. Automation Studio can save
+validated custom workflows, append immutable versions, load earlier versions
+and exchange portable JSON documents. The service persists up to 100 recipes
+and 32 versions per recipe.
+
+The frontend build, 54 Vitest tests, IPC checks, Rust formatting and 62
+Windows Cargo tests passed with bounded build and test concurrency. All 40
+service tests passed, including recipe persistence and version validation.
+Next implement connected-component segmentation for binary STL models.
+
 ## Bounded image upscaling
 
 The optional rembg provider is committed as `5db00eb`. Image Studio now

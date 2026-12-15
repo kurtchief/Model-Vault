@@ -3,7 +3,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {open,save} from '@tauri-apps/plugin-dialog';
 import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
-import {WorkflowEditor,parseWorkflowSteps} from './WorkflowEditor';
+import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
@@ -16,6 +16,8 @@ export function filterPrintTemplates(templates:PrintTemplate[],query:string,favo
   &&(!favoritesOnly||favorites.includes('print:'+t.id)));
 }
 type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
+type SavedRecipe={id:string;name:string;version:number};
+type RecipeVersion={id:string;version:number;document:{schema_version:1;name:string;steps:unknown[]}};
 const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
 type Section=typeof sections[number];
 
@@ -115,6 +117,45 @@ export function StudioWorkspace(){
  const [topHeight,setTopHeight]=useState(1);
  const [schedules,setSchedules]=useState<Schedule[]>([]);
  const [intervalSeconds,setIntervalSeconds]=useState(3600);
+ const [recipes,setRecipes]=useState<SavedRecipe[]>([]);
+ const [recipeId,setRecipeId]=useState('');
+ const [recipeVersion,setRecipeVersion]=useState(1);
+ const [recipeName,setRecipeName]=useState('My workflow');
+ const [recipeJson,setRecipeJson]=useState('');
+
+ async function refreshRecipes(){
+  const result=await invoke<{recipes:SavedRecipe[]}>('studio_recipes',{token,action:'list'});
+  setRecipes(result.recipes);
+ }
+ useEffect(()=>{if(connected&&section==='Automation Studio')void refreshRecipes().catch(e=>setError(String(e)));},
+  [connected,section,token]);
+ async function loadRecipe(){
+  if(!recipeId)return;
+  setBusy(true);setError('');try{
+   const result=await invoke<RecipeVersion>('studio_recipes',{token,action:'get',recipeId,version:recipeVersion});
+   const doc=parseRecipeDocument(JSON.stringify(result.document));
+   setRecipeName(doc.name);setSteps(JSON.stringify(doc.steps,null,2));setCustom(true);
+   setRecipeJson(JSON.stringify(doc,null,2));setNotice('Workflow version loaded');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function currentRecipe(){
+  return parseRecipeDocument(JSON.stringify({schema_version:1,name:recipeName,steps:parseWorkflowSteps(steps)}));
+ }
+ async function saveRecipe(newVersion:boolean){
+  let document;try{document=currentRecipe()}catch(e){setError(String(e));return}
+  setBusy(true);setError('');try{
+   const result=await invoke<RecipeVersion>('studio_recipes',{token,action:newVersion?'version':'create',
+    recipeId:newVersion?recipeId:null,document});
+   setRecipeId(result.id);setRecipeVersion(result.version);setRecipeJson(JSON.stringify(document,null,2));
+   await refreshRecipes();setNotice('Workflow recipe saved');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function importRecipe(){
+  try{
+   const doc=parseRecipeDocument(recipeJson);setRecipeName(doc.name);setSteps(JSON.stringify(doc.steps,null,2));
+   setRecipeId('');setRecipeVersion(1);setCustom(true);setNotice('Recipe JSON loaded into the editor');setError('');
+  }catch(e){setError(String(e))}
+ }
 
  async function refreshSchedules(){
   const result=await invoke<{schedules:Schedule[]}>('studio_schedules',{token,action:'list'});
@@ -430,6 +471,21 @@ export function StudioWorkspace(){
     <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
    <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
     <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
+    {custom&&connected&&<section className="panel"><h3>Saved workflow recipes</h3>
+     <label>Recipe<select value={recipeId} onChange={e=>{setRecipeId(e.target.value);
+      const selectedRecipe=recipes.find(r=>r.id===e.target.value);if(selectedRecipe){setRecipeName(selectedRecipe.name);setRecipeVersion(selectedRecipe.version)}}}>
+      <option value="">New recipe</option>{recipes.map(r=><option key={r.id} value={r.id}>{r.name} · v{r.version}</option>)}</select></label>
+     {recipeId&&<><label>Version<input type="number" min="1" max={recipes.find(r=>r.id===recipeId)?.version??1} step="1"
+      value={recipeVersion} onChange={e=>setRecipeVersion(Number(e.target.value))}/></label>
+      <button disabled={busy||!Number.isInteger(recipeVersion)||recipeVersion<1||recipeVersion>(recipes.find(r=>r.id===recipeId)?.version??1)}
+       onClick={()=>void loadRecipe()}>Load version</button></>}
+     <label>Recipe name<input maxLength={80} value={recipeName} onChange={e=>setRecipeName(e.target.value)}/></label>
+     <button disabled={busy} onClick={()=>void saveRecipe(false)}>Save as new recipe</button>
+     <button disabled={busy||!recipeId} onClick={()=>void saveRecipe(true)}>Save new version</button>
+     <label>Portable recipe JSON<textarea rows={6} value={recipeJson} onChange={e=>setRecipeJson(e.target.value)}/></label>
+     <button className="secondary" onClick={()=>{try{setRecipeJson(JSON.stringify(currentRecipe(),null,2));setError('')}catch(e){setError(String(e))}}}>Prepare JSON export</button>
+     <button className="secondary" onClick={importRecipe}>Load JSON into editor</button>
+    </section>}
     {custom&&!batch&&<section className="panel"><h3>Recurring workflow</h3>
      <p>Runs while the Studio service is active. Missed intervals are combined and overlapping runs are skipped.</p>
      <label>Interval (seconds)<input type="number" min="60" max="86400" step="1" value={intervalSeconds} onChange={e=>setIntervalSeconds(Number(e.target.value))}/></label>

@@ -83,6 +83,13 @@ class Queue:
                         id TEXT PRIMARY KEY, request TEXT NOT NULL, interval_seconds INTEGER NOT NULL,
                         enabled INTEGER NOT NULL, next_run REAL NOT NULL, created REAL NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS recipes (
+                        id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS recipe_versions (
+                        recipe_id TEXT NOT NULL, version INTEGER NOT NULL, document TEXT NOT NULL,
+                        created REAL NOT NULL, PRIMARY KEY(recipe_id,version)
+                    );
                 """)
                 if "batch_id" not in {row[1] for row in db.execute("PRAGMA table_info(jobs)")}:
                     db.execute("ALTER TABLE jobs ADD COLUMN batch_id TEXT")
@@ -175,6 +182,41 @@ class Queue:
         with self.connect() as db:
             ids = [row[0] for row in db.execute("SELECT id FROM schedules ORDER BY created,id")]
         return [self.schedule(i) for i in ids]
+
+    def save_recipe(self, document, recipe_id=None):
+        now = time.time()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if recipe_id is None:
+                if db.execute("SELECT COUNT(*) FROM recipes").fetchone()[0] >= 100:
+                    raise ValueError("At most 100 recipes are supported")
+                recipe_id = uuid.uuid4().hex
+                db.execute("INSERT INTO recipes VALUES(?,?,?)", (recipe_id, document["name"], now))
+                version = 1
+            else:
+                row = db.execute("SELECT name FROM recipes WHERE id=?", (recipe_id,)).fetchone()
+                if not row:
+                    raise KeyError("Recipe not found")
+                if row[0] != document["name"]:
+                    raise ValueError("A new version must keep the original recipe name")
+                version = db.execute("SELECT MAX(version) FROM recipe_versions WHERE recipe_id=?",
+                                     (recipe_id,)).fetchone()[0] + 1
+                if version > 32:
+                    raise ValueError("At most 32 versions per recipe are supported")
+            db.execute("INSERT INTO recipe_versions VALUES(?,?,?,?)",
+                       (recipe_id, version, json.dumps(document), now))
+        return {"id":recipe_id,"version":version,"document":document}
+
+    def list_recipes(self):
+        with self.connect() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT r.id,r.name,MAX(v.version) AS version FROM recipes r JOIN recipe_versions v ON v.recipe_id=r.id GROUP BY r.id ORDER BY r.name,r.id")]
+
+    def recipe(self, recipe_id, version=None):
+        with self.connect() as db:
+            row = db.execute("SELECT version,document FROM recipe_versions WHERE recipe_id=? AND (? IS NULL OR version=?) ORDER BY version DESC LIMIT 1",
+                             (recipe_id, version, version)).fetchone()
+        return {"id":recipe_id,"version":row[0],"document":json.loads(row[1])} if row else None
 
     def change_schedule(self, schedule_id, action):
         with self.connect() as db:

@@ -524,6 +524,54 @@ pub async fn studio_templates(token: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
+pub async fn studio_recipes(
+    token: String,
+    action: String,
+    recipe_id: Option<String>,
+    version: Option<u8>,
+    document: Option<Value>,
+) -> Result<Value, String> {
+    let endpoint = match action.as_str() {
+        "list" if recipe_id.is_none() => "recipes".to_string(),
+        "create" if recipe_id.is_none() => "recipes".to_string(),
+        "get" | "version" => {
+            let id = recipe_id
+                .filter(|id| valid_id(id))
+                .ok_or("Invalid recipe ID")?;
+            if action == "version" {
+                format!("recipes/{id}/versions")
+            } else if let Some(v) = version {
+                if !(1..=32).contains(&v) {
+                    return Err("Invalid recipe version".into());
+                }
+                format!("recipes/{id}?version={v}")
+            } else {
+                format!("recipes/{id}")
+            }
+        }
+        _ => return Err("Invalid recipe action".into()),
+    };
+    if matches!(action.as_str(), "create" | "version")
+        && !document
+            .as_ref()
+            .is_some_and(|v| v.is_object() && v.to_string().len() <= 32768)
+    {
+        return Err("Invalid recipe document".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let request = if matches!(action.as_str(), "create" | "version") {
+            client.post(format!("{BASE}/{endpoint}")).json(&document)
+        } else {
+            client.get(format!("{BASE}/{endpoint}"))
+        };
+        response_json(request.bearer_auth(token).send().map_err(send_error)?)
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[tauri::command]
 pub async fn studio_schedules(
     token: String,
     action: String,

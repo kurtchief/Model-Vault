@@ -36,6 +36,10 @@ workflow artifacts available for inspection.
 | `POST /v1/schedules` | Workflow `sha256`, `steps` and `interval_seconds` (60–86400) |
 | `GET /v1/schedules` | List recurring workflows |
 | `POST /v1/schedules/{id}/{action}` | Pause, resume or delete using `pause`, `resume` or `delete` |
+| `GET /v1/recipes` | List saved workflow recipes and latest versions |
+| `POST /v1/recipes` | Create a document with `schema_version`, `name` and `steps` |
+| `GET /v1/recipes/{id}?version=1` | Read a specific version or omit the query for the latest |
+| `POST /v1/recipes/{id}/versions` | Append a version with the same recipe name |
 | `POST /v1/print/primitives` | A dimensioned plate, disc or phone stand recipe |
 | `POST /v1/print/svg` | `sha256`, `width_mm` and `height_mm` |
 | `POST /v1/print/cookie-cutter` | SVG `sha256`, `width_mm`, `height_mm`, `wall_mm` and `tip_mm` |
@@ -64,3 +68,8 @@ Schedules run only while the service is active. At most 32 can be stored.
 Missed intervals are coalesced into one run, and an active run prevents
 another run of the same schedule. Pausing or deleting affects future runs
 and leaves existing jobs available in history.
+
+Recipe documents use schema version 1 and the same validated step connections
+as workflows. The service stores up to 100 recipes and 32 immutable versions
+per recipe. Automation Studio can copy documents as JSON and load them into
+the editor for review before saving or running.
