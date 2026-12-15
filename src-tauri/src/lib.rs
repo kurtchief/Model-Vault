@@ -51,6 +51,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         fs::create_dir_all(parent).map_err(db_err)?;
     }
     let mut conn = Connection::open(path).map_err(db_err)?;
+    organization::register_search_functions(&conn)?;
     conn.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;").map_err(db_err)?;
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))

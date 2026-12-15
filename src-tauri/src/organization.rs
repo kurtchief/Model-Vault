@@ -2,6 +2,24 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::State;
+
+pub fn register_search_functions(conn: &Connection) -> Result<(), String> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "unicode_lower",
+        1,
+        FunctionFlags::SQLITE_UTF8
+            | FunctionFlags::SQLITE_DETERMINISTIC
+            | FunctionFlags::SQLITE_INNOCUOUS,
+        |context| {
+            let value: Option<String> = context.get(0)?;
+            Ok(value.map(|text| text.to_lowercase()))
+        },
+    )
+    .map_err(db_err)
+}
+
+const SEARCH_TEXT: &str = "(?1='' OR instr(unicode_lower(a.display_name),unicode_lower(?1))>0 OR instr(unicode_lower(f.path),unicode_lower(?1))>0 OR instr(unicode_lower(a.notes),unicode_lower(?1))>0 OR instr(unicode_lower(a.description),unicode_lower(?1))>0 OR EXISTS(SELECT 1 FROM asset_tags at JOIN tags t ON t.id=at.tag_id WHERE at.asset_id=a.id AND instr(unicode_lower(t.name),unicode_lower(?1))>0))";
 #[derive(Deserialize, Serialize, Default)]
 #[serde(default)]
 pub struct Filters {
@@ -43,7 +61,7 @@ pub fn search_library(
     db: State<'_, Database>,
 ) -> Result<Page, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let predicate=" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND (?1='' OR instr(lower(a.display_name),lower(?1))>0 OR instr(lower(f.path),lower(?1))>0 OR instr(lower(a.notes),lower(?1))>0 OR instr(lower(a.description),lower(?1))>0 OR EXISTS(SELECT 1 FROM asset_tags at JOIN tags t ON t.id=at.tag_id WHERE at.asset_id=a.id AND instr(lower(t.name),lower(?1))>0)) AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9)) AND (?10='all' OR (f.format NOT IN ('zip','7z','rar')) OR (?10<>'hide' AND (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) OR EXISTS(SELECT 1 FROM archive_members m WHERE m.archive_id=a.id AND m.model=1))))";
+    let predicate = format!(" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND {SEARCH_TEXT} AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9)) AND (?10='all' OR (f.format NOT IN ('zip','7z','rar')) OR (?10<>'hide' AND (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) OR EXISTS(SELECT 1 FROM archive_members m WHERE m.archive_id=a.id AND m.model=1))))");
     let predicate=format!("{predicate} AND (?11=\'\' OR substr(replace(f.path,char(92),\'/\'),1,length(?11))=?11 COLLATE NOCASE)");
     let predicate=format!("{predicate} AND (?12 IS NULL OR EXISTS(SELECT 1 FROM model_set_items i WHERE i.asset_id=a.id AND i.set_id=?12))");
     let args = params![
@@ -271,6 +289,29 @@ pub fn save_search(name: String, filters: Filters, db: State<'_, Database>) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn search_matches_unicode_names_paths_and_tags() {
+        let c = Connection::open_in_memory().unwrap();
+        register_search_functions(&c).unwrap();
+        c.execute_batch(
+            "CREATE TABLE assets(id INTEGER,display_name TEXT,notes TEXT,description TEXT);
+             CREATE TABLE file_locations(asset_id INTEGER,path TEXT);
+             CREATE TABLE tags(id INTEGER,name TEXT);
+             CREATE TABLE asset_tags(asset_id INTEGER,tag_id INTEGER);
+             INSERT INTO assets VALUES(1,'Éclairage','декор','');
+             INSERT INTO file_locations VALUES(1,'C:/模型/Éclairage.stl');
+             INSERT INTO tags VALUES(1,'Δοκιμή');
+             INSERT INTO asset_tags VALUES(1,1);",
+        )
+        .unwrap();
+        let sql = format!("SELECT count(*) FROM assets a JOIN file_locations f ON f.asset_id=a.id WHERE {SEARCH_TEXT}");
+        for query in ["éCLAIRAGE", "ДЕКОР", "模型", "δοκιμή", ""] {
+            let count: i64 = c.query_row(&sql, [query], |r| r.get(0)).unwrap();
+            assert_eq!(count, 1, "{query}");
+        }
+        let count: i64 = c.query_row(&sql, ["unrelated"], |r| r.get(0)).unwrap();
+        assert_eq!(count, 0);
+    }
     #[test]
     fn migration_preserves_assets() {
         let c = Connection::open_in_memory().unwrap();

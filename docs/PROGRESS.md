@@ -60,6 +60,11 @@
   and 42 Vitest cases, frontend build and Rust formatting. Background
   thumbnail sidecars and real WebView2 texture rendering remain open.
   See [model sidecars](model-sidecars.md).
+- Library text search now uses Unicode lowercase matching for names, paths,
+  notes, descriptions and tags. The SQLite function is registered on catalog
+  open. Windows regression coverage includes accented, Cyrillic, Greek and
+  CJK text. Locale-specific case folding and normalization remain separate
+  enhancements.
 
 ### Next implementation
 
