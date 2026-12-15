@@ -13,6 +13,33 @@ use tauri::State;
 
 const BASE: &str = "http://127.0.0.1:8765/v1";
 
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextImageRecipe {
+    prompt: String,
+    negative: String,
+    seed: u32,
+    width: u32,
+    height: u32,
+    steps: u32,
+}
+
+impl TextImageRecipe {
+    fn valid(&self) -> bool {
+        let text = |s: &str| s.chars().all(|c| !c.is_control() || c == '\n' || c == '\t');
+        !self.prompt.trim().is_empty()
+            && self.prompt.chars().count() <= 2048
+            && self.negative.chars().count() <= 1024
+            && text(&self.prompt)
+            && text(&self.negative)
+            && self.seed <= i32::MAX as u32
+            && [self.width, self.height]
+                .iter()
+                .all(|v| (256..=1024).contains(v) && v % 64 == 0)
+            && (1..=40).contains(&self.steps)
+    }
+}
+
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditOptions {
@@ -741,6 +768,8 @@ pub async fn studio_export(
             }
             let format = if job["request"]["operation"] == "image_to_3d" {
                 "glb"
+            } else if job["request"]["operation"] == "text_to_image" {
+                "png"
             } else if job["request"]["operation"] == "image_edit" {
                 if job["result"]["format"] == "zip" {
                     "zip"
@@ -796,6 +825,43 @@ pub async fn studio_export(
         import,
         format,
     )
+}
+
+#[tauri::command]
+pub async fn studio_generate_text(
+    token: String,
+    recipe: TextImageRecipe,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !recipe.valid() {
+        return Err("Invalid text generation settings".into());
+    }
+    let parameters = serde_json::to_string(&recipe).map_err(db_err)?;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        response_json(
+            client
+                .post(format!("{BASE}/generation/text-image"))
+                .bearer_auth(token)
+                .json(&recipe)
+                .send()
+                .map_err(send_error)?,
+        )
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let hash = result["request"]["sha256"]
+        .as_str()
+        .filter(|s| valid_digest(s))
+        .ok_or("Invalid Studio recipe checksum")?;
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'text_to_image',?3)",
+        params![job_id,hash,parameters]).map_err(db_err)?;
+    Ok(result)
 }
 
 #[tauri::command]

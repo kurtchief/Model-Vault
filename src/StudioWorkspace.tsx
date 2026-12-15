@@ -5,7 +5,7 @@ import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
-type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
+type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
@@ -75,6 +75,12 @@ export function StudioWorkspace(){
  const [device,setDevice]=useState('cpu');
  const [resolution,setResolution]=useState(128);
  const [seed,setSeed]=useState(0);
+ const [prompt,setPrompt]=useState('');
+ const [negative,setNegative]=useState('');
+ const [textSeed,setTextSeed]=useState(0);
+ const [textWidth,setTextWidth]=useState(512);
+ const [textHeight,setTextHeight]=useState(512);
+ const [textSteps,setTextSteps]=useState(20);
  const [printUnits,setPrintUnits]=useState(1);
  const [printFormat,setPrintFormat]=useState<'stl'|'3mf'>('stl');
  const [iterations,setIterations]=useState(1);
@@ -319,6 +325,18 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ const validText=!!prompt.trim()&&prompt.length<=2048&&negative.length<=1024&&
+  Number.isInteger(textSeed)&&textSeed>=0&&textSeed<=2147483647&&
+  [textWidth,textHeight].every(v=>Number.isInteger(v)&&v>=256&&v<=1024&&v%64===0)&&
+  Number.isInteger(textSteps)&&textSteps>=1&&textSteps<=40;
+ async function generateText(){
+  if(!connected||!health?.text_image_available||!validText)return;
+  if(!confirm('Send this prompt to the configured local ComfyUI server to generate an image?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_generate_text',{token,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps}});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
  async function processImage(){
   if(!connected||!imagePath)return;
   if(!confirm('Send a copy of the selected image to the local worker?'))return;
@@ -349,7 +367,16 @@ export function StudioWorkspace(){
    <label>Seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
    <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
   </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
-    <p>Text, multi-view and sketch providers remain unavailable.</p>
+    <h3>Text to image</h3>{health?.text_image_available?<>
+     <p>Generate a PNG with the configured local ComfyUI checkpoint. Save the result in Processing Center to use it as an image-to-3D input.</p>
+     <label>Prompt<textarea maxLength={2048} value={prompt} onChange={e=>setPrompt(e.target.value)}/></label>
+     <label>Negative prompt<textarea maxLength={1024} value={negative} onChange={e=>setNegative(e.target.value)}/></label>
+     {([['Seed',textSeed,setTextSeed,0,2147483647,1],['Width (pixels)',textWidth,setTextWidth,256,1024,64],
+       ['Height (pixels)',textHeight,setTextHeight,256,1024,64],['Steps',textSteps,setTextSteps,1,40,1]] as const).map(([label,value,change,min,max,step])=>
+       <label key={label}>{label}<input type="number" min={min} max={max} step={step} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+     <button disabled={!validText||busy} onClick={()=>void generateText()}>Generate PNG</button>
+    </>:<p>Configure the optional local ComfyUI provider to enable text-to-image.</p>}
+    <p>Multi-view and sketch generation remain unavailable.</p>
     <button className="secondary" onClick={()=>setSection('Printing Studio')}>Browse print presets</button></>}
   {section==='Image Studio'&&<section className="panel"><h3>Image processing</h3>
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>

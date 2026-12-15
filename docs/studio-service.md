@@ -236,3 +236,26 @@ implemented. The seed is recorded; identical output across hardware is not guara
 Protocol tests use a synthetic subprocess. Real inference, CUDA compatibility,
 T4 memory and speed, CPU fallback performance, and output quality remain unverified
 until tested with the provisioned engine and weights. Measure each T4 separately.
+
+## Optional local ComfyUI text-to-image
+
+Run a separately provisioned, trusted [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
+server on `127.0.0.1:8188`. Install a compatible checkpoint in its local model
+directory and review the checkpoint license. The Studio service uses only the
+built-in checkpoint, text encoding, sampling, decoding and image-save nodes.
+It does not install ComfyUI, download weights or accept arbitrary graphs.
+Set these variables in the service shell before starting it.
+
+```powershell
+$env:MESHORY_COMFYUI_ENABLED = '1'
+$env:MESHORY_COMFYUI_CHECKPOINT = 'your-checkpoint.safetensors'
+```
+
+The configured checkpoint must appear in ComfyUI's checkpoint list and have a
+simple filename. Restart the service after changing it. The health response
+reports availability. AI Studio accepts bounded dimensions, steps and a seed;
+save the generated PNG from Processing Center. It can then be selected for
+TripoSR. The server may retain its own output file. Cancellation removes only
+the matching queued prompt and discards the result. An already running GPU
+task may continue on the shared server. Protocol tests use a synthetic server.
+Real inference, checkpoint compatibility and T4 performance remain unverified.

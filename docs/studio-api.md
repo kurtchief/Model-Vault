@@ -27,6 +27,11 @@ workflow artifacts available for inspection.
 
 ## Processing routes
 
+`POST /v1/generation/text-image` accepts `prompt`, optional `negative`, `seed`,
+`width`, `height` and `steps`. Dimensions must be multiples of 64 from 256 to
+1024, and steps must be 1–40. The optional local ComfyUI provider returns 503
+when unavailable. The job records the configured checkpoint and produces PNG.
+
 | Method and path | Request |
 | --- | --- |
 | `GET /v1/templates` | List executable workflow templates and parameter schemas |

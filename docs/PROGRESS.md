@@ -1,5 +1,18 @@
 # Development progress
 
+## Local text-to-image provider
+
+The Studio service now supports an opt-in local ComfyUI checkpoint through a
+fixed built-in graph. AI Studio records prompts, settings and checkpoint and
+exports a checksum-verified PNG. The provider rejects arbitrary graphs and
+unexpected output paths. Real inference and hardware performance remain unverified.
+
+The frontend build, 54 Vitest tests, IPC checks, Rust formatting and 62 Windows
+Cargo tests passed. All 43 service tests passed after removing generated Cargo
+artifacts to resolve a disk I/O failure on the first run. Synthetic HTTP tests
+cover the provider protocol. Next connect generated images to the optional
+image-to-3D engine with explicit provenance and bounded processing.
+
 ## Connected-component segmentation
 
 Versioned workflow recipes are committed as `7c3fa75`. Model Workshop now

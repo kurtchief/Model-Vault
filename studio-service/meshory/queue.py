@@ -42,13 +42,14 @@ class ServiceLock:
 
 
 class Queue:
-    def __init__(self, root: Path, generator=None, background_remover=None):
+    def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
         self.database = root / "jobs.sqlite3"
         self.generator = generator
         self.background_remover = background_remover
+        self.text_provider = text_provider
         self.stop_event = threading.Event()
         self.wake = threading.Event()
         self.lock = None
@@ -317,6 +318,10 @@ class Queue:
                 if self.generator is None:
                     raise ValueError("Generation provider is unavailable")
                 result = self.generator.generate(self.artifacts, request, progress, cancelled)
+            elif request["operation"] == "text_to_image":
+                if self.text_provider is None or self.text_provider.checkpoint != request["recipe"]["checkpoint"]:
+                    raise ValueError("The configured text-to-image checkpoint is unavailable")
+                result = self.text_provider.generate(request["recipe"], temp, progress, cancelled)
             elif request["operation"] == "inspect_print":
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
@@ -348,7 +353,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "svg_extrude", "cookie_cutter"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "svg_extrude", "cookie_cutter"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

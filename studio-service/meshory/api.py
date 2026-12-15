@@ -21,6 +21,7 @@ from .print_primitives import Primitive
 from .image_tools import ImageRecipe
 from .print_gallery import print_gallery
 from .background_removal import BackgroundRemover
+from .comfy_image import ComfyImageProvider
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -59,6 +60,22 @@ class GenerationRequest(BaseModel):
     device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
     resolution: Literal[128, 256] = 128
     seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
+
+
+class TextImageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    prompt: Annotated[str, Field(min_length=1, max_length=2048)]
+    negative: Annotated[str, Field(max_length=1024)] = ""
+    seed: Annotated[int, Field(ge=0, le=2**31-1)] = 0
+    width: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+    height: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+    steps: Annotated[int, Field(ge=1, le=40)] = 20
+
+    @model_validator(mode="after")
+    def validate_text(self):
+        if any(ord(c) < 32 and c not in "\n\t" for c in self.prompt+self.negative):
+            raise ValueError("Prompt contains control characters")
+        return self
 
 
 class ImageRequest(BaseModel):
@@ -123,7 +140,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         raise RuntimeError("MESHORY_API_TOKEN must contain at least 32 characters")
     generator = TripoAdapter.from_environment()
     background_remover = BackgroundRemover.from_environment()
-    queue = Queue(root, generator=generator, background_remover=background_remover)
+    text_provider = ComfyImageProvider.from_environment()
+    queue = Queue(root, generator=generator, background_remover=background_remover, text_provider=text_provider)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -161,6 +179,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
                 "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "image_edit", "image_relief"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,
+                "text_image_available": text_provider is not None,
                 "generation_devices": generator.devices if generator else []}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
@@ -286,6 +305,21 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
             raise HTTPException(422, "Requested device is unavailable")
         require_artifact(body.sha256)
         return queue.create({"operation": "image_to_3d", **body.model_dump(mode="json")})
+
+    @app.post("/v1/generation/text-image", status_code=201)
+    def generate_text_image(body: TextImageRequest):
+        if text_provider is None:
+            raise HTTPException(503, "Local text-to-image provider is unavailable")
+        recipe = {**body.model_dump(mode="json"), "checkpoint":text_provider.checkpoint}
+        encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
+        checksum = hashlib.sha256(encoded).hexdigest()
+        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
+        try:
+            temporary.write_bytes(encoded)
+            os.replace(temporary, queue.artifacts / checksum)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return queue.create({"operation":"text_to_image","sha256":checksum,"recipe":recipe})
 
     @app.post("/v1/print/primitives", status_code=201)
     def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
