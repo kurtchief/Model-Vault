@@ -76,7 +76,23 @@ class Keychain(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate | Keychain, Field(discriminator="shape")]
+class Spacer(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["spacer"]
+    outer_diameter: Annotated[float, Field(ge=4, le=150)]
+    nominal_bore: Annotated[float, Field(ge=1, le=100)]
+    clearance: Annotated[float, Field(ge=-0.2, le=1.5)]
+    height: Annotated[float, Field(ge=1, le=100)]
+
+    @model_validator(mode="after")
+    def wall_fits(self):
+        bore = self.nominal_bore + self.clearance
+        if bore < 1 or (self.outer_diameter - bore)/2 < 0.8:
+            raise ValueError("Spacer needs a bore of at least 1 mm and a wall of at least 0.8 mm")
+        return self
+
+
+Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate | Keychain | Spacer, Field(discriminator="shape")]
 
 
 def keychain_triangles(recipe):
@@ -115,6 +131,11 @@ def keychain_triangles(recipe):
 
 
 def primitive_triangles(recipe):
+    if recipe["shape"] == "spacer":
+        yield from primitive_triangles({"shape":"disc", "diameter":recipe["outer_diameter"],
+                                        "hole_diameter":recipe["nominal_bore"] + recipe["clearance"],
+                                        "height":recipe["height"]})
+        return
     if recipe["shape"] == "keychain":
         yield from keychain_triangles(recipe)
         return
@@ -165,4 +186,12 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("Dimensions are too small for binary STL precision")
-    return {**result, "format": "stl", "units": "mm", **({"template":"X02"} if recipe["shape"] == "keychain" else {})}
+    details = {}
+    if recipe["shape"] == "keychain":
+        details = {"template":"X02"}
+    elif recipe["shape"] == "spacer":
+        bore = recipe["nominal_bore"] + recipe["clearance"]
+        details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,
+                   "radial_wall_mm":(recipe["outer_diameter"]-bore)/2,
+                   "diametral_clearance_mm":recipe["clearance"]}}
+    return {**result, "format": "stl", "units": "mm", **details}

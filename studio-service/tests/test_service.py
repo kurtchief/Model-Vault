@@ -578,6 +578,26 @@ def test_keychain_has_offset_hole_and_closed_geometry(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,"clearance":0.2,"height":8}
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X10"
+        assert job["result"]["fit_report"] == pytest.approx({"bore_diameter_mm":6.2,
+            "radial_wall_mm":2.9,"diametral_clearance_mm":0.2})
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print",
+                            "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([12,12,8])
+        recipe["outer_diameter"] = 7
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

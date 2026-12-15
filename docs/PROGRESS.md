@@ -1,5 +1,16 @@
 # Development progress
 
+## Dimension-driven spacer
+
+The offset-hole keychain is committed as `88639a8`. X10 now supports a
+cylindrical spacer with nominal bore, diametral clearance and minimum wall
+validation. STL and 3MF are available. The result reports intended bore and
+wall dimensions. STEP, sketch input and physical fit checks remain open.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 31 service tests passed. Next implement a dimensioned
+decorative insert with clearance and a reproducible surface pattern.
+
 ## Offset-hole keychain
 
 Single-material 3MF export is committed as `1efbd6e`. X02 now creates a

@@ -67,7 +67,7 @@ export function StudioWorkspace(){
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
- const [shape,setShape]=useState<'plate'|'disc'|'phone_stand'|'nameplate'|'keychain'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'phone_stand'|'nameplate'|'keychain'|'spacer'>('plate');
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
@@ -75,6 +75,9 @@ export function StudioWorkspace(){
  const [hole,setHole]=useState(0);
  const [keyHole,setKeyHole]=useState(4);
  const [keyEdge,setKeyEdge]=useState(2);
+ const [outerDiameter,setOuterDiameter]=useState(12);
+ const [nominalBore,setNominalBore]=useState(6);
+ const [clearance,setClearance]=useState(0.2);
  const [slot,setSlot]=useState(12);
  const [standBase,setStandBase]=useState(4);
  const [wall,setWall]=useState(4);
@@ -181,7 +184,8 @@ export function StudioWorkspace(){
  async function createPrint(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
-   const recipe=shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
+   const recipe=shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
+    shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
     shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief}:
     shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
@@ -285,8 +289,10 @@ export function StudioWorkspace(){
   {section==='Printing Studio'&&<><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
     <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="keychain">Keychain blank · X02</option></select></label>
-    {shape!=='disc'?<><label>Width (mm)<input type="number" min={shape==='nameplate'?10:0.01} max={shape==='nameplate'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option></select></label>
+    {shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
+     {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>:
+     shape!=='disc'?<><label>Width (mm)<input type="number" min={shape==='nameplate'?10:0.01} max={shape==='nameplate'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>Depth (mm)<input type="number" min={shape==='nameplate'?8:0.01} max={shape==='nameplate'?150:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
     <><label>Diameter (mm)<input type="number" min="0.01" max="500" step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
      <label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label></>}

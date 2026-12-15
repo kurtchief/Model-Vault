@@ -123,6 +123,12 @@ pub enum PrintRecipe {
         hole_diameter: f64,
         edge: f64,
     },
+    Spacer {
+        outer_diameter: f64,
+        nominal_bore: f64,
+        clearance: f64,
+        height: f64,
+    },
 }
 
 impl PrintRecipe {
@@ -219,6 +225,21 @@ impl PrintRecipe {
                     && range(edge, 0.8, 10.0)
                     && hole_diameter + 2.0 * edge < depth
                     && hole_diameter + 2.0 * edge < width
+            }
+            Self::Spacer {
+                outer_diameter,
+                nominal_bore,
+                clearance,
+                height,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                let bore = nominal_bore + clearance;
+                range(outer_diameter, 4.0, 150.0)
+                    && range(nominal_bore, 1.0, 100.0)
+                    && range(clearance, -0.2, 1.5)
+                    && range(height, 1.0, 100.0)
+                    && bore >= 1.0
+                    && (outer_diameter - bore) / 2.0 >= 0.8
             }
         }
     }

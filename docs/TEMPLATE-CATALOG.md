@@ -109,7 +109,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | X07 | Layered filament relief | Image/palette | 3MF | image → discrete color layers → slicer review | local adapter TBD; license review required | X | planned |
 | X08 | Photo bust | Portrait photos | STL, 3MF | photos → bust/base → print prep | local adapter TBD; license review required | X | planned |
 | X09 | Trophy | Text/theme/dimensions | STL, 3MF | source → trophy geometry/engraving → print prep | local adapter TBD; license review required | X | planned |
-| X10 | Dimension-driven replacement part | Dimensions/sketch/reference | STEP, STL, 3MF | dimensions → parametric/mesh part → fit report | local CAD adapter TBD; license review required | X | planned |
+| X10 | Dimension-driven replacement part | Dimensions/sketch/reference | STEP, STL, 3MF | dimensions → parametric/mesh part → fit report | local cylindrical spacer with bore clearance | X | partial: spacer STL/3MF and dimensional fit report; STEP, sketches and physical fit remain |
 | X11 | Gridfinity organizer | Bin dimensions/grid options | STL, 3MF | parameters → organizer geometry → fit report | local parametric adapter TBD; license review required | X | planned |
 | X12 | Stencil | SVG/image/text/material thickness | SVG, STL, 3MF | source → connected stencil paths → extrusion/print prep | local straight-line SVG extrusion implemented | X | partial: single simple polygon extrusion; stencil bridges, holes and 3MF remain |
 | X13 | Multicolor logo | Logo/palette | 3MF | logo → separated color solids → 3MF | local adapter TBD; license review required | X | planned |
