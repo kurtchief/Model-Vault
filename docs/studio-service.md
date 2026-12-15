@@ -259,3 +259,9 @@ TripoSR. The server may retain its own output file. Cancellation removes only
 the matching queued prompt and discards the result. An already running GPU
 task may continue on the shared server. Protocol tests use a synthetic server.
 Real inference, checkpoint compatibility and T4 performance remain unverified.
+
+When TripoSR is also enabled, AI Studio can generate a mesh through a local
+text-to-image-to-3D sequence. Processing Center can save the intermediate PNG.
+Both settings and the checkpoint are recorded. The intermediate artifact is
+retained by checksum in service storage. The two generation stages run in
+sequence and can be cancelled through the job controls.

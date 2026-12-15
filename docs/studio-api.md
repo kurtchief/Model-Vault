@@ -32,6 +32,10 @@ workflow artifacts available for inspection.
 1024, and steps must be 1–40. The optional local ComfyUI provider returns 503
 when unavailable. The job records the configured checkpoint and produces PNG.
 
+`POST /v1/generation/text-mesh` accepts an `image` object with the same text
+settings plus `device`, `resolution` and a mesh `seed`. It requires both local
+providers. The result contains a GLB checksum and `intermediate_image_sha256`.
+
 | Method and path | Request |
 | --- | --- |
 | `GET /v1/templates` | List executable workflow templates and parameter schemas |

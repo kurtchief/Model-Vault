@@ -40,6 +40,22 @@ impl TextImageRecipe {
     }
 }
 
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextMeshSettings {
+    device: String,
+    resolution: u32,
+    seed: u32,
+}
+
+impl TextMeshSettings {
+    fn valid(&self) -> bool {
+        matches!(self.device.as_str(), "cpu" | "cuda:0" | "cuda:1")
+            && matches!(self.resolution, 128 | 256)
+            && self.seed <= i32::MAX as u32
+    }
+}
+
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditOptions {
@@ -441,7 +457,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print','image_relief','svg_extrude','cookie_cutter')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude','cookie_cutter'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude','cookie_cutter'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -722,6 +738,7 @@ pub async fn studio_export(
     job_id: String,
     destination: String,
     import: bool,
+    intermediate: Option<bool>,
     db: State<'_, Database>,
 ) -> Result<Option<i64>, String> {
     if !valid_id(&job_id) {
@@ -746,10 +763,18 @@ pub async fn studio_export(
                 .filter(|s| valid_digest(s))
                 .ok_or("Invalid Studio source checksum")?
                 .to_string();
-            let digest = job["result"]["sha256"]
-                .as_str()
-                .filter(|s| valid_digest(s))
-                .ok_or("This job has no exportable model")?;
+            let intermediate = intermediate.unwrap_or(false);
+            if intermediate && job["request"]["operation"] != "text_to_3d" {
+                return Err("This job has no intermediate image".into());
+            }
+            let digest = job["result"][if intermediate {
+                "intermediate_image_sha256"
+            } else {
+                "sha256"
+            }]
+            .as_str()
+            .filter(|s| valid_digest(s))
+            .ok_or("This job has no exportable model")?;
             let response = client
                 .get(format!("{BASE}/artifacts/{digest}"))
                 .bearer_auth(token)
@@ -766,7 +791,12 @@ pub async fn studio_export(
             if bytes.len() > 64 * 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != digest {
                 return Err("Studio artifact checksum or size is invalid".into());
             }
-            let format = if job["request"]["operation"] == "image_to_3d" {
+            let format = if intermediate {
+                "png"
+            } else if matches!(
+                job["request"]["operation"].as_str(),
+                Some("image_to_3d" | "text_to_3d")
+            ) {
                 "glb"
             } else if job["request"]["operation"] == "text_to_image" {
                 "png"
@@ -831,19 +861,35 @@ pub async fn studio_export(
 pub async fn studio_generate_text(
     token: String,
     recipe: TextImageRecipe,
+    mesh: Option<TextMeshSettings>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !recipe.valid() {
+    if !recipe.valid() || mesh.as_ref().is_some_and(|m| !m.valid()) {
         return Err("Invalid text generation settings".into());
     }
-    let parameters = serde_json::to_string(&recipe).map_err(db_err)?;
+    let operation = if mesh.is_some() {
+        "text_to_3d"
+    } else {
+        "text_to_image"
+    };
+    let body = match mesh {
+        Some(settings) => {
+            json!({"image":recipe,"device":settings.device,"resolution":settings.resolution,"seed":settings.seed})
+        }
+        None => json!(recipe),
+    };
     let result = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
+        let route = if operation == "text_to_3d" {
+            "text-mesh"
+        } else {
+            "text-image"
+        };
         response_json(
             client
-                .post(format!("{BASE}/generation/text-image"))
+                .post(format!("{BASE}/generation/{route}"))
                 .bearer_auth(token)
-                .json(&recipe)
+                .json(&body)
                 .send()
                 .map_err(send_error)?,
         )
@@ -858,9 +904,13 @@ pub async fn studio_generate_text(
         .as_str()
         .filter(|s| valid_digest(s))
         .ok_or("Invalid Studio recipe checksum")?;
+    let recipe = result["request"]["recipe"]
+        .as_object()
+        .ok_or("Invalid Studio recipe")?;
+    let parameters = serde_json::to_string(recipe).map_err(db_err)?;
     db.0.lock().map_err(db_err)?.execute(
-        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'text_to_image',?3)",
-        params![job_id,hash,parameters]).map_err(db_err)?;
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
+        params![job_id,hash,operation,parameters]).map_err(db_err)?;
     Ok(result)
 }
 
@@ -1244,7 +1294,7 @@ pub async fn studio_create_print(
 #[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation IN ('svg_extrude','cookie_cutter') THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print','image_relief','svg_extrude','cookie_cutter') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation='text_to_3d' THEN 'Text recipe' WHEN r.operation IN ('svg_extrude','cookie_cutter') THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
@@ -1375,6 +1425,31 @@ mod tests {
     }
 
     #[test]
+    fn validates_text_generation_bounds() {
+        let recipe = TextImageRecipe {
+            prompt: "cube".into(),
+            negative: String::new(),
+            seed: 0,
+            width: 512,
+            height: 512,
+            steps: 20,
+        };
+        assert!(recipe.valid());
+        let mut invalid = recipe.clone();
+        invalid.width = 513;
+        assert!(!invalid.valid());
+        invalid = recipe;
+        invalid.prompt.push('\0');
+        assert!(!invalid.valid());
+        assert!(!TextMeshSettings {
+            device: "cuda:2".into(),
+            resolution: 128,
+            seed: 0
+        }
+        .valid());
+    }
+
+    #[test]
     fn export_never_overwrites_existing_files() {
         let path =
             std::env::temp_dir().join(format!("meshory-export-test-{}.stl", std::process::id()));
@@ -1448,6 +1523,20 @@ mod tests {
             .unwrap(),
             "glb"
         );
+        let text_job = "e".repeat(32);
+        db.execute("INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'text_to_3d','{}')", params![text_job,hash]).unwrap();
+        assert!(save_result(
+            &mut db,
+            &source.join("text.glb"),
+            b"glTF",
+            &text_job,
+            &hash,
+            &hash,
+            true,
+            "glb"
+        )
+        .unwrap()
+        .is_some());
         drop(db);
         fs::remove_dir_all(root).unwrap();
     }

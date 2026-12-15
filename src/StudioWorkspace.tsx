@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
@@ -308,12 +308,12 @@ export function StudioWorkspace(){
  async function action(id:string,action:'cancel'|'retry'|'resume'){
   setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
  }
- async function exportJob(id:string,importToLibrary:boolean,format:string){try{
+ async function exportJob(id:string,importToLibrary:boolean,format:string,intermediate=false){try{
   setNotice('');setError('');
    const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
-   await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary});
+   await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary,intermediate});
    setNotice(importToLibrary?'Model saved and linked to its source in the library.':'Model copy saved.');
   }
  }catch(e){setError(String(e))}}
@@ -329,11 +329,13 @@ export function StudioWorkspace(){
   Number.isInteger(textSeed)&&textSeed>=0&&textSeed<=2147483647&&
   [textWidth,textHeight].every(v=>Number.isInteger(v)&&v>=256&&v<=1024&&v%64===0)&&
   Number.isInteger(textSteps)&&textSteps>=1&&textSteps<=40;
- async function generateText(){
+ async function generateText(mesh:boolean){
   if(!connected||!health?.text_image_available||!validText)return;
-  if(!confirm('Send this prompt to the configured local ComfyUI server to generate an image?'))return;
+  if(mesh&&!health.generation_available)return;
+  if(!confirm(mesh?'Generate a local ComfyUI image and pass it to TripoSR to create a mesh?':'Send this prompt to the configured local ComfyUI server to generate an image?'))return;
   setBusy(true);setError('');try{
-   await invoke('studio_generate_text',{token,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps}});
+   await invoke('studio_generate_text',{token,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps},
+    mesh:mesh?{device,resolution,seed}:null});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -374,7 +376,13 @@ export function StudioWorkspace(){
      {([['Seed',textSeed,setTextSeed,0,2147483647,1],['Width (pixels)',textWidth,setTextWidth,256,1024,64],
        ['Height (pixels)',textHeight,setTextHeight,256,1024,64],['Steps',textSteps,setTextSteps,1,40,1]] as const).map(([label,value,change,min,max,step])=>
        <label key={label}>{label}<input type="number" min={min} max={max} step={step} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
-     <button disabled={!validText||busy} onClick={()=>void generateText()}>Generate PNG</button>
+     <button disabled={!validText||busy} onClick={()=>void generateText(false)}>Generate PNG</button>
+     {health.generation_available&&<><h3>Text to 3D via image</h3>
+      <p>ComfyUI creates an intermediate image for TripoSR. The image and recipe are retained in the local service.</p>
+      <label>Mesh device<select value={device} onChange={e=>setDevice(e.target.value)}>{health.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
+      <label>Mesh resolution<select value={resolution} onChange={e=>setResolution(Number(e.target.value))}><option value={128}>128</option><option value={256}>256</option></select></label>
+      <label>Mesh seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
+      <button disabled={!validText||busy||!Number.isInteger(seed)||seed<0||seed>2147483647} onClick={()=>void generateText(true)}>Generate GLB</button></>}
     </>:<p>Configure the optional local ComfyUI provider to enable text-to-image.</p>}
     <p>Multi-view and sketch generation remain unavailable.</p>
     <button className="secondary" onClick={()=>setSection('Printing Studio')}>Browse print presets</button></>}
@@ -539,6 +547,7 @@ export function StudioWorkspace(){
     {['failed','cancelled','interrupted'].includes(j.status)&&<button onClick={()=>void action(j.id,'retry')}>Retry</button>}
     {j.status==='completed'&&j.result?.sha256&&<>
      <button onClick={()=>void exportJob(j.id,false,j.result?.format??'stl')}>Save output copy</button>
+     {j.result?.intermediate_image_sha256&&<button className="secondary" onClick={()=>void exportJob(j.id,false,'png',true)}>Save intermediate image</button>}
      {!['png','zip'].includes(j.result?.format??'')&&<button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button>}
     </>}</div>
     <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}

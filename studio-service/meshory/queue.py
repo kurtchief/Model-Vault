@@ -322,6 +322,24 @@ class Queue:
                 if self.text_provider is None or self.text_provider.checkpoint != request["recipe"]["checkpoint"]:
                     raise ValueError("The configured text-to-image checkpoint is unavailable")
                 result = self.text_provider.generate(request["recipe"], temp, progress, cancelled)
+            elif request["operation"] == "text_to_3d":
+                recipe = request["recipe"]
+                if self.text_provider is None or self.text_provider.checkpoint != recipe["checkpoint"] or self.generator is None:
+                    raise ValueError("A configured generation provider is unavailable")
+                if recipe["device"] not in {device["id"] for device in self.generator.devices}:
+                    raise ValueError("Requested generation device is unavailable")
+                self.text_provider.generate(recipe["image"], temp, lambda p: report(p * 0.4), cancelled)
+                digest = hashlib.sha256()
+                with temp.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        if cancelled():
+                            raise Cancelled()
+                        digest.update(chunk)
+                image_hash = digest.hexdigest()
+                os.replace(temp, self.artifacts / image_hash)
+                result = self.generator.generate(self.artifacts, {**recipe, "sha256":image_hash},
+                                                 lambda p: report(0.4 + p * 0.6), cancelled)
+                result["intermediate_image_sha256"] = image_hash
             elif request["operation"] == "inspect_print":
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":

@@ -11,6 +11,7 @@ from PIL import Image
 from meshory.api import create_app
 from meshory.comfy_image import ComfyImageProvider
 from meshory.mesh import Cancelled
+from meshory.generation import TripoAdapter
 from test_service import AUTH, TOKEN, wait_for
 
 
@@ -100,3 +101,36 @@ def test_text_image_unavailable_and_cancelled(tmp_path, monkeypatch, comfy_serve
     with pytest.raises(Cancelled):
         provider.generate({}, tmp_path / "unused", lambda _: None, lambda: True)
     assert not state["graphs"]
+
+
+def test_text_mesh_chains_local_providers_and_preserves_intermediate(tmp_path, monkeypatch, comfy_server):
+    import hashlib
+
+    provider, _state = comfy_server
+
+    class FakeMesh:
+        devices = [{"id": "cpu", "kind": "cpu"}]
+
+        def generate(self, root, request, progress, cancelled):
+            image = (root / request["sha256"]).read_bytes()
+            assert image.startswith(b"\x89PNG")
+            assert hashlib.sha256(image).hexdigest() == request["sha256"]
+            data = b"glTF synthetic protocol fixture"
+            digest = hashlib.sha256(data).hexdigest()
+            (root / digest).write_bytes(data)
+            progress(1)
+            return {"sha256": digest, "format": "glb", "engine": "triposr"}
+
+    monkeypatch.setattr(ComfyImageProvider, "from_environment", lambda: provider)
+    monkeypatch.setattr(TripoAdapter, "from_environment", lambda: FakeMesh())
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.post("/v1/generation/text-mesh", headers=AUTH,
+                           json={"image": {"prompt": "cube"}, "device": "cuda:0"}).status_code == 422
+        response = client.post("/v1/generation/text-mesh", headers=AUTH, json={"image": {"prompt": "cube"}})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert job["request"]["recipe"]["checkpoint"] == "test.safetensors"
+        assert job["result"]["format"] == "glb"
+        image = client.get("/v1/artifacts/" + job["result"]["intermediate_image_sha256"], headers=AUTH).content
+        assert image.startswith(b"\x89PNG")

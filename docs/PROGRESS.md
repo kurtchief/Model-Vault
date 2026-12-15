@@ -1,5 +1,20 @@
 # Development progress
 
+## Text-to-3D through a local image
+
+The ComfyUI text-to-image provider is committed as `30418f5`. The next
+increment chains it with TripoSR in a single bounded job, records the checkpoint
+and intermediate image checksum, and exposes GLB and intermediate PNG export.
+Both providers must be available. Protocol tests use synthetic providers.
+Real inference and hardware performance remain unverified.
+
+The frontend build, 54 Vitest tests, IPC checks and 44 service tests passed.
+The default Windows Cargo test build exhausted disk space while creating the
+static library. With a temporary rlib-only crate configuration, 63 Rust tests
+passed. The original manifest was restored byte for byte. Default packaging
+and installer validation remain open. Next implement local image inpainting
+through a bounded, opt-in ComfyUI workflow.
+
 ## Local text-to-image provider
 
 The Studio service now supports an opt-in local ComfyUI checkpoint through a

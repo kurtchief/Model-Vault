@@ -78,6 +78,14 @@ class TextImageRequest(BaseModel):
         return self
 
 
+class TextMeshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    image: TextImageRequest
+    device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
+    resolution: Literal[128, 256] = 128
+    seed: Annotated[int, Field(ge=0, le=2**31-1)] = 0
+
+
 class ImageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -320,6 +328,23 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         finally:
             temporary.unlink(missing_ok=True)
         return queue.create({"operation":"text_to_image","sha256":checksum,"recipe":recipe})
+
+    @app.post("/v1/generation/text-mesh", status_code=201)
+    def generate_text_mesh(body: TextMeshRequest):
+        if text_provider is None or generator is None:
+            raise HTTPException(503, "Local text-to-image and image-to-3D providers are required")
+        if body.device not in {device["id"] for device in generator.devices}:
+            raise HTTPException(422, "Requested generation device is unavailable")
+        recipe = {**body.model_dump(mode="json"), "checkpoint":text_provider.checkpoint}
+        encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
+        checksum = hashlib.sha256(encoded).hexdigest()
+        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
+        try:
+            temporary.write_bytes(encoded)
+            os.replace(temporary, queue.artifacts / checksum)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return queue.create({"operation":"text_to_3d","sha256":checksum,"recipe":recipe})
 
     @app.post("/v1/print/primitives", status_code=201)
     def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):

@@ -36,7 +36,7 @@ Sources: [public tools](https://www.3daistudio.com/Tools), [public templates](ht
 |---|---|---|---|---|---|---|
 | T01 | Image to 3D | Image → textured mesh | image adapter, preview, export | E0 | Known image fixture yields valid export and recorded seed/settings | planned |
 | T02 | Multi-view to 3D | 2+ views → mesh | validate/align view set, reconstruct, export | E0 | Views of same object produce valid model; reject mismatched or malformed inputs | planned |
-| T03 | Text to 3D | Text → mesh | prompt, capability choice, generate, preview/export | E0 | Repeatable seed when engine supports it; disclose text-to-image intermediate if used | planned |
+| T03 | Text to 3D | Text → image → mesh | prompt, local ComfyUI and TripoSR, save GLB or intermediate | E0 | Record both seeds, checkpoint and intermediate checksum | partial, chained local providers; real inference and quality unverified |
 | T04 | Sketch to 3D | Sketch/image → mesh | sketch interpretation then generation and export | E0 | Fixture sketch creates openable output; no silent modality substitution | planned |
 | T05 | Refine 3D model | Existing mesh + instruction → derived mesh | preserve source, apply supported edit, validate diff/export | E0 | New derived file links to unchanged source and settings | planned |
 | T06 | Generate image | Text → image | configured local checkpoint, seed/settings, save PNG | E0 | Dimensions, seed, prompt and checkpoint recorded | partial, fixed local ComfyUI graph; real inference and reference input remain unverified |
