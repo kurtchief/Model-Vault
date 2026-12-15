@@ -8,6 +8,24 @@ output and commit in [progress](PROGRESS.md).
 
 ## Execution record
 
+### Current local gate result, 2026-12-15
+
+On branch `codex/meshory-development` at `06957a9`, Node 26.15.0/npm 11.21.3
+passed `npm run build`, `npm test` (54 tests) and `npm run check:ipc`.
+The Windows Rust suite passed 63 tests with `cargo test --locked` and
+`--test-threads=2` after temporarily setting the package crate type to `rlib`
+to fit available disk. `Cargo.toml` was restored byte-for-byte afterward.
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. The normal
+Tauri static-library build failed with Windows error 112 while writing its
+`.lib` archive. This is a disk-capacity blocker, so full static-library
+compilation and installer packaging remain open.
+
+The locked Studio service suite passed 46 tests with the project-local Python
+3.12 toolchain using `uv run --locked --extra mcp pytest -q`. Synthetic ComfyUI
+protocol tests do not verify model inference. A clean Windows installer,
+upgrade, rollback, slicer, GPU, UNC and performance gates remain open. Earlier
+baseline records below are retained as historical results.
+
 ### Windows development validation, 2026-12-15
 
 The local development branch at `56a338c3e3a3ea3bbf24830defa0be3137ea8ae4`

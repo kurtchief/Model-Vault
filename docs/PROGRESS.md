@@ -1,5 +1,16 @@
 # Development progress
 
+**Current branch** `codex/meshory-development` at `06957a9`.
+
+The original archive-cache task is complete. Migration 023 binds archive indexes
+and member hashes to archive SHA-256. Windows regressions now pass for
+same-size/same-timestamp content replacement, changed archive members, stale
+hashes and thumbnails, interrupted indexing, unavailable archives, traversal,
+entry-count limits and reuse of a 32 MiB archive. The 63-test Windows Rust
+suite that includes these cases ran successfully using a temporary rlib-only
+crate configuration. The regular static-library build still runs out of disk.
+Network-root performance and 7-Zip runtime checks remain open.
+
 ## Local checkpoint selection
 
 The service health response now lists installed ComfyUI checkpoint filenames.
@@ -13,8 +24,10 @@ The frontend build, 54 Vitest tests, IPC/CSP checks, 46 service tests and the
 disk-bounded 63-test Windows rlib suite passed. Default static-library linking
 and installer validation remain blocked by workspace disk capacity. The
 original Cargo manifest was restored byte for byte after the Windows tests.
-Next add license, input-size and performance notes for each supported local
-checkpoint before marking its image capabilities available.
+Continue Stage A before adding Stage B scope. The next core task is to audit and
+test remaining A2 archive/network and sidecar behavior, then finish A1/A3
+acceptance and execute the feasible A4 release gates. Model inference, network
+throughput and installers remain explicitly unverified.
 
 ## Seeded image-to-image transformation
 
@@ -625,14 +638,14 @@ These local attempts are not application-code failures. Subsequent CI did pass t
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Local environment still lacks npm, Cargo, Rust, and a confirmed Python interpreter. CI ran npm build/tests and Windows cargo tests; run `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, Python benchmarks, and local packaging/runtime checks on a provisioned machine.
-4. A2: close implementation gaps and run offline/UNC/malformed archive, backup/restore injection, worker cancellation/recovery, large-catalog and format fixture checks.
-5. A3: design and implement safe organization plans/journal/copy verification/recovery/undo; test on disposable libraries only.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting and rlib-only Rust results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
+4. A2: archive cache replacement is complete. Continue offline/UNC/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format/sidecar gaps.
+5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
 7. Assess a compatible `chrono` migration, check Tauri plugin upgrades for Linux GTK/D-Bus warnings, and add npm/Cargo lockfiles only with reviewed resolution evidence.
-8. Only when Stage A is stable and external validation is the sole blocker, continue isolated Stage B implementation behind availability and feature controls. Implement a real worker and templates, not gallery-only placeholders.
+8. Complete the remaining feasible Stage A milestones before adding further Stage B scope. Previously committed Stage B work stays provisional behind local availability controls until A5 permits the transition.
 9. Complete B0 engine/code/model/output license investigation and hardware compatibility before selecting providers; validate each Tesla T4 independently. Do not deploy to Proxmox or publish production releases without authorization.
-10. A2 archive cache correction: `archive_index_state` and `archive_member_hashes` still key validity on size/timestamp. Add content SHA-256 identity/invalidation and migration coverage so same-size/same-timestamp archive replacement cannot leave stale indexed members or duplicate results.
+10. Completed in `31289cb97efe799d3fa39baca1b0f68bf7c515ee` with regression follow-up in `147cebf1da69017101db64ec6a0b01270a42c2de`. Migration 023 uses source-content SHA-256, and the Windows suite now passes the archive invalidation, interruption, outage and large-fixture tests. Network and external archive-tool acceptance remain open.
 
 ## Resume instructions
 
