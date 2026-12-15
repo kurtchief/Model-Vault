@@ -40,6 +40,56 @@ pub struct Job {
     status: String,
     discovered: i64,
     errors: i64,
+    paused: bool,
+}
+static PAUSED_SCANS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+
+fn scan_paused(id: i64) -> bool {
+    PAUSED_SCANS
+        .lock()
+        .map(|ids| ids.contains(&id))
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn set_scan_paused(id: i64, value: bool, db: State<'_, Database>) -> Result<(), String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let running: bool = c
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM scan_jobs WHERE id=?1 AND status='running')",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    if !running {
+        return Err("Scan is no longer running".into());
+    }
+    let mut ids = PAUSED_SCANS.lock().map_err(db_err)?;
+    ids.retain(|existing| *existing != id);
+    if value {
+        ids.push(id);
+    }
+    Ok(())
+}
+
+// Cooperative pause points leave the database unlocked and remain cancellable.
+fn scan_can_continue(db: &Mutex<Connection>, id: i64) -> Result<bool, String> {
+    loop {
+        let status: String = db
+            .lock()
+            .map_err(db_err)?
+            .query_row("SELECT status FROM scan_jobs WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
+            .map_err(db_err)?;
+        if status != "running" {
+            return Ok(false);
+        }
+        if !scan_paused(id) {
+            return Ok(true);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
 }
 #[derive(Serialize)]
 pub struct Model {
@@ -96,6 +146,7 @@ pub fn scan_jobs(db: State<'_, Database>) -> Result<Vec<Job>, String> {
                 status: r.get(2)?,
                 discovered: r.get(3)?,
                 errors: r.get(4)?,
+                paused: scan_paused(r.get(0)?),
             })
         })
         .map_err(db_err)?;
@@ -148,6 +199,9 @@ pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Re
             PathBuf::from(root),
             include_subfolders,
         );
+        if let Ok(mut ids) = PAUSED_SCANS.lock() {
+            ids.retain(|existing| *existing != id);
+        }
         if let Err(ref e) = result {
             super::scheduler::log(&state, "error", &format!("Scan {id}: {e}"));
         } else {
@@ -408,14 +462,7 @@ fn scan(
     let fingerprinting = super::relocation::enabled(&*db.lock().map_err(db_err)?)?;
     let mut dirs = vec![root];
     while let Some(dir) = dirs.pop() {
-        let status: String = db
-            .lock()
-            .map_err(db_err)?
-            .query_row("SELECT status FROM scan_jobs WHERE id=?1", [job], |r| {
-                r.get(0)
-            })
-            .map_err(db_err)?;
-        if status != "running" {
+        if !scan_can_continue(db, job)? {
             break;
         }
         let entries = match fs::read_dir(&dir) {
@@ -431,14 +478,7 @@ fn scan(
             }
         };
         for entry in entries {
-            let status: String = db
-                .lock()
-                .map_err(db_err)?
-                .query_row("SELECT status FROM scan_jobs WHERE id=?1", [job], |r| {
-                    r.get(0)
-                })
-                .map_err(db_err)?;
-            if status != "running" {
+            if !scan_can_continue(db, job)? {
                 break;
             }
             let result = (|| -> Result<(), String> {
@@ -544,6 +584,53 @@ fn scan(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn paused_scan_can_resume_or_cancel_without_holding_database_lock() {
+        use std::{
+            sync::{mpsc, Arc},
+            time::Duration,
+        };
+        let db = Arc::new(Mutex::new(Connection::open_in_memory().unwrap()));
+        db.lock()
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE scan_jobs(id INTEGER PRIMARY KEY,status TEXT);
+             INSERT INTO scan_jobs VALUES(900001,'running'),(900002,'running');",
+            )
+            .unwrap();
+        for (id, cancel) in [(900001, false), (900002, true)] {
+            PAUSED_SCANS.lock().unwrap().push(id);
+            let (send, receive) = mpsc::channel();
+            let worker_db = Arc::clone(&db);
+            let worker = std::thread::spawn(move || {
+                send.send(scan_can_continue(&worker_db, id)).unwrap();
+            });
+            assert!(receive.recv_timeout(Duration::from_millis(50)).is_err());
+            if cancel {
+                db.lock()
+                    .unwrap()
+                    .execute("UPDATE scan_jobs SET status='cancelling' WHERE id=?1", [id])
+                    .unwrap();
+            } else {
+                PAUSED_SCANS
+                    .lock()
+                    .unwrap()
+                    .retain(|existing| *existing != id);
+            }
+            assert_eq!(
+                receive
+                    .recv_timeout(Duration::from_secs(3))
+                    .unwrap()
+                    .unwrap(),
+                !cancel
+            );
+            worker.join().unwrap();
+            PAUSED_SCANS
+                .lock()
+                .unwrap()
+                .retain(|existing| *existing != id);
+        }
+    }
     #[test]
     fn extensions() {
         assert_eq!(format(Path::new("part.STL")).as_deref(), Some("stl"));

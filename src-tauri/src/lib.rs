@@ -500,6 +500,7 @@ pub fn run() {
             relocation::set_fingerprinting,
             scanner::start_scan,
             scanner::cancel_scan,
+            scanner::set_scan_paused,
             scanner::scan_jobs,
             scanner::library_page,
             preview::model_bytes,

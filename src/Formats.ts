@@ -13,6 +13,7 @@ import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?ur
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url';
 import {unzipSync,strFromU8} from 'fflate';
 import {parseObjWithMaterials} from './ObjMaterials';
+import {gltfResourceUris} from './GltfResources';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -54,12 +55,12 @@ export async function parseModel(raw:ArrayBuffer,format:string,id=0):Promise<THR
 }
 
 async function loadGltf(id:number,raw:ArrayBuffer,format:string){
- const urls=new Map<string,string>();let input:string|ArrayBuffer=raw;
+ const urls=new Map<string,string>();
  const mgr=new THREE.LoadingManager().setURLModifier(url=>{if(url.endsWith('/draco_wasm_wrapper.js'))return dracoJs;if(url.endsWith('/draco_decoder.wasm'))return dracoWasm;return urls.get(url)??localResource(url)});
  const draco=new DRACOLoader(mgr).setDecoderPath('/modelvault-draco/').setDecoderConfig({type:'wasm'});const loader=new GLTFLoader(mgr).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
  try{
- if(format==='gltf'){const json=JSON.parse(new TextDecoder().decode(raw));let total=0;for(const item of [...(json.buffers??[]),...(json.images??[])]){if(typeof item.uri!=='string'||item.uri.startsWith('data:'))continue;const uri=item.uri;if(urls.has(uri))continue;const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:decodeURIComponent(uri)});total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');const url=URL.createObjectURL(new Blob([bytes]));urls.set(uri,url);item.uri=url}input=JSON.stringify(json)}
- return (await loader.parseAsync(input,'')).scene;
+ let total=0;for(const uri of gltfResourceUris(raw,format as 'gltf'|'glb')){if(!id)throw Error('External glTF resources require a catalog model');const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:decodeURIComponent(uri)});total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');urls.set(uri,URL.createObjectURL(new Blob([bytes])))}
+ return (await loader.parseAsync(raw,'')).scene;
  }finally{draco.dispose();for(const url of urls.values())URL.revokeObjectURL(url)}
 }
 export async function packageMetadata(id:number):Promise<string>{

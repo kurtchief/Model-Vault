@@ -81,4 +81,32 @@ mod tests {
         assert!(path.exists());
         fs::remove_file(path).unwrap();
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_windows_directory_junctions() {
+        let root = temp_path();
+        fs::create_dir(&root).unwrap();
+        let target = root.join("target");
+        let link = root.join("junction");
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("part.stl"), b"mesh").unwrap();
+        let result = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command",
+                "New-Item -ItemType Junction -Path $env:MV_TEST_LINK -Target $env:MV_TEST_TARGET -ErrorAction Stop | Out-Null"])
+            .env("MV_TEST_LINK", &link)
+            .env("MV_TEST_TARGET", &target)
+            .output().unwrap();
+        if !result.status.success() {
+            let _ = fs::remove_dir_all(&root);
+            panic!(
+                "Could not create a disposable junction: {}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+        }
+        let rejected = regular(&link.join("part.stl")).is_err();
+        fs::remove_dir(&link).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert!(rejected);
+    }
 }

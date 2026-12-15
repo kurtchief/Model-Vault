@@ -65,6 +65,11 @@
   open. Windows regression coverage includes accented, Cyrillic, Greek and
   CJK text. Locale-specific case folding and normalization remain separate
   enhancements.
+- Scans support cooperative pause, resume and cancellation at directory and
+  file boundaries. An interrupted scan can be restarted from the library.
+  Windows tests cover pause/cancel and rejection of a disposable junction.
+- GLB previews now inspect their JSON chunk and load bounded local external
+  resources. A synthetic GLB fixture exercises the actual Three.js loader.
 
 ### Next implementation
 
