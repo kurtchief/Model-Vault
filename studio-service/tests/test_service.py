@@ -458,6 +458,46 @@ def test_nameplate_template_embosses_closed_geometry(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_lithophane_template_requires_inverted_relief(tmp_path):
+    import io
+    from PIL import Image
+
+    image = Image.new("L", (2,2), 255)
+    image.putpixel((0,0), 0)
+    data = io.BytesIO()
+    image.save(data, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, data.getvalue())
+        recipe = {"operation":"relief", "template_id":"P11", "resolution":4, "invert":False}
+        assert client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe}).status_code == 422
+        recipe["invert"] = True
+        response = client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["template"] == "P11"
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        heights = [v for record in struct.iter_unpack("<12fH", output[84:]) for v in (record[5],record[8],record[11])]
+        assert min(heights) == 0 and max(heights) == pytest.approx(5)
+
+
+def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        square = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
+        recipe = {"sha256":square, "width_mm":30, "height_mm":15, "wall_mm":1.5, "tip_mm":0.5}
+        response = client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["template"] == "P31"
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([33,33,15])
+        recipe["tip_mm"] = 2
+        assert client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe).status_code == 422
+        recipe["tip_mm"] = 0.5
+        recipe["sha256"] = upload(client, b'<svg><polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/></svg>')
+        response = client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe)
+        assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

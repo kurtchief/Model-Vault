@@ -18,6 +18,12 @@ depth and a specified extrusion height. Curves, holes, transforms, styles,
 declarations and self-intersections are rejected. Input is limited to 256 KiB
 and 256 vertices. The generated STL should be reviewed before printing.
 
+The P31 cookie cutter option requires a strictly convex SVG outline. Width
+measures the inner opening. Wall and tip thickness control the tapered outer
+surface. Concave outlines and sharp corners are rejected. Verify the dimensions
+and material suitability before use. The P11 lithophane preset uses inverted
+luminance to make dark regions thicker and exports a binary STL.
+
 Texture preparation exports a ZIP containing square color, OpenGL normal and
 roughness PNG maps and a manifest. Opposing color borders are blended for
 tiling. Normal and roughness maps are derived from luminance and need artistic

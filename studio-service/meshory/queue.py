@@ -18,6 +18,7 @@ from .print_primitives import create_primitive
 from .print_3mf import create_material_3mf
 from .image_tools import process_image
 from .svg_extrude import extrude_svg
+from .cookie_cutter import create_cutter
 
 
 class ServiceLock:
@@ -219,11 +220,14 @@ class Queue:
                 result = process_image(source, temp, request["recipe"], progress, cancelled)
             elif request["operation"] == "svg_extrude":
                 result = extrude_svg(source, temp, request["width_mm"], request["height_mm"], progress, cancelled)
+            elif request["operation"] == "cookie_cutter":
+                result = create_cutter(source, temp, request["width_mm"], request["height_mm"], request["wall_mm"],
+                                       request["tip_mm"], progress, cancelled)
             else:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
                                      request["scale"], tuple(request["translation"]), progress, cancelled)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "create_print", "image_edit", "image_relief", "svg_extrude"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "create_print", "image_edit", "image_relief", "svg_extrude", "cookie_cutter"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

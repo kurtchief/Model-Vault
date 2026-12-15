@@ -91,7 +91,11 @@ def read_polygon(source):
     return points
 
 
-def extrude_svg(source, destination, width, height, progress, cancelled):
+def cross(a,b,c):
+    return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+
+
+def normalized_polygon(source, width, cancelled):
     points = read_polygon(source)
     min_x, max_x = min(p[0] for p in points), max(p[0] for p in points)
     min_y, max_y = min(p[1] for p in points), max(p[1] for p in points)
@@ -99,8 +103,6 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
         raise ValueError("SVG dimensions exceed the supported bounds")
     scale = width/(max_x-min_x)
     points = [((x-min_x)*scale,(max_y-y)*scale) for x,y in points]
-    def cross(a,b,c):
-        return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
     def on_segment(a,b,p):
         return cross(a,b,p) == 0 and all(min(a[k],b[k]) <= p[k] <= max(a[k],b[k]) for k in range(2))
     n = len(points)
@@ -120,6 +122,12 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
         raise ValueError("SVG polygon has zero area")
     if area < 0:
         points.reverse()
+    return points
+
+
+def extrude_svg(source, destination, width, height, progress, cancelled):
+    points = normalized_polygon(source, width, cancelled)
+    n = len(points)
     remaining, caps = list(range(n)), []
     while len(remaining) > 3:
         for i,b in enumerate(remaining):

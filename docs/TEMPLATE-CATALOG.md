@@ -28,7 +28,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | P08 | Printing — Marble Statue of You | Person photo | STL, 3MF | photo → statue → print prep | E0 | P | planned |
 | P09 | Printing — Fantasy Warrior of You | Person photo | STL, 3MF | photo → fantasy figurine → print prep | E0 | P | planned |
 | P10 | Printing — Hero Miniature of You | Person photo | STL, 3MF | photo → 32 mm hero → print prep | E0 | P | planned |
-| P11 | Printing — Instant Lithophane Maker | Photo | STL, 3MF | image → relief depth map → print-ready lithophane | E0 | P | planned |
+| P11 | Printing — Instant Lithophane Maker | Photo | STL, 3MF | image → relief depth map → print-ready lithophane | local inverted luminance height field | P | partial: dimensioned STL preset; 3MF and physical lighting acceptance remain |
 | P12 | Printing — Pet Memorial | Pet photo | STL, 3MF | photo → memorial figurine → print prep | E0 | P | planned |
 | P13 | Printing — House Miniature | Home photo | STL, 3MF | photo → house miniature → print prep | E0 | P | planned |
 | P14 | Printing — Car Scale Model | Car photo | STL, 3MF | photo → vehicle model → scale and print prep | E0 | P | planned |
@@ -48,7 +48,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | P28 | Printing — Anime Figure | Character description | STL, 3MF | text → anime figure → print prep | E0 | P | planned |
 | P29 | Printing — Cosplay Prop | Prop description/sketch | STL, 3MF | sketch/text → full-size prop → print prep | E0 | P | planned |
 | P30 | Printing — Character Planter & Vase | Character description | STL, 3MF | text → hollow planter/vase → wall check and print prep | E0 | P | planned |
-| P31 | Printing — Instant Cookie Cutter Maker | Shape/drawing | STL, 3MF | drawing → cutter geometry → print prep | E0 | P | planned |
+| P31 | Printing — Instant Cookie Cutter Maker | Shape/drawing | STL, 3MF | drawing → cutter geometry → print prep | local convex SVG outline and tapered wall | P | partial: closed STL from convex SVG; concave outlines, 3MF and physical acceptance remain |
 | P32 | Printing — Kid's Drawing to Toy | Child's drawing | STL, 3MF | drawing → toy model → print prep | E0 | P | planned |
 | P33 | Printing — Halloween Costume Figurine | Person/pet photo | STL, 3MF | photo → seasonal figure → print prep | E0 | P | planned |
 | P34 | Printing — Pumpkin Portrait | Face photo | STL, 3MF | photo → carved pumpkin portrait → print prep | E0 | P | planned |

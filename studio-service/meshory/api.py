@@ -83,6 +83,21 @@ class SvgRequest(BaseModel):
     height_mm: Annotated[float, Field(ge=0.1, le=100)]
 
 
+class CutterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    width_mm: Annotated[float, Field(ge=1, le=490)]
+    height_mm: Annotated[float, Field(ge=3, le=50)]
+    wall_mm: Annotated[float, Field(ge=0.6, le=5)]
+    tip_mm: Annotated[float, Field(ge=0.2, le=5)]
+
+    @model_validator(mode="after")
+    def validate_wall(self):
+        if self.tip_mm > self.wall_mm:
+            raise ValueError("Tip thickness cannot exceed wall thickness")
+        return self
+
+
 def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     root = root or Path(os.environ.get("MESHORY_DATA_DIR", ".data"))
     token = token or os.environ.get("MESHORY_API_TOKEN", "")
@@ -229,6 +244,12 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         if require_artifact(body.sha256).stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
         return queue.create({"operation":"svg_extrude", **body.model_dump(mode="json")})
+
+    @app.post("/v1/print/cookie-cutter", status_code=201)
+    def cookie_cutter(body: CutterRequest):
+        if require_artifact(body.sha256).stat().st_size > 256 * 1024:
+            raise HTTPException(413, "SVG exceeds 256 KiB")
+        return queue.create({"operation":"cookie_cutter", **body.model_dump(mode="json")})
 
     @app.get("/v1/jobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,

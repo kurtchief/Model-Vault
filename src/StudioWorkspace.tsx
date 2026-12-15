@@ -41,7 +41,7 @@ export function StudioWorkspace(){
  const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'>('resize');
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
  const [contrast,setContrast]=useState(1);
@@ -78,6 +78,9 @@ export function StudioWorkspace(){
  const [svgPath,setSvgPath]=useState('');
  const [svgWidth,setSvgWidth]=useState(60);
  const [svgHeight,setSvgHeight]=useState(3);
+ const [cutter,setCutter]=useState(false);
+ const [cutterWall,setCutterWall]=useState(1.5);
+ const [cutterTip,setCutterTip]=useState(0.5);
  const [layered,setLayered]=useState(false);
  const [baseColor,setBaseColor]=useState('#334455');
  const [topColor,setTopColor]=useState('#e0a040');
@@ -179,9 +182,11 @@ export function StudioWorkspace(){
  }
  async function extrudeSvg(){
   if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100)return;
+  if(cutter&&(svgWidth>490||svgHeight<3||svgHeight>50||!Number.isFinite(cutterWall)||cutterWall<0.6||cutterWall>5||!Number.isFinite(cutterTip)||cutterTip<0.2||cutterTip>cutterWall))return;
   if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
   setBusy(true);setError('');try{
-   await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,
+    cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
@@ -208,8 +213,9 @@ export function StudioWorkspace(){
  async function processImage(){
   if(!connected||!imagePath)return;
   if(!confirm('Send a copy of the selected image to the local worker?'))return;
-  const recipe={operation:imageOperation,width:imageWidth,brightness,contrast,saturation,key_color:keyColor,tolerance,
-   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert,normal_strength:normalStrength};
+  const recipe={operation:imageOperation==='lithophane'?'relief':imageOperation,width:imageWidth,brightness,contrast,saturation,key_color:keyColor,tolerance,
+   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert:imageOperation==='lithophane'||invert,
+   normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':null};
   setBusy(true);setError('');try{
    await invoke('studio_process_image',{token,imagePath,recipe});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -238,8 +244,8 @@ export function StudioWorkspace(){
   {section==='Image Studio'&&<section className="panel"><h3>Image processing</h3>
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
-   <label>Operation<select value={imageOperation} onChange={e=>setImageOperation(e.target.value as typeof imageOperation)}>
-    <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option><option value="relief">Print relief</option><option value="texture">PBR texture package</option>
+   <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='relief'){setInvert(false)}}}>
+    <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option><option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="texture">PBR texture package</option>
    </select></label>
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
    {imageOperation==='texture'&&<><p>Creates square, border-blended color, normal and roughness maps. Roughness is estimated from inverse luminance.</p>
@@ -248,9 +254,9 @@ export function StudioWorkspace(){
    {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
    {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
     <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
-   {imageOperation==='relief'&&<><p>Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.</p>
+   {(imageOperation==='relief'||imageOperation==='lithophane')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
     {([['Width (mm)',reliefWidth,setReliefWidth,1,500],['Base (mm)',baseMm,setBaseMm,0.1,50],['Relief (mm)',reliefMm,setReliefMm,0.1,50],['Grid width',grid,setGrid,2,96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
-    <label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label></>}
+    {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
    <button disabled={!connected||!imagePath||busy} onClick={()=>void processImage()}>Process image copy</button>
   </section>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
@@ -289,11 +295,15 @@ export function StudioWorkspace(){
     <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {(shape==='plate'||shape==='disc')&&layered?'3MF assembly':'STL shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
    <p>Supports one closed polygon or absolute straight-line path. Curves, holes, styles and transforms are rejected.</p>
+   <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Cookie cutter · P31</label>
+   {cutter&&<><p>Cookie cutters require a strictly convex outline. Width sets the inner opening.</p>
+    <label>Wall thickness (mm)<input type="number" min="0.6" max="5" step="any" value={cutterWall} onChange={e=>setCutterWall(Number(e.target.value))}/></label>
+    <label>Tip thickness (mm)<input type="number" min="0.2" max={cutterWall} step="any" value={cutterTip} onChange={e=>setCutterTip(Number(e.target.value))}/></label></>}
    <button onClick={()=>void open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]}).then(v=>{if(typeof v==='string')setSvgPath(v)}).catch(e=>setError(String(e)))}>Choose SVG</button>
    <p>{svgPath?svgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
-   <label>Width (mm)<input type="number" min="1" max="500" step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
-   <label>Height (mm)<input type="number" min="0.1" max="100" step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
-   <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>Extrude SVG copy</button>
+   <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
+   <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
+   <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':'Extrude SVG copy'}</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>

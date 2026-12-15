@@ -21,6 +21,13 @@ pub struct EditOptions {
     cell_size: Option<f64>,
 }
 
+#[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CutterOptions {
+    wall_mm: f64,
+    tip_mm: f64,
+}
+
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImageRecipe {
@@ -37,6 +44,7 @@ pub struct ImageRecipe {
     resolution: u32,
     invert: bool,
     normal_strength: f64,
+    template_id: Option<String>,
 }
 
 impl ImageRecipe {
@@ -48,6 +56,10 @@ impl ImageRecipe {
         ) && (2..=2048).contains(&self.width)
             && (self.operation != "texture" || (16..=1024).contains(&self.width))
             && range(self.normal_strength, 0.1, 5.0)
+            && self
+                .template_id
+                .as_deref()
+                .is_none_or(|id| id == "P11" && self.operation == "relief" && self.invert)
             && [self.brightness, self.contrast, self.saturation]
                 .iter()
                 .all(|v| range(*v, 0.1, 3.0))
@@ -306,7 +318,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print','image_relief','svg_extrude')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print','image_relief','svg_extrude','cookie_cutter')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude','cookie_cutter'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -626,6 +638,7 @@ pub async fn studio_extrude_svg(
     svg_path: String,
     width_mm: f64,
     height_mm: f64,
+    cutter: Option<CutterOptions>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     if !width_mm.is_finite()
@@ -634,6 +647,16 @@ pub async fn studio_extrude_svg(
         || !(0.1..=100.0).contains(&height_mm)
     {
         return Err("Invalid extrusion dimensions".into());
+    }
+    if cutter.is_some_and(|c| {
+        width_mm > 490.0
+            || !(3.0..=50.0).contains(&height_mm)
+            || !c.wall_mm.is_finite()
+            || !(0.6..=5.0).contains(&c.wall_mm)
+            || !c.tip_mm.is_finite()
+            || !(0.2..=c.wall_mm).contains(&c.tip_mm)
+    }) {
+        return Err("Invalid cutter dimensions".into());
     }
     let path = Path::new(&svg_path);
     let metadata = super::file_safety::regular(path)?;
@@ -664,11 +687,14 @@ pub async fn studio_extrude_svg(
                 .send()
                 .map_err(send_error)?,
         )?;
+        let (endpoint, payload) = if let Some(c) = cutter {
+            ("print/cookie-cutter", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,"wall_mm":c.wall_mm,"tip_mm":c.tip_mm}))
+        } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm})) };
         let result = response_json(
             client
-                .post(format!("{BASE}/print/svg"))
+                .post(format!("{BASE}/{endpoint}"))
                 .bearer_auth(token)
-                .json(&json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm}))
+                .json(&payload)
                 .send()
                 .map_err(send_error)?,
         )?;
@@ -680,10 +706,15 @@ pub async fn studio_extrude_svg(
         .as_str()
         .filter(|id| valid_id(id))
         .ok_or("Invalid Studio job response")?;
-    let parameters = json!({"width_mm":width_mm,"height_mm":height_mm}).to_string();
+    let parameters = json!({"width_mm":width_mm,"height_mm":height_mm,"cutter":cutter}).to_string();
+    let operation = if cutter.is_some() {
+        "cookie_cutter"
+    } else {
+        "svg_extrude"
+    };
     db.0.lock().map_err(db_err)?.execute(
-        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'svg_extrude',?3)",
-        params![job_id,hash,parameters]).map_err(db_err)?;
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
+        params![job_id,hash,operation,parameters]).map_err(db_err)?;
     Ok(result)
 }
 
@@ -880,7 +911,7 @@ pub async fn studio_create_print(
 #[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation='svg_extrude' THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print','image_relief','svg_extrude') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation IN ('svg_extrude','cookie_cutter') THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print','image_relief','svg_extrude','cookie_cutter') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)

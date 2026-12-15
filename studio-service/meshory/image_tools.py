@@ -30,11 +30,14 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
+    template_id: Literal["P11"] | None = None
 
     @model_validator(mode="after")
     def texture_size(self):
         if self.operation == "texture" and not 16 <= self.width <= 1024:
             raise ValueError("Texture size must be between 16 and 1024 pixels")
+        if self.template_id == "P11" and (self.operation != "relief" or not self.invert):
+            raise ValueError("Lithophane requires an inverted relief")
         return self
 
 
@@ -103,7 +106,7 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         result = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.8+0.2*p), cancelled)
         if result["degenerate_triangles"]:
             raise ValueError("Relief dimensions exceed STL precision")
-        return {**result, "format":"stl", "units":"mm"}
+        return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id")}
     if operation == "resize":
         height = max(2, round(recipe["width"] * image.height / image.width))
         if height > 2048 or recipe["width"] * height > MAX_PIXELS:

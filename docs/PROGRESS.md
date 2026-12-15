@@ -1,5 +1,17 @@
 # Development progress
 
+## Lithophane and cookie cutter presets
+
+The nameplate is committed as `aedb6fe`. The P11 preset creates an inverted
+image height field. P31 creates a hollow tapered cutter from a strictly convex
+SVG outline. Both retain their input checksum and settings and export STL.
+Physical printing, lighting, food-contact suitability and slicer acceptance
+remain open. Concave cutter outlines are currently rejected.
+
+The frontend build, 52 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 27 service tests passed. Next implement single-material 3MF
+export for generated print templates.
+
 ## Embossed nameplate
 
 The optional local MCP bridge is committed as `79a43d9`. Printing Studio now
