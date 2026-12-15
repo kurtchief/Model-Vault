@@ -340,6 +340,19 @@ class Queue:
                 result = self.generator.generate(self.artifacts, {**recipe, "sha256":image_hash},
                                                  lambda p: report(0.4 + p * 0.6), cancelled)
                 result["intermediate_image_sha256"] = image_hash
+            elif request["operation"] == "image_inpaint":
+                if self.text_provider is None or self.text_provider.checkpoint != request["checkpoint"]:
+                    raise ValueError("The configured image generation checkpoint is unavailable")
+                mask = self.artifacts / request["mask_sha256"]
+                digest = hashlib.sha256()
+                with mask.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        if cancelled():
+                            raise Cancelled()
+                        digest.update(chunk)
+                if digest.hexdigest() != request["mask_sha256"]:
+                    raise ValueError("Mask artifact checksum mismatch")
+                result = self.text_provider.inpaint(source, mask, request["settings"], temp, progress, cancelled)
             elif request["operation"] == "inspect_print":
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
@@ -371,7 +384,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "svg_extrude", "cookie_cutter"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "svg_extrude", "cookie_cutter"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

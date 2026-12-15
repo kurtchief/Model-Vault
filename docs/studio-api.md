@@ -36,6 +36,11 @@ when unavailable. The job records the configured checkpoint and produces PNG.
 settings plus `device`, `resolution` and a mesh `seed`. It requires both local
 providers. The result contains a GLB checksum and `intermediate_image_sha256`.
 
+`POST /v1/images/inpaint` accepts image and mask artifact checksums plus
+`settings` containing prompt, optional negative prompt, seed and steps. Matching
+256–1024 pixel dimensions are required. The local ComfyUI provider returns a
+new PNG with pixels outside the mask preserved from the source.
+
 | Method and path | Request |
 | --- | --- |
 | `GET /v1/templates` | List executable workflow templates and parameter schemas |

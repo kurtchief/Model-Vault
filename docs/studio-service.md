@@ -259,6 +259,12 @@ TripoSR. The server may retain its own output file. Cancellation removes only
 the matching queued prompt and discards the result. An already running GPU
 task may continue on the shared server. Protocol tests use a synthetic server.
 Real inference, checkpoint compatibility and T4 performance remain unverified.
+The Image Studio masked-edit operation uploads normalized copies of a source
+image and same-size grayscale mask. White areas are regenerated, gray areas
+blend and black areas retain original pixels through local alpha compositing.
+Input dimensions must match and range from 256 to 1024 on each side. ComfyUI
+keeps uploaded inputs in its own input directory. The service does not delete
+server-owned inputs. The original local image remains unchanged.
 
 When TripoSR is also enabled, AI Studio can generate a mesh through a local
 text-to-image-to-3D sequence. Processing Center can save the intermediate PNG.

@@ -56,6 +56,29 @@ impl TextMeshSettings {
     }
 }
 
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct InpaintSettings {
+    prompt: String,
+    negative: String,
+    seed: u32,
+    steps: u32,
+}
+
+impl InpaintSettings {
+    fn valid(&self) -> bool {
+        TextImageRecipe {
+            prompt: self.prompt.clone(),
+            negative: self.negative.clone(),
+            seed: self.seed,
+            width: 512,
+            height: 512,
+            steps: self.steps,
+        }
+        .valid()
+    }
+}
+
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditOptions {
@@ -798,7 +821,10 @@ pub async fn studio_export(
                 Some("image_to_3d" | "text_to_3d")
             ) {
                 "glb"
-            } else if job["request"]["operation"] == "text_to_image" {
+            } else if matches!(
+                job["request"]["operation"].as_str(),
+                Some("text_to_image" | "image_inpaint")
+            ) {
                 "png"
             } else if job["request"]["operation"] == "image_edit" {
                 if job["result"]["format"] == "zip" {
@@ -1163,6 +1189,88 @@ pub async fn studio_submit_batch(
 }
 
 #[tauri::command]
+pub async fn studio_inpaint(
+    token: String,
+    image_path: String,
+    mask_path: String,
+    settings: InpaintSettings,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !settings.valid() {
+        return Err("Invalid inpainting settings".into());
+    }
+    for path in [&image_path, &mask_path] {
+        let path = Path::new(path);
+        let metadata = super::file_safety::regular(path)?;
+        if metadata.len() > 64 * 1024 * 1024
+            || !path.extension().is_some_and(|v| {
+                v.eq_ignore_ascii_case("png")
+                    || v.eq_ignore_ascii_case("jpg")
+                    || v.eq_ignore_ascii_case("jpeg")
+            })
+        {
+            return Err("Choose PNG or JPEG input and mask files up to 64 MiB".into());
+        }
+    }
+    let recorded_settings = settings.clone();
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut digests = Vec::new();
+        for path in [&image_path, &mask_path] {
+            let mut bytes = Vec::new();
+            fs::File::open(path)
+                .map_err(db_err)?
+                .take(64 * 1024 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(db_err)?;
+            if bytes.len() > 64 * 1024 * 1024
+                || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+                    || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+            {
+                return Err("Input and mask must be valid PNG or JPEG files".into());
+            }
+            let digest = format!("{:x}", Sha256::digest(&bytes));
+            response_json(
+                client
+                    .put(format!("{BASE}/artifacts/{digest}"))
+                    .bearer_auth(&token)
+                    .body(bytes)
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            digests.push(digest);
+        }
+        let body = json!({"sha256":digests[0],"mask_sha256":digests[1],"settings":settings});
+        let result = response_json(
+            client
+                .post(format!("{BASE}/images/inpaint"))
+                .bearer_auth(token)
+                .json(&body)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, digests[0].clone()))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let mask_hash = result["request"]["mask_sha256"]
+        .as_str()
+        .filter(|s| valid_digest(s))
+        .ok_or("Invalid Studio mask checksum")?;
+    let parameters = json!({"settings":recorded_settings,"mask_sha256":mask_hash,
+        "checkpoint":result["request"]["checkpoint"]})
+    .to_string();
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'image_inpaint',?3)",
+        params![job_id,hash,parameters]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
 pub async fn studio_process_image(
     token: String,
     image_path: String,
@@ -1445,6 +1553,20 @@ mod tests {
             device: "cuda:2".into(),
             resolution: 128,
             seed: 0
+        }
+        .valid());
+        assert!(InpaintSettings {
+            prompt: "fill".into(),
+            negative: String::new(),
+            seed: 0,
+            steps: 20
+        }
+        .valid());
+        assert!(!InpaintSettings {
+            prompt: "fill".into(),
+            negative: String::new(),
+            seed: 0,
+            steps: 41
         }
         .valid());
     }

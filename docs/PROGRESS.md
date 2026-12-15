@@ -1,5 +1,26 @@
 # Development progress
 
+## Local masked image editing
+
+Image Studio now accepts a source image, a same-size mask, and a prompt for
+local ComfyUI inpainting. The adapter uploads normalized copies, restricts
+processing to a fixed core-node graph and composites output over the original
+so unmasked pixels remain unchanged. Synthetic-server tests cover protocol,
+dimensions, mask wiring and compositing. ComfyUI retains its uploaded inputs.
+Real generation remains unverified.
+
+Validation completed with a successful frontend build, 54 Vitest tests, static
+IPC/CSP checks and 45 service tests. The rlib-only Windows Cargo suite passed
+63 tests with bounded concurrency. The manifest was restored exactly after
+testing. Default Windows static-library linking remains blocked by workspace
+disk capacity. Stage A release gates are still open.
+
+The frontend build, 54 Vitest tests, IPC and CSP checks, and 45 Studio tests
+passed. Rust formatting and the rlib-only Windows suite are being verified for
+this increment. The standard Windows Cargo test build needs additional disk
+space because static-library creation failed. Next add non-destructive seeded
+image-to-image style transfer to the local provider.
+
 ## Text-to-3D through a local image
 
 The ComfyUI text-to-image provider is committed as `30418f5`. The next
@@ -12,8 +33,8 @@ The frontend build, 54 Vitest tests, IPC checks and 44 service tests passed.
 The default Windows Cargo test build exhausted disk space while creating the
 static library. With a temporary rlib-only crate configuration, 63 Rust tests
 passed. The original manifest was restored byte for byte. Default packaging
-and installer validation remain open. Next implement local image inpainting
-through a bounded, opt-in ComfyUI workflow.
+and installer validation remain open. The next milestone was local image
+inpainting through a bounded, opt-in ComfyUI workflow.
 
 ## Local text-to-image provider
 

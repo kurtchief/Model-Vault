@@ -58,6 +58,11 @@ export function StudioWorkspace(){
  const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
+ const [maskPath,setMaskPath]=useState('');
+ const [editPrompt,setEditPrompt]=useState('');
+ const [editNegative,setEditNegative]=useState('');
+ const [editSeed,setEditSeed]=useState(0);
+ const [editSteps,setEditSteps]=useState(20);
  const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'remove_background'|'upscale'>('resize');
  const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
  const [imageWidth,setImageWidth]=useState(512);
@@ -349,6 +354,16 @@ export function StudioWorkspace(){
    await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:(imageOperation==='relief'||imageOperation==='lithophane')?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function inpaint(){
+  if(!connected||!health?.text_image_available||!imagePath||!maskPath||!editPrompt.trim()||
+   editPrompt.length>2048||editNegative.length>1024||!Number.isInteger(editSeed)||editSeed<0||editSeed>2147483647||
+   !Number.isInteger(editSteps)||editSteps<1||editSteps>40)return;
+  if(!confirm('Send copies of the image and mask to local ComfyUI for inpainting?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_inpaint',{token,imagePath,maskPath,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps}});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
  function chooseImage(){
   void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)));
  }
@@ -411,6 +426,16 @@ export function StudioWorkspace(){
     {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
    {(imageOperation==='relief'||imageOperation==='lithophane')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
    <button disabled={!connected||!imagePath||busy} onClick={()=>void processImage()}>Process image copy</button>
+   <h3>Local masked image editing</h3>{health?.text_image_available?<>
+    <p>Select matching-size images. White areas in the mask are regenerated and gray areas are blended. Black areas preserve the original pixels.</p>
+    <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Mask image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setMaskPath(v)}).catch(e=>setError(String(e)))}>Choose mask</button>
+    <p>{maskPath?maskPath.split(/[\\/]/).pop():'No mask selected'}</p>
+    <label>Prompt<textarea maxLength={2048} value={editPrompt} onChange={e=>setEditPrompt(e.target.value)}/></label>
+    <label>Negative prompt<textarea maxLength={1024} value={editNegative} onChange={e=>setEditNegative(e.target.value)}/></label>
+    <label>Seed<input type="number" min="0" max="2147483647" value={editSeed} onChange={e=>setEditSeed(Number(e.target.value))}/></label>
+    <label>Steps<input type="number" min="1" max="40" value={editSteps} onChange={e=>setEditSteps(Number(e.target.value))}/></label>
+    <button disabled={!imagePath||!maskPath||!editPrompt.trim()||busy} onClick={()=>void inpaint()}>Generate edited image</button>
+   </>:<p>Configure the optional local ComfyUI provider to enable masked editing.</p>}
   </section>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>

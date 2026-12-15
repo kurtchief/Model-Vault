@@ -12,7 +12,7 @@ from meshory.api import create_app
 from meshory.comfy_image import ComfyImageProvider
 from meshory.mesh import Cancelled
 from meshory.generation import TripoAdapter
-from test_service import AUTH, TOKEN, wait_for
+from test_service import AUTH, TOKEN, upload, wait_for
 
 
 @pytest.fixture
@@ -20,6 +20,7 @@ def comfy_server():
     state = {"graphs": [], "bad_path": False, "deleted": []}
     output = io.BytesIO()
     Image.new("RGB", (512, 512), "blue").save(output, format="PNG")
+    uploads = []
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -32,7 +33,14 @@ def comfy_server():
             self.wfile.write(body)
 
         def do_POST(self):
-            data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path == "/upload/image":
+                import re
+                filename = re.search(rb'filename="([^"]+)"', raw).group(1).decode()
+                uploads.append(filename)
+                self.reply({"name": filename, "subfolder": "", "type": "input"})
+                return
+            data = json.loads(raw)
             if self.path == "/prompt":
                 state["graphs"].append(data["prompt"])
                 state["id"] = str(uuid.uuid4())
@@ -60,6 +68,7 @@ def comfy_server():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
+        state["uploads"] = uploads
         yield ComfyImageProvider("test.safetensors", f"http://127.0.0.1:{server.server_port}"), state
     finally:
         server.shutdown()
@@ -98,8 +107,11 @@ def test_text_image_unavailable_and_cancelled(tmp_path, monkeypatch, comfy_serve
     monkeypatch.setattr(ComfyImageProvider, "from_environment", lambda: None)
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         assert client.post("/v1/generation/text-image", headers=AUTH, json={"prompt": "test"}).status_code == 503
+        assert client.post("/v1/images/inpaint", headers=AUTH, json={"sha256":"0"*64,
+            "mask_sha256":"1"*64,"settings":{"prompt":"test"}}).status_code == 503
     with pytest.raises(Cancelled):
-        provider.generate({}, tmp_path / "unused", lambda _: None, lambda: True)
+        provider.generate({"prompt":"x","negative":"","width":512,"height":512,"seed":0,"steps":1},
+                          tmp_path / "unused", lambda _: None, lambda: True)
     assert not state["graphs"]
 
 
@@ -134,3 +146,42 @@ def test_text_mesh_chains_local_providers_and_preserves_intermediate(tmp_path, m
         assert job["result"]["format"] == "glb"
         image = client.get("/v1/artifacts/" + job["result"]["intermediate_image_sha256"], headers=AUTH).content
         assert image.startswith(b"\x89PNG")
+
+
+def test_masked_inpaint_preserves_unmasked_pixels_and_checks_inputs(tmp_path, monkeypatch, comfy_server):
+    provider, state = comfy_server
+    monkeypatch.setattr(ComfyImageProvider, "from_environment", lambda: provider)
+    source_file, mask_file = tmp_path / "source.png", tmp_path / "mask.png"
+    Image.new("RGB", (512, 512), "red").save(source_file)
+    mask = Image.new("L", (512, 512), 0)
+    for x in range(256):
+        for y in range(512):
+            mask.putpixel((x, y), 255)
+    mask.save(mask_file)
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        source_hash = upload(client, source_file.read_bytes())
+        mask_hash = upload(client, mask_file.read_bytes())
+        response = client.post("/v1/images/inpaint", headers=AUTH, json={"sha256": source_hash,
+            "mask_sha256": mask_hash, "settings": {"prompt": "blue sky"}})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert len(state["uploads"]) == 2
+        graph = state["graphs"][-1]
+        assert graph["10"]["class_type"] == "VAEEncodeForInpaint"
+        assert graph["9"]["class_type"] == "ImageToMask"
+        assert graph["5"]["inputs"]["latent_image"] == ["10", 0]
+        result_bytes = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(result_bytes)) as result:
+            assert result.getpixel((20, 20))[:3] == (0, 0, 255)
+            assert result.getpixel((500, 500))[:3] == (255, 0, 0)
+        mismatch = Image.new("L", (256, 256), 255)
+        mismatch.save(mask_file)
+        with pytest.raises(ValueError, match="matching images"):
+            provider.inpaint(source_file, mask_file, {"prompt": "test", "negative": "", "seed": 0, "steps": 4},
+                             tmp_path / "mismatch.png", lambda _: None, lambda: False)
+        corrupt = tmp_path / "corrupt.png"
+        corrupt.write_bytes(b"not an image")
+        with pytest.raises(ValueError):
+            provider.inpaint(source_file, corrupt, {"prompt": "test", "negative": "", "seed": 0, "steps": 4},
+                             tmp_path / "corrupt-output.png", lambda _: None, lambda: False)

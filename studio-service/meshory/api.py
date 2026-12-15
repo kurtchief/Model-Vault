@@ -62,13 +62,11 @@ class GenerationRequest(BaseModel):
     seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
 
 
-class TextImageRequest(BaseModel):
+class TextSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     prompt: Annotated[str, Field(min_length=1, max_length=2048)]
     negative: Annotated[str, Field(max_length=1024)] = ""
     seed: Annotated[int, Field(ge=0, le=2**31-1)] = 0
-    width: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
-    height: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
     steps: Annotated[int, Field(ge=1, le=40)] = 20
 
     @model_validator(mode="after")
@@ -76,6 +74,18 @@ class TextImageRequest(BaseModel):
         if any(ord(c) < 32 and c not in "\n\t" for c in self.prompt+self.negative):
             raise ValueError("Prompt contains control characters")
         return self
+
+
+class TextImageRequest(TextSettings):
+    width: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+    height: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+
+
+class InpaintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    mask_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    settings: TextSettings
 
 
 class TextMeshRequest(BaseModel):
@@ -345,6 +355,15 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         finally:
             temporary.unlink(missing_ok=True)
         return queue.create({"operation":"text_to_3d","sha256":checksum,"recipe":recipe})
+
+    @app.post("/v1/images/inpaint", status_code=201)
+    def inpaint_image(body: InpaintRequest):
+        if text_provider is None:
+            raise HTTPException(503, "Local image generation provider is unavailable")
+        require_artifact(body.sha256)
+        require_artifact(body.mask_sha256)
+        return queue.create({"operation":"image_inpaint", **body.model_dump(mode="json"),
+                             "checkpoint":text_provider.checkpoint})
 
     @app.post("/v1/print/primitives", status_code=201)
     def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
