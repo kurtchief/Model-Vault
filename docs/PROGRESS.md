@@ -4,6 +4,16 @@ Branch `codex/meshory-development` continues from the existing local history.
 The outgoing inventory and publication review blocker are recorded in
 [Synchronization review](SYNC-REVIEW.md). No remote write was attempted.
 
+## Dimensioned phone stand
+
+The image-processing increment is committed as `807b797`. Printing Studio now
+includes the X14 phone stand profile with slot, wall, base, lip and tilt inputs.
+The service validates profile fit and exports a closed STL. Physical stability,
+device fit and 3MF output remain unverified.
+
+The frontend build, 49 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 17 service tests passed. Next add a visual workflow editor.
+
 ## Image Studio and relief
 
 The synchronization review is committed as `ef11a83`. Image Studio now offers

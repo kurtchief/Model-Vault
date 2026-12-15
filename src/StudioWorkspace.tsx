@@ -55,12 +55,17 @@ export function StudioWorkspace(){
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
- const [shape,setShape]=useState<'plate'|'disc'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'phone_stand'>('plate');
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
  const [diameter,setDiameter]=useState(30);
  const [hole,setHole]=useState(0);
+ const [slot,setSlot]=useState(12);
+ const [standBase,setStandBase]=useState(4);
+ const [wall,setWall]=useState(4);
+ const [lip,setLip]=useState(10);
+ const [tilt,setTilt]=useState(15);
  const [layered,setLayered]=useState(false);
  const [baseColor,setBaseColor]=useState('#334455');
  const [topColor,setTopColor]=useState('#e0a040');
@@ -140,7 +145,8 @@ export function StudioWorkspace(){
  async function createPrint(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
-   const recipe=shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
+   const recipe=shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
+    shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -226,17 +232,21 @@ export function StudioWorkspace(){
     <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button></>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
-   <label>Shape<select value={shape} onChange={e=>setShape(e.target.value as 'plate'|'disc')}><option value="plate">Plate</option><option value="disc">Disc</option></select></label>
-   {shape==='plate'?<><label>Width (mm)<input type="number" min="0.01" max="500" step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else{setHeight(3)}}}>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option></select></label>
+    {shape!=='disc'?<><label>Width (mm)<input type="number" min="0.01" max="500" step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
     <label>Depth (mm)<input type="number" min="0.01" max="500" step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
     <><label>Diameter (mm)<input type="number" min="0.01" max="500" step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
      <label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label></>}
    <label>Height (mm)<input type="number" min="0.01" max="100" step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>
-    <label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>
-    {layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>
+    {shape==='phone_stand'&&<><p>Set the slot to the device thickness including its case. Check fit and stability before printing.</p>
+     {([['Slot width (mm)',slot,setSlot,0.1,500],['Base thickness (mm)',standBase,setStandBase,0.1,100],['Wall thickness (mm)',wall,setWall,0.1,100],['Lip height (mm)',lip,setLip,0.1,100],['Back tilt (degrees)',tilt,setTilt,0,30]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    </>}
+    {shape!=='phone_stand'&&<label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>}
+    {shape!=='phone_stand'&&layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>
      <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
      <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
-    <button disabled={!connected||busy||(layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {layered?'3MF assembly':'STL shape'}</button>
+    <button disabled={!connected||busy||(shape!=='phone_stand'&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))} onClick={()=>void createPrint()}>Create {shape!=='phone_stand'&&layered?'3MF assembly':'STL shape'}</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>

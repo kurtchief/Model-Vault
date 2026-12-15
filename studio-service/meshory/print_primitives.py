@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
+from .phone_stand import PhoneStand, stand_triangles
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -58,10 +59,13 @@ class Disc(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc, Field(discriminator="shape")]
+Primitive = Annotated[Plate | Disc | PhoneStand, Field(discriminator="shape")]
 
 
 def primitive_triangles(recipe):
+    if recipe["shape"] == "phone_stand":
+        yield from stand_triangles(recipe)
+        return
     if recipe["shape"] == "plate":
         x,y,z = recipe["width"]/2, recipe["depth"]/2, recipe["height"]
         v = [(-x,-y,0),(x,-y,0),(x,y,0),(-x,y,0),(-x,-y,z),(x,-y,z),(x,y,z),(-x,y,z)]

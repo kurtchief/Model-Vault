@@ -83,6 +83,17 @@ pub enum PrintRecipe {
         hole_diameter: f64,
         materials: Option<LayerMaterials>,
     },
+    #[serde(rename = "phone_stand")]
+    PhoneStand {
+        width: f64,
+        depth: f64,
+        height: f64,
+        slot: f64,
+        base: f64,
+        wall: f64,
+        lip: f64,
+        tilt: f64,
+    },
 }
 
 impl PrintRecipe {
@@ -122,6 +133,29 @@ impl PrintRecipe {
                     && hole_diameter >= 0.0
                     && hole_diameter < diameter
                     && layers(materials, h)
+            }
+            Self::PhoneStand {
+                width,
+                depth,
+                height: h,
+                slot,
+                base,
+                wall,
+                lip,
+                tilt,
+            } => {
+                dimension(width)
+                    && dimension(depth)
+                    && height(h)
+                    && dimension(slot)
+                    && height(base)
+                    && height(wall)
+                    && height(lip)
+                    && base < lip
+                    && lip < h
+                    && tilt.is_finite()
+                    && (0.0..=30.0).contains(&tilt)
+                    && wall * 2.0 + slot + (h - base) * tilt.to_radians().tan() < depth
             }
         }
     }

@@ -113,7 +113,7 @@ Every row is an individual tracked implementation. **Workflow** describes the eq
 | X11 | Gridfinity organizer | Bin dimensions/grid options | STL, 3MF | parameters → organizer geometry → fit report | local parametric adapter TBD; license review required | X | planned |
 | X12 | Stencil | SVG/image/text/material thickness | SVG, STL, 3MF | source → connected stencil paths → extrusion/print prep | local vector/mesh adapter TBD; license review required | X | planned |
 | X13 | Multicolor logo | Logo/palette | 3MF | logo → separated color solids → 3MF | local adapter TBD; license review required | X | planned |
-| X14 | Phone stand | Device dimensions/angle | STL, 3MF | parameters → stand geometry → fit/stability checks | local parametric adapter TBD; license review required | X | planned |
+| X14 | Phone stand | Device dimensions/angle | STL, 3MF | parameters → stand geometry → fit/stability checks | local profile extrusion; STL implemented | X | partial: dimensioned STL and slot/depth constraints; physical stability and 3MF acceptance remain |
 | X15 | Decorative insert | Opening dimensions/pattern | STL, 3MF | dimensions/style → insert geometry → fit check | local parametric adapter TBD; license review required | X | planned |
 
 ## Source and status rules

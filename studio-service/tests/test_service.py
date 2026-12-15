@@ -318,6 +318,27 @@ def test_image_tools_and_relief_preserve_source(tmp_path):
         assert wait_for(client, response.json()["id"])["status"] == "failed"
 
 
+def test_phone_stand_profile_is_closed_and_validates_fit(tmp_path):
+    recipe = {"shape":"phone_stand", "width":60, "depth":120, "height":55,
+              "slot":12, "base":4, "wall":4, "lip":10, "tilt":15}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for tilt in (0, 15, 30):
+            recipe["tilt"] = tilt
+            response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            assert report["dimensions_mm"] == pytest.approx([60,120,55])
+        recipe["depth"] = 10
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+        recipe["depth"], recipe["lip"] = 120, 3
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")
