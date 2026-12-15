@@ -18,6 +18,7 @@ from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue
 from .workflows import TEMPLATES, TemplateParameters, Workflow, template_workflow
 from .print_primitives import Primitive
+from .image_tools import ImageRecipe
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -56,6 +57,12 @@ class GenerationRequest(BaseModel):
     device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
     resolution: Literal[128, 256] = 128
     seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
+
+
+class ImageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    recipe: ImageRecipe
 
 
 def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
@@ -99,7 +106,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         return {"api_version": 1, "service_version": "0.1.0", "worker_ready": bool(queue.worker and queue.worker.is_alive()),
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": 1}] +
                            ([d for d in generator.devices if d["id"] != "cpu"] if generator else []),
-                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl"], "max_artifact_bytes": MAX_BYTES,
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "image_edit", "image_relief"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "generation_devices": generator.devices if generator else []}
 
@@ -183,6 +190,12 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         finally:
             temporary.unlink(missing_ok=True)
         return queue.create({"operation": "create_print", "sha256": checksum, "recipe": recipe})
+
+    @app.post("/v1/images/process", status_code=201)
+    def process_image(body: ImageRequest):
+        require_artifact(body.sha256)
+        operation = "image_relief" if body.recipe.operation == "relief" else "image_edit"
+        return queue.create({"operation":operation, "sha256":body.sha256, "recipe":body.recipe.model_dump(mode="json")})
 
     @app.get("/v1/jobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,

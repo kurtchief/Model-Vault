@@ -285,6 +285,39 @@ def test_clustering_reduces_faces_and_rejects_empty_output(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH, json=request).status_code == 422
 
 
+def test_image_tools_and_relief_preserve_source(tmp_path):
+    import io
+    from PIL import Image
+
+    image = Image.new("RGB", (4, 3), (0, 255, 0))
+    image.putpixel((1, 1), (255, 0, 0))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    original = buffer.getvalue()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        outputs = {}
+        for operation in ("resize", "adjust", "chroma_key", "relief"):
+            response = client.post("/v1/images/process", headers=AUTH,
+                                   json={"sha256":digest,"recipe":{"operation":operation,"width":8,"resolution":4}})
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            outputs[operation] = job["result"]
+        assert outputs["resize"]["dimensions_px"] == [8, 6]
+        png = client.get("/v1/artifacts/" + outputs["chroma_key"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(png)) as result:
+            assert result.getpixel((0,0))[3] == 0 and result.getpixel((1,1))[3] == 255
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":outputs["relief"]["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["signed_volume_mm3"] > 0
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        bad = upload(client, b"not an image")
+        response = client.post("/v1/images/process", headers=AUTH, json={"sha256":bad,"recipe":{"operation":"resize"}})
+        assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

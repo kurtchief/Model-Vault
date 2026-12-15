@@ -8,7 +8,7 @@ type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:str
 type Job={id:string;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
-const sections=['AI Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
+const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
 type Section=typeof sections[number];
 
 export function validStudioTransform(scale:number,translation:number[]):boolean {
@@ -36,6 +36,18 @@ export function StudioWorkspace(){
  const [custom,setCustom]=useState(false);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'>('resize');
+ const [imageWidth,setImageWidth]=useState(512);
+ const [brightness,setBrightness]=useState(1);
+ const [contrast,setContrast]=useState(1);
+ const [saturation,setSaturation]=useState(1);
+ const [keyColor,setKeyColor]=useState('#00ff00');
+ const [tolerance,setTolerance]=useState(30);
+ const [reliefWidth,setReliefWidth]=useState(100);
+ const [baseMm,setBaseMm]=useState(2);
+ const [reliefMm,setReliefMm]=useState(3);
+ const [grid,setGrid]=useState(64);
+ const [invert,setInvert]=useState(false);
  const [device,setDevice]=useState('cpu');
  const [resolution,setResolution]=useState(128);
  const [seed,setSeed]=useState(0);
@@ -139,7 +151,7 @@ export function StudioWorkspace(){
  }
  async function exportJob(id:string,importToLibrary:boolean,format:string){try{
   setNotice('');setError('');
-   const extension=format==='glb'||format==='3mf'?format:'stl';
+   const extension=format==='glb'||format==='3mf'||format==='png'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
    await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary});
@@ -154,6 +166,18 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function processImage(){
+  if(!connected||!imagePath)return;
+  if(!confirm('Send a copy of the selected image to the local worker?'))return;
+  const recipe={operation:imageOperation,width:imageWidth,brightness,contrast,saturation,key_color:keyColor,tolerance,
+   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert};
+  setBusy(true);setError('');try{
+   await invoke('studio_process_image',{token,imagePath,recipe});await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function chooseImage(){
+  void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)));
+ }
 
  return <section className="panel"><h2>Meshory Studio</h2>
   <nav aria-label="Studio sections" className="view-angles">{sections.map(s=><button key={s} aria-current={section===s?'page':undefined} className={section===s?'':'secondary'} onClick={()=>setSection(s)}>{s}</button>)}</nav>
@@ -164,7 +188,7 @@ export function StudioWorkspace(){
   {notice&&<p role="status">{notice}</p>}
   {section==='AI Studio'&&<><h3>Image to 3D</h3>{health?.generation_available?<>
    <p>TripoSR generates a GLB from one PNG or JPEG image. Prepare a clear foreground on a plain background.</p>
-   <button onClick={()=>void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)))}>Choose image</button>
+   <button onClick={chooseImage}>Choose image</button>
    <p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
    <label>Device<select value={device} onChange={e=>setDevice(e.target.value)}>{health.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
    <label>Mesh resolution<select value={resolution} onChange={e=>setResolution(Number(e.target.value))}><option value={128}>128</option><option value={256}>256</option></select></label>
@@ -172,6 +196,21 @@ export function StudioWorkspace(){
    <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
   </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
    <p>Text, multi-view and sketch providers remain unavailable.</p></>}
+  {section==='Image Studio'&&<section className="panel"><h3>Image processing</h3>
+   <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
+   <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
+   <label>Operation<select value={imageOperation} onChange={e=>setImageOperation(e.target.value as typeof imageOperation)}>
+    <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option><option value="relief">Print relief</option>
+   </select></label>
+   {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
+   {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
+   {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
+    <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
+   {imageOperation==='relief'&&<><p>Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.</p>
+    {([['Width (mm)',reliefWidth,setReliefWidth,1,500],['Base (mm)',baseMm,setBaseMm,0.1,50],['Relief (mm)',reliefMm,setReliefMm,0.1,50],['Grid width',grid,setGrid,2,96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    <label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label></>}
+   <button disabled={!connected||!imagePath||busy} onClick={()=>void processImage()}>Process image copy</button>
+  </section>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
    <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
@@ -230,7 +269,10 @@ export function StudioWorkspace(){
     <div className="view-angles">{['queued','running'].includes(j.status)&&<button onClick={()=>void action(j.id,'cancel')}>Cancel</button>}
     {j.status==='interrupted'&&<button onClick={()=>void action(j.id,'resume')}>Resume</button>}
     {['failed','cancelled','interrupted'].includes(j.status)&&<button onClick={()=>void action(j.id,'retry')}>Retry</button>}
-    {j.status==='completed'&&j.result?.sha256&&<><button onClick={()=>void exportJob(j.id,false,j.result?.format??'stl')}>Save model copy</button><button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button></>}</div>
+    {j.status==='completed'&&j.result?.sha256&&<>
+     <button onClick={()=>void exportJob(j.id,false,j.result?.format??'stl')}>Save output copy</button>
+     {j.result?.format!=='png'&&<button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button>}
+    </>}</div>
     <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}
    <BackgroundActivity/></>}
  </section>

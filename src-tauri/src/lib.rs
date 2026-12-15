@@ -487,6 +487,7 @@ pub fn run() {
             studio::studio_status,
             studio::studio_templates,
             studio::studio_generate,
+            studio::studio_process_image,
             studio::studio_create_print,
             studio::studio_job_action,
             studio::studio_export,

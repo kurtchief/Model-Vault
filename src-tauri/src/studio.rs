@@ -23,6 +23,45 @@ pub struct EditOptions {
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct ImageRecipe {
+    operation: String,
+    width: u32,
+    brightness: f64,
+    contrast: f64,
+    saturation: f64,
+    key_color: String,
+    tolerance: u8,
+    width_mm: f64,
+    base_mm: f64,
+    relief_mm: f64,
+    resolution: u32,
+    invert: bool,
+}
+
+impl ImageRecipe {
+    fn valid(&self) -> bool {
+        let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+        matches!(
+            self.operation.as_str(),
+            "resize" | "adjust" | "chroma_key" | "relief"
+        ) && (2..=2048).contains(&self.width)
+            && [self.brightness, self.contrast, self.saturation]
+                .iter()
+                .all(|v| range(*v, 0.1, 3.0))
+            && self.key_color.len() == 7
+            && self.key_color.as_bytes()[0] == b'#'
+            && self.key_color.as_bytes()[1..]
+                .iter()
+                .all(u8::is_ascii_hexdigit)
+            && range(self.width_mm, 1.0, 500.0)
+            && range(self.base_mm, 0.1, 50.0)
+            && range(self.relief_mm, 0.1, 50.0)
+            && (2..=96).contains(&self.resolution)
+    }
+}
+
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct LayerMaterials {
     base_color: String,
     top_color: String,
@@ -205,7 +244,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','create_print','image_relief')) AND operation IN ('transform_stl','workflow','image_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -390,6 +429,8 @@ pub async fn studio_export(
         }
         let format = if job["request"]["operation"] == "image_to_3d" {
             "glb"
+        } else if job["request"]["operation"] == "image_edit" {
+            "png"
         } else if job["request"]["operation"] == "create_print" && job["result"]["format"] == "3mf"
         {
             "3mf"
@@ -402,10 +443,16 @@ pub async fn studio_export(
         if format == "3mf" && !bytes.starts_with(b"PK\x03\x04") {
             return Err("Invalid generated 3MF".into());
         }
+        if format == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err("Invalid generated PNG".into());
+        }
         Ok::<_, String>((bytes, digest.to_string(), source_hash, format))
     })
     .await
     .map_err(db_err)??;
+    if import && format == "png" {
+        return Err("Image outputs can be saved as files. Model import requires a mesh".into());
+    }
     save_result(
         &mut *db.0.lock().map_err(db_err)?,
         Path::new(&destination),
@@ -495,6 +542,77 @@ pub async fn studio_generate(
 }
 
 #[tauri::command]
+pub async fn studio_process_image(
+    token: String,
+    image_path: String,
+    recipe: ImageRecipe,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !recipe.valid() {
+        return Err("Invalid image processing settings".into());
+    }
+    let path = Path::new(&image_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 64 * 1024 * 1024
+        || !path.extension().is_some_and(|v| {
+            v.eq_ignore_ascii_case("png")
+                || v.eq_ignore_ascii_case("jpg")
+                || v.eq_ignore_ascii_case("jpeg")
+        })
+    {
+        return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+    }
+    let operation = if recipe.operation == "relief" {
+        "image_relief"
+    } else {
+        "image_edit"
+    };
+    let parameters = serde_json::to_string(&recipe).map_err(db_err)?;
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(image_path)
+            .map_err(db_err)?
+            .take(64 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 64 * 1024 * 1024
+            || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+        {
+            return Err("Invalid PNG or JPEG image".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let result = response_json(
+            client
+                .post(format!("{BASE}/images/process"))
+                .bearer_auth(token)
+                .json(&json!({"sha256":hash,"recipe":recipe}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
+        params![job_id,hash,operation,parameters]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
 pub async fn studio_create_print(
     token: String,
     recipe: PrintRecipe,
@@ -534,7 +652,7 @@ pub async fn studio_create_print(
 #[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','create_print','image_relief') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)

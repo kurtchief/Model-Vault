@@ -4,6 +4,18 @@ Branch `codex/meshory-development` continues from the existing local history.
 The outgoing inventory and publication review blocker are recorded in
 [Synchronization review](SYNC-REVIEW.md). No remote write was attempted.
 
+## Image Studio and relief
+
+The synchronization review is committed as `ef11a83`. Image Studio now offers
+bounded PNG/JPEG resizing, color adjustment, solid-color keying and closed STL
+height fields. Results retain source checksums and settings. Relief ignores
+alpha and requires print inspection. Semantic removal and generation remain open.
+
+The frontend build, 49 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 16 service tests passed. The locked Python dependency audit
+reported no known vulnerabilities. The service tests emitted a Starlette warning.
+Next implement texture preparation and expand executable templates.
+
 ## Bounded mesh reduction
 
 The two-material 3MF increment is committed as `9ceae65`. Model Workshop now

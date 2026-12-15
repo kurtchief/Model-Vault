@@ -1,5 +1,18 @@
 # Studio processing service
 
+## Image Studio and relief
+
+Image Studio accepts a single PNG or JPEG, bounded to 4,194,304 pixels and
+4096 pixels per side. It provides resizing, brightness/contrast/saturation
+adjustment, and solid-color keying. PNG exports discard source metadata. Color
+keying uses the maximum RGB channel difference and preserves existing alpha.
+These tools run locally without a generation provider.
+
+The relief operation samples image luminance into a closed binary STL with a
+flat base. Width, base thickness and relief height are in millimeters. Depth
+follows the image aspect ratio and is limited to 500 mm. Alpha is ignored when
+calculating luminance. Inspect the resulting model before printing.
+
 ## Material-layer 3MF output
 
 The Printing Studio can create a two-layer plate or disc as a core 3MF
