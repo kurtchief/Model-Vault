@@ -1,5 +1,6 @@
 import hashlib
 import struct
+import sys
 import threading
 import time
 
@@ -103,6 +104,87 @@ def test_running_job_can_be_cancelled(tmp_path, monkeypatch):
         assert entered.wait(5)
         assert client.post("/v1/jobs/" + job_id + "/cancel", headers=AUTH).status_code == 200
         assert wait_for(client, job_id)["status"] == "cancelled"
+
+
+def test_versioned_templates_and_typed_workflows(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        templates = client.get("/v1/templates", headers=AUTH).json()["templates"]
+        assert {t["id"] for t in templates} == {"inspect_stl", "transform_stl", "transform_inspect"}
+        assert all(t["version"] == 1 for t in templates)
+        response = client.post("/v1/templates/transform_inspect/run", headers=AUTH,
+                               json={"sha256": digest, "scale": 2, "translation": [1, 0, 0]})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert job["request"]["template"] == {"id": "transform_inspect", "version": 1}
+        assert job["result"]["bounds_max"] == [3, 2, 0]
+        assert len(job["result"]["steps"]) == 2
+        assert "sha256" in job["result"]["steps"][0]["result"]
+        assert job["result"]["sha256"] == job["result"]["steps"][0]["result"]["sha256"]
+        assert client.post("/v1/templates/inspect_stl/run", headers=AUTH, json={"sha256": digest, "scale": 2}).status_code == 422
+        assert client.post("/v1/templates/missing/run", headers=AUTH, json={"sha256": digest}).status_code == 404
+        invalid = {"sha256": digest, "steps": [{"id": "report", "operation": "analyze_stl"},
+                                               {"id": "bad", "operation": "transform_stl", "input": "report"}]}
+        assert client.post("/v1/workflows/run", headers=AUTH, json=invalid).status_code == 422
+        valid = {"sha256": digest, "steps": [{"id": "scaled", "operation": "transform_stl", "scale": 3},
+                                             {"id": "inspect", "operation": "analyze_stl", "input": "scaled"}]}
+        custom_id = client.post("/v1/workflows/run", headers=AUTH, json=valid).json()["id"]
+        assert wait_for(client, custom_id)["result"]["bounds_max"] == [3, 3, 0]
+
+
+def test_optional_generation_adapter_protocol(tmp_path, monkeypatch):
+    import meshory.generation as generation
+
+    # This fixture tests process and artifact handling without model weights.
+    runner = tmp_path / "runner.py"
+    runner.write_text("import sys,struct,json\np=sys.argv[sys.argv.index('--output')+1]\n"
+                      "j=json.dumps({'asset':{'version':'2.0'},'meshes':[{'primitives':[{}]}]}).encode()\n"
+                      "j+=b' '*((-len(j))%4)\n"
+                      "open(p,'wb').write(b'glTF'+struct.pack('<II',2,20+len(j))+struct.pack('<I',len(j))+b'JSON'+j)\n", encoding="utf-8")
+    monkeypatch.setattr(generation, "RUNNER", runner)
+    adapter = generation.TripoAdapter(sys.executable, tmp_path, [{"id": "cpu", "kind": "cpu"}])
+    monkeypatch.setattr(generation.TripoAdapter, "from_environment", lambda: adapter)
+    with TestClient(create_app(tmp_path / "data", TOKEN)) as client:
+        assert client.get("/v1/health", headers=AUTH).json()["generation_available"]
+        digest = upload(client, b"image fixture")
+        assert client.post("/v1/generation/triposr", headers=AUTH,
+                           json={"sha256": digest, "device": "cuda:1"}).status_code == 422
+        response = client.post("/v1/generation/triposr", headers=AUTH, json={"sha256": digest, "seed": 42})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["format"] == "glb"
+        assert client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content[:4] == b"glTF"
+        runner.write_text("import sys\nsys.exit(42)\n", encoding="utf-8")
+        response = client.post("/v1/generation/triposr", headers=AUTH, json={"sha256": digest})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed" and "memory" in job["error"]
+
+
+def test_generation_is_disabled_without_opt_in(tmp_path, monkeypatch):
+    monkeypatch.delenv("MESHORY_TRIPOSR_ENABLED", raising=False)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, b"image fixture")
+        assert not client.get("/v1/health", headers=AUTH).json()["generation_available"]
+        assert client.post("/v1/generation/triposr", headers=AUTH, json={"sha256": digest}).status_code == 503
+
+
+def test_print_topology_closed_open_and_scaled(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
+    faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]
+
+    def binary(triangles):
+        return b"tetra".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+            struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in triangles)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, binary(faces))
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":digest, "scale":2})
+        result = wait_for(client, response.json()["id"])["result"]
+        assert result["closed_consistent_edges"] and result["dimensions_mm"] == [2,2,2]
+        assert result["signed_volume_mm3"] == pytest.approx(8/6)
+        digest = upload(client, binary(faces[:-1]))
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":digest})
+        result = wait_for(client, response.json()["id"])["result"]
+        assert not result["closed_consistent_edges"] and result["boundary_edges"] == 3
 
 
 def test_invalid_input_and_retry_are_durable(tmp_path):

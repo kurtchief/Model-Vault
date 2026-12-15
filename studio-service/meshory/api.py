@@ -13,7 +13,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import MAX_BYTES
+from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue
+from .workflows import TEMPLATES, TemplateParameters, Workflow, template_workflow
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -21,7 +23,7 @@ JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
 
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["analyze_stl", "transform_stl"]
+    operation: Literal["analyze_stl", "transform_stl", "inspect_print"]
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -32,7 +34,17 @@ class JobRequest(BaseModel):
             raise ValueError("Translation exceeds supported bounds")
         if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
             raise ValueError("Analysis does not accept transforms")
+        if self.operation == "inspect_print" and any(self.translation):
+            raise ValueError("Print checks do not accept translation")
         return self
+
+
+class GenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
+    resolution: Literal[128, 256] = 128
+    seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
 
 
 def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
@@ -40,7 +52,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     token = token or os.environ.get("MESHORY_API_TOKEN", "")
     if len(token) < 32:
         raise RuntimeError("MESHORY_API_TOKEN must contain at least 32 characters")
-    queue = Queue(root)
+    generator = TripoAdapter.from_environment()
+    queue = Queue(root, generator=generator)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -73,9 +86,11 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     @app.get("/v1/health")
     def health():
         return {"api_version": 1, "service_version": "0.1.0", "worker_ready": bool(queue.worker and queue.worker.is_alive()),
-                "devices": [{"id": "cpu", "kind": "cpu", "concurrency": 1}],
-                "operations": ["analyze_stl", "transform_stl"], "max_artifact_bytes": MAX_BYTES,
-                "generation_available": False}
+                "devices": [{"id": "cpu", "kind": "cpu", "concurrency": 1}] +
+                           ([d for d in generator.devices if d["id"] != "cpu"] if generator else []),
+                "operations": ["analyze_stl", "transform_stl", "inspect_print"], "max_artifact_bytes": MAX_BYTES,
+                "generation_available": generator is not None,
+                "generation_devices": generator.devices if generator else []}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):
@@ -112,6 +127,38 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     def submit(body: JobRequest):
         require_artifact(body.sha256)
         return queue.create(body.model_dump(mode="json"))
+
+    @app.get("/v1/templates")
+    def templates():
+        return {"templates": [{"id": key, **value, "parameter_schema": TemplateParameters.model_json_schema()}
+                              for key, value in TEMPLATES.items()]}
+
+    @app.post("/v1/templates/{template_id}/run", status_code=201)
+    def run_template(template_id: str, body: TemplateParameters):
+        if template_id not in TEMPLATES:
+            raise HTTPException(404, "Template not found")
+        try:
+            workflow = template_workflow(template_id, body)
+        except ValueError:
+            raise HTTPException(422, "Invalid template parameters") from None
+        require_artifact(workflow.sha256)
+        request = {"operation": "workflow", **workflow.model_dump(mode="json"),
+                   "template": {"id": template_id, "version": TEMPLATES[template_id]["version"]}}
+        return queue.create(request)
+
+    @app.post("/v1/workflows/run", status_code=201)
+    def run_custom(body: Workflow):
+        require_artifact(body.sha256)
+        return queue.create({"operation": "workflow", **body.model_dump(mode="json")})
+
+    @app.post("/v1/generation/triposr", status_code=201)
+    def generate_image(body: GenerationRequest):
+        if generator is None:
+            raise HTTPException(503, "TripoSR is unavailable")
+        if body.device not in {d["id"] for d in generator.devices}:
+            raise HTTPException(422, "Requested device is unavailable")
+        require_artifact(body.sha256)
+        return queue.create({"operation": "image_to_3d", **body.model_dump(mode="json")})
 
     @app.get("/v1/jobs")
     def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,

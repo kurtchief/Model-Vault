@@ -1,6 +1,17 @@
 # Meshory AI Studio architecture
 
-This is a proposed architecture for an optional Stage B system, not a description of existing code. Baseline Model-Vault remains a local Tauri/React app with Rust commands and SQLite. It must remain useful when Python, network, GPU, and AI providers are unavailable.
+## Implementation state
+
+The optional [Studio service](studio-service.md) provides a persistent CPU queue,
+versioned STL workflows, print topology checks and an opt-in TripoSR adapter.
+The desktop uses a fixed loopback bridge and stores imported model provenance
+in catalog schema 25. TripoSR inference and hardware compatibility remain
+unverified. Other providers, remote transport and the remaining studios are
+planned in the sections below.
+
+The sections below describe the target architecture. Baseline Model-Vault remains
+a local Tauri/React app with Rust commands and SQLite. It must remain useful when
+Python, network, GPU and AI providers are unavailable.
 
 ## Boundaries
 

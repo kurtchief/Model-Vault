@@ -1,8 +1,9 @@
 # Studio processing service
 
-The optional service runs independently of ModelVault. The current CPU worker
-analyzes and transforms binary STL files. It does not generate models or use
-GPUs. The library works without the service or Python. Enable the experimental
+The optional service runs independently of ModelVault. The CPU worker analyzes
+and transforms binary STL files. An optional TripoSR adapter supports single-image
+GLB generation with a separately provisioned engine. The library works without
+the service or Python. Enable the experimental
 Meshory Studio workspace in Settings to connect to the local service. Enter the
 session token in the connection form. ModelVault holds it in memory for the
 current workspace session. The desktop bridge accepts only the fixed loopback
@@ -16,7 +17,8 @@ inside an enabled library source. The destination must match its folder scope.
 The catalog records the source asset, source checksum, operation, settings and
 derived checksum. The relationship is visible in model details. If catalog
 registration fails after writing, the saved file is retained for a source scan.
-The Printing Studio opens the existing printing workspace.
+The Printing Studio opens the existing printing workspace. Generated GLB files
+can also be saved and imported with their image checksum and generation settings.
 
 ## Local development
 
@@ -46,6 +48,14 @@ stop the service and remove the virtual environment. Retain or securely remove
 the data directory according to your retention policy. This service has no
 automatic deployment or system service registration.
 
+The repository also includes `scripts/Studio-Service.ps1` and
+`scripts/studio-service.sh`. Use `Install`, `Update`, `Test` or `Start` in
+PowerShell, and the lowercase equivalents with `sh` on Linux. These scripts
+manage the project virtual environment and bind to loopback. They can run in a
+VM or container with Python and uv installed. They do not provision a host,
+register a service or configure a reverse proxy. Stop the process before an
+update. Remove `.venv` after stopping to uninstall the runtime.
+
 ## API
 
 Every endpoint requires `Authorization: Bearer <token>`. Use a randomly generated
@@ -64,6 +74,10 @@ provenance under the configured data directory.
 | `POST /v1/jobs/{id}/cancel` | Cancel queued or running work |
 | `POST /v1/jobs/{id}/resume` | Requeue interrupted work from the beginning |
 | `POST /v1/jobs/{id}/retry` | Create a linked new attempt for unsuccessful work |
+| `GET /v1/templates` | List versioned STL recipes and parameter schemas |
+| `POST /v1/templates/{id}/run` | Run a built-in recipe with a source checksum and parameters |
+| `POST /v1/workflows/run` | Run a validated sequence of up to 16 typed mesh steps |
+| `POST /v1/generation/triposr` | Queue an image checksum, device, resolution and seed when TripoSR is configured |
 
 `analyze_stl` reports bounds, triangle count and degeneracy. `transform_stl`
 applies uniform scale and translation, recomputes normals and returns a new
@@ -71,9 +85,46 @@ artifact checksum. The original remains unchanged. Input must be a complete
 binary STL with finite values. Only one CPU job runs at a time. Progress and
 cancellation are checked between bounded blocks. Resume restarts processing.
 
+Automation Studio exposes the three current recipes, search, favorites and a
+JSON editor for custom steps. A step may consume `$source` or an earlier
+transform step. Analysis reports cannot be used as mesh inputs. Intermediate
+transforms are stored by checksum and included in job results. Visual editing,
+batch scheduling and the reference generation templates remain in development.
+
 The default loopback setup is intended for a trusted local machine. Remote use
 requires a separately administered TLS reverse proxy, access controls and storage
 quotas. Never expose plain HTTP or share the token in logs. GPU scheduling,
-model weights, cloud providers, retention automation and remote deployment have
-no implementation yet. Two T4 devices must be measured separately when a GPU
-adapter is available.
+cloud providers, retention automation and remote deployment remain unimplemented.
+
+## Optional TripoSR engine
+
+Provision the engine in a separate trusted Python environment following the
+[upstream instructions](https://github.com/VAST-AI-Research/TripoSR). Review the
+PyTorch, CUDA, native extension and model licenses before installation. The
+evaluated upstream code revision is `107cefdc244c39106fa830359024f6a2f1c78871`
+and the [model revision](https://huggingface.co/stabilityai/TripoSR) is
+`5b521936b01fbe1890f6f9baed0254ab6351c04a`. Upstream publishes the model and
+code under MIT. Install the engine and its dependencies in that environment,
+and provision `config.yaml`, `model.ckpt` and any required encoder cache locally.
+No weights or engine packages are downloaded by the service.
+
+Before starting Uvicorn, set the following environment variables in its shell.
+Use absolute paths to the separately provisioned interpreter and weights.
+
+```powershell
+$env:MESHORY_TRIPOSR_ENABLED = '1'
+$env:MESHORY_TRIPOSR_PYTHON = 'C:\path\to\engine-venv\Scripts\python.exe'
+$env:MESHORY_TRIPOSR_WEIGHTS = 'C:\path\to\local-model'
+```
+
+The service probes the engine on startup. It lists CPU and up to two CUDA
+devices separately when detected. Select a device explicitly. Generation runs
+in a subprocess with a 30 minute limit and can be cancelled. GPU memory errors
+require an explicit retry with another device. The adapter uses offline model
+loading and returns GLB with vertex colors. Input must be a prepared PNG or JPEG
+within the service limits. Background removal and multi-view generation are not
+implemented. The seed is recorded; identical output across hardware is not guaranteed.
+
+Protocol tests use a synthetic subprocess. Real inference, CUDA compatibility,
+T4 memory and speed, CPU fallback performance, and output quality remain unverified
+until tested with the provisioned engine and weights. Measure each T4 separately.

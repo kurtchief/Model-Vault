@@ -1,12 +1,13 @@
 import {useEffect, useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
-import {save} from '@tauri-apps/plugin-dialog';
+import {open,save} from '@tauri-apps/plugin-dialog';
 import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
 
-type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean};
-type Job={id:string;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;triangles?:number;degenerate_triangles?:number}|null;error:string|null;events:{message:string;at:number}[]};
+type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
+type Job={id:string;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
+type Template={id:string;name:string;version:number;transform:boolean};
 const sections=['AI Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
 type Section=typeof sections[number];
 
@@ -28,6 +29,17 @@ export function StudioWorkspace(){
  const [selected,setSelected]=useState('');
  const [scale,setScale]=useState(1);
  const [translation,setTranslation]=useState([0,0,0]);
+ const [templates,setTemplates]=useState<Template[]>([]);
+ const [templateQuery,setTemplateQuery]=useState('');
+ const [templateId,setTemplateId]=useState('inspect_stl');
+ const [favorites,setFavorites]=useState<string[]>(()=>{try{return typeof window==='undefined'?[]:JSON.parse(localStorage.getItem('meshory.templateFavorites')||'[]')}catch{return []}});
+ const [custom,setCustom]=useState(false);
+ const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
+ const [imagePath,setImagePath]=useState('');
+ const [device,setDevice]=useState('cpu');
+ const [resolution,setResolution]=useState(128);
+ const [seed,setSeed]=useState(0);
+ const [printUnits,setPrintUnits]=useState(1);
 
  async function refreshJobs(){
   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
@@ -42,6 +54,10 @@ export function StudioWorkspace(){
   }catch(e){if(live)setError(String(e))}finally{busyPoll=false}};
   void poll();const timer=setInterval(()=>void poll(),3000);
   return()=>{live=false;clearInterval(timer)};
+ },[connected,token]);
+ useEffect(()=>{if(!connected){setTemplates([]);return}let live=true;
+  void invoke<{templates:Template[]}>('studio_templates',{token}).then(v=>{if(live)setTemplates(v.templates)}).catch(e=>{if(live)setError(String(e))});
+  return()=>{live=false};
  },[connected,token]);
 
  async function connect(){setBusy(true);setError('');try{
@@ -61,17 +77,51 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function runWorkflow(){
+  if(!connected||!selected)return;
+  let customSteps:unknown;
+  try{if(custom){customSteps=JSON.parse(steps);if(!Array.isArray(customSteps)||!customSteps.length||customSteps.length>16)throw Error('Use 1 to 16 steps')}}catch(e){setError('Invalid workflow JSON: '+String(e));return}
+  const selectedTemplate=templates.find(t=>t.id===templateId);
+  if(!custom&&!selectedTemplate)return;
+  const transform=custom||selectedTemplate?.transform;
+  if(!custom&&transform&&!validStudioTransform(scale,translation)){setError('Invalid transform parameters');return}
+  if(!confirm('Send a copy of this model to the local Studio service and run the workflow?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation:transform?'transform_stl':'analyze_stl',
+    scale:custom||!transform?1:scale,translation:custom||!transform?[0,0,0]:translation,
+    templateId:custom?null:templateId,steps:custom?customSteps:null});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function inspectPrint(){
+  if(!connected||!selected||!validStudioTransform(printUnits,[0,0,0]))return;
+  if(!confirm('Send a copy of this model to the local worker for print checks?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation:'inspect_print',scale:printUnits,translation:[0,0,0]});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
  async function action(id:string,action:'cancel'|'retry'|'resume'){
   setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
  }
- async function exportJob(id:string,importToLibrary:boolean){try{
+ async function exportJob(id:string,importToLibrary:boolean,format:string){try{
   setNotice('');setError('');
-  const destination=await save({defaultPath:'studio-result.stl',filters:[{name:'STL',extensions:['stl']}]});
+  const extension=format==='glb'?'glb':'stl';
+  const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
    await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary});
-   setNotice(importToLibrary?'STL saved and linked to its source in the library.':'STL copy saved.');
+   setNotice(importToLibrary?'Model saved and linked to its source in the library.':'Model copy saved.');
   }
  }catch(e){setError(String(e))}}
+ async function generate(){
+  if(!connected||!health?.generation_available||!imagePath||!Number.isInteger(seed)||seed<0||seed>2147483647)return;
+  if(!confirm('Send the selected image to the local TripoSR worker for generation?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_generate',{token,imagePath,device,resolution,seed});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
 
  return <section className="panel"><h2>Meshory Studio</h2>
   <nav aria-label="Studio sections" className="view-angles">{sections.map(s=><button key={s} aria-current={section===s?'page':undefined} className={section===s?'':'secondary'} onClick={()=>setSection(s)}>{s}</button>)}</nav>
@@ -80,21 +130,54 @@ export function StudioWorkspace(){
    <div className="view-angles"><span className="pill">Local CPU worker connected</span><button className="secondary" onClick={()=>{setConnected(false);setToken('');setHealth(null);setJobs([])}}>Disconnect</button></div>}
   {error&&<p role="alert">{error}</p>}
   {notice&&<p role="status">{notice}</p>}
-  {section==='AI Studio'&&<><h3>Generation capabilities</h3><p>{health?.generation_available?'Generation provider available.':'No generation provider is available in this service version.'}</p><p>Image, text and sketch generation require an installed and approved engine.</p></>}
+  {section==='AI Studio'&&<><h3>Image to 3D</h3>{health?.generation_available?<>
+   <p>TripoSR generates a GLB from one PNG or JPEG image. Prepare a clear foreground on a plain background.</p>
+   <button onClick={()=>void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)))}>Choose image</button>
+   <p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
+   <label>Device<select value={device} onChange={e=>setDevice(e.target.value)}>{health.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
+   <label>Mesh resolution<select value={resolution} onChange={e=>setResolution(Number(e.target.value))}><option value={128}>128</option><option value={256}>256</option></select></label>
+   <label>Seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
+   <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
+  </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
+   <p>Text, multi-view and sketch providers remain unavailable.</p></>}
   {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
    <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
    <div className="view-angles"><button disabled={!connected||!selected||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div></>}
-  {section==='Printing Studio'&&<Printing/>}
-  {section==='Automation Studio'&&<><h3>Automation</h3><p>Workflow editing is not available yet.</p></>}
+  {section==='Printing Studio'&&<><section className="panel"><h3>Binary STL print checks</h3>
+   <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
+   <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
+   <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+   <label>Millimeters per model unit<input type="number" min="0.000001" max="1000000" step="any" value={printUnits} onChange={e=>setPrintUnits(Number(e.target.value))}/></label>
+   <button disabled={!connected||!selected||busy||!validStudioTransform(printUnits,[0,0,0])} onClick={()=>void inspectPrint()}>Check print topology</button>
+  </section><Printing/></>}
+  {section==='Automation Studio'&&<><h3>Workflow templates</h3><p>Versioned recipes for the currently available binary STL operations.</p>
+   {!connected&&<p>Connect to load available templates.</p>}
+   <label>Search templates<input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label>
+   <div className="view-angles">{templates.filter(t=>t.name.toLowerCase().includes(templateQuery.toLowerCase())).map(t=><span key={t.id}>
+    <button className={templateId===t.id&&!custom?'':'secondary'} onClick={()=>{setTemplateId(t.id);setCustom(false)}}>{t.name} v{t.version}</button>
+    <button className="secondary" aria-label={'Favorite '+t.name} aria-pressed={favorites.includes(t.id)} onClick={()=>favorite(t.id)}>{favorites.includes(t.id)?'★':'☆'}</button>
+   </span>)}</div>
+   <label><input type="checkbox" checked={custom} onChange={e=>setCustom(e.target.checked)}/> Edit custom workflow</label>
+   {custom?<label>Workflow steps (JSON)<textarea rows={8} value={steps} onChange={e=>setSteps(e.target.value)}/></label>:templates.find(t=>t.id===templateId)?.transform&&<>
+    <label>Uniform scale<input type="number" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
+    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
+   </>}
+   <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
+   <label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+   <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button>
+  </>}
   {section==='Processing Center'&&<><h3>Studio jobs</h3>{!connected&&<p>Connect to view service jobs.</p>}{connected&&!jobs.length&&<p>No Studio jobs yet.</p>}
    {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong><progress max={1} value={j.progress}/>
     {j.error&&<p role="alert">{j.error}</p>}{j.result?.triangles!==undefined&&<p>{j.result.triangles.toLocaleString()} triangles · {j.result.degenerate_triangles} degenerate</p>}
+    {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
+     <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
+     {j.result.limitations?.map(v=><p key={v}>{v}</p>)}</div>}
     <div className="view-angles">{['queued','running'].includes(j.status)&&<button onClick={()=>void action(j.id,'cancel')}>Cancel</button>}
     {j.status==='interrupted'&&<button onClick={()=>void action(j.id,'resume')}>Resume</button>}
     {['failed','cancelled','interrupted'].includes(j.status)&&<button onClick={()=>void action(j.id,'retry')}>Retry</button>}
-    {j.status==='completed'&&j.result?.sha256&&<><button onClick={()=>void exportJob(j.id,false)}>Save STL copy</button><button onClick={()=>void exportJob(j.id,true)}>Save and import to library</button></>}</div>
+    {j.status==='completed'&&j.result?.sha256&&<><button onClick={()=>void exportJob(j.id,false,j.result?.format??'stl')}>Save model copy</button><button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button></>}</div>
     <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}
    <BackgroundActivity/></>}
  </section>

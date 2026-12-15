@@ -1,5 +1,25 @@
 # Development progress
 
+## Studio workflows, generation adapter and print checks
+
+The catalog provenance increment is committed as `f07786e`. Automation Studio
+now runs three versioned STL recipes or a validated JSON workflow with up to
+16 typed steps. Search and favorites are available. The service retains
+intermediate artifact checksums and job history.
+
+An opt-in TripoSR subprocess adapter and desktop image submission are present.
+Its protocol was tested with a synthetic subprocess. No NVIDIA utility or
+provisioned model environment is available here. Real inference, GPU memory,
+quality and T4 performance remain unverified. The service also checks STL edge
+topology and dimensions up to 100,000 triangles. Wall thickness and intersection
+checks remain open.
+
+The frontend build, 49 Vitest cases, IPC checks, 62 Windows Cargo tests,
+Rust formatting and 11 service tests passed. The PowerShell launcher test and
+Git shell syntax check passed. Linux runtime execution remains unverified.
+Next implement mesh editing and print geometry tools, then expand the
+executable template catalog.
+
 ## Studio catalog provenance
 
 The desktop connection is committed as `098e82b`. Schema 25 records Studio

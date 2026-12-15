@@ -1,5 +1,10 @@
 # Model-Vault / Meshory master roadmap
 
+The current implementation and test results are recorded in [progress](PROGRESS.md).
+Studio has an opt-in local workspace, a durable service, STL workflows and print
+checks, and a TripoSR adapter awaiting real inference validation. See
+[Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
+
 Audit baseline: 2026-12-14, branch `codex/meshory-development`, upstream `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Package, Cargo, and Tauri config all report version 1.2.0. See [implementation audit](IMPLEMENTATION-AUDIT.md), [feature inventory](FEATURE-INVENTORY.md), [release checklist](RELEASE-CHECKLIST.md), [AI Studio requirements](AI-STUDIO-REQUIREMENTS.md), [architecture](AI-STUDIO-ARCHITECTURE.md), [template catalog](TEMPLATE-CATALOG.md), and [progress](PROGRESS.md).
 
 Statuses mean: **implemented** = source is present; **verified** = the relevant automated or manual acceptance evidence exists; **partial** = some required behavior exists; **planned** = no implementation found; **blocked** = cannot proceed until a named dependency is available. Source presence alone is not release validation.
@@ -28,7 +33,7 @@ recorded in the validation history.
 
 Reference research was captured on 2026-12-14 from [3D AI Studio tools](https://www.3daistudio.com/Tools), its [template catalog](https://www.3daistudio.com/templates), [Flow docs](https://docs.3daistudio.com/flow/overview), and [API docs](https://www.3daistudio.com/Platform/API/Documentation/overview). The detailed template list enumerates 77 entries: 35 printing, 32 game development, 5 product/e-commerce, and 5 branding/marketing, while an earlier navigation CTA says 73. That page inconsistency is recorded for follow-up. See individually tracked rows in [TEMPLATE-CATALOG.md](TEMPLATE-CATALOG.md) and individually tracked named tools in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Names and broad input/output modalities are cataloged as public reference facts; proprietary artwork, prompts, implementation, and branding are not copied.
 
-All B milestones are currently **planned** unless a row states otherwise in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Stage B may begin in isolated modules once Stage A implementation is stable and only external validation is blocked. It must not weaken the offline library path or change existing catalog behavior. Milestones are:
+Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Studio remains opt-in and the offline library remains available without its service. Stage A release acceptance is provisional. Milestones are:
 
 | Milestone | Target |
 |---|---|

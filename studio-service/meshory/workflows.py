@@ -1,0 +1,112 @@
+"""Versioned, bounded workflows over the installed CPU mesh operations."""
+
+import hashlib
+import os
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .mesh import Cancelled, process_stl
+
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
+
+
+class Step(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    id: StepId
+    operation: Literal["analyze_stl", "transform_stl"]
+    input: str = "$source"
+    scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
+    translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+    @model_validator(mode="after")
+    def validate_parameters(self):
+        if any(abs(v) > 1_000_000 for v in self.translation):
+            raise ValueError("Translation exceeds supported bounds")
+        if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
+            raise ValueError("Analysis does not accept transforms")
+        return self
+
+
+class Workflow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Sha256
+    steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def validate_connections(self):
+        meshes = {"$source"}
+        ids = set()
+        for step in self.steps:
+            if step.id in ids or step.input not in meshes:
+                raise ValueError("Steps require unique IDs and an earlier mesh input")
+            ids.add(step.id)
+            if step.operation == "transform_stl":
+                meshes.add(step.id)
+        return self
+
+
+class TemplateParameters(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Sha256
+    scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
+    translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+
+TEMPLATES = {
+    "inspect_stl": {"version": 1, "name": "Inspect binary STL", "transform": False},
+    "transform_stl": {"version": 1, "name": "Transform binary STL", "transform": True},
+    "transform_inspect": {"version": 1, "name": "Transform and inspect STL", "transform": True},
+}
+
+
+def template_workflow(name: str, parameters: TemplateParameters) -> Workflow:
+    steps = []
+    if TEMPLATES[name]["transform"]:
+        steps.append(Step(id="transform", operation="transform_stl", scale=parameters.scale,
+                          translation=parameters.translation))
+    elif parameters.scale != 1 or any(parameters.translation):
+        raise ValueError("Inspection does not accept transform parameters")
+    if name in ("inspect_stl", "transform_inspect"):
+        steps.append(Step(id="inspect", operation="analyze_stl", input="transform" if steps else "$source"))
+    return Workflow(sha256=parameters.sha256, steps=steps)
+
+
+def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
+                 cancelled: Callable[[], bool]) -> dict:
+    workflow = Workflow.model_validate({"sha256": request["sha256"], "steps": request["steps"]})
+    meshes = {"$source": workflow.sha256}
+    results = []
+    count = len(workflow.steps)
+    for index, step in enumerate(workflow.steps):
+        if cancelled():
+            raise Cancelled()
+        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation == "transform_stl" else None
+        try:
+            result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
+                                 lambda value: progress((index + value) / count), cancelled)
+            if temporary:
+                digest = hashlib.sha256()
+                with temporary.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        if cancelled():
+                            raise Cancelled()
+                        digest.update(chunk)
+                checksum = digest.hexdigest()
+                os.replace(temporary, root / checksum)
+                meshes[step.id] = checksum
+                result["sha256"] = checksum
+            results.append({"id": step.id, "operation": step.operation, "result": result})
+        finally:
+            if temporary:
+                temporary.unlink(missing_ok=True)
+    final = dict(results[-1]["result"])
+    last = workflow.steps[-1]
+    if last.operation == "analyze_stl" and last.input != "$source":
+        final["sha256"] = meshes[last.input]
+    final["steps"] = results
+    return final

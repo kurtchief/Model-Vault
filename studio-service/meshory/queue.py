@@ -11,6 +11,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .mesh import Cancelled, process_stl
+from .workflows import run_workflow
+from .print_checks import inspect_print
 
 
 class ServiceLock:
@@ -33,11 +35,12 @@ class ServiceLock:
 
 
 class Queue:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, generator=None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
         self.database = root / "jobs.sqlite3"
+        self.generator = generator
         self.stop_event = threading.Event()
         self.wake = threading.Event()
         self.lock = None
@@ -177,17 +180,26 @@ class Queue:
                     digest.update(chunk)
             if digest.hexdigest() != request["sha256"]:
                 raise ValueError("Source artifact checksum mismatch")
-            transform = request["operation"] == "transform_stl"
-            result = process_stl(source, temp if transform else None,
-                                 request["scale"], tuple(request["translation"]), progress, cancelled)
-            if transform:
-                digest = hashlib.sha256()
-                with temp.open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        digest.update(chunk)
-                checksum = digest.hexdigest()
-                os.replace(temp, self.artifacts / checksum)
-                result["sha256"] = checksum
+            if request["operation"] == "image_to_3d":
+                if self.generator is None:
+                    raise ValueError("Generation provider is unavailable")
+                result = self.generator.generate(self.artifacts, request, progress, cancelled)
+            elif request["operation"] == "inspect_print":
+                result = inspect_print(source, request["scale"], progress, cancelled)
+            elif request["operation"] == "workflow":
+                result = run_workflow(self.artifacts, request, progress, cancelled)
+            else:
+                transform = request["operation"] == "transform_stl"
+                result = process_stl(source, temp if transform else None,
+                                     request["scale"], tuple(request["translation"]), progress, cancelled)
+                if transform:
+                    digest = hashlib.sha256()
+                    with temp.open("rb") as stream:
+                        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                            digest.update(chunk)
+                    checksum = digest.hexdigest()
+                    os.replace(temp, self.artifacts / checksum)
+                    result["sha256"] = checksum
             status = "completed"
         except Cancelled:
             status = "interrupted" if self.stop_event.is_set() else "cancelled"

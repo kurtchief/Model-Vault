@@ -1,6 +1,6 @@
 use super::{db_err, preview, Database};
 use reqwest::blocking::Client;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -61,13 +61,13 @@ fn valid_digest(value: &str) -> bool {
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
-fn write_new_stl(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn write_new_model(path: &Path, bytes: &[u8], format: &str) -> Result<(), String> {
     if !path.is_absolute()
         || !path
             .extension()
-            .is_some_and(|v| v.eq_ignore_ascii_case("stl"))
+            .is_some_and(|v| v.eq_ignore_ascii_case(format))
     {
-        return Err("Choose an absolute STL destination".into());
+        return Err(format!("Choose an absolute {format} destination"));
     }
     for parent in path
         .parent()
@@ -102,6 +102,11 @@ fn write_new_stl(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(test)]
+fn write_new_stl(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    write_new_model(path, bytes, "stl")
+}
+
 fn save_result(
     db: &mut Connection,
     path: &Path,
@@ -110,9 +115,10 @@ fn save_result(
     digest: &str,
     source_hash: &str,
     import: bool,
+    format: &str,
 ) -> Result<Option<i64>, String> {
     if !import {
-        write_new_stl(path, bytes)?;
+        write_new_model(path, bytes, format)?;
         return Ok(None);
     }
     let parent = path
@@ -124,9 +130,10 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let source_asset: Option<i64> = tx.query_row("SELECT source_asset_id FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND operation='transform_stl'", params![job_id,source_hash], |r| r.get(0))
-        .optional().map_err(db_err)?.flatten();
-    source_asset.ok_or("This job has no linked catalog source")?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation='image_to_3d') AND operation IN ('transform_stl','workflow','image_to_3d'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    if !linked {
+        return Err("This job has no linked source".into());
+    }
     let mut statement = tx.prepare("SELECT id,path,include_subfolders FROM sources WHERE enabled=1 ORDER BY length(path) DESC").map_err(db_err)?;
     let sources = statement
         .query_map([], |r| {
@@ -159,7 +166,7 @@ fn save_result(
     if exists {
         return Err("Destination is already cataloged".into());
     }
-    write_new_stl(path, bytes)?;
+    write_new_model(path, bytes, format)?;
     let registration = (|| -> Result<i64, String> {
         let meta = fs::metadata(path).map_err(db_err)?;
         let modified = meta
@@ -170,8 +177,8 @@ fn save_result(
         tx.execute("INSERT INTO assets(display_name) VALUES(?1)", [name])
             .map_err(db_err)?;
         let asset = tx.last_insert_rowid();
-        tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,sha256,available,seen_job) VALUES(?1,?2,?3,?4,?5,'stl',?6,1,(SELECT id FROM scan_jobs WHERE source_id=?2 AND status IN ('running','cancelling') ORDER BY id DESC LIMIT 1))",
-            params![asset,source,canonical_text,meta.len() as i64,modified,digest]).map_err(db_err)?;
+        tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,sha256,available,seen_job) VALUES(?1,?2,?3,?4,?5,?7,?6,1,(SELECT id FROM scan_jobs WHERE source_id=?2 AND status IN ('running','cancelling') ORDER BY id DESC LIMIT 1))",
+            params![asset,source,canonical_text,meta.len() as i64,modified,digest,format]).map_err(db_err)?;
         tx.execute(
             "INSERT INTO studio_derivations(derived_asset_id,job_id,sha256) VALUES(?1,?2,?3)",
             params![asset, job_id, digest],
@@ -196,6 +203,22 @@ pub async fn studio_status(token: String, list_jobs: bool) -> Result<Value, Stri
         response_json(
             client
                 .get(format!("{BASE}/{endpoint}"))
+                .bearer_auth(token)
+                .send()
+                .map_err(send_error)?,
+        )
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[tauri::command]
+pub async fn studio_templates(token: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        response_json(
+            client
+                .get(format!("{BASE}/templates"))
                 .bearer_auth(token)
                 .send()
                 .map_err(send_error)?,
@@ -253,7 +276,7 @@ pub async fn studio_export(
         return Err("Invalid Studio job ID".into());
     }
     let id = job_id.clone();
-    let (bytes, digest, source_hash) = tauri::async_runtime::spawn_blocking(move || {
+    let (bytes, digest, source_hash, format) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let job = response_json(
             client
@@ -290,7 +313,15 @@ pub async fn studio_export(
         if bytes.len() > 64 * 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != digest {
             return Err("Studio artifact checksum or size is invalid".into());
         }
-        Ok::<_, String>((bytes, digest.to_string(), source_hash))
+        let format = if job["request"]["operation"] == "image_to_3d" {
+            "glb"
+        } else {
+            "stl"
+        };
+        if format == "glb" && (bytes.len() < 12 || &bytes[..4] != b"glTF") {
+            return Err("Invalid generated GLB".into());
+        }
+        Ok::<_, String>((bytes, digest.to_string(), source_hash, format))
     })
     .await
     .map_err(db_err)??;
@@ -302,13 +333,90 @@ pub async fn studio_export(
         &digest,
         &source_hash,
         import,
+        format,
     )
+}
+
+#[tauri::command]
+pub async fn studio_generate(
+    token: String,
+    image_path: String,
+    device: String,
+    resolution: u32,
+    seed: u32,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !matches!(device.as_str(), "cpu" | "cuda:0" | "cuda:1")
+        || !matches!(resolution, 128 | 256)
+        || seed > i32::MAX as u32
+    {
+        return Err("Invalid generation settings".into());
+    }
+    let path = Path::new(&image_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 64 * 1024 * 1024
+        || !path.extension().is_some_and(|v| {
+            v.eq_ignore_ascii_case("png")
+                || v.eq_ignore_ascii_case("jpg")
+                || v.eq_ignore_ascii_case("jpeg")
+        })
+    {
+        return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+    }
+    let name = path
+        .file_name()
+        .and_then(|v| v.to_str())
+        .ok_or("Invalid image filename")?
+        .to_string();
+    let parameters = json!({"engine":"triposr","device":device,"resolution":resolution,"seed":seed,"input_name":name}).to_string();
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(image_path)
+            .map_err(db_err)?
+            .take(64 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 64 * 1024 * 1024
+            || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+        {
+            return Err("Invalid PNG or JPEG image".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let result = response_json(
+            client
+                .post(format!("{BASE}/generation/triposr"))
+                .bearer_auth(token)
+                .json(&json!({"sha256":hash,"device":device,"resolution":resolution,"seed":seed}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,NULL,?2,'image_to_3d',?3)",
+        params![job_id,hash,parameters]).map_err(db_err)?;
+    Ok(result)
 }
 
 #[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,'Image input',r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
@@ -321,25 +429,49 @@ pub async fn studio_submit(
     operation: String,
     scale: f64,
     translation: [f64; 3],
+    template_id: Option<String>,
+    steps: Option<Value>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !matches!(operation.as_str(), "analyze_stl" | "transform_stl")
-        || !scale.is_finite()
+    if !matches!(
+        operation.as_str(),
+        "analyze_stl" | "transform_stl" | "inspect_print"
+    ) || !scale.is_finite()
         || scale <= 0.0
         || scale > 1_000_000.0
         || translation
             .iter()
             .any(|v| !v.is_finite() || v.abs() > 1_000_000.0)
         || (operation == "analyze_stl" && (scale != 1.0 || translation != [0.0; 3]))
+        || (operation == "inspect_print" && translation != [0.0; 3])
     {
         return Err("Invalid Studio operation parameters".into());
+    }
+    if template_id.as_ref().is_some_and(|id| {
+        !matches!(
+            id.as_str(),
+            "inspect_stl" | "transform_stl" | "transform_inspect"
+        )
+    }) || (template_id.is_some() && steps.is_some())
+        || steps.as_ref().is_some_and(|v| {
+            !v.as_array().is_some_and(|a| (1..=16).contains(&a.len()))
+                || v.to_string().len() > 32768
+        })
+    {
+        return Err("Invalid Studio workflow".into());
     }
     let path = preview::model_path(asset_id, &db)?;
     if !path.to_ascii_lowercase().ends_with(".stl") {
         return Err("Studio currently accepts standalone binary STL models".into());
     }
-    let parameters = json!({"scale":scale,"translation":translation}).to_string();
-    let operation_copy = operation.clone();
+    let parameters =
+        json!({"scale":scale,"translation":translation,"template":template_id,"steps":steps})
+            .to_string();
+    let operation_copy = if template_id.is_some() || steps.is_some() {
+        "workflow".to_string()
+    } else {
+        operation.clone()
+    };
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let bytes = preview::read_preview(&path)?;
@@ -347,8 +479,15 @@ pub async fn studio_submit(
         let upload = client.put(format!("{BASE}/artifacts/{hash}")).bearer_auth(&token)
             .body(bytes).send().map_err(send_error)?;
         response_json(upload)?;
-        let result = response_json(client.post(format!("{BASE}/jobs")).bearer_auth(token)
-            .json(&json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation}))
+        let (endpoint, payload) = if let Some(id) = template_id {
+            (format!("templates/{id}/run"), json!({"sha256":hash,"scale":scale,"translation":translation}))
+        } else if let Some(steps) = steps {
+            ("workflows/run".to_string(), json!({"sha256":hash,"steps":steps}))
+        } else {
+            ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation}))
+        };
+        let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
+            .json(&payload)
             .send().map_err(send_error)?)?;
         Ok::<_,String>((result,hash))
     }).await.map_err(db_err)??;
@@ -412,7 +551,7 @@ mod tests {
         let hash = "b".repeat(64);
         db.execute("INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,1,?2,'transform_stl','{}')", params![job,hash]).unwrap();
         let outside = root.join("outside.stl");
-        assert!(save_result(&mut db, &outside, b"copy", &job, &hash, &hash, true).is_err());
+        assert!(save_result(&mut db, &outside, b"copy", &job, &hash, &hash, true, "stl").is_err());
         assert!(!outside.exists());
         let output = source.join("derived.stl");
         assert!(save_result(
@@ -422,16 +561,34 @@ mod tests {
             &job,
             &hash,
             &"c".repeat(64),
-            true
+            true,
+            "stl"
         )
         .is_err());
-        let asset = save_result(&mut db, &output, b"copy", &job, &hash, &hash, true)
+        let asset = save_result(&mut db, &output, b"copy", &job, &hash, &hash, true, "stl")
             .unwrap()
             .unwrap();
         assert_ne!(asset, 1);
-        assert!(save_result(&mut db, &output, b"other", &job, &hash, &hash, true).is_err());
+        assert!(save_result(&mut db, &output, b"other", &job, &hash, &hash, true, "stl").is_err());
         assert_eq!(fs::read(output).unwrap(), b"copy");
         assert_eq!(db.query_row("SELECT r.source_asset_id FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1", [asset], |r| r.get::<_,i64>(0)).unwrap(), 1);
+        let image_job = "d".repeat(32);
+        db.execute("INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'image_to_3d','{}')", params![image_job,hash]).unwrap();
+        let generated = source.join("generated.glb");
+        let generated_id = save_result(
+            &mut db, &generated, b"glTF", &image_job, &hash, &hash, true, "glb",
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            db.query_row(
+                "SELECT format FROM file_locations WHERE asset_id=?1",
+                [generated_id],
+                |r| r.get::<_, String>(0)
+            )
+            .unwrap(),
+            "glb"
+        );
         drop(db);
         fs::remove_dir_all(root).unwrap();
     }
