@@ -5,7 +5,7 @@ import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps} from './WorkflowEditor';
 
-type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
+type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
@@ -56,7 +56,7 @@ export function StudioWorkspace(){
  const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const [imagePath,setImagePath]=useState('');
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'remove_background'>('resize');
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
  const [contrast,setContrast]=useState(1);
@@ -313,8 +313,11 @@ export function StudioWorkspace(){
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
    <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='relief'){setInvert(false)}}}>
-    <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option><option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="texture">PBR texture package</option>
+     <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option>
+     <option value="remove_background" disabled={!health?.background_removal_available}>Remove background with U²-Net</option>
+     <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="texture">PBR texture package</option>
    </select></label>
+    {!health?.background_removal_available&&<p>Semantic background removal requires the optional local rembg provider.</p>}
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
    {imageOperation==='texture'&&<><p>Creates square, border-blended color, normal and roughness maps. Roughness is estimated from inverse luminance.</p>
     <label>Texture size (pixels)<input type="number" min="16" max="1024" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>

@@ -1,5 +1,23 @@
 # Development progress
 
+## Optional semantic background removal
+
+Recessed lettering is committed as `756d443`. Image Studio now offers an
+opt-in local rembg U²-Net CPU provider. The subprocess verifies a configured
+model SHA-256 and returns a new PNG with preserved alpha. The service never
+downloads model weights. Setup is documented in [studio-service.md](studio-service.md).
+
+The frontend build, 53 Vitest tests, IPC checks, Rust formatting, 62 Windows
+Cargo tests and 38 service tests passed. Provider protocol and local model
+validation use synthetic fixtures. The locked rembg environment installed,
+its U²-Net session imported with CPU ONNX Runtime, and dependency checks
+passed. The temporary environment was removed to restore build space. The
+locked dependency audit found no known vulnerabilities. Real inference
+remains unverified because no model weights were provisioned.
+
+Next implement a bounded image upscaling operation and test its dimensions,
+alpha preservation and output limits.
+
 ## Recessed nameplates
 
 The searchable preset gallery is committed as `b2f8834`. X03 now supports

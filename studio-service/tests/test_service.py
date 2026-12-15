@@ -678,6 +678,81 @@ def test_recessed_nameplate_inverts_text_and_preserves_base(tmp_path):
         assert counts[1][3] > counts[1][2]
 
 
+def test_background_removal_provider_protocol_and_unavailable_state(tmp_path, monkeypatch):
+    import io
+    from PIL import Image
+    import meshory.background_removal as removal
+
+    image = Image.new("RGB", (8,8), "red")
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    monkeypatch.setattr(removal.BackgroundRemover, "from_environment", lambda: None)
+    with TestClient(create_app(tmp_path / "disabled", TOKEN)) as client:
+        digest = upload(client, encoded.getvalue())
+        body = {"sha256":digest,"recipe":{"operation":"remove_background"}}
+        assert not client.get("/v1/health", headers=AUTH).json()["background_removal_available"]
+        assert client.post("/v1/images/process", headers=AUTH, json=body).status_code == 503
+
+    # Exercise the subprocess protocol without downloading or loading model weights.
+    runner = tmp_path / "runner.py"
+    runner.write_text(
+        "import sys\nfrom PIL import Image\n"
+        "im=Image.open(sys.argv[sys.argv.index('--input')+1]).convert('RGBA')\n"
+        "im.putpixel((0,0),(255,0,0,0))\n"
+        "with open(sys.argv[sys.argv.index('--output')+1],'xb') as out: im.save(out,format='PNG')\n",
+        encoding="utf-8")
+    monkeypatch.setattr(removal, "RUNNER", runner)
+    adapter = removal.BackgroundRemover(sys.executable, tmp_path / "model", "a"*64)
+    monkeypatch.setattr(removal.BackgroundRemover, "from_environment", lambda: adapter)
+    with TestClient(create_app(tmp_path / "enabled", TOKEN)) as client:
+        digest = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":{"operation":"remove_background"}})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["engine"] == "rembg-u2net"
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(output)) as result:
+            assert result.mode == "RGBA" and result.getpixel((0,0))[3] == 0
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == encoded.getvalue()
+
+
+def test_rembg_runner_uses_only_verified_local_model(tmp_path, monkeypatch):
+    import hashlib
+    import importlib.metadata
+    import types
+    from PIL import Image
+    import meshory.rembg_runner as runner
+
+    model = tmp_path / "model.onnx"
+    model.write_bytes(b"synthetic model")
+    source, output = tmp_path / "source.png", tmp_path / "output.png"
+    Image.new("RGBA", (4,4), (20,30,40,128)).save(source)
+    digest = hashlib.sha256(model.read_bytes()).hexdigest()
+    ort = types.SimpleNamespace(get_available_providers=lambda: ["CPUExecutionProvider"],
+                                SessionOptions=lambda: types.SimpleNamespace())
+    class FakeSession:
+        def __init__(self, name, options, providers):
+            assert self.download_models() == str(model)
+            assert providers == ["CPUExecutionProvider"]
+
+        def predict(self, image):
+            return [Image.new("L", image.size, 128)]
+
+    module = types.ModuleType("rembg.sessions.u2net")
+    module.U2netSession = FakeSession
+    monkeypatch.setitem(sys.modules, "onnxruntime", ort)
+    monkeypatch.setitem(sys.modules, "rembg.sessions.u2net", module)
+    monkeypatch.setattr(importlib.metadata, "version", lambda _: "2.0.88")
+    monkeypatch.setattr(sys, "argv", ["runner","--model",str(model),"--sha256",digest,
+                                      "--input",str(source),"--output",str(output)])
+    assert runner.main() == 0
+    with Image.open(output) as image:
+        assert image.getpixel((0,0))[3] == 64
+    monkeypatch.setattr(sys, "argv", ["runner","--model",str(model),"--sha256","0"*64,"--probe"])
+    assert runner.main() == 2
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

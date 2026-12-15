@@ -13,3 +13,4 @@ studio-service/.venv/
 studio-service/.data/
 studio-service/**/__pycache__/
 studio-service/.pytest_cache/
+studio-engines/**/.venv/

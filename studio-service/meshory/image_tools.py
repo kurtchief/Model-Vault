@@ -17,7 +17,7 @@ MAX_PIXELS = 4_194_304
 
 class ImageRecipe(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["resize", "adjust", "chroma_key", "relief", "texture"]
+    operation: Literal["resize", "adjust", "chroma_key", "relief", "texture", "remove_background"]
     width: Annotated[int, Field(ge=2, le=2048)] = 512
     brightness: Annotated[float, Field(ge=0.1, le=3)] = 1
     contrast: Annotated[float, Field(ge=0.1, le=3)] = 1

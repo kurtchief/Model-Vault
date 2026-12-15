@@ -52,7 +52,7 @@ impl ImageRecipe {
         let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
         matches!(
             self.operation.as_str(),
-            "resize" | "adjust" | "chroma_key" | "relief" | "texture"
+            "resize" | "adjust" | "chroma_key" | "relief" | "texture" | "remove_background"
         ) && (2..=2048).contains(&self.width)
             && (self.operation != "texture" || (16..=1024).contains(&self.width))
             && range(self.normal_strength, 0.1, 5.0)

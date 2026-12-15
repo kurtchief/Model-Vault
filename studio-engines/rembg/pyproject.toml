@@ -1,0 +1,11 @@
+[project]
+name = "meshory-rembg-engine"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "rembg[cpu]==2.0.88",
+    "pillow==13.0.0",
+]
+
+[tool.uv]
+package = false

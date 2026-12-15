@@ -41,12 +41,13 @@ class ServiceLock:
 
 
 class Queue:
-    def __init__(self, root: Path, generator=None):
+    def __init__(self, root: Path, generator=None, background_remover=None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
         self.database = root / "jobs.sqlite3"
         self.generator = generator
+        self.background_remover = background_remover
         self.stop_event = threading.Event()
         self.wake = threading.Event()
         self.lock = None
@@ -284,7 +285,12 @@ class Queue:
                 create = create_material_3mf if request["recipe"].get("materials") else create_primitive
                 result = create(request["recipe"], temp, progress, cancelled)
             elif request["operation"] in ("image_edit", "image_relief"):
-                result = process_image(source, temp, request["recipe"], progress, cancelled)
+                if request["recipe"]["operation"] == "remove_background":
+                    if self.background_remover is None:
+                        raise ValueError("Background removal provider is unavailable")
+                    result = self.background_remover.remove(source, temp, progress, cancelled)
+                else:
+                    result = process_image(source, temp, request["recipe"], progress, cancelled)
             elif request["operation"] == "svg_extrude":
                 result = extrude_svg(source, temp, request["width_mm"], request["height_mm"], progress, cancelled)
             elif request["operation"] == "cookie_cutter":

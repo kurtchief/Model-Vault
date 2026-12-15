@@ -20,6 +20,7 @@ from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_w
 from .print_primitives import Primitive
 from .image_tools import ImageRecipe
 from .print_gallery import print_gallery
+from .background_removal import BackgroundRemover
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -109,7 +110,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     if len(token) < 32:
         raise RuntimeError("MESHORY_API_TOKEN must contain at least 32 characters")
     generator = TripoAdapter.from_environment()
-    queue = Queue(root, generator=generator)
+    background_remover = BackgroundRemover.from_environment()
+    queue = Queue(root, generator=generator, background_remover=background_remover)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -146,6 +148,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
                            ([d for d in generator.devices if d["id"] != "cpu"] if generator else []),
                 "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "image_edit", "image_relief"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
+                "background_removal_available": background_remover is not None,
                 "generation_devices": generator.devices if generator else []}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
@@ -261,6 +264,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     @app.post("/v1/images/process", status_code=201)
     def process_image(body: ImageRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         require_artifact(body.sha256)
+        if body.recipe.operation == "remove_background" and background_remover is None:
+            raise HTTPException(503, "Background removal provider is unavailable")
         if output_format == "3mf" and body.recipe.operation != "relief":
             raise HTTPException(422, "3MF requires a relief operation")
         operation = "image_relief" if body.recipe.operation == "relief" else "image_edit"

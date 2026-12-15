@@ -5,11 +5,11 @@ single-material 3MF as well as STL. The converter checks finite coordinates,
 duplicate faces and closed, consistently wound edges. It supports up to
 100,000 triangles. Slicer and physical print acceptance remain open.
 
-The X03 nameplate template creates a closed STL with embossed text on a
+The X03 nameplate template creates a closed STL or 3MF with raised or recessed text on a
 dimensioned base. It uses Pillow's bundled Aileron font and supports up to
 24 Latin letters, digits, spaces and `._-`. The lettering is sampled into a
-height field, so edges depend on grid resolution. Font selection and recessed
-text remain open. See the [font terms](https://dotcolon.net/fonts/aileron/).
+height field, so edges depend on grid resolution. Font selection remains
+open. See the [font terms](https://dotcolon.net/fonts/aileron/).
 
 The optional [local MCP bridge](studio-mcp.md) provides authenticated access
 to a limited set of Studio tools. See the [versioned API reference](studio-api.md)
@@ -39,6 +39,38 @@ Image Studio accepts a single PNG or JPEG, bounded to 4,194,304 pixels and
 adjustment, and solid-color keying. PNG exports discard source metadata. Color
 keying uses the maximum RGB channel difference and preserves existing alpha.
 These tools run locally without a generation provider.
+
+## Optional semantic background removal
+
+Image Studio can use a separately provisioned CPU rembg U²-Net provider. The
+adapter loads only the specified local ONNX file and verifies its SHA-256
+before loading. It preserves existing alpha and exports a new PNG. No model
+download or cloud fallback occurs in the service.
+
+From the repository root, with Python 3.12 and uv installed, provision the
+locked environment:
+
+```powershell
+uv sync --locked --project studio-engines/rembg --python 3.12
+$env:MESHORY_REMBG_ENABLED = '1'
+$env:MESHORY_REMBG_PYTHON = (Resolve-Path 'studio-engines/rembg/.venv/Scripts/python.exe').Path
+$env:MESHORY_REMBG_MODEL = (Resolve-Path '<trusted-local-u2net.onnx>').Path
+$env:MESHORY_REMBG_MODEL_SHA256 = (Get-FileHash -Algorithm SHA256 $env:MESHORY_REMBG_MODEL).Hash.ToLowerInvariant()
+```
+
+Obtain the model from a trusted source and verify its provenance before setting
+the hash. The [rembg U²-Net adapter](https://github.com/danielgatis/rembg/blob/v2.0.88/rembg/sessions/u2net.py)
+identifies the [upstream ONNX artifact](https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx)
+and its published checksum. Review the [U²-Net license](https://github.com/xuebinqin/U-2-Net)
+and applicable model/data rights for your use. The pinned engine dependencies
+are isolated from the service environment.
+
+Start the Studio service in the same shell using the existing token and
+startup instructions. Health reports availability after checking the local
+model hash and importing the provider. Restart after changing configuration.
+The worker limits inference to CPU, two threads and five minutes. Real model
+inference and output quality require a separately provisioned model and
+remain unverified in the automated synthetic tests.
 
 The relief operation samples image luminance into a closed binary STL with a
 flat base. Width, base thickness and relief height are in millimeters. Depth

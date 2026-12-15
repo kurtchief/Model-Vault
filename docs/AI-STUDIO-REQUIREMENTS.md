@@ -44,7 +44,7 @@ Sources: [public tools](https://www.3daistudio.com/Tools), [public templates](ht
 | T08 | Custom style / style transfer | Image + style reference → image | normalize references, style edit, compare/export | E0 | References/settings persisted; input unchanged | planned |
 | T09 | Character sheet | Text/image → multi-view images | create consistent views, rerun one view, preview | E0 | All requested views exist; individual rerun preserves other views | planned |
 | T10 | Split image into parts | Composite image → separate part images | detect, review/select, crop/export individual parts | E0 | User can remove/add parts before generation; no unrequested output | planned |
-| T11 | Remove background | Image → alpha image | segmentation, edge cleanup, export | E0 | Alpha bounds and edge fixture pass; preserve original | planned |
+| T11 | Remove background | Image → alpha image | segmentation, edge cleanup, export | Optional local rembg 2.0.88 U²-Net; review model rights | Alpha bounds and edge fixture pass; preserve original | partial: verified subprocess protocol and installed engine import; real model inference remains unverified |
 | T12 | Upscale image | Image → larger image | select scale/model, preview, export | E0 | Correct dimensions, no input overwrite, settings recorded | planned |
 | T13 | Text-to-video | Text → video | prompt/model/duration, bounded generation, playback/export | E0 | Decode, duration, frame size and cost/resource disclosure pass | planned |
 | T14 | Image-to-video | Image + motion text → video | validate image, generate motion, preview/export | E0 | Input retained; output decodes and duration is bounded | planned |
