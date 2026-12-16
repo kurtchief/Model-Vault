@@ -1623,3 +1623,19 @@ attempted. Continue A2 with format/sidecar coverage and resilient archive
 tooling when a supported 7-Zip executable is available. Continue independent
 A3 recovery tests while keeping actual whole-share loss, permissions and
 disk-full acceptance open.
+
+## Stage B service regression rerun, 2026-12-16
+
+The repository-local Python 3.12 Studio service suite was rerun. The first
+attempt used pytest's default sandbox temporary root and produced four
+`FileNotFoundError` failures at Windows `os.replace` calls after trying to
+create content-addressed artifacts in the long temporary path; 43 other tests
+passed. The failures were environmental path-length failures, consistent with
+the existing validation note, rather than provider assertion failures.
+
+The complete suite then passed 47 tests in 94.20 seconds with pytest
+`--basetemp` set to a short temporary directory inside `studio-service`. The
+test-only directory was verified as a newly created repository child and
+removed after the run. This records service regression health only and does not
+complete Stage A or mark any Meshory tool/template as complete. Continue the
+remaining Model-Vault milestones before expanding Stage B.

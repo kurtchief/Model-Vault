@@ -791,3 +791,16 @@ The full locked offline Windows Rust suite after adding the opt-in test passed
 116 tests with 0 failures and 4 ignored diagnostics. All-target Cargo check,
 all-target Clippy, rustfmt and `git diff --check` passed. Clippy reported seven
 existing warnings and no new test warning.
+
+### Stage B service suite rerun, 2026-12-16
+
+The first full service run using pytest's default sandbox temp root reported
+four `FileNotFoundError` failures inside FastAPI artifact publication at
+`os.replace`; 43 tests passed. The failing synthetic artifact directories
+were under the execution environment's long temporary path. Rerunning the
+same suite with
+`studio-service/.venv/Scripts/python.exe -m pytest -q --basetemp=<short repository-local temp> -o cache_dir=.pytest-tmp tests`
+from the `studio-service` working directory passed all 47 tests in 94.20
+seconds. The temporary test root was created specifically for this run and
+removed afterward. This reproduces the existing short-path workaround and
+does not claim that the default sandbox temp path is fixed.
