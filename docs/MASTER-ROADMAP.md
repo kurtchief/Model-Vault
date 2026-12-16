@@ -5,7 +5,7 @@ Studio has an opt-in local workspace, a durable service, STL workflows and print
 checks, and a TripoSR adapter awaiting real inference validation. See
 [Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
 
-Audit baseline: 2026-12-14, upstream `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Development continues on `codex/meshory-development`; latest implementation commit `8a96d0f`. The current frontend suite passes 57 tests across 19 files, and the Studio service suite passes 46 tests under a short temporary path. The 67-test Windows Rust suite, formatting and all-target check pass. The check required debug symbols and incremental compilation to be disabled after a default-profile retry hit the disk limit. Clippy passed after the algorithm-2 increment with nine existing warnings. The expanded 16-shape A1 fixture and uneven-subdivision test passed. The junction fixture is skipped because the environment denied creating it. A full static-library link and installer build remain open. See [progress](PROGRESS.md) for current validation and blockers, and the linked audit, inventory, release, and Stage B requirements documents for scope.
+Audit baseline: 2026-12-14, upstream `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Development continues on `codex/meshory-development`; latest implementation commit `2e35e34`. The current frontend suite passes 57 tests across 19 files, and the Studio service suite passes 46 tests under a short temporary path. The 68-test Windows Rust suite, formatting, all-target check and Clippy pass with low-debug settings. Clippy reports nine existing warnings. The expanded 16-shape A1 fixture and uneven-subdivision test passed. The junction fixture is skipped because the environment denied creating it. A full static-library link and installer build remain open. See [progress](PROGRESS.md) for current validation and blockers, and the linked audit, inventory, release, and Stage B requirements documents for scope.
 
 Statuses mean: **implemented** = source is present; **verified** = the relevant automated or manual acceptance evidence exists; **partial** = some required behavior exists; **planned** = no implementation found; **blocked** = cannot proceed until a named dependency is available. Source presence alone is not release validation.
 
@@ -13,7 +13,7 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 | Milestone | Scope and acceptance | Status | Evidence / next action |
 |---|---|---|---|
-| A0 | Reconcile original phases 1–10 and v1.x work | partial | Historical mapping in [the audit](IMPLEMENTATION-AUDIT.md); recent local runs include 57 Vitest, 67 Windows Cargo tests (with the junction fixture skipped due access denial), and 46 Studio tests. Full static-library build, release and runtime evidence remains open. |
+| A0 | Reconcile original phases 1–10 and v1.x work | partial | Historical mapping in [the audit](IMPLEMENTATION-AUDIT.md); recent local runs include 57 Vitest, 68 Windows Cargo tests (with the junction fixture skipped due access denial), and 46 Studio tests. Full static-library build, release and runtime evidence remains open. |
 | A1 | Exact identity, versioned geometry, approximate review and cancellation | partial | Algorithm 2 combines triangle-edge histograms with area-weighted surface covariance. Source-content/cache tests, transforms, mirrors, regular and uneven subdivisions, and negative fixtures pass locally. Six CI negatives and 16 local synthetic negatives yielded no candidates at 80%, which is not a representative corpus false-match rate. Browser 3MF equivalence and broader precision measurements remain open. |
 | A2 | Library, background work, archives, metadata, printing and relationships | partial | Migration 023 binds archive indexes and member hashes to source SHA-256. Scan cancellation reaches archive hashing, ZIP member iteration, transactional publication and scan-time 7-Zip listing processes. Windows regressions verify same-size/same-time replacement, stale member hashes and thumbnails, cancellation/interruption, unavailable roots, 32 MiB archive reuse, and Unicode archive-member search. Network and broader runtime, format and sidecar gates remain. |
 | A3 | Reviewed physical organization and recovery | partial | Migration 024 and [file organization](file-organization.md) implement configurable plans, approved verified copies, cancellation, recovery and individually confirmed undo. Local tests pass. Network, reparse, permission and disk-full tests remain open. |
@@ -24,7 +24,7 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 Use the commands in [the validation plan](validation-plan.md). The latest
 local validation passed the frontend build and 57 Vitest tests, 46 Studio
-service tests, IPC/CSP checks, Rust formatting and 67 Windows Rust tests using
+service tests, IPC/CSP checks, Rust formatting and 68 Windows Rust tests using
 the original manifest with low-debug test settings. The junction fixture
 skipped because this environment denied creation. A full static-library link,
 clean installer generation, upgrades, hardware/runtime measurements and

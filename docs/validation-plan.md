@@ -10,37 +10,36 @@ output and commit in [progress](PROGRESS.md).
 
 ### Current local gate result, 2026-12-15
 
-On branch `codex/meshory-development` at implementation commit `8a96d0f`,
-Node 26.15.0/npm 11.21.3 passed
+On branch `codex/meshory-development`, the frontend at `8a96d0f` passed
 `npm test -- --reporter=dot` (57 tests across 19 files), `npm run build`,
-`npm run check:ipc`, `npm run test:cad`, and `git diff --check`. The production build emitted
-existing Vite warnings for externalized Node `path`/`crypto` imports in the
-OpenCascade package and chunks larger than 500 kB. Static IPC checks found 166
-registered commands, 137 literal frontend commands and seven dynamic calls
-requiring manual review.
+`npm run check:ipc`, `npm run test:cad`, and `git diff --check` with Node
+26.15.0/npm 11.21.3. No frontend source changed in implementation commit
+`2e35e34`. The production build emitted existing Vite warnings for externalized
+Node `path`/`crypto` imports in the OpenCascade package and chunks larger than
+500 kB. Static IPC checks found 166 registered commands, 137 literal frontend
+commands and seven dynamic calls requiring manual review. STEP and IGES CAD
+smoke tests passed.
 The in-memory geometry fingerprint path processed synthetic 120,000- and
 480,000-triangle boxes in 236 ms and 912 ms under Node 26.15.0. This omits
 source I/O, parser cost, Web Worker transfer and broader memory measurement.
 
-The Windows Rust suite passed 67 tests after the algorithm-2 increment with
+The Windows Rust suite passed 68 tests on `2e35e34` with
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`,
 using `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs.
-This run used the original `Cargo.toml` and did not change Rust sources. Rust
-formatting passed with `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`.
-The all-target check command was `cargo check --locked --manifest-path
-src-tauri/Cargo.toml --all-targets`. It had passed on `04025fd` with the
-original manifest. A
-fresh default-profile retry after cleaning 1.7 GiB of ignored Cargo outputs
+This run used the original `Cargo.toml`. Rust formatting passed with
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`. The all-target
+command `cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+passed on the same source with `CARGO_PROFILE_DEV_DEBUG=0`,
+`CARGO_INCREMENTAL=0`, and two build jobs. A fresh default-profile retry had
 stopped with OS error 112 and MSVC PDB limit error 1318 while rebuilding
-dependencies. After cleaning 1.4 GiB of generated outputs, a repeat all-target
-check passed with `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two
-build jobs. The successful check used the original manifest. `cargo clippy
---locked --manifest-path src-tauri/Cargo.toml --all-targets` exited 0 on
-`04025fd` with nine existing warnings,
-which are enumerated below. The algorithm-2 increment introduced no new
-warning. Tests include deterministic cancellation between
+dependencies. After cleaning generated outputs, the constrained retry passed.
+`cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+also exited 0 on `2e35e34` with nine existing warnings,
+which are enumerated below. The Unicode print-history change introduced no
+Clippy warning. Tests include deterministic cancellation between
 streamed hash chunks, external archive-process termination, and
-accented/Cyrillic archive-member search. The junction fixture was skipped
+accented/Cyrillic archive-member search and Unicode print-history matching.
+The junction fixture was skipped
 because this isolated environment denied creating it. A clean Rust rebuild
 previously failed with OS error 112 while writing a Windows dependency import
 library. Full default static-library linking and installer packaging remain

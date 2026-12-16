@@ -1,19 +1,21 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`8a96d0ff7d360df49454709a95e16631c0ba74d8` (`fix: disclose geometry-only
-OBJ thumbnails`). The current frontend increment adds a
-screen-reader description and tooltip explaining that OBJ thumbnail cards omit
-MTL materials and textures. Its test and the full frontend gate passed 57
-tests across 19 files. The production build and IPC/CSP checks passed. The
-Windows Rust suite passed 67 tests with debug symbols and incremental builds
-disabled. Rust formatting passed. A default-profile all-target check hit the
-disk limit, then passed after generated outputs were cleaned and debug symbols
-and incremental compilation were disabled. Clippy's prior all-target run at
-the implementation commit exited 0 with nine existing warnings. The junction
-test reports the documented skip because the environment denied creating its
-fixture. The full static-library link and installer remain open. See
-[validation](validation-plan.md) for exact commands and limits.
+`2e35e34fff103820c34cfcb76a3a6e30cf21c1e6` (`fix: use Unicode search in
+print history`). Print-history filtering now uses the database's Unicode
+lowercase function for model names, printer names and notes. A Windows Rust
+regression checks accented Latin, Cyrillic and Greek search terms. The 68-test
+Rust suite, all-target check, formatting and Clippy passed with low-debug
+settings. Clippy reported nine existing warnings. The latest frontend code
+increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
+omit MTL materials and textures. The frontend suite passed 57 tests across 19
+files, the production build and IPC/CSP checks passed, and STEP/IGES CAD smoke
+tests passed. The Python Studio suite passed 46 tests. A default-profile
+all-target check hit the disk limit before succeeding with generated files
+cleaned, debug symbols off and incremental compilation disabled. The junction
+test reports the environment's documented access-denied skip. The full
+static-library link and installer remain open. See [validation](validation-plan.md)
+for exact commands and limits.
 
 The development shell reports Node.js 26.15.0, npm 11.21.3, Rust/Cargo
 1.100.1, Visual Studio 2022 Build Tools, and Windows SDK 10.0.26100.0. These
@@ -63,6 +65,20 @@ without imposing a full read of large textures or network shares on every
 cache lookup. Add same-size/same-timestamp MTL and texture change tests before
 enabling sidecar-aware caching. Continue A3 network/reparse-point acceptance
 and A4.
+
+## A2 Unicode print-history search
+
+Print-history filtering now applies the registered Unicode lowercase function
+to model names, printer names and notes, matching the behavior of library and
+archive-member search. The Rust regression verifies mixed-case accented Latin,
+Cyrillic and Greek queries, empty search, and a nonmatching term. The full
+Windows Rust suite passed 68 tests with the original manifest and
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs. The
+all-target check and Clippy passed with `CARGO_PROFILE_DEV_DEBUG=0`,
+`CARGO_INCREMENTAL=0`, and two build jobs. Clippy reported the same nine
+existing warnings. Rust formatting passed. Next, convert the portability
+asset lookup to Unicode lowercase and review the remaining geometry search
+path, with migration and query regressions where needed.
 
 ## A1 retessellation-aware similarity and synthetic precision sample
 
@@ -718,7 +734,7 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 67-test Rust, and all-target check results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 68-test Rust, all-target check and Clippy results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
 4. A2: archive cache replacement is complete. Continue offline/UNC/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format/sidecar gaps.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
