@@ -742,3 +742,32 @@ available on the current PATH, so no installer was generated. The focused
 destination-junction test prints `SKIPPED` because Windows denied creation of
 its disposable junction. The reparse-point race remains an external validation
 gate.
+
+### A3 mapped-share copy recovery, 2026-12-16
+
+The ignored opt-in test
+`file_operations::copy::tests::network_share_copy_journal_recovers_interrupted_operations_and_undoes_safely`
+was run with `MODELVAULT_TEST_NETWORK_ROOT` pointed to the explicitly
+authorized synthetic-test location. It created and removed a uniquely named
+fixture folder without examining neighboring files. The regression prepared a
+reviewed 16 MiB file-copy plan, made its source temporarily unavailable and
+verified the journal marked the copy failed without creating a destination.
+After restoring the source, an injected 1 KiB partial output was classified for
+review and rejected by content verification. Removing that test-created
+partial output allowed a normal retry to complete. The test verified the full
+destination bytes and checksum while retaining the original, then used undo to
+remove only the destination. The copy and verification sequence took 3.77
+seconds in this run. This is not a whole-share outage, interrupted OS read,
+multi-writer, real permission denial or disk-full test.
+
+The full locked offline Windows Cargo library suite passed 116 tests with 0
+failures and 3 ignored diagnostics. The focused opt-in network copy test passed
+separately. `destination_junction_swap_after_review_is_rejected` passed in the
+full run. The earlier skip recorded under the 2026-12-15 gate has since been
+superseded by this successful run. All-target Cargo check and Clippy passed
+with seven existing warnings and none added by the regression. Rust formatting
+and `git diff --check` passed.
+
+Frontend validation passed 73 tests across 24 files, the production build,
+IPC/CSP checks and STEP/IGES CAD smoke checks. Existing OpenCascade browser
+externalization and large-chunk warnings remain. No installer was generated.

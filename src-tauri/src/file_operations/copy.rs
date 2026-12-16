@@ -569,6 +569,9 @@ mod tests {
             std::process::id(),
             chrono::Utc::now().timestamp_nanos_opt().unwrap()
         ));
+        fixture_at(root)
+    }
+    fn fixture_at(root: PathBuf) -> Fixture {
         fs::create_dir(&root).unwrap();
         let dest = root.join("destination");
         fs::create_dir(&dest).unwrap();
@@ -602,6 +605,66 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+    #[test]
+    #[ignore = "requires MODELVAULT_TEST_NETWORK_ROOT to point at an authorized disposable share"]
+    fn network_share_copy_journal_recovers_interrupted_operations_and_undoes_safely() {
+        let base = std::env::var_os("MODELVAULT_TEST_NETWORK_ROOT")
+            .expect("set the explicitly authorized network test root");
+        let base = PathBuf::from(base).canonicalize().unwrap();
+        let root = base.join(format!(
+            "modelvault-copy-network-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        let payload = vec![0x5a; 16 * 1024 * 1024];
+        let f = fixture_at(root);
+        assert!(f.root.canonicalize().unwrap().starts_with(&base));
+        fs::write(&f.source, &payload).unwrap();
+        {
+            let c = f.db.lock().unwrap();
+            let metadata = fs::metadata(&f.source).unwrap();
+            let modified =
+                chrono::DateTime::<chrono::Utc>::from(metadata.modified().unwrap()).to_rfc3339();
+            c.execute(
+                "UPDATE file_locations SET size_bytes=?1,modified_at=?2 WHERE asset_id=1 AND path=?3",
+                params![metadata.len() as i64, modified, f.source.to_string_lossy()],
+            )
+            .unwrap();
+        }
+
+        let journal = prepare_fixture(&f);
+        let unavailable_source = f.root.join("model.stl.offline");
+        fs::rename(&f.source, &unavailable_source).unwrap();
+        let unavailable = execute(&f.db, journal.id).unwrap();
+        assert_eq!(unavailable.items[0].status, "failed");
+        assert!(!f.dest.join("model.stl").exists());
+        fs::rename(&unavailable_source, &f.source).unwrap();
+
+        let partial = execute_with(&f.db, journal.id, |_, _, item| {
+            fs::write(&item.destination_path, &payload[..1024]).unwrap();
+            Err("Injected interrupted network transfer".into())
+        })
+        .unwrap();
+        assert_eq!(partial.items[0].status, "review");
+        assert_eq!(fs::metadata(&f.source).unwrap().len(), payload.len() as u64);
+        assert!(review(&f.db, journal.id, 1).is_err());
+        fs::remove_file(f.dest.join("model.stl")).unwrap();
+
+        let started = std::time::Instant::now();
+        let completed = execute(&f.db, journal.id).unwrap();
+        eprintln!(
+            "16 MiB mapped-share copy and verification took {:?}",
+            started.elapsed()
+        );
+        assert_eq!(completed.status, "complete");
+        assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), payload);
+        assert!(f.source.exists());
+
+        let undone = undo(&f.db, journal.id, 1).unwrap();
+        assert_eq!(undone.status, "undone");
+        assert!(f.source.exists());
+        assert!(!f.dest.join("model.stl").exists());
     }
     #[cfg(windows)]
     fn create_directory_junction(link: &Path, target: &Path) -> Result<(), String> {

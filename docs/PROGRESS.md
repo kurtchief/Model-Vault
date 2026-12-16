@@ -1546,3 +1546,47 @@ acceptance, then finish A3, A4 and A5 before progressing into Stage B. The
 exact next implementation task is to extend the existing archive companion
 regressions to cover 7-Zip-backed archives when the bundled or installed tool
 is available, then continue A2 reconnect and companion-cache validation.
+
+## A3 network copy journal and recovery validation, 2026-12-16
+
+The current source branch is `codex/meshory-development`, continuing from local
+HEAD `06c2624`. A new ignored opt-in Rust regression exercises the existing
+copy-only physical organization flow on the explicitly authorized synthetic
+network test location. The test creates a uniquely named fixture folder, writes
+a 16 MiB synthetic model, prepares a reviewed plan, simulates an unavailable
+source, retries after recovery, injects a partial destination file to model an
+interrupted transfer, rejects that unverified output during review, retries
+and verifies the complete copy, then confirms undo removes only the copied
+destination while retaining the original. The fixture's `Drop` cleanup removes
+only its unique test folder. The private network location is omitted here and
+from all project documentation.
+
+The ignored network test passed. The verified copy and checksum sequence took
+3.77 seconds for 16 MiB in this run. This synthetic test does not represent a
+whole-share outage, a blocked operating-system network read, simultaneous
+remote writers, or a real permission/disk-full condition. A separate Windows
+run of `destination_junction_swap_after_review_is_rejected` passed, so the
+reparse-point assertion that previously skipped now has local evidence.
+
+The complete locked offline Windows Cargo library suite passed 116 tests with
+0 failures and 3 ignored diagnostics. The two network tests and cached semantic
+benchmark are intentionally ignored in an ordinary run. `cargo check
+--manifest-path src-tauri/Cargo.toml --locked --offline --all-targets`,
+all-target Clippy, Rust formatting and `git diff --check` passed. Clippy
+reported seven existing warnings and no warning from this increment.
+
+`npm.cmd test -- --reporter=dot` passed 73 tests across 24 files.
+`npm.cmd run build`, `npm.cmd run check:ipc` and `npm.cmd run test:cad` passed.
+The frontend build retains existing OpenCascade `path`/`crypto`
+externalization notices and the large-chunk warning. IPC checks reported 169
+registered commands, 140 literal frontend commands, 193 literal payloads and
+seven dynamic calls for manual review. STEP and IGES smoke checks each loaded
+one mesh.
+
+No remote synchronization was attempted. The previous GitHub Auto-review
+denial is still unresolved, and local commits remain preserved. `makensis.exe`,
+`candle.exe` and `light.exe` remain unavailable for installer generation. The
+next A2 task is to add/run 7-Zip-backed archive companion regressions if a
+supported executable becomes available. No 7-Zip executable or bundled tool
+was found in this environment, so continue other A2 acceptance work and the
+remaining A3 failure cases without installing an unrelated system tool.
