@@ -1,12 +1,11 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`b27e86974576ce5e0ce16427e9d5b25499920163` (`test: verify scheduled scan
-recovery after restart`). The 81-test Windows Rust library suite passed on
-this source with the locked manifest and low-debug test settings. All-target
-Clippy passed with low-debug settings and the same eight existing warnings.
-All-target Cargo check passed on `413cfdb` before these test-only additions.
-Rust formatting and `git diff --check` passed. The new
+`c898bf9f8dc35b41bc6c876700200757d4e4e984` (`test: cover thumbnail retry
+cache identity`). The 82-test Windows Rust library suite, all-target Cargo
+check, all-target Clippy, Rust formatting and `git diff --check` passed on
+this source with locked dependencies and low-debug settings. Clippy reported
+the same eight existing warnings. The new
 destination-junction regression is included in the suite, but its focused run
 reported that Windows denied creation of the temporary junction, so the
 path-redirection assertion remains unverified here. The new reconnect test
@@ -118,6 +117,20 @@ catalog/job recovery logic, while an actual abrupt process termination and
 Windows tray/background runtime remain manual gates. Next, measure archive
 hashing and test offline/reconnect behavior on an authorized live network
 library, then inspect thumbnail worker retries and scheduler runtime behavior.
+
+## A2 thumbnail retry and cache-key recovery
+
+Commit `c898bf9` adds direct catalog tests for persisted thumbnail failures.
+They verify the three-attempt bound, retry eligibility before the bound,
+resetting attempts when the file cache key changes, rejecting a stale worker
+success, accepting a success for the current key, and clearing failures on a
+manual retry. The full locked Windows Rust library suite passed 82 tests.
+All-target Cargo check, all-target Clippy, formatting and whitespace checks
+also passed. Clippy reported the same eight existing warnings. These tests
+exercise catalog behavior with a disposable local fixture. Worker execution
+in WebView2, actual retry timing and scheduler runtime remain unverified. Next
+add deterministic scheduler decision tests, then continue network-root and
+large-library validation when a disposable reachable share is available.
 
 The Windows Tauri no-bundle debug build on `8935368` ran the frontend build, then failed
 archiving `modelvault_lib.lib` with OS error 112. C: is the only available
@@ -920,7 +933,7 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The current frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service last passed 46 tests. The current Rust library suite passed 81 tests with formatting and all-target Clippy under low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The current frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service last passed 46 tests. The current Rust library suite passed 82 tests with formatting, all-target Cargo check and all-target Clippy under low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
 4. A2 archive content verification, malformed/truncated ZIP handling, extraction cancellation, cache cleanup and local offline/reconnect revalidation are covered. The 32 MiB local archive benchmark measured 351.25 MiB/s with 64 KiB reads; no UNC measurement is available. Continue actual network-root throughput and offline/reconnect validation, worker-recovery audits, large-catalog validation, format gaps, and manual disk-full/interrupted-backup testing. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
 5. A3 plans, verified copy, journaling, recovery and confirmed undo are implemented. A post-review destination-junction regression is present, but the local Windows fixture was skipped because junction creation was denied. Run it on a junction-capable Windows runner and finish real network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
@@ -931,4 +944,4 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 ## Resume instructions
 
-Resume at the repository root on `codex/meshory-development`. Source commit `b27e86974576ce5e0ce16427e9d5b25499920163` contains the latest A2 scan-recovery regression. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, `docs/FEATURE-INVENTORY.md`, `docs/validation-plan.md` and this file, then inspect status and the latest history. The precise next task is to measure archive hashing and verify offline/reconnect behavior on an authorized live network library, then inspect thumbnail-worker retry and scheduler runtime behavior. Continue through A3 network, permission and reparse-point validation after that. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
+Resume at the repository root on `codex/meshory-development`. Latest source commit `c898bf9f8dc35b41bc6c876700200757d4e4e984` adds thumbnail retry-bound and stale-worker-result coverage. Run the deterministic scheduler decision tests next, then check for an authorized reachable disposable network share for archive throughput and offline/reconnect validation. Continue A2 large-library and worker-runtime checks, then A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.

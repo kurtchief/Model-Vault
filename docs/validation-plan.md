@@ -1,12 +1,34 @@
 # Post-implementation validation plan
 
-Revision: 2026-12-15. This remains an open acceptance plan. The Windows tools
+Revision: 2026-12-16. This remains an open acceptance plan. The Windows tools
 are available in the development environment. See the execution record below
 and [implementation audit](IMPLEMENTATION-AUDIT.md). Earlier launch failures
 are retained as historical evidence. Record exact commands, environment,
 output and commit in [progress](PROGRESS.md).
 
 ## Execution record
+
+### Current local Rust gate result, 2026-12-16
+
+On `codex/meshory-development` at `c898bf9`,
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --
+--test-threads=2` passed 82 tests with no failures on Windows. The run used
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0` and two build jobs. The
+new thumbnail-job regression covers the persisted three-attempt limit,
+retry eligibility, attempt reset after a cache-key change, stale worker
+success rejection, current-key success and manual retry clearing.
+
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+and `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+both exited 0 with `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0` and two
+build jobs. Clippy reported the same eight existing warnings and no warning
+from the new code. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`
+and `git diff --check` passed. The check and Clippy rebuild followed a
+workspace-local Cargo target cleanup because only 0.19 GiB remained free.
+Frontend source was unchanged, so the previously recorded 57-test Node 26
+Vitest run, production build, CAD smoke checks and IPC checks remain the most
+recent frontend evidence. The 82-test result does not verify WebView2 worker
+execution or actual scheduled runtime.
 
 ### Current local gate result, 2026-12-15
 
