@@ -592,3 +592,24 @@ semantic-index timing, a database-level stale-vector purge/rebuild integration
 test, and endpoint-consent review remain open. The test profile used offline
 locked dependencies, one build job and reduced debug output due to the limited
 C: volume. No live provider request was made.
+### A2 semantic cache database recovery, 2026-12-16
+
+The indexing and search paths now call shared database helpers for bounded
+batch reads, stale/corrupt cache classification, transactional embedding
+replacement and conditional invalid-row removal. The full locked Rust library
+suite passed 112 tests, including three database-level regressions. A stale
+fingerprint and malformed vector are selected for re-embedding while a valid
+cache row is skipped. An invalid vector midway through a write batch rolls back
+all earlier writes in that transaction. Invalid-row cleanup deletes the row
+observed by search while preserving a newer vector written concurrently for
+the same asset.
+
+`cargo check --offline --locked --manifest-path src-tauri/Cargo.toml --profile
+test --all-targets` passed after cleaning generated Cargo output. The initial
+check with test artifacts present failed with OS error 112, so only the
+repository's generated Cargo target was cleared before the successful retry.
+`cargo clippy --offline --locked --manifest-path src-tauri/Cargo.toml --profile
+test --all-targets` passed with seven existing warnings. Rust formatting and
+`git diff --check` passed. No frontend, Studio service, or dependency inputs
+changed in this increment. Large-catalog semantic-index timing and provider
+consent review remain open.

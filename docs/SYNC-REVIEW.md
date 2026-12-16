@@ -4,13 +4,13 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source commit is
-`4acd0795ff1e17debac8a0e688f27f707ab84ef5` (`feat: report semantic indexing
-progress and repair cache`). This documentation checkpoint records the source state. The
-local branch has 155 commits beyond common ancestor
+`ed499410020453fb9424a9529a3822569612457f` (`test: cover semantic embedding
+cache recovery`). This documentation checkpoint records that source state.
+The local branch has 157 commits beyond common ancestor
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
 remote-tracking branch absent locally. The net change inventory contains 146
-repository paths. This documentation checkpoint will bring the local-side
-count to 156 across the same 146 changed repository paths. Cached ref
+repository paths. This documentation checkpoint brings the local-side count
+to 158 across the same 146 changed repository paths. Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
 resolve GitHub, so the cached comparison may be stale. No history rewrite or
@@ -25,7 +25,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range is the 156 local commits beyond
+outstanding review range is the 158 local commits beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
@@ -34,11 +34,11 @@ route it through another API. All commits remain local.
 
 ## Sensitive-data screening
 
-The added-line scan found zero sensitive-pattern matches. The separate scan
-of the sanitized audit also found zero matches. Patterns covered private-key
-headers, common provider tokens, bearer credentials, private IPv4 ranges,
-user home paths, email addresses and credential-like assignments. This is a
-screening aid and does not replace human review of the complete outgoing range.
+The added-line scan found zero sensitive-pattern matches, and the separate
+audit scan found zero matches. Patterns covered private-key headers, common
+provider tokens, bearer credentials, private IPv4 ranges, user home paths,
+email addresses and credential-like assignments. This screening aid does not
+replace human review of the complete outgoing range.
 ## Outgoing file inventory
 
 - .github/workflows/dependency-review.yml

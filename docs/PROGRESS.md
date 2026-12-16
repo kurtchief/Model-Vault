@@ -1299,3 +1299,34 @@ is required before synchronization. This documentation checkpoint follows the cu
 and adds one local commit. Continue A2 with database-level vector invalid
 cache rebuild and format/sidecar acceptance, then complete remaining A2 before
 A3, A4 and A5. Stage B remains after the applicable Stage A regression gates.
+## A2 semantic cache database recovery checkpoint, 2026-12-16
+
+Source commit `ed499410020453fb9424a9529a3822569612457f` on
+`codex/meshory-development` factors semantic-index batch reads, cache
+classification, transactional vector storage and conditional stale-row
+cleanup into helpers shared by the production commands and database tests.
+Three regressions verify that stale and malformed vector rows are rebuilt,
+invalid output rolls back the entire current write batch, and cleanup preserves
+a concurrent newer row for the same asset while removing the observed invalid
+row.
+
+The clean locked Windows Rust library suite passed 112 tests. The clean test-
+profile all-target Cargo check passed after generated Cargo output was removed
+following an initial OS error 112 from disk pressure. All-target Clippy passed
+with seven existing warnings and no new warning. `cargo fmt --check` and
+`git diff --check` passed. The rebuild used offline locked dependencies,
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0` and one build job. It took
+about ten minutes to compile the cleared target, so avoid repeating a clean
+build unless source changes require it. The current C: volume had about 634 MiB
+free after validation. Frontend, Studio service and CAD evidence remains at the
+previous checkpoint because those inputs did not change.
+
+The latest source commit is
+`ed499410020453fb9424a9529a3822569612457f`. The local branch contains 157
+commits beyond the recorded common ancestor across 146 changed repository
+paths. The cached remote still has three remote-only commits, and no fresh
+remote check was possible. No remote write was attempted due to the prior
+Auto-review denial. The documentation checkpoint adds one local commit. Next
+continue A2 format and sidecar coverage, semantic-index large-catalog timing
+and provider consent boundaries, then finish remaining A2 requirements before
+A3, A4 and A5. Stage B remains after the applicable Stage A regression gates.
