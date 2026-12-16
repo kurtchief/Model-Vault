@@ -36,6 +36,7 @@ impl Drop for RequestGuard {
 }
 const MAX_AI_REQUEST_BYTES: usize = 512 * 1024;
 const MAX_AI_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+const MAX_STORED_VECTOR_BYTES: usize = 256 * 1024;
 
 fn validate_request(config: &AiConfig, route: &str, body: &Value) -> Result<String, String> {
     if config.endpoint.len() > 2048
@@ -335,18 +336,81 @@ fn fingerprint(s: &str) -> String {
     use sha2::{Digest, Sha256};
     format!("{:x}", Sha256::digest(s.as_bytes()))
 }
+fn decode_embedding_vector(raw: &str) -> Option<Vec<f64>> {
+    if raw.len() > MAX_STORED_VECTOR_BYTES {
+        return None;
+    }
+    let vector: Vec<f64> = serde_json::from_str(raw).ok()?;
+    if vector.len() > 8192 || cosine(&vector, &vector).is_none() {
+        return None;
+    }
+    Some(vector)
+}
+fn cached_embedding_matches(
+    old_profile: Option<&str>,
+    old_fingerprint: Option<&str>,
+    current_profile: &str,
+    current_fingerprint: &str,
+    vector_json: Option<&str>,
+) -> bool {
+    old_profile == Some(current_profile)
+        && old_fingerprint == Some(current_fingerprint)
+        && vector_json.and_then(decode_embedding_vector).is_some()
+}
 const META:&str="a.display_name||' '||substr(a.description,1,2000)||' '||substr(a.notes,1,1000)||' '||coalesce((SELECT group_concat(name,' ') FROM (SELECT tags.name FROM tags JOIN asset_tags ON tags.id=tag_id WHERE asset_id=a.id ORDER BY tags.name)),'')";
+type SemanticIndexRow = (i64, String, Option<String>, Option<String>, Option<String>);
 static INDEXING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static INDEX_CONTROL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SemanticIndexProgress {
+    pub running: bool,
+    pub processed: usize,
+    pub total: usize,
+    pub indexed: usize,
+    pub skipped: usize,
+    pub cancelled: bool,
+    pub cancellation_requested: bool,
+}
+static INDEX_PROGRESS: std::sync::Mutex<SemanticIndexProgress> =
+    std::sync::Mutex::new(SemanticIndexProgress {
+        running: false,
+        processed: 0,
+        total: 0,
+        indexed: 0,
+        skipped: 0,
+        cancelled: false,
+        cancellation_requested: false,
+    });
+fn update_index_progress(update: impl FnOnce(&mut SemanticIndexProgress)) {
+    if let Ok(mut progress) = INDEX_PROGRESS.lock() {
+        update(&mut progress);
+    }
+}
 struct Guard;
 impl Drop for Guard {
     fn drop(&mut self) {
+        let _control = INDEX_CONTROL.lock();
         INDEXING.store(false, std::sync::atomic::Ordering::SeqCst);
+        update_index_progress(|progress| progress.running = false);
     }
 }
 #[tauri::command]
 pub fn cancel_semantic_index() {
-    CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Ok(_control) = INDEX_CONTROL.lock() {
+        if INDEXING.load(std::sync::atomic::Ordering::SeqCst) {
+            CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
+            update_index_progress(|progress| progress.cancellation_requested = true);
+        }
+    }
+}
+#[tauri::command]
+pub fn semantic_index_progress() -> Result<SemanticIndexProgress, String> {
+    INDEX_PROGRESS
+        .lock()
+        .map(|progress| progress.clone())
+        .map_err(db_err)
 }
 #[tauri::command]
 pub async fn build_semantic_index(
@@ -356,76 +420,114 @@ pub async fn build_semantic_index(
     use std::sync::atomic::Ordering::SeqCst;
     use tauri::Manager;
 
-    if INDEXING.swap(true, SeqCst) {
-        return Err("Index already running".into());
+    {
+        let _control = INDEX_CONTROL.lock().map_err(db_err)?;
+        if INDEXING.load(SeqCst) {
+            return Err("Index already running".into());
+        }
+        INDEXING.store(true, SeqCst);
+        CANCEL.store(false, SeqCst);
+        if let Ok(mut progress) = INDEX_PROGRESS.lock() {
+            *progress = SemanticIndexProgress {
+                running: true,
+                ..SemanticIndexProgress::default()
+            };
+        }
     }
-    CANCEL.store(false, SeqCst);
     let _guard = Guard;
     let active_profile = profile(&config);
     let mut cursor = 0i64;
     let mut indexed = 0usize;
     let mut skipped = 0usize;
+    let mut processed = 0usize;
+
+    let count_app = app.clone();
+    let total = tauri::async_runtime::spawn_blocking(move || {
+        let db = count_app.state::<Database>();
+        let c = db.0.lock().map_err(db_err)?;
+        c.query_row("SELECT COUNT(*) FROM assets", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .map_err(db_err)
+    })
+    .await
+    .map_err(db_err)?? as usize;
+    update_index_progress(|progress| progress.total = total);
 
     loop {
         if CANCEL.load(SeqCst) {
+            update_index_progress(|progress| progress.cancelled = true);
             return Ok((indexed, skipped, true));
         }
 
         let query_app = app.clone();
-        let rows: Vec<(i64, String, Option<String>, Option<String>)> =
-            tauri::async_runtime::spawn_blocking(move || {
-                let db = query_app.state::<Database>();
-                let c = db.0.lock().map_err(db_err)?;
-                let mut statement = c
-                    .prepare(&format!(
-                        "SELECT a.id,{META},e.profile,e.fingerprint
+        let rows: Vec<SemanticIndexRow> = tauri::async_runtime::spawn_blocking(move || {
+            let db = query_app.state::<Database>();
+            let c = db.0.lock().map_err(db_err)?;
+            let mut statement = c
+                .prepare(&format!(
+                    "SELECT a.id,{META},e.profile,e.fingerprint,e.vector
                      FROM assets a LEFT JOIN semantic_embeddings e ON e.asset_id=a.id
                      WHERE a.id>?1 ORDER BY a.id LIMIT 16"
+                ))
+                .map_err(db_err)?;
+            let rows = statement
+                .query_map([cursor], |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
                     ))
-                    .map_err(db_err)?;
-                let rows = statement
-                    .query_map([cursor], |row| {
-                        Ok((
-                            row.get::<_, i64>(0)?,
-                            row.get::<_, String>(1)?,
-                            row.get::<_, Option<String>>(2)?,
-                            row.get::<_, Option<String>>(3)?,
-                        ))
-                    })
-                    .map_err(db_err)?;
-                rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
-            })
-            .await
-            .map_err(db_err)??;
+                })
+                .map_err(db_err)?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+        })
+        .await
+        .map_err(db_err)??;
 
         if rows.is_empty() {
             break;
         }
+        let batch_size = rows.len();
         cursor = rows.last().expect("non-empty batch").0;
         let mut work: Vec<(i64, String, String)> = Vec::new();
-        for (id, text, old_profile, old_hash) in rows {
+        for (id, text, old_profile, old_hash, old_vector) in rows {
             let hash = fingerprint(&text);
-            if old_profile.as_deref() == Some(active_profile.as_str())
-                && old_hash.as_deref() == Some(hash.as_str())
-            {
+            if cached_embedding_matches(
+                old_profile.as_deref(),
+                old_hash.as_deref(),
+                &active_profile,
+                &hash,
+                old_vector.as_deref(),
+            ) {
                 skipped += 1;
             } else {
                 work.push((id, text, hash));
             }
         }
         if work.is_empty() {
+            processed += batch_size;
+            update_index_progress(|progress| {
+                progress.processed = processed;
+                progress.indexed = indexed;
+                progress.skipped = skipped;
+            });
             continue;
         }
 
         let Some(vectors) =
             embed_for_index(&config, work.iter().map(|row| row.1.clone()).collect()).await?
         else {
+            update_index_progress(|progress| progress.cancelled = true);
             return Ok((indexed, skipped, true));
         };
         if vectors.len() != work.len() {
             return Err("Embedding count mismatch".into());
         }
         if CANCEL.load(SeqCst) {
+            update_index_progress(|progress| progress.cancelled = true);
             return Ok((indexed, skipped, true));
         }
 
@@ -475,7 +577,17 @@ pub async fn build_semantic_index(
         .map_err(db_err)??;
         indexed += stored;
         skipped += stale;
+        processed += batch_size;
+        update_index_progress(|progress| {
+            progress.processed = processed;
+            progress.indexed = indexed;
+            progress.skipped = skipped;
+        });
     }
+    update_index_progress(|progress| {
+        progress.cancelled = false;
+        progress.cancellation_requested = false;
+    });
     Ok((indexed, skipped, false))
 }
 #[tauri::command]
@@ -485,10 +597,88 @@ pub async fn semantic_search(
     app: tauri::AppHandle,
 ) -> Result<Vec<(i64, String, f64)>, String> {
     use tauri::Manager;
+
     if query.trim().is_empty() || query.len() > 2000 {
         return Err("Invalid query".into());
     }
-    tauri::async_runtime::spawn_blocking(move||{let q=embed(&config,vec![query])?.pop().ok_or("Missing query embedding")?;let p=profile(&config);let db=app.state::<Database>();let mut cursor=0i64;let mut hits=vec![];loop{let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare(&format!("SELECT a.id,a.display_name,{META},e.fingerprint,e.vector FROM assets a JOIN semantic_embeddings e ON e.asset_id=a.id WHERE e.profile=?1 AND a.id>?2 ORDER BY a.id LIMIT 128")).map_err(db_err)?;let rows=s.query_map(rusqlite::params![p,cursor],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?))).map_err(db_err)?;let mut count=0;for row in rows{let(id,name,text,hash,vector)=row.map_err(db_err)?;cursor=id;count+=1;if fingerprint(&text)!=hash{continue}let v:Vec<f64>=serde_json::from_str(&vector).map_err(db_err)?;if let Some(score)=cosine(&q,&v){hits.push((id,name,score))}}if count==0{break}hits.sort_by(|a,b|b.2.total_cmp(&a.2));hits.truncate(50);}Ok(hits)}).await.map_err(db_err)?
+    tauri::async_runtime::spawn_blocking(move || {
+        let query_vector = embed(&config, vec![query])?
+            .pop()
+            .ok_or("Missing query embedding")?;
+        let active_profile = profile(&config);
+        let db = app.state::<Database>();
+        let mut cursor = 0i64;
+        let mut hits = Vec::new();
+
+        loop {
+            let (count, invalid) = {
+                let c = db.0.lock().map_err(db_err)?;
+                let mut statement = c
+                    .prepare(&format!(
+                        "SELECT a.id,a.display_name,{META},e.fingerprint,e.vector
+                         FROM assets a JOIN semantic_embeddings e ON e.asset_id=a.id
+                         WHERE e.profile=?1 AND a.id>?2
+                         ORDER BY a.id LIMIT 128"
+                    ))
+                    .map_err(db_err)?;
+                let rows = statement
+                    .query_map(rusqlite::params![active_profile, cursor], |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                            row.get::<_, String>(3)?,
+                            row.get::<_, String>(4)?,
+                        ))
+                    })
+                    .map_err(db_err)?;
+                let rows = rows.collect::<Result<Vec<_>, _>>().map_err(db_err)?;
+                let count = rows.len();
+                let mut invalid = Vec::new();
+                for (id, name, text, stored_fingerprint, vector_json) in rows {
+                    cursor = id;
+                    let valid_fingerprint = fingerprint(&text) == stored_fingerprint;
+                    let Some(vector) = decode_embedding_vector(&vector_json) else {
+                        invalid.push((id, stored_fingerprint));
+                        continue;
+                    };
+                    if !valid_fingerprint {
+                        invalid.push((id, stored_fingerprint));
+                        continue;
+                    }
+                    if let Some(score) = cosine(&query_vector, &vector) {
+                        hits.push((id, name, score));
+                    } else {
+                        invalid.push((id, stored_fingerprint));
+                    }
+                }
+                (count, invalid)
+            };
+
+            if !invalid.is_empty() {
+                let mut c = db.0.lock().map_err(db_err)?;
+                let tx = c.transaction().map_err(db_err)?;
+                for (id, stored_fingerprint) in invalid {
+                    tx.execute(
+                        "DELETE FROM semantic_embeddings
+                         WHERE asset_id=?1 AND profile=?2 AND fingerprint=?3",
+                        rusqlite::params![id, active_profile, stored_fingerprint],
+                    )
+                    .map_err(db_err)?;
+                }
+                tx.commit().map_err(db_err)?;
+            }
+            if count == 0 {
+                break;
+            }
+        }
+
+        hits.sort_by(|a, b| b.2.total_cmp(&a.2));
+        hits.truncate(50);
+        Ok(hits)
+    })
+    .await
+    .map_err(db_err)?
 }
 #[cfg(test)]
 mod tests {
@@ -665,5 +855,46 @@ mod tests {
         assert_eq!(cosine(&[1., 0.], &[1., 0.]), Some(1.));
         assert_eq!(cosine(&[0.], &[1.]), None);
         assert_eq!(cosine(&[1.], &[1., 2.]), None);
+    }
+
+    #[test]
+    fn stored_vectors_are_validated_before_reuse_or_search() {
+        let profile = "ollama|http://localhost:11434|11434|embed-model";
+        let hash = fingerprint("name description notes tags");
+        assert!(cached_embedding_matches(
+            Some(profile),
+            Some(&hash),
+            profile,
+            &hash,
+            Some("[1.0,0.5]")
+        ));
+        assert!(!cached_embedding_matches(
+            Some(profile),
+            Some(&hash),
+            profile,
+            &hash,
+            Some("not-json")
+        ));
+        assert!(!cached_embedding_matches(
+            Some(profile),
+            Some(&hash),
+            profile,
+            &hash,
+            Some("[0.0,0.0]")
+        ));
+        assert!(!cached_embedding_matches(
+            Some("different-profile"),
+            Some(&hash),
+            profile,
+            &hash,
+            Some("[1.0,0.5]")
+        ));
+        assert!(!cached_embedding_matches(
+            Some(profile),
+            Some("stale-fingerprint"),
+            profile,
+            &hash,
+            Some("[1.0,0.5]")
+        ));
     }
 }

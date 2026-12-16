@@ -651,6 +651,7 @@ pub fn run() {
             local_ai::semantic_search,
             local_ai::build_semantic_index,
             local_ai::cancel_semantic_index,
+            local_ai::semantic_index_progress,
             portability::cancel_restore,
             portability::batch_text,
             portability::catalog_counts,
