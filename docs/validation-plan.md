@@ -1292,3 +1292,20 @@ diagnostics ignored. Studio service tests were also not rerun. The approved
 network test folder was unavailable from this shell, so no network fixture
 checks ran. Next acceptance covers malformed/offline library roots, worker
 recovery, broader format fixtures and actual application behavior.
+### Archive glTF companion integration regression, 2026-12-16
+
+Test commit `1c4161b7b9469e5eaa49087b3b8d5a9b68b2fad1` adds an end-to-end
+archive glTF fixture with a triangle buffer fetched through the bounded archive
+companion batch. The viewer produced one Three.js mesh and the test confirmed
+the backend request carries the selected member index and verified archive
+SHA-256. A small `ProgressEvent` shim is installed only for this Vitest test
+file because Node does not provide the browser event class used by Three.js
+resource loading.
+
+`npm.cmd test -- --reporter=dot` passed 90 tests across 28 files. The
+TypeScript/Vite production build also passed. No application code changed
+since the preceding verified no-bundle Tauri build. IPC/CSP, CAD smoke checks,
+and Windows no-bundle build results remain recorded in the preceding archive
+preview format section. Rust and Studio service tests were not rerun because
+this increment changed only a frontend test. The next A2 task is malformed
+and offline library acceptance plus background worker recovery.
