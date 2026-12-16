@@ -2,7 +2,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {thumbnailKey} from './ThumbnailCacheKey';
 export {thumbnailKey} from './ThumbnailCacheKey';
 import {thumbnailDescription} from './ThumbnailDescription';
-import {shouldRenderFilesystemObjWithCompanions,shouldReuseCachedThumbnail} from './ThumbnailRenderPolicy';
+import {shouldRenderFilesystemWithSidecars,shouldReuseCachedThumbnail} from './ThumbnailRenderPolicy';
 import {useEffect,useRef,useState} from 'react';
 import {formats,loadModel,packageMetadata,parseModel} from './Formats';
 import {sceneFor} from './ThumbnailScene';
@@ -30,7 +30,7 @@ async function drain(){
    try {
     const visible=t.clients.some(c=>c.live()&&c.visible());
     const reuseCache=shouldReuseCachedThumbnail(t.model.format,t.model.archiveIndex,visible);
-    const companionAware=shouldRenderFilesystemObjWithCompanions(t.model.format,t.model.archiveIndex,visible);
+    const companionAware=shouldRenderFilesystemWithSidecars(t.model.format,t.model.archiveIndex,visible);
     let url=reuseCache?cache.get(t.key)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:t.key}).catch(()=>null):null;
     if(!url){
      if(!t.clients.some(c=>c.live()&&c.visible())&&!thumbnailWorkerFormats(t.model))throw Error('Deferred: format requires interactive rendering');

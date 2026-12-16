@@ -20,7 +20,7 @@ pub fn thumbnail_candidates(after: i64, db: State<'_, Database>) -> Result<Vec<C
 }
 
 fn thumbnail_candidates_query(c: &Connection, after: i64) -> Result<Vec<Candidate>, String> {
-    let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AS cache_key FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND coalesce(f.size_bytes,0)<=67108864 AND f.format IN ('stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs') AND f.format<>'obj' AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL)) AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 24").map_err(db_err)?;
+    let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AS cache_key FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND coalesce(f.size_bytes,0)<=67108864 AND f.format IN ('stl','ply','off') AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL)) AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 24").map_err(db_err)?;
     let rows = s
         .query_map([after], |r| {
             Ok(Candidate {
@@ -166,18 +166,32 @@ mod tests {
     }
 
     #[test]
-    fn filesystem_obj_candidates_are_excluded_from_geometry_only_background_jobs() {
+    fn thumbnail_candidates_only_include_worker_supported_formats() {
         let (root, c) = test_catalog();
-        c.execute(
-            "INSERT INTO assets(id,display_name) VALUES(2,'obj fixture')",
-            [],
-        )
-        .unwrap();
-        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available) VALUES(2,2,1,?1,4,'stamp','obj',1)", [root.join("fixture.obj").to_string_lossy().as_ref()]).unwrap();
+        for (id, format) in [
+            (2, "obj"),
+            (3, "gltf"),
+            (4, "glb"),
+            (5, "fbx"),
+            (6, "ply"),
+            (7, "off"),
+        ] {
+            c.execute(
+                "INSERT INTO assets(id,display_name) VALUES(?1,?2)",
+                rusqlite::params![id, format],
+            )
+            .unwrap();
+            c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available) VALUES(?1,?1,1,?2,4,'stamp',?3,1)", rusqlite::params![id, root.join(format!("fixture.{format}")).to_string_lossy().as_ref(), format]).unwrap();
+        }
 
         let candidates = thumbnail_candidates_query(&c, 0).unwrap();
-        assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].format, "stl");
+        assert_eq!(
+            candidates
+                .iter()
+                .map(|row| row.format.as_str())
+                .collect::<Vec<_>>(),
+            ["stl", "ply", "off"]
+        );
 
         drop(c);
         fs::remove_dir_all(root).unwrap();

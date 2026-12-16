@@ -383,17 +383,27 @@ fn invalidate_changed_geometry_cache(
         return Ok(());
     }
     let path_text = path.to_str().ok_or("Unsupported non-Unicode path")?;
-    let location:Option<i64>=c.query_row("SELECT f.id FROM file_locations f WHERE f.path=?1 AND f.size_bytes=?2 AND f.modified_at IS ?3 AND f.format=?4 AND f.available=1 AND (EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id) OR EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id))",params![path_text,size,modified,ext],|r|r.get(0)).optional().map_err(db_err)?;
-    let Some(location) = location else {
+    let location: Option<(i64, i64, Option<String>, bool)> = c
+        .query_row(
+            "SELECT f.id,f.asset_id,f.sha256,EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id) OR EXISTS(SELECT 1 FROM thumbnail_failures t WHERE t.location_id=f.id) FROM file_locations f WHERE f.path=?1 AND f.size_bytes=?2 AND f.modified_at IS ?3 AND f.format=?4 AND f.available=1 AND (f.sha256 IS NOT NULL OR EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id) OR EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id) OR EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id) OR EXISTS(SELECT 1 FROM thumbnail_failures t WHERE t.location_id=f.id))",
+            params![path_text, size, modified, ext],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()
+        .map_err(db_err)?;
+    let Some((location, asset_id, previous_hash, has_cached_thumbnail)) = location else {
         return Ok(());
     };
     let mut statement=c.prepare("SELECT source_sha256 FROM geometry_fingerprints WHERE location_id=?1 UNION ALL SELECT source_sha256 FROM geometry_analysis_failures WHERE location_id=?1").map_err(db_err)?;
-    let stored = statement
+    let mut stored = statement
         .query_map([location], |r| r.get::<_, String>(0))
         .map_err(db_err)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_err)?;
     drop(statement);
+    if let Some(hash) = &previous_hash {
+        stored.push(hash.clone());
+    }
     let safe_meta = super::file_safety::regular(path)?;
     if safe_meta.len() != meta.len() || safe_meta.modified().ok() != meta.modified().ok() {
         return Err("File changed during source scan".into());
@@ -403,7 +413,8 @@ fn invalidate_changed_geometry_cache(
     } else {
         stable_hash(path, &safe_meta)?
     };
-    if stored.iter().any(|hash| hash != &current_hash) {
+    let unverified_legacy_thumbnail = previous_hash.is_none() && has_cached_thumbnail;
+    if unverified_legacy_thumbnail || stored.iter().any(|hash| hash != &current_hash) {
         c.execute(
             "DELETE FROM geometry_fingerprints WHERE location_id=?1",
             [location],
@@ -415,8 +426,8 @@ fn invalidate_changed_geometry_cache(
         )
         .map_err(db_err)?;
         c.execute(
-            "DELETE FROM generated_thumbnails WHERE asset_id=(SELECT asset_id FROM file_locations WHERE id=?1)",
-            [location],
+            "DELETE FROM generated_thumbnails WHERE asset_id=?1",
+            [asset_id],
         )
         .map_err(db_err)?;
         c.execute(
@@ -859,6 +870,95 @@ mod tests {
         drop(db);
         fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn same_metadata_replacement_invalidates_thumbnail_without_geometry_cache() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-thumbnail-content-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("model.stl");
+        fs::write(&path, b"content-AAA").unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        let modified = before.modified().unwrap();
+        let modified_text = chrono::DateTime::<chrono::Utc>::from(modified).to_rfc3339();
+        let size = before.len() as i64;
+        let old_hash = stable_hash(&path, &before).unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+            .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
+        c.execute(
+            "INSERT INTO generated_thumbnails(asset_id,cache_key,data,accessed) VALUES(1,'old-thumbnail-cache-key',x'01',0)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) VALUES(1,'old-thumbnail-failure-key','old failure',0)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+
+        fs::write(&path, b"content-BBB").unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+        let after = fs::symlink_metadata(&path).unwrap();
+        assert_eq!(after.len(), before.len());
+        assert_eq!(after.modified().unwrap(), modified);
+        let new_hash = stable_hash(&path, &after).unwrap();
+        assert_ne!(old_hash, new_hash);
+
+        let db = Mutex::new(c);
+        scan(&db, 1, 1, root.clone(), false).unwrap();
+        let c = db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT sha256 FROM file_locations WHERE id=1", [], |row| {
+                row.get::<_, String>(0)
+            })
+            .unwrap(),
+            new_hash
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM geometry_fingerprints", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM generated_thumbnails", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM thumbnail_failures", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap(),
+            0
+        );
+        drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn recursion_scope() {
         let root = std::env::temp_dir().join(format!(

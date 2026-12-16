@@ -1,16 +1,20 @@
-export function shouldRenderFilesystemObjWithCompanions(
+export function shouldRenderFilesystemWithSidecars(
   format: string,
   archiveIndex: number | undefined,
   visible: boolean,
 ): boolean {
-  return format.toLowerCase() === 'obj' && archiveIndex === undefined && visible;
+  return (
+    ['obj', 'gltf', 'glb', 'fbx'].includes(format.toLowerCase()) &&
+    archiveIndex === undefined &&
+    visible
+  );
 }
 
-/** Geometry-only cache entries cannot represent filesystem OBJ sidecars. */
+/** Cached previews cannot represent mutable filesystem sidecar contents. */
 export function shouldReuseCachedThumbnail(
   format: string,
   archiveIndex: number | undefined,
   visible: boolean,
 ): boolean {
-  return !shouldRenderFilesystemObjWithCompanions(format, archiveIndex, visible);
+  return !shouldRenderFilesystemWithSidecars(format, archiveIndex, visible);
 }

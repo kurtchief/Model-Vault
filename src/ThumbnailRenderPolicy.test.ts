@@ -1,32 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import {
-  shouldRenderFilesystemObjWithCompanions,
+  shouldRenderFilesystemWithSidecars,
   shouldReuseCachedThumbnail,
 } from './ThumbnailRenderPolicy';
 
-describe('filesystem OBJ thumbnail rendering', () => {
-  it('uses companion-aware rendering for visible filesystem cards', () => {
-    expect(shouldRenderFilesystemObjWithCompanions('obj', undefined, true)).toBe(true);
-    expect(shouldRenderFilesystemObjWithCompanions('OBJ', undefined, true)).toBe(true);
+describe('filesystem sidecar thumbnail rendering', () => {
+  it('renders sidecar-backed visible filesystem formats on demand', () => {
+    for (const format of ['obj', 'gltf', 'glb', 'fbx']) {
+      expect(shouldRenderFilesystemWithSidecars(format, undefined, true)).toBe(true);
+      expect(shouldRenderFilesystemWithSidecars(format.toUpperCase(), undefined, true)).toBe(true);
+    }
   });
 
-  it('never reuses geometry-only cache entries for visible filesystem OBJ cards', () => {
-    expect(shouldReuseCachedThumbnail('obj', undefined, true)).toBe(false);
-    expect(shouldReuseCachedThumbnail('OBJ', undefined, true)).toBe(false);
+  it('does not reuse or persist a cached preview for visible filesystem sidecars', () => {
+    for (const format of ['obj', 'gltf', 'glb', 'fbx']) {
+      expect(shouldReuseCachedThumbnail(format, undefined, true)).toBe(false);
+    }
   });
 
-  it('keeps background OBJ jobs on the worker path', () => {
-    expect(shouldRenderFilesystemObjWithCompanions('obj', undefined, false)).toBe(false);
-    expect(shouldReuseCachedThumbnail('obj', undefined, false)).toBe(true);
+  it('allows geometry-only background jobs to use their own cache key', () => {
+    for (const format of ['obj', 'gltf', 'glb', 'fbx']) {
+      expect(shouldRenderFilesystemWithSidecars(format, undefined, false)).toBe(false);
+      expect(shouldReuseCachedThumbnail(format, undefined, false)).toBe(true);
+    }
   });
 
-  it('keeps archive members on their archive companion path', () => {
-    expect(shouldRenderFilesystemObjWithCompanions('obj', 3, true)).toBe(false);
-    expect(shouldReuseCachedThumbnail('obj', 3, true)).toBe(true);
+  it('keeps archive members on their content-addressed archive path', () => {
+    for (const format of ['obj', 'gltf', 'glb', 'fbx']) {
+      expect(shouldRenderFilesystemWithSidecars(format, 3, true)).toBe(false);
+      expect(shouldReuseCachedThumbnail(format, 3, true)).toBe(true);
+    }
   });
 
   it('does not affect other formats', () => {
-    expect(shouldRenderFilesystemObjWithCompanions('stl', undefined, true)).toBe(false);
+    expect(shouldRenderFilesystemWithSidecars('stl', undefined, true)).toBe(false);
     expect(shouldReuseCachedThumbnail('stl', undefined, true)).toBe(true);
   });
 });
