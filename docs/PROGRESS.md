@@ -1803,3 +1803,32 @@ committed as `33e831e`. Remaining A3 gates include whole-share loss, blocked OS
 reads, concurrent remote writers and real disk-full behavior. Continue A4
 release review and assess A5 only after the remaining feasible core gates are
 addressed.
+
+## A3 competing-writer copy race, 2026-12-16
+
+Commit `2e8b928` adds a deterministic test seam immediately before the
+production exclusive destination create. The regression simulates another
+writer creating the reviewed destination after the catalog check. The atomic
+create fails, the competing bytes remain unchanged, the copy journal requires
+review, hash review rejects the unrelated output, and an explicitly removed
+conflict can be retried and undone without changing the source. The focused
+test passed, and `cargo test --locked --offline --manifest-path
+src-tauri/Cargo.toml --all-targets -- --test-threads=2` passed 117 tests with
+5 opt-in diagnostics ignored. Rust formatting, all-target check and Clippy
+passed. Clippy retained seven existing warnings.
+
+The mapped-share permission regression was extended to inject the same
+competing-writer race within a uniquely named destination folder. That
+combined opt-in test could not run in this execution environment because
+Windows returned network access denied while creating its unique fixture
+folder. No existing share content was opened or changed. The earlier
+permission-denial, retry and undo run remains recorded at `33e831e`, but the
+new network-writer extension is unverified.
+
+`npm.cmd run tauri -- build --no-bundle` passed after the source change and
+rebuilt version 1.2.0. The executable is 24,332,288 bytes with SHA-256
+`b416ca786fb0fec6a4dfce888e563505720938a810e20a689c1a139b054226bd` and is
+unsigned. NSIS/WiX, installer and application-runtime gates remain open.
+Continue with feasible A3/A4 core validation, then reassess the provisional
+A5 baseline. GitHub synchronization remains paused under the earlier
+Auto-review denial.

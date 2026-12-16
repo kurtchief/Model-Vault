@@ -906,3 +906,32 @@ The focused test passed twice. The full locked offline Windows suite passed
 Clippy passed, rustfmt and `git diff --check` passed, and Clippy retained seven
 existing warnings without a warning from this test. Whole-share loss, blocked
 OS reads, concurrent remote writers and real disk-full behavior remain open.
+
+### A3 competing-writer race and current Rust build, 2026-12-16
+
+Commit `2e8b928` adds a deterministic race-boundary injection immediately
+before the production exclusive destination create. Another writer creates
+the destination after catalog validation. The local regression passed and
+verified that the competing bytes remain unchanged, the journal enters review,
+review rejects unrelated bytes, retry succeeds after the conflict is
+explicitly removed, and undo leaves the source intact.
+
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml
+--all-targets -- --test-threads=2` passed 117 tests, 0 failed, with five
+opt-in diagnostics ignored. `cargo fmt --manifest-path src-tauri/Cargo.toml
+-- --check`, `cargo check --locked --offline --manifest-path
+src-tauri/Cargo.toml --all-targets`, and `cargo clippy --locked --offline
+--manifest-path src-tauri/Cargo.toml --all-targets` passed. Clippy reported
+the same seven existing warnings.
+
+The expanded mapped-share ACL test could not create its unique disposable
+fixture because Windows returned network access denied. The attempt stopped
+before fixture creation. The earlier permission-denial, retry and undo test
+had passed twice at `33e831e`; the new network-writer extension remains
+unverified.
+
+`npm.cmd run tauri -- build --no-bundle` passed after this source increment.
+The version 1.2.0 executable is 24,332,288 bytes with SHA-256
+`b416ca786fb0fec6a4dfce888e563505720938a810e20a689c1a139b054226bd` and is
+unsigned. Installer, install/upgrade/rollback, WebView2 runtime and Authenticode
+gates remain open.

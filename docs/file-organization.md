@@ -21,5 +21,10 @@ Missing outputs can be retried with approval.
 Undo requires individual confirmation. The original and copy must both
 match the reviewed digest. Undo stops if either file has changed or the
 original is unavailable. An interrupted undo can be retried. Created
-directories are retained. Network, permission, disk-full, symlink and
-reparse-point behavior still needs disposable Windows environment testing.
+directories are retained. An opt-in mapped-share permission-denial, retry and
+undo test passed at commit `33e831e`. A local deterministic race test now
+verifies that an external writer creating the destination after the catalog
+check cannot be overwritten. A mapped-share run of that race extension was
+blocked when Windows denied access to the disposable test location. Whole-
+share loss, blocked reads, real disk-full behavior, network-writer semantics,
+symlink and reparse-point behavior still need disposable Windows validation.
