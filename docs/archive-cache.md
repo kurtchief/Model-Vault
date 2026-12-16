@@ -14,6 +14,14 @@ after the index changes. Member hashes are stored in bounded batches after
 source verification, allowing a later pass to resume completed work. An
 interrupted pass does not publish its pending batch.
 
+Source scans propagate cancellation through archive hashing and ZIP member
+enumeration. SHA-256 checks the scan token between 64 KiB reads, and the
+indexing transaction checks again before inserting each member. If cancellation
+arrives during publication, the transaction rolls back. Cancellation cannot
+interrupt an operating-system read already blocked on a network location, or
+an external 7-Zip listing while that process is blocked. Those cases still
+depend on the operating system or child process returning.
+
 Unavailable sources produce an error and cannot be used to validate a cache.
 Existing catalog data is retained for recovery. Archive reads verify the
 indexed digest before returning content. The first scan of a large archive

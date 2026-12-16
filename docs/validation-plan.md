@@ -10,15 +10,21 @@ output and commit in [progress](PROGRESS.md).
 
 ### Current local gate result, 2026-12-15
 
-On branch `codex/meshory-development` at `06957a9`, Node 26.15.0/npm 11.21.3
-passed `npm run build`, `npm test` (54 tests) and `npm run check:ipc`.
-The Windows Rust suite passed 63 tests with `cargo test --locked` and
-`--test-threads=2` after temporarily setting the package crate type to `rlib`
-to fit available disk. `Cargo.toml` was restored byte-for-byte afterward.
-`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. The normal
-Tauri static-library build failed with Windows error 112 while writing its
-`.lib` archive. This is a disk-capacity blocker, so full static-library
-compilation and installer packaging remain open.
+On branch `codex/meshory-development`, Node 26.15.0/npm 11.21.3 passed
+`npm run build`, `npm test` (54 tests) and `npm run check:ipc` at the preceding
+frontend commit. At implementation commit `69e1851`, the Windows Rust suite
+passed 65 tests with `cargo test --locked --manifest-path src-tauri/Cargo.toml
+--lib -- --test-threads=2` after temporarily setting the package crate type to
+`rlib` and reducing debug output to fit available disk. `Cargo.toml` was
+restored byte-for-byte by the test wrapper. The 65-test run includes a
+deterministic cancellation between streamed hash chunks. On `20fbbf2`,
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`,
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and
+`git diff --check` passed. The suite's junction fixture returned early because
+the isolated environment denied creation. A focused `--nocapture` run records
+that skip explicitly. An initial clean Rust rebuild failed with OS error 112
+while writing a Windows dependency import library. Full default static-library
+linking and installer packaging remain open.
 
 The locked Studio service suite passed 46 tests with the project-local Python
 3.12 toolchain using `uv run --locked --extra mcp pytest -q`. Synthetic ComfyUI

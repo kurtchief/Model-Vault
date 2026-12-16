@@ -5,7 +5,7 @@ Studio has an opt-in local workspace, a durable service, STL workflows and print
 checks, and a TripoSR adapter awaiting real inference validation. See
 [Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
 
-Audit baseline: 2026-12-14, upstream `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Development continues on `codex/meshory-development`, now at `06957a9`. Package, Cargo, and Tauri config report version 1.2.0. Current frontend tests pass. The 63-test Windows Rust suite passed with a temporary rlib-only configuration because the default static-library build exceeds available disk space. See [progress](PROGRESS.md) for current validation and blockers, and the linked audit, inventory, release, and Stage B requirements documents for scope.
+Audit baseline: 2026-12-14, upstream `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Development continues on `codex/meshory-development`; latest implementation commit `69e1851`. Package, Cargo, and Tauri config report version 1.2.0. Current frontend and service tests pass. The 65-test Windows Rust suite passed at `69e1851` with a temporary rlib-only configuration because default static-library linking exceeds available disk space. The junction fixture skipped after this environment denied creating it. `cargo check --all-targets` passed on `20fbbf2` with the original manifest. See [progress](PROGRESS.md) for current validation and blockers, and the linked audit, inventory, release, and Stage B requirements documents for scope.
 
 Statuses mean: **implemented** = source is present; **verified** = the relevant automated or manual acceptance evidence exists; **partial** = some required behavior exists; **planned** = no implementation found; **blocked** = cannot proceed until a named dependency is available. Source presence alone is not release validation.
 
@@ -13,9 +13,9 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 | Milestone | Scope and acceptance | Status | Evidence / next action |
 |---|---|---|---|
-| A0 | Reconcile original phases 1–10 and v1.x work | partial | Historical mapping in [the audit](IMPLEMENTATION-AUDIT.md); recent local runs include 54 Vitest, 63 Windows rlib-only Cargo, and 46 Studio tests. Full static-library build, release and runtime evidence remains open. |
+| A0 | Reconcile original phases 1–10 and v1.x work | partial | Historical mapping in [the audit](IMPLEMENTATION-AUDIT.md); recent local runs include 54 Vitest, 65 Windows rlib-only Cargo (with the junction fixture skipped due access denial), and 46 Studio tests. Full static-library build, release and runtime evidence remains open. |
 | A1 | Exact identity, versioned geometry, approximate review and cancellation | partial | Source-content and algorithm cache tests, transform and negative fixtures pass locally. Browser 3MF equivalence, wider corpus and false-match measurements remain open. |
-| A2 | Library, background work, archives, metadata, printing and relationships | partial | Migration 023 binds archive indexes and member hashes to source SHA-256. Windows regressions verify same-size/same-time replacement, stale member hashes and thumbnails, interrupted publication, unavailable roots and 32 MiB archive reuse. Network and broader runtime, format and sidecar gates remain. |
+| A2 | Library, background work, archives, metadata, printing and relationships | partial | Migration 023 binds archive indexes and member hashes to source SHA-256. Scan cancellation now reaches archive hashing, ZIP member iteration and transactional publication. Windows regressions verify same-size/same-time replacement, stale member hashes and thumbnails, cancellation/interruption, unavailable roots and 32 MiB archive reuse. Network, 7-Zip and broader runtime, format and sidecar gates remain. |
 | A3 | Reviewed physical organization and recovery | partial | Migration 024 and [file organization](file-organization.md) implement configurable plans, approved verified copies, cancellation, recovery and individually confirmed undo. Local tests pass. Network, reparse, permission and disk-full tests remain open. |
 | A4 | Release validation, security, performance and packaging | partial | Local Windows debug NSIS/MSI builds and synthetic 10k/100k/500k benchmarks passed. See [validation](validation-plan.md). Full bundled release, clean installation, upgrades, rollback and signing remain open. |
 | A5 | Stable v1.x baseline | blocked | Core acceptance gaps and external release gates remain. Keep production readiness open; isolated AI work can proceed only after core regressions are resolved and the baseline is explicitly provisional. |
@@ -24,8 +24,9 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 Use the commands in [the validation plan](validation-plan.md). Latest local
 validation passed the frontend build and 54 Vitest tests, 46 Studio service
-tests, IPC/CSP checks, Rust formatting and 63 Windows Rust tests using a
-temporary rlib-only manifest setting. Standard static-library linking,
+tests, IPC/CSP checks, Rust formatting and 65 Windows Rust tests using a
+temporary rlib-only manifest setting. The junction fixture skipped because
+this environment denied creation. Standard static-library linking,
 installer upgrades, hardware/runtime measurements and external release gates
 remain open. Earlier results are recorded in the validation history.
 

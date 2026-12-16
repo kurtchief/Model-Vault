@@ -1,15 +1,35 @@
 # Development progress
 
-**Current branch** `codex/meshory-development` at `06957a9`.
+**Branch** `codex/meshory-development`. **Latest implementation commit**
+`69e1851`. The 65-test archive-cancellation suite ran at `69e1851`. The
+warning-free all-target Rust check ran at `20fbbf2`.
 
-The original archive-cache task is complete. Migration 023 binds archive indexes
-and member hashes to archive SHA-256. Windows regressions now pass for
-same-size/same-timestamp content replacement, changed archive members, stale
-hashes and thumbnails, interrupted indexing, unavailable archives, traversal,
-entry-count limits and reuse of a 32 MiB archive. The 63-test Windows Rust
-suite that includes these cases ran successfully using a temporary rlib-only
-crate configuration. The regular static-library build still runs out of disk.
-Network-root performance and 7-Zip runtime checks remain open.
+## Archive scan cancellation
+
+The scan cancellation token now reaches content hashing, archive snapshot
+verification, ZIP member enumeration and transactional cache publication.
+Hashing checks the token between 64 KiB reads. Cancellation during a database
+publication drops the SQLite transaction, so it cannot leave a partial index.
+An operating-system read blocked on an unavailable network path cannot be
+interrupted until that read returns. External 7-Zip listing also remains
+uncancellable while its process is blocked.
+
+The Windows rlib-only Rust suite passed 65 tests at `69e1851`, including a
+deterministic cancellation between hash chunks. The junction
+fixture reports a skip because this execution environment denies creating the
+temporary junction. The focused `--nocapture` run confirms that reason. Rust
+formatting, `git diff --check` and
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+passed through `20fbbf2`. The check used the original manifest and finished
+without warnings. An initial rebuild exhausted disk space, so Cargo-generated
+artifacts were removed before retrying. The default static-library link and
+installer checks remain unverified in this increment.
+
+The archive content identity work is complete. Network throughput, 7-Zip
+runtime behavior, malformed archive coverage and availability recovery remain
+open. Next, audit A2 archive and sidecar behavior, then close A1/A3 acceptance
+and continue A4. Do not expand Stage B until the Stage A regression order
+permits it.
 
 ## Local checkpoint selection
 
@@ -620,7 +640,7 @@ Stage A, A1 geometry identity regression coverage and the initial A3 read-only p
 
 The `glib` advisory concerns `VariantStrIter` and the tree trace shows it on the transitive GTK/Linux stack; the app's current bundle targets are Windows NSIS/MSI. This is not a blanket resolution: supported-target dependency review remains open. The audit workflow generates `Cargo.lock` transiently; no lockfile is tracked, so resolution is not yet reproducible. The trace confirms `chrono` is a direct dependency; RustSec recommends assessing `jiff` or `time`. No dependency upgrade has been made pending compatibility and target review.
 
-## Baseline checks
+## Initial environment probe, superseded
 
 | Command | Result |
 |---|---|
@@ -632,7 +652,7 @@ The `glib` advisory concerns `VariantStrIter` and the tree trace shows it on the
 | Python benchmark | Not run: Python WindowsApps alias exists but interpreter was not confirmed. |
 | Windows build/install | Not run in this environment. Existing CI workflows are available. |
 
-These local attempts are not application-code failures. Subsequent CI did pass the frontend build/tests and Rust tests; see the CI verification table. Local formatting and packaging/runtime checks remain blocked.
+These attempts record the isolated shell state during the initial audit. They are superseded by the PowerShell toolchain validation and local frontend, service and Rust runs recorded at the top of this document. Packaging, installer and runtime gates remain open.
 
 ## Outstanding requirements
 
