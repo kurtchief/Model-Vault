@@ -1593,3 +1593,32 @@ next A2 task is to add/run 7-Zip-backed archive companion regressions if a
 supported executable becomes available. No 7-Zip executable or bundled tool
 was found in this environment, so continue other A2 acceptance work and the
 remaining A3 failure cases without installing an unrelated system tool.
+
+## A2 mapped-share scanner offline and reconnect validation, 2026-12-16
+
+An opt-in ignored Rust regression
+`scanner::tests::network_share_source_scan_preserves_catalog_during_unavailability_and_reconnects`
+uses a uniquely named fixture folder under the authorized synthetic-test
+location. It indexes an 8 MiB synthetic STL file and records its asset ID and
+content hash. The test temporarily renames only its own library directory to
+simulate an unavailable source root. The scan is marked partial with one
+error, while the last verified file location remains available, retains its
+original scan marker and keeps its asset identity. After restoring the folder,
+the next scan completes and reuses the same asset and SHA-256. The initial
+8 MiB share scan took 0.47 seconds in this run. Fixture cleanup removes only
+the test's unique parent directory. This does not simulate a server outage or
+an operating-system read blocked on a network failure.
+
+The complete locked offline Windows Cargo library suite after this test passed
+116 tests with 0 failures and 4 ignored diagnostics. The archive, copy and new
+scanner share tests plus the synthetic cached-index benchmark are opt-in. The
+scanner share test passed separately. All-target Cargo check, all-target
+Clippy, rustfmt and `git diff --check` passed. Clippy retained seven existing
+warnings and no new warning from this test.
+
+The latest source/test increment is committed separately from the following
+documentation update. The current exact branch and sync range are recorded in
+`docs/SYNC-REVIEW.md`. No GitHub fetch or write was attempted. Continue A2 with
+format/sidecar coverage and resilient archive tooling when a supported
+7-Zip executable is available. Continue independent A3 recovery tests while
+keeping actual whole-share loss, permissions and disk-full acceptance open.

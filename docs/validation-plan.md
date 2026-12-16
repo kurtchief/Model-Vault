@@ -771,3 +771,23 @@ and `git diff --check` passed.
 Frontend validation passed 73 tests across 24 files, the production build,
 IPC/CSP checks and STEP/IGES CAD smoke checks. Existing OpenCascade browser
 externalization and large-chunk warnings remain. No installer was generated.
+
+### A2 mapped-share source scan recovery, 2026-12-16
+
+The opt-in ignored test
+`scanner::tests::network_share_source_scan_preserves_catalog_during_unavailability_and_reconnects`
+ran with `MODELVAULT_TEST_NETWORK_ROOT` set to the authorized synthetic-test
+location. It created and removed one uniquely named fixture folder. The
+scanner indexed an 8 MiB synthetic STL in 0.47 seconds, recording its asset
+identity and SHA-256. Renaming only that fixture's library folder simulated an
+unavailable source root. The resulting scan was partial with one error, and
+the prior available file location, asset ID and scan marker were preserved.
+After restoring the fixture folder, a completed scan reused the same asset ID
+and content hash. This verifies production scanner behavior on a mapped path
+and local catalog but does not simulate server disconnection or a blocked
+operating-system read.
+
+The full locked offline Windows Rust suite after adding the opt-in test passed
+116 tests with 0 failures and 4 ignored diagnostics. All-target Cargo check,
+all-target Clippy, rustfmt and `git diff --check` passed. Clippy reported seven
+existing warnings and no new test warning.
