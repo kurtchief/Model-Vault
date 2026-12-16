@@ -1,14 +1,71 @@
 use super::{db_err, Database};
 use serde::Serialize;
 use std::{
+    collections::HashMap,
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, LazyLock, Mutex,
+    },
 };
 use tauri::{AppHandle, Manager};
 pub(crate) static CACHE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static ACTIVE_EXTRACTIONS: LazyLock<Mutex<HashMap<i64, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 const MAX_ENTRY: u64 = 128 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10000;
+
+fn check_extraction_cancelled(cancelled: &AtomicBool) -> Result<(), String> {
+    if cancelled.load(Ordering::SeqCst) {
+        Err("Archive extraction cancelled".into())
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn write_extracted_cancellable<R: Read>(
+    mut reader: R,
+    destination: &Path,
+    expected_size: u64,
+    cancelled: &AtomicBool,
+) -> Result<(), String> {
+    check_extraction_cancelled(cancelled)?;
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(destination)
+        .map_err(db_err)?;
+    let cleanup = super::file_safety::RemoveOnDrop::new(destination.to_path_buf());
+    let result = (|| {
+        let mut copied = 0u64;
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            check_extraction_cancelled(cancelled)?;
+            let read = reader.read(&mut buffer).map_err(db_err)?;
+            if read == 0 {
+                break;
+            }
+            copied = copied
+                .checked_add(read as u64)
+                .ok_or("Unexpected decompressed size")?;
+            if copied > expected_size || copied > MAX_ENTRY {
+                return Err("Unexpected decompressed size".into());
+            }
+            output.write_all(&buffer[..read]).map_err(db_err)?;
+        }
+        if copied != expected_size {
+            return Err("Unexpected decompressed size".into());
+        }
+        check_extraction_cancelled(cancelled)?;
+        output.flush().map_err(db_err)
+    })();
+    drop(output);
+    result?;
+    cleanup.disarm();
+    Ok(())
+}
 #[derive(Serialize)]
 pub struct Entry {
     index: usize,
@@ -72,7 +129,12 @@ fn archive_matches_catalog(meta: &fs::Metadata, size: Option<i64>, modified: Opt
     actual_size == size && actual_modified.as_deref() == modified
 }
 
-fn indexed_hash(app: &AppHandle, id: i64, requested: Option<&str>) -> Result<String, String> {
+fn indexed_hash(
+    app: &AppHandle,
+    id: i64,
+    requested: Option<&str>,
+    cancelled: Option<&AtomicBool>,
+) -> Result<String, String> {
     let db = app.state::<Database>();
     let read = || -> Result<Option<String>, String> {
         use rusqlite::OptionalExtension;
@@ -88,7 +150,11 @@ fn indexed_hash(app: &AppHandle, id: i64, requested: Option<&str>) -> Result<Str
     let hash = match read()? {
         Some(hash) => hash,
         None => {
-            super::archive_catalog::index_if_changed(&db.0, id)?;
+            if let Some(cancelled) = cancelled {
+                super::archive_catalog::index_if_changed_cancellable(&db.0, id, cancelled)?;
+            } else {
+                super::archive_catalog::index_if_changed(&db.0, id)?;
+            }
             read()?.ok_or("Archive index unavailable")?
         }
     };
@@ -98,11 +164,29 @@ fn indexed_hash(app: &AppHandle, id: i64, requested: Option<&str>) -> Result<Str
     Ok(hash)
 }
 
-fn verify_indexed_hash(app: &AppHandle, id: i64, expected: &str) -> Result<(), String> {
+fn verify_indexed_hash(
+    app: &AppHandle,
+    id: i64,
+    expected: &str,
+    cancelled: Option<&AtomicBool>,
+) -> Result<(), String> {
     let db = app.state::<Database>();
-    let snapshot = super::archive_catalog::snapshot(&db.0, id)?;
+    let snapshot = if let Some(cancelled) = cancelled {
+        super::archive_catalog::snapshot_cancellable(&db.0, id, Some(cancelled))?
+    } else {
+        super::archive_catalog::snapshot(&db.0, id)?
+    };
     if snapshot.sha256 != expected {
-        super::archive_catalog::ensure_snapshot(&db.0, id, &snapshot)?;
+        if let Some(cancelled) = cancelled {
+            super::archive_catalog::ensure_snapshot_cancellable(
+                &db.0,
+                id,
+                &snapshot,
+                Some(cancelled),
+            )?;
+        } else {
+            super::archive_catalog::ensure_snapshot(&db.0, id, &snapshot)?;
+        }
         return Err("Archive content changed; refresh its members".into());
     }
     Ok(())
@@ -160,28 +244,129 @@ pub async fn extract_archive_entry(
     index: usize,
     app: AppHandle,
 ) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move||{
- let expected=indexed_hash(&app,id,None)?;
- let (path,format,size,modified):(String,String,Option<i64>,Option<String>)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.asset_id=?1 AND f.available=1 AND f.source_id IS NOT NULL AND f.format IN ('zip','7z','rar') ORDER BY f.id LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)?};
- let _guard=CACHE_LOCK.lock().map_err(db_err)?;let before=super::file_safety::regular(Path::new(&path))?;
- if !archive_matches_catalog(&before,size,modified.as_deref()){return Err("Archive changed since scan; rescan source".into())}
- if format!="zip"{let extracted=super::archive_catalog::extract_external(&app,id,index,&path)?;let after=super::file_safety::regular(Path::new(&path))?;let verified=super::file_safety::unchanged(&before,&after).then(||verify_indexed_hash(&app,id,&expected)).unwrap_or_else(||Err("Archive changed during extraction".into()));if let Err(error)=verified{let _=fs::remove_file(&extracted);return Err(error)}return Ok(extracted)}
- let file=File::open(&path).map_err(db_err)?;if !super::file_safety::unchanged(&before,&file.metadata().map_err(db_err)?){return Err("Archive changed while opening".into())}
- let mut zip=zip::ZipArchive::new(file).map_err(db_err)?;
- if zip.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
- let mut f=zip.by_index(index).map_err(db_err)?;
- let name=f.name().map_err(db_err)?.into_owned();if !safe_name(&name)||!is_model(&name)||f.is_dir()||f.size()>MAX_ENTRY||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or unsupported entry".into())}
- let dest=cache_destination(&app,id,index,&name)?;
- let mut out=OpenOptions::new().write(true).create_new(true).open(&dest).map_err(db_err)?;
- let cleanup=super::file_safety::RemoveOnDrop::new(dest.clone());
- let result=(||->Result<(),String>{let n=std::io::copy(&mut (&mut f).take(MAX_ENTRY+1),&mut out).map_err(db_err)?;if n>MAX_ENTRY||n!=f.size(){return Err("Unexpected decompressed size".into())}out.flush().map_err(db_err)})();drop(out);drop(f);drop(zip);
- let result=result.and_then(|()|{let after=super::file_safety::regular(Path::new(&path))?;if !super::file_safety::unchanged(&before,&after){return Err("Archive changed during extraction".into())}verify_indexed_hash(&app,id,&expected)});
- result?;cleanup.disarm();Ok(dest.to_string_lossy().into_owned())
- }).await.map_err(db_err)?
+    let cancelled = Arc::new(AtomicBool::new(false));
+    {
+        let mut active = ACTIVE_EXTRACTIONS.lock().map_err(db_err)?;
+        if active.contains_key(&id) {
+            return Err("An extraction is already active for this archive".into());
+        }
+        active.insert(id, Arc::clone(&cancelled));
+    }
+
+    let worker_cancelled = Arc::clone(&cancelled);
+    let task = tauri::async_runtime::spawn_blocking(move || {
+        check_extraction_cancelled(&worker_cancelled)?;
+        let expected = indexed_hash(&app, id, None, Some(&worker_cancelled))?;
+        let (path, format, size, modified): (String, String, Option<i64>, Option<String>) = {
+            let db = app.state::<Database>();
+            let c = db.0.lock().map_err(db_err)?;
+            c.query_row(
+                "SELECT f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.asset_id=?1 AND f.available=1 AND f.source_id IS NOT NULL AND f.format IN ('zip','7z','rar') ORDER BY f.id LIMIT 1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .map_err(db_err)?
+        };
+        let _guard = CACHE_LOCK.lock().map_err(db_err)?;
+        check_extraction_cancelled(&worker_cancelled)?;
+        let before = super::file_safety::regular(Path::new(&path))?;
+        if !archive_matches_catalog(&before, size, modified.as_deref()) {
+            return Err("Archive changed since scan; rescan source".into());
+        }
+
+        if format != "zip" {
+            let extracted = super::archive_catalog::extract_external(
+                &app,
+                id,
+                index,
+                &path,
+                &worker_cancelled,
+            )?;
+            let after = super::file_safety::regular(Path::new(&path))?;
+            let verified = if super::file_safety::unchanged(&before, &after) {
+                verify_indexed_hash(&app, id, &expected, Some(&worker_cancelled))
+            } else {
+                Err("Archive changed during extraction".into())
+            };
+            if let Err(error) = verified {
+                let _ = fs::remove_file(&extracted);
+                return Err(error);
+            }
+            return Ok(extracted);
+        }
+
+        let file = File::open(&path).map_err(db_err)?;
+        if !super::file_safety::unchanged(&before, &file.metadata().map_err(db_err)?) {
+            return Err("Archive changed while opening".into());
+        }
+        let mut zip = zip::ZipArchive::new(file).map_err(db_err)?;
+        if zip.len() > MAX_ENTRIES {
+            return Err("Archive entry limit exceeded".into());
+        }
+        let mut member = zip.by_index(index).map_err(db_err)?;
+        let name = member.name().map_err(db_err)?.into_owned();
+        if !safe_name(&name)
+            || !is_model(&name)
+            || member.is_dir()
+            || member.size() > MAX_ENTRY
+            || member
+                .unix_mode()
+                .is_some_and(|mode| mode & 0o170000 != 0 && mode & 0o170000 != 0o100000)
+        {
+            return Err("Unsafe or unsupported entry".into());
+        }
+        let expected_size = member.size();
+        let destination = cache_destination(&app, id, index, &name)?;
+        let write_result = write_extracted_cancellable(
+            &mut member,
+            &destination,
+            expected_size,
+            &worker_cancelled,
+        );
+        drop(member);
+        drop(zip);
+        write_result?;
+
+        let after = super::file_safety::regular(Path::new(&path))?;
+        if !super::file_safety::unchanged(&before, &after) {
+            let _ = fs::remove_file(&destination);
+            return Err("Archive changed during extraction".into());
+        }
+        if let Err(error) = verify_indexed_hash(&app, id, &expected, Some(&worker_cancelled)) {
+            let _ = fs::remove_file(&destination);
+            return Err(error);
+        }
+        Ok(destination.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(db_err);
+
+    let mut active = ACTIVE_EXTRACTIONS.lock().map_err(db_err)?;
+    if active
+        .get(&id)
+        .is_some_and(|current| Arc::ptr_eq(current, &cancelled))
+    {
+        active.remove(&id);
+    }
+    drop(active);
+    task?
 }
+
+#[tauri::command]
+pub fn cancel_archive_extraction(id: i64) -> Result<bool, String> {
+    let active = ACTIVE_EXTRACTIONS.lock().map_err(db_err)?;
+    if let Some(cancelled) = active.get(&id) {
+        cancelled.store(true, Ordering::SeqCst);
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
     #[test]
     fn paths() {
         assert!(safe_name("folder/model.stl"));
@@ -230,6 +415,63 @@ mod tests {
         ));
         fs::remove_file(path).unwrap();
     }
+
+    struct CancelAfterFirstRead {
+        data: Cursor<Vec<u8>>,
+        cancelled: Arc<AtomicBool>,
+        signalled: bool,
+    }
+
+    impl Read for CancelAfterFirstRead {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let count = self.data.read(buffer)?;
+            if count > 0 && !self.signalled {
+                self.signalled = true;
+                self.cancelled.store(true, Ordering::SeqCst);
+            }
+            Ok(count)
+        }
+    }
+
+    #[test]
+    fn cancelled_member_extraction_removes_partial_cache_file() {
+        let destination = std::env::temp_dir().join(format!(
+            "modelvault-extract-cancel-{}-{}.stl",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let reader = CancelAfterFirstRead {
+            data: Cursor::new(vec![0x5a; 128 * 1024]),
+            cancelled: Arc::clone(&cancelled),
+            signalled: false,
+        };
+
+        let result = write_extracted_cancellable(reader, &destination, 128 * 1024, &cancelled);
+
+        assert_eq!(result.unwrap_err(), "Archive extraction cancelled");
+        assert!(cancelled.load(Ordering::SeqCst));
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn archive_extraction_can_be_cancelled_by_asset_id() {
+        let id = i64::MAX - 23;
+        let cancelled = Arc::new(AtomicBool::new(false));
+        ACTIVE_EXTRACTIONS
+            .lock()
+            .unwrap()
+            .insert(id, Arc::clone(&cancelled));
+
+        assert!(cancel_archive_extraction(id).unwrap());
+        assert!(cancelled.load(Ordering::SeqCst));
+        assert!(!cancel_archive_extraction(id + 1).unwrap());
+
+        ACTIVE_EXTRACTIONS.lock().unwrap().remove(&id);
+    }
 }
 
 pub(crate) fn cache_destination(
@@ -272,17 +514,17 @@ pub async fn archive_stl_bytes(
     app: AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
     tauri::async_runtime::spawn_blocking(move||{
- let expected=indexed_hash(&app,id,source_sha256.as_deref())?;
+ let expected=indexed_hash(&app,id,source_sha256.as_deref(),None)?;
  let (path,format,size,modified):(String,String,Option<i64>,Option<String>)={let db=app.state::<Database>();let c=db.0.lock().map_err(db_err)?;c.query_row("SELECT f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.asset_id=?1 AND f.available=1 AND f.source_id IS NOT NULL AND f.format IN ('zip','7z','rar') ORDER BY f.id LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)?};let before=super::file_safety::regular(Path::new(&path))?;
  if !archive_matches_catalog(&before,size,modified.as_deref()){return Err("Archive changed since scan; rescan source".into())}
- if format!="zip"{let members=super::archive_catalog::list_external(&path)?;let m=members.iter().find(|m|m.index==index).ok_or("Missing entry")?;if !m.safe||!m.model||m.size>64*1024*1024||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or oversized entry".into())}let bytes=super::archive_catalog::run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",&path,&m.name],64*1024*1024)?;let after=super::file_safety::regular(Path::new(&path))?;if bytes.len() as u64!=m.size||!super::file_safety::unchanged(&before,&after){return Err("Archive changed or invalid entry size".into())}verify_indexed_hash(&app,id,&expected)?;return Ok(tauri::ipc::Response::new(bytes))}
+ if format!="zip"{let members=super::archive_catalog::list_external(&path)?;let m=members.iter().find(|m|m.index==index).ok_or("Missing entry")?;if !m.safe||!m.model||m.size>64*1024*1024||members.iter().filter(|x|x.name.eq_ignore_ascii_case(&m.name)).count()!=1{return Err("Unsafe or oversized entry".into())}let bytes=super::archive_catalog::run_external(&["x","-so","-spd","-y","-pMODELVAULT_NO_PASSWORD","--",&path,&m.name],64*1024*1024)?;let after=super::file_safety::regular(Path::new(&path))?;if bytes.len() as u64!=m.size||!super::file_safety::unchanged(&before,&after){return Err("Archive changed or invalid entry size".into())}verify_indexed_hash(&app,id,&expected,None)?;return Ok(tauri::ipc::Response::new(bytes))}
  let file=File::open(&path).map_err(db_err)?;if !super::file_safety::unchanged(&before,&file.metadata().map_err(db_err)?){return Err("Archive changed while opening".into())}
  let mut z=zip::ZipArchive::new(file).map_err(db_err)?;
  if z.len()>MAX_ENTRIES{return Err("Archive entry limit exceeded".into())}
  let mut f=z.by_index(index).map_err(db_err)?;let size=f.size();let name=f.name().map_err(db_err)?.into_owned();
  if !safe_name(&name)||!is_model(&name)||f.is_dir()||size>64*1024*1024||f.unix_mode().map(|m|m&0o170000!=0&&m&0o170000!=0o100000).unwrap_or(false){return Err("Unsafe or oversized STL entry".into())}
  let mut bytes=Vec::new();(&mut f).take(64*1024*1024+1).read_to_end(&mut bytes).map_err(db_err)?;drop(f);drop(z);
- let after=super::file_safety::regular(Path::new(&path))?;if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&after){return Err("Archive changed or invalid entry size".into())}verify_indexed_hash(&app,id,&expected)?;Ok(tauri::ipc::Response::new(bytes))
+ let after=super::file_safety::regular(Path::new(&path))?;if bytes.len() as u64!=size||!super::file_safety::unchanged(&before,&after){return Err("Archive changed or invalid entry size".into())}verify_indexed_hash(&app,id,&expected,None)?;Ok(tauri::ipc::Response::new(bytes))
  }).await.map_err(db_err)?
 }
 

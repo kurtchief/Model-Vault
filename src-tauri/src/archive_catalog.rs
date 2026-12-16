@@ -137,7 +137,7 @@ pub(crate) fn run_external(args: &[&str], limit: usize) -> Result<Vec<u8>, Strin
     run_external_cancellable(args, limit, None)
 }
 
-fn run_external_cancellable(
+pub(crate) fn run_external_cancellable(
     args: &[&str],
     limit: usize,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
@@ -279,7 +279,7 @@ pub(crate) fn snapshot(
     snapshot_cancellable(db, id, None)
 }
 
-fn snapshot_cancellable(
+pub(crate) fn snapshot_cancellable(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
@@ -428,9 +428,10 @@ pub(crate) fn extract_external(
     id: i64,
     index: usize,
     path: &str,
+    cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<String, String> {
     let before = super::file_safety::regular(Path::new(path))?;
-    let members = list_external(path)?;
+    let members = list_external_cancellable(path, Some(cancelled))?;
     let m = members
         .iter()
         .find(|m| m.index == index)
@@ -445,7 +446,7 @@ pub(crate) fn extract_external(
     {
         return Err("Unsafe or ambiguous archive entry".into());
     }
-    let bytes = run_external(
+    let bytes = run_external_cancellable(
         &[
             "x",
             "-so",
@@ -457,6 +458,7 @@ pub(crate) fn extract_external(
             &m.name,
         ],
         128 * 1024 * 1024,
+        Some(cancelled),
     )?;
     if !super::file_safety::unchanged(&before, &super::file_safety::regular(Path::new(path))?) {
         return Err("Archive changed during extraction".into());
@@ -465,17 +467,12 @@ pub(crate) fn extract_external(
         return Err("Unexpected extracted size".into());
     }
     let dest = super::archives::cache_destination(app, id, index, &m.name)?;
-    use std::io::Write;
-    let mut out = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&dest)
-        .map_err(db_err)?;
-    let cleanup = super::file_safety::RemoveOnDrop::new(dest.clone());
-    let result = out.write_all(&bytes).and_then(|_| out.flush());
-    drop(out);
-    result.map_err(db_err)?;
-    cleanup.disarm();
+    super::archives::write_extracted_cancellable(
+        std::io::Cursor::new(bytes),
+        &dest,
+        m.size,
+        cancelled,
+    )?;
     Ok(dest.to_string_lossy().into_owned())
 }
 
@@ -576,7 +573,7 @@ pub(crate) fn ensure_snapshot(
     ensure_snapshot_cancellable(db, id, snapshot, None)
 }
 
-fn ensure_snapshot_cancellable(
+pub(crate) fn ensure_snapshot_cancellable(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
     snapshot: &ArchiveSnapshot,

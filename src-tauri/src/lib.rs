@@ -579,6 +579,7 @@ pub fn run() {
             archives::archive_stl_bytes,
             archives::inspect_archive,
             archives::extract_archive_entry,
+            archives::cancel_archive_extraction,
             archives::export_archive_models,
             archives::launch_archive_model,
             archive_catalog::cached_archive_members,
