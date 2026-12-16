@@ -1,4 +1,5 @@
 use super::{db_err, Database};
+use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
 #[derive(Serialize)]
@@ -15,6 +16,10 @@ pub struct Candidate {
 #[tauri::command]
 pub fn thumbnail_candidates(after: i64, db: State<'_, Database>) -> Result<Vec<Candidate>, String> {
     let c = db.0.lock().map_err(db_err)?;
+    thumbnail_candidates_query(&c, after)
+}
+
+fn thumbnail_candidates_query(c: &Connection, after: i64) -> Result<Vec<Candidate>, String> {
     let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AS cache_key FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND coalesce(f.size_bytes,0)<=67108864 AND f.format IN ('stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs') AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL)) AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 24").map_err(db_err)?;
     let rows = s
         .query_map([after], |r| {
@@ -33,14 +38,12 @@ pub fn thumbnail_candidates(after: i64, db: State<'_, Database>) -> Result<Vec<C
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
 }
 
-#[tauri::command]
-pub fn record_thumbnail_result(
+fn record_thumbnail_result_inner(
+    c: &Connection,
     location_id: i64,
-    key: String,
-    error: Option<String>,
-    db: State<'_, Database>,
+    key: &str,
+    error: Option<&str>,
 ) -> Result<(), String> {
-    let c = db.0.lock().map_err(db_err)?;
     if let Some(error) = error {
         let error: String = error.chars().take(1000).collect();
         c.execute("INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) SELECT id,?2,?3,unixepoch()+300 FROM file_locations WHERE id=?1 AND json_array('v2',asset_id,format,modified_at,size_bytes,NULL)=?2 ON CONFLICT(location_id) DO UPDATE SET attempts=CASE WHEN cache_key=excluded.cache_key THEN attempts+1 ELSE 1 END,cache_key=excluded.cache_key,error=excluded.error,retry_at=excluded.retry_at",rusqlite::params![location_id,key,error]).map_err(db_err)?;
@@ -52,6 +55,23 @@ pub fn record_thumbnail_result(
         .map_err(db_err)?;
     }
     Ok(())
+}
+
+fn clear_thumbnail_failures(c: &Connection) -> Result<(), String> {
+    c.execute("DELETE FROM thumbnail_failures", [])
+        .map_err(db_err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn record_thumbnail_result(
+    location_id: i64,
+    key: String,
+    error: Option<String>,
+    db: State<'_, Database>,
+) -> Result<(), String> {
+    let c = db.0.lock().map_err(db_err)?;
+    record_thumbnail_result_inner(&c, location_id, &key, error.as_deref())
 }
 #[derive(Serialize)]
 pub struct Failure {
@@ -78,11 +98,8 @@ pub fn thumbnail_failures(db: State<'_, Database>) -> Result<Vec<Failure>, Strin
 }
 #[tauri::command]
 pub fn retry_thumbnails(db: State<'_, Database>) -> Result<(), String> {
-    db.0.lock()
-        .map_err(db_err)?
-        .execute("DELETE FROM thumbnail_failures", [])
-        .map_err(db_err)?;
-    Ok(())
+    let c = db.0.lock().map_err(db_err)?;
+    clear_thumbnail_failures(&c)
 }
 
 #[tauri::command]
@@ -107,4 +124,101 @@ pub fn archive_thumbnail_candidates(
         })
         .map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, time::SystemTime};
+
+    fn test_catalog() -> (std::path::PathBuf, Connection) {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-thumbnail-jobs-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let c = crate::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO assets(id,display_name) VALUES(1,'fixture')",
+            [],
+        )
+        .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available) VALUES(1,1,1,?1,4,'stamp','stl',1)", [root.join("fixture.stl").to_string_lossy().as_ref()]).unwrap();
+        (root, c)
+    }
+
+    fn failure_attempts(c: &Connection) -> Option<i64> {
+        c.query_row(
+            "SELECT attempts FROM thumbnail_failures WHERE location_id=1",
+            [],
+            |r| r.get(0),
+        )
+        .ok()
+    }
+
+    #[test]
+    fn thumbnail_failures_retry_three_times_and_reject_stale_worker_results() {
+        let (root, c) = test_catalog();
+        let first = thumbnail_candidates_query(&c, 0).unwrap().remove(0);
+
+        record_thumbnail_result_inner(&c, 1, &first.cache_key, Some("first failure")).unwrap();
+        assert_eq!(failure_attempts(&c), Some(1));
+        assert!(thumbnail_candidates_query(&c, 0).unwrap().is_empty());
+
+        c.execute(
+            "UPDATE thumbnail_failures SET retry_at=0 WHERE location_id=1",
+            [],
+        )
+        .unwrap();
+        assert_eq!(thumbnail_candidates_query(&c, 0).unwrap().len(), 1);
+        record_thumbnail_result_inner(&c, 1, &first.cache_key, Some("second failure")).unwrap();
+        assert_eq!(failure_attempts(&c), Some(2));
+
+        c.execute(
+            "UPDATE thumbnail_failures SET retry_at=0 WHERE location_id=1",
+            [],
+        )
+        .unwrap();
+        assert_eq!(thumbnail_candidates_query(&c, 0).unwrap().len(), 1);
+        record_thumbnail_result_inner(&c, 1, &first.cache_key, Some("third failure")).unwrap();
+        assert_eq!(failure_attempts(&c), Some(3));
+        c.execute(
+            "UPDATE thumbnail_failures SET retry_at=0 WHERE location_id=1",
+            [],
+        )
+        .unwrap();
+        assert!(thumbnail_candidates_query(&c, 0).unwrap().is_empty());
+
+        c.execute(
+            "UPDATE file_locations SET modified_at='changed stamp' WHERE id=1",
+            [],
+        )
+        .unwrap();
+        let changed = thumbnail_candidates_query(&c, 0).unwrap().remove(0);
+        assert_ne!(first.cache_key, changed.cache_key);
+        record_thumbnail_result_inner(&c, 1, &changed.cache_key, Some("new-key failure")).unwrap();
+        assert_eq!(failure_attempts(&c), Some(1));
+
+        record_thumbnail_result_inner(&c, 1, &first.cache_key, None).unwrap();
+        assert_eq!(failure_attempts(&c), Some(1));
+        record_thumbnail_result_inner(&c, 1, &changed.cache_key, None).unwrap();
+        assert_eq!(failure_attempts(&c), None);
+
+        record_thumbnail_result_inner(&c, 1, &changed.cache_key, Some("manual retry fixture"))
+            .unwrap();
+        clear_thumbnail_failures(&c).unwrap();
+        assert_eq!(failure_attempts(&c), None);
+        assert_eq!(thumbnail_candidates_query(&c, 0).unwrap().len(), 1);
+        drop(c);
+        fs::remove_dir_all(root).unwrap();
+    }
 }
