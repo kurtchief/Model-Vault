@@ -78,7 +78,14 @@ fn seven_zip() -> Result<std::path::PathBuf, String> {
     Err("Bundled 7-Zip is missing; repair ModelVault or install 7-Zip in Program Files".into())
 }
 pub(crate) fn list_external(path: &str) -> Result<Vec<Member>, String> {
-    let bytes = run_external(
+    list_external_cancellable(path, None)
+}
+
+fn list_external_cancellable(
+    path: &str,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<Member>, String> {
+    let bytes = run_external_cancellable(
         &[
             "l",
             "-slt",
@@ -89,6 +96,7 @@ pub(crate) fn list_external(path: &str) -> Result<Vec<Member>, String> {
             path,
         ],
         8 * 1024 * 1024,
+        cancelled,
     )?;
     let text = String::from_utf8(bytes).map_err(db_err)?;
     let mut result = Vec::new();
@@ -126,14 +134,31 @@ pub(crate) fn list_external(path: &str) -> Result<Vec<Member>, String> {
     Ok(result)
 }
 pub(crate) fn run_external(args: &[&str], limit: usize) -> Result<Vec<u8>, String> {
+    run_external_cancellable(args, limit, None)
+}
+
+fn run_external_cancellable(
+    args: &[&str],
+    limit: usize,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<u8>, String> {
+    check_cancelled(cancelled)?;
+    let mut command = Command::new(seven_zip()?);
+    command.args(args);
+    run_command_cancellable(&mut command, limit, cancelled)
+}
+
+fn run_command_cancellable(
+    command: &mut Command,
+    limit: usize,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<u8>, String> {
     use std::{
         sync::mpsc,
         thread,
         time::{Duration, Instant},
     };
-    let mut command = Command::new(seven_zip()?);
     command
-        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -157,6 +182,11 @@ pub(crate) fn run_external(args: &[&str], limit: usize) -> Result<Vec<u8>, Strin
     let start = Instant::now();
     let mut output = None;
     loop {
+        if cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst)) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("External archive operation cancelled".into());
+        }
         if output.is_none() {
             if let Ok(result) = rx.try_recv() {
                 match result {
@@ -228,7 +258,7 @@ fn read_members_cancellable(
         }
         v
     } else {
-        list_external(path)?
+        list_external_cancellable(path, cancelled)?
     };
     Ok(members)
 }
@@ -724,6 +754,40 @@ mod content_tests {
         assert!(index_snapshot_cancellable(&f.db, 1, &snapshot, Some(&cancelled)).is_err());
         assert_eq!(count(&f, "archive_index_state"), 0);
         assert_eq!(count(&f, "archive_members"), 0);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn cancellation_terminates_external_archive_process() {
+        use std::{
+            process::Command,
+            sync::{
+                atomic::{AtomicBool, Ordering},
+                Arc,
+            },
+            thread,
+            time::{Duration, Instant},
+        };
+
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let signal = Arc::clone(&cancelled);
+        let canceller = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(250));
+            signal.store(true, Ordering::SeqCst);
+        });
+        let mut command = Command::new("powershell.exe");
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+        command.args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Start-Sleep -Seconds 30; [Console]::Out.Write('complete')",
+        ]);
+        let start = Instant::now();
+        let result = run_command_cancellable(&mut command, 1024, Some(&cancelled));
+        canceller.join().unwrap();
+        assert_eq!(result.unwrap_err(), "External archive operation cancelled");
+        assert!(start.elapsed() < Duration::from_secs(5));
     }
     #[test]
     fn large_archive_is_streamed_and_unchanged_index_is_reused() {
