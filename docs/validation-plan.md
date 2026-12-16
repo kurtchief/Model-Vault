@@ -983,3 +983,10 @@ Executed on Windows with Node.js 26.15.0 and Rust/Cargo 1.100.1:
 - `npm.cmd run build` passed. Vite retained OpenCascade `path`/`crypto` externalization and large-chunk warnings.
 - `npm.cmd run check:ipc` passed with 170 registered commands, 142 literal frontend commands, 197 checked payloads and five helper-call groups left for manual review.
 - `npm.cmd run tauri -- build --no-bundle` passed and produced `src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,414,720 bytes, SHA-256 `8f3e81ee3f3e342bd34cfbc938ea17d79112f611cdcd7733f3b313ff7d9c98ef`. Authenticode reports `NotSigned`. Installer packaging was not run.
+
+
+### A2 conservative relocation eligibility regressions, 2026-12-16
+
+Test-only commit `7a6fa95` exercises the database eligibility helper used by manual reconnect. The focused `relocation::eligibility_tests` suite passed three tests for a valid same-hash/same-size model pair across enabled sources and rejection for hash mismatch, size mismatch, unsupported format, disabled source, active scan and an asset with multiple locations.
+
+The full `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2` command passed 130 tests with 0 failures and five opt-in diagnostics ignored. All-target Cargo check, Clippy, `cargo fmt --check` and `git diff --check` passed. Clippy retained seven existing warnings. No frontend or production source changed in this test-only commit. The last frontend tests/build and Tauri no-bundle Windows build were run at implementation commit `aee71dd` and remain applicable to the unchanged application source.

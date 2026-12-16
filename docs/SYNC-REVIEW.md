@@ -4,18 +4,18 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`aee71dd` (`feat: make relocation metadata merges undoable`). The local branch has
-197 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 198 commits,
+`7a6fa95` (`test: cover conservative relocation eligibility`). The local branch has
+199 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 200 commits,
 with three commits on the cached remote-tracking branch absent locally. The
-net change inventory contains 158
+net change inventory contains 159
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
 The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
-The A3 writer-race and A2 portability source commits change already inventoried paths.
-This documentation checkpoint leaves the outgoing path inventory at 158. Added
+The A3 writer-race and A2 portability source commits change already inventoried paths. The relocation-review source increment added `src/RelocationReview.tsx` to the outgoing path inventory.
+This documentation checkpoint leaves the outgoing path inventory at 159. Added
 lines in the source increment and this documentation update were screened and
 contain no private test-share path, credentials, or unrelated environment
 information.
@@ -34,7 +34,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 198 local commits through this documentation
+outstanding review range will be 200 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
@@ -55,7 +55,6 @@ and validation results contain no private network path or test fixture data.
 This screening aid does not replace human review of the complete outgoing
 range.
 ## Outgoing file inventory
-
 - .github/workflows/dependency-review.yml
 - .github/workflows/publish-candidate.yml
 - .github/workflows/windows-validation.yml
@@ -89,8 +88,8 @@ range.
 - scripts/check-ipc.mjs
 - scripts/New-Icon.ps1
 - scripts/Studio-Service.ps1
-- scripts/test_benchmark_archive_hash.py
 - scripts/studio-service.sh
+- scripts/test_benchmark_archive_hash.py
 - src-tauri/build.rs
 - src-tauri/capabilities/main.json
 - src-tauri/Cargo.lock
@@ -143,8 +142,8 @@ range.
 - src/Duplicates.tsx
 - src/FbxResources.test.ts
 - src/FbxResources.ts
-- src/FilesystemObjThumbnail.test.ts
 - src/FileOrganizationPlanner.tsx
+- src/FilesystemObjThumbnail.test.ts
 - src/Formats.ts
 - src/GeometryAnalysis.worker.ts
 - src/GeometryAnalysisClient.test.ts
@@ -166,6 +165,7 @@ range.
 - src/Preview.tsx
 - src/PrintDetails.tsx
 - src/Printing.tsx
+- src/RelocationReview.tsx
 - src/Safe3mf.ts
 - src/SemanticIndexProgress.test.tsx
 - src/SemanticIndexProgress.tsx
