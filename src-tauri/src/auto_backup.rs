@@ -369,10 +369,56 @@ pub async fn create_scheduled_backup(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod retention_tests {
     use super::*;
+    use std::{fs, path::PathBuf};
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "modelvault-retention-test-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn names() {
         assert!(managed_name("catalog-20261128-120000-123456789.db"));
         assert!(!managed_name("pre-restore-20261128.db"));
         assert!(!managed_name("catalog-20261128-120000-123456789.partial"));
+    }
+
+    #[test]
+    fn pruning_removes_expired_backups_after_preserving_the_newest_two() {
+        let fixture = Fixture::new();
+        let now = chrono::Utc::now();
+        let mut names = Vec::new();
+        for age_days in [120, 60, 20, 10, 1] {
+            let timestamp = now - chrono::Duration::days(age_days);
+            let name = format!("catalog-{}.db", timestamp.format("%Y%m%d-%H%M%S-%f"));
+            fs::write(fixture.0.join(&name), b"backup").unwrap();
+            names.push(name);
+        }
+        let unrelated = fixture.0.join("pre-restore-safety-copy.db");
+        fs::write(&unrelated, b"safety").unwrap();
+
+        prune(&fixture.0, 30).unwrap();
+
+        let retained = entries(&fixture.0)
+            .unwrap()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>();
+        names.sort_by(|a, b| b.cmp(a));
+        assert_eq!(retained, names[..3]);
+        assert!(unrelated.exists());
     }
 }
