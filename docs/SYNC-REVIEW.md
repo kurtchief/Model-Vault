@@ -9,12 +9,12 @@ found no commits between that hash and the remote branch head. A local
 read-only git ls-remote request could not resolve github.com, so the GitHub
 comparison connector was used only to verify branch state.
 
-The current review snapshot is local commit `8a96d0ff7d360df49454709a95e16631c0ba74d8`.
+The current review snapshot is local commit `6a6af831ef0bfae66688dad989c694919f4a32a5`.
 The read-only comparison reports the remote branch at the remote base, with
-101 local commits after it and no remote commits ahead. The changed-path
+102 local commits after it and no remote commits ahead. The changed-path
 inventory contains 140 repository files and includes this review document.
 The documentation commit that records this snapshot adds one local commit and
-no new paths, for 102 outgoing commits in total.
+no new paths, for 103 outgoing commits in total.
 
 ## Publication status
 
@@ -25,7 +25,7 @@ review respects the existing security decision. Manual security review or
 clearance of the denied audit-document upload and outgoing branch is still
 required before synchronization. No alternate upload route should be used.
 
-A scan of added lines from the remote base through `8a96d0f` found no
+A scan of added lines from the remote base through `6a6af83` found no
 matches for private-key headers, common GitHub, AWS or model API token formats,
 bearer tokens, private IPv4 ranges, Windows or Unix user home paths, or email
 addresses. The source and documentation inventory is confined to this

@@ -718,7 +718,7 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting and rlib-only Rust results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 67-test Rust, and all-target check results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
 4. A2: archive cache replacement is complete. Continue offline/UNC/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format/sidecar gaps.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
