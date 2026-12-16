@@ -416,6 +416,11 @@ fn invalidate_changed_geometry_cache(
     let unverified_legacy_thumbnail = previous_hash.is_none() && has_cached_thumbnail;
     if unverified_legacy_thumbnail || stored.iter().any(|hash| hash != &current_hash) {
         c.execute(
+            "UPDATE file_locations SET thumbnail_revision=thumbnail_revision+1,sha256=coalesce(sha256,?2) WHERE id=?1",
+            params![location, current_hash],
+        )
+        .map_err(db_err)?;
+        c.execute(
             "DELETE FROM geometry_fingerprints WHERE location_id=?1",
             [location],
         )
@@ -955,6 +960,98 @@ mod tests {
             0
         );
         drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn late_thumbnail_worker_result_cannot_restore_cache_after_content_invalidation() {
+        const PNG: &str = "data:image/png;base64,iVBORw0KGgo=";
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-thumbnail-worker-race-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("model.stl");
+        fs::write(&path, b"content-AAA").unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        let modified = before.modified().unwrap();
+        let modified_text = chrono::DateTime::<chrono::Utc>::from(modified).to_rfc3339();
+        let size = before.len() as i64;
+        let old_hash = stable_hash(&path, &before).unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+            .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+
+        let old_candidate = super::super::thumbnail_jobs::thumbnail_candidates_query(&c, 0)
+            .unwrap()
+            .remove(0);
+        let mut db = Mutex::new(c);
+        fs::write(&path, b"content-BBB").unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+        let after = fs::symlink_metadata(&path).unwrap();
+        assert_eq!(after.len(), before.len());
+        assert_eq!(after.modified().unwrap(), modified);
+        scan(&db, 1, 1, root.clone(), false).unwrap();
+
+        let c = db.get_mut().unwrap();
+        assert!(
+            super::super::cache::cache_thumbnail_inner(c, 1, &old_candidate.cache_key, PNG)
+                .is_err()
+        );
+        super::super::thumbnail_jobs::record_thumbnail_result_inner(
+            c,
+            old_candidate.location_id,
+            &old_candidate.cache_key,
+            Some("late stale result"),
+        )
+        .unwrap();
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM generated_thumbnails", [], |row| row
+                .get::<_, i64>(
+                0
+            ))
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM thumbnail_failures", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        let current = super::super::thumbnail_jobs::thumbnail_candidates_query(c, 0)
+            .unwrap()
+            .remove(0);
+        assert_ne!(old_candidate.cache_key, current.cache_key);
+        super::super::cache::cache_thumbnail_inner(c, 1, &current.cache_key, PNG).unwrap();
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM generated_thumbnails WHERE cache_key=?1",
+                [&current.cache_key],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+
         drop(db);
         fs::remove_dir_all(root).unwrap();
     }

@@ -81,22 +81,51 @@ pub fn cache_thumbnail(
     if key.len() > 512 {
         return Err("Invalid thumbnail key".into());
     }
-    let data = decode(&data)?;
     let mut c = db.0.lock().map_err(db_err)?;
+    cache_thumbnail_inner(&mut c, id, &key, &data)
+}
+
+pub(crate) fn cache_thumbnail_inner(
+    c: &mut rusqlite::Connection,
+    id: i64,
+    key: &str,
+    data: &str,
+) -> Result<(), String> {
+    if key.len() > 512 {
+        return Err("Invalid thumbnail key".into());
+    }
+    let data = decode(data)?;
     let tx = c.transaction().map_err(db_err)?;
-    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&key) {
-        if value.get(0).and_then(|v| v.as_str()) == Some("archive-v3") {
-            let source_hash = value
-                .get(2)
-                .and_then(|v| v.as_str())
-                .ok_or("Invalid archive thumbnail key")?;
-            let current: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM archive_index_state WHERE asset_id=?1 AND source_sha256=?2)",
-                params![id, source_hash], |r| r.get(0)
-            ).map_err(db_err)?;
-            if !current {
-                return Err("Archive changed while rendering thumbnail".into());
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(key) {
+        match value.get(0).and_then(|v| v.as_str()) {
+            Some("filesystem-v3") => {
+                let location_id = value
+                    .get(1)
+                    .and_then(serde_json::Value::as_i64)
+                    .ok_or("Invalid filesystem thumbnail key")?;
+                let current: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND a.id=?2 AND f.available=1 AND s.enabled=1 AND json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision)=?3)",
+                    params![location_id, id, key],
+                    |row| row.get(0),
+                ).map_err(db_err)?;
+                if !current {
+                    return Err("Model changed while rendering thumbnail".into());
+                }
             }
+            Some("archive-v3") => {
+                let source_hash = value
+                    .get(2)
+                    .and_then(|v| v.as_str())
+                    .ok_or("Invalid archive thumbnail key")?;
+                let current: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM archive_index_state WHERE asset_id=?1 AND source_sha256=?2)",
+                    params![id, source_hash], |r| r.get(0)
+                ).map_err(db_err)?;
+                if !current {
+                    return Err("Archive changed while rendering thumbnail".into());
+                }
+            }
+            _ => {}
         }
     }
     tx.execute("INSERT INTO generated_thumbnails VALUES(?1,?2,?3,unixepoch()) ON CONFLICT(asset_id,cache_key) DO UPDATE SET data=excluded.data,accessed=excluded.accessed",params![id,key,data]).map_err(db_err)?;
