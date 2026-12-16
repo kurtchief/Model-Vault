@@ -1735,3 +1735,32 @@ GitHub synchronization is still paused under the prior Auto-review denial.
 Next, continue A3 failure-case validation where the environment can provide
 reliable evidence, then close feasible A4 gates and reconcile dependency
 advisories before A5 assessment.
+
+## A4 dynamic IPC call review, 2026-12-16
+
+The IPC argument checker now uses the TypeScript program to resolve string-
+literal command unions, checks each union member against registered Rust
+command signatures, and prints the source location and review reason for
+remaining dynamic calls. Background thumbnail selection uses two literal IPC
+commands, and the geometry save call now lists every payload field explicitly
+instead of spreading a worker result. Dynamic helper command parameters in the
+portability, catalog export, model extras, print history and printing
+components are restricted to closed unions of registered command names. Their
+call-site payload keys were compared with the Rust command signatures. This is
+a targeted helper review and does not complete the broader IPC, file-path,
+process-launch or AI-data security review.
+
+The first production build after narrowing helper types found three strict
+callback-type mismatches in `JobEditor` and `HistoryRow`. Their callback
+contracts were narrowed to the same command unions, and the final build passed.
+`npm.cmd test -- --reporter=dot` passed 79 tests across 26 files. The build
+retained the existing OpenCascade `path`/`crypto` externalization notices and
+large-chunk warning. `npm.cmd run check:ipc` passed static CSP and capability
+checks with 169 registered commands, 142 literal frontend calls, 195 checked
+literal payloads and five dynamic helper calls requiring manual payload review.
+
+The source/test increment is committed as `23e2d1f`. Next, continue feasible
+A3 physical-operation failure validation and A4 release gates. The host ACL
+probe did not provide a real permission-denial result. Installer tools and the
+`cargo audit` subcommand remain unavailable, and the previous GitHub
+Auto-review denial still blocks synchronization.

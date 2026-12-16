@@ -856,3 +856,24 @@ suite. The latest full suite passed 116 tests with 0 failures and 4 ignored
 diagnostics. All-target Cargo check, all-target Clippy, rustfmt and
 `git diff --check` passed. Clippy reported seven existing warnings and no new
 warning from this test.
+
+### A4 dynamic IPC helper review, 2026-12-16
+
+The IPC argument checker now builds a TypeScript program, resolves closed
+string-literal command unions and verifies that every union member has a
+registered Rust command signature. It reports each remaining dynamic call
+site and the reason it needs manual review. Background thumbnail lookup was
+split into literal commands. The geometry-save IPC payload now enumerates its
+Rust-signature fields rather than spreading a worker result. Five helper calls
+remain dynamic at the `invoke` line, but their command names are constrained to
+registered unions. Their call-site payloads were manually compared with the
+corresponding Rust signatures. This does not substitute for the full A4
+security source review.
+
+The first build after narrowing command types identified three callback prop
+variance errors. The `JobEditor` and `HistoryRow` callback contracts were
+updated, and the final `npm.cmd run build` passed. Vitest passed 79 tests
+across 26 files. `npm.cmd run check:ipc` passed with 169 registered commands,
+142 literal frontend calls, 195 literal payloads and five dynamic helper
+calls reported for manual payload review. Existing OpenCascade externalization
+notices and the large-chunk warning remain.
