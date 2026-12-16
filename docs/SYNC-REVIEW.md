@@ -3,17 +3,17 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-codex/meshory-development. The latest application commit is
-`beb6669ad1178886c268943f3ef89f140446beef`, followed by test-only commit
-`5d25c37b10ec43a5781a60ae33af5d46448af7fc`. The locally cached remote-tracking
+codex/meshory-development. The latest implementation commit is
+`3ecfb25` (`fix: retry failed scheduled scans`). It follows the prior docs
+checkpoint `68e02a0`. The locally cached remote-tracking
 branch is at `beb21ca0ded1e99951225e97080851b2c167c492`. They diverged after
 common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`. The source commit
 range begins at `fb569ba55b059d6bfc9f97ac905bb25521effe9b`. Before this
-documentation checkpoint, the local branch has 140 commits unavailable on
-the remote branch, and the remote branch has three commits unavailable
-locally. This documentation checkpoint adds one local commit, bringing the
-outgoing count to 141. The complete local-side change inventory from that
-ancestor contains 143 repository paths.
+continuation, the local branch had 141 commits unavailable on the remote
+branch, and the remote branch had three commits unavailable locally. The
+scheduled retry implementation and this documentation checkpoint add two
+local commits, bringing the outgoing count to 143. The complete local-side
+change inventory from that ancestor contains 144 repository paths.
 A read-only GitHub comparison
 previously confirmed the remote branch head, and a local read-only
 `git ls-remote` request could not resolve github.com. No merge, rebase, or
@@ -21,10 +21,11 @@ remote write was attempted. The local development branch has no configured
 upstream, so these counts use the cached `origin/codex/meshory-development`
 reference and are not a fresh remote status check.
 
-This review snapshot covers implementation commit `beb6669`, test follow-up
-`5d25c37` and the 143-path local change inventory. The final local-only range
-is `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160..HEAD`, with 141 commits after
-this documentation checkpoint. The remote branch has three commits absent locally.
+This review snapshot covers implementation commit `3ecfb25`, its validation,
+the documentation checkpoint, and the 144-path local change inventory. The
+local-only range is
+`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160..HEAD`, with 143 commits. The remote
+branch has three commits absent locally.
 Both histories must be reconciled without rewriting either side before
 publication can be considered.
 
@@ -35,14 +36,14 @@ A previous Auto-review denied a GitHub create_blob upload for
 this continuation. The user's repository authorization is recorded, and this
 review respects the existing security decision. The required action is manual
 security review and explicit clearance of the sanitized audit document and
-the complete 141-commit local range by an authorized repository/security
+the complete 143-commit local range by an authorized repository/security
 reviewer or Auto-review. The user's repository authorization does not clear
 the prior denial by itself. After clearance, inspect and integrate the three
 remote-only commits through a non-rewriting history integration before any
 push. Do not use an alternate upload route or retry the denied operation.
 
 A targeted scan of added lines from common ancestor `68d3c6b` through
-implementation commit `5d25c37` and the current documentation diff found no matches for
+implementation commit `3ecfb25` and this documentation checkpoint found no matches for
 private-key headers, common GitHub, AWS or model API token formats, bearer
 tokens, private IPv4 ranges, Windows or Unix user home paths, email addresses,
 or credential-like assignments. The existing implementation audit was also checked for these
@@ -99,6 +100,7 @@ security review. All commits remain local. The remote-tracking branch is still
 - src-tauri/migrations/023_archive_content_hash.sql
 - src-tauri/migrations/024_copy_journal.sql
 - src-tauri/migrations/025_studio_provenance.sql
+- src-tauri/migrations/026_scheduled_scan_retries.sql
 - src-tauri/src/archive_catalog.rs
 - src-tauri/src/archive_duplicates.rs
 - src-tauri/src/archives.rs

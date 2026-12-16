@@ -1,8 +1,8 @@
 # Development progress
 
-**Branch** `codex/meshory-development`. Latest implementation commit
-`beb6669` (`feat: add custom photo magnet template`). The current locked
-Windows Rust library suite passed 94 tests with `CARGO_PROFILE_TEST_DEBUG=0`,
+**Branch** `codex/meshory-development`. The latest implementation checkpoint
+is recorded at the end of this file. The previous locked Windows Rust library
+suite passed 94 tests with `CARGO_PROFILE_TEST_DEBUG=0`,
 `CARGO_INCREMENTAL=0`, and two build jobs. The archive regressions cover digest
 reuse, stale digest fallback, same-size/same-timestamp content replacement,
 cache invalidation, interruption, unavailable sources, and the 32 MiB archive
@@ -1045,3 +1045,44 @@ through A3/A4 and the remaining verified B12 templates. Keep network, junction,
 installer, Node 22 and hardware gates open until tested. Do not synchronize
 without a manual security review clearing the prior denial and the outgoing
 branch range.
+
+## Latest implementation checkpoint, 2026-12-16
+
+Branch `codex/meshory-development`, source commit `3ecfb25`
+(`fix: retry failed scheduled scans`). Migration
+026 persists bounded retry state for scheduled scans and records which active
+scan jobs were created by the scheduler. Failed, partial, and interrupted
+scheduled scans retry after 30, 60, and 120 seconds, up to three retries, then
+return to the configured interval. Successful or cancelled scheduled scans
+clear the retry count. Manual scan failures and interruptions do not affect the
+schedule. Scan creation, schedule advancement, startup recovery, completion
+status, retry updates, and marker cleanup use transactions. Startup recovery
+preserves existing indexed locations.
+
+The final source passed
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --profile test --lib`
+with 96 passed and 0 failed, using `CARGO_PROFILE_TEST_DEBUG=0`,
+`CARGO_INCREMENTAL=0`, and two build jobs. The migration matrix, interrupted
+scheduled and manual scan recovery, three-retry backoff, success/cancellation
+reset, and prior archive content invalidation regressions all passed.
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --profile test
+--all-targets` passed. `cargo clippy --locked --manifest-path
+src-tauri/Cargo.toml --profile test --all-targets` passed with eight existing
+warnings and no new findings. Cargo formatting and `git diff --check` passed.
+The regular dev-profile all-target check ran out of C: disk space. Clearing
+only `src-tauri/target` restored space, and the test-profile check completed.
+Generated Cargo outputs were cleaned after verification.
+
+The frontend remains at 57 Vitest tests across 19 files, production build,
+IPC/CSP checks, and the Studio service at 47 tests, as verified on the
+preceding source checkpoint. Node 22 CI, WebView2, installer generation,
+network-share throughput, and junction creation remain external or unavailable
+gates. The earlier Tauri static-library link failed with OS error 112, and
+NSIS/WiX are absent. No upload or push was attempted. The prior GitHub
+Auto-review denial remains in force. See [SYNC-REVIEW.md](SYNC-REVIEW.md) for
+the outgoing range and required review.
+
+Next resume with the remaining A2 background/recovery requirements and local
+offline source behavior, then complete the A3/A4/A5 gates before expanding
+Stage B. Keep each external runtime or security gate open until evidence is
+collected.

@@ -400,6 +400,35 @@ was suppressed. The affected Windows dependency paths were checked with
 | Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 74-test Windows Rust library suite at `468b25f`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
 | Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
+### A2 scheduled-scan retry and transactional recovery, 2026-12-16
+
+Migration 026 adds a bounded retry counter to `scan_schedules` and a marker
+table for scheduler-created jobs. Partial, failed, or interrupted scheduled
+scans retry after 30, 60, and 120 seconds, up to three times. Success or
+cancellation clears the retry counter. Manual scans do not consume this retry
+budget. Schedule advancement, job creation, startup recovery, scan completion,
+retry updates, and marker cleanup are transactional. The startup regression
+checks an interrupted manual scan beside interrupted scheduled scans and
+confirms that prior indexed locations remain intact. Migration coverage
+upgrades every supported schema through version 26.
+
+On the final source, `cargo test --locked --manifest-path
+src-tauri/Cargo.toml --profile test --lib` passed all 96 tests with
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs.
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --profile test
+--all-targets` passed. `cargo clippy --locked --manifest-path
+src-tauri/Cargo.toml --profile test --all-targets` passed with eight existing
+warnings and no new findings. `cargo fmt --manifest-path src-tauri/Cargo.toml
+-- --check` and `git diff --check` passed.
+
+The default dev-profile all-target check exhausted the available C: space while
+writing `.rmeta` files. After cleaning only the repository-local Cargo target,
+the all-target test-profile check completed. A subsequent clean test-profile
+build passed, and generated outputs were cleaned afterward. The full migration
+and test gate passed, but the source has not run in GitHub Actions since the
+local branch divergence. See [progress](PROGRESS.md) for remaining runtime,
+installer, network, and synchronization gates.
+
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.
 - Review npm and cargo audit results; resolve high/critical issues or document exceptions.
