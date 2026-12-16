@@ -45,6 +45,14 @@ tools are accessible here. The repository documents Node.js 22 LTS, so Node
 26 results are useful local evidence and still require the supported Node 22
 CI gate.
 
+Frontend gates were rerun on 2026-12-16 at documentation HEAD `7e0ccbc` with
+Node 26.15.0/npm 11.21.3. Vitest passed 57 tests across 19 files, the
+production build passed, static IPC/CSP checks passed with 167 registered
+commands and seven dynamic calls left for manual review, and STEP/IGES CAD
+smoke checks each loaded one mesh. The build emitted the existing OpenCascade
+externalization and large-chunk warnings. No frontend source changed in this
+revalidation. Node 22 CI validation remains outstanding.
+
 ## A2 cancellable archive member extraction
 
 Commit `8935368` adds a cancel command keyed by archive asset ID and an

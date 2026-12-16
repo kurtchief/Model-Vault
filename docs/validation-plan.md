@@ -8,6 +8,19 @@ output and commit in [progress](PROGRESS.md).
 
 ## Execution record
 
+### Frontend gate rerun, 2026-12-16
+
+At documentation HEAD `7e0ccbc`, with Node.js 26.15.0 and npm 11.21.3,
+`npm.cmd test -- --reporter=dot` passed 57 tests across 19 files and
+`npm.cmd run build` exited 0. The build emitted existing OpenCascade `path`
+and `crypto` externalization warnings and a chunk-size warning above 500 kB.
+`npm.cmd run check:ipc` passed CSP/capability checks with 167 registered
+commands, 138 literal frontend commands and 191 literal IPC payloads. Seven
+dynamic IPC calls remain for manual review. `npm.cmd run test:cad` loaded one
+mesh through each of the STEP and IGES smoke checks. No frontend source
+changed in this run. Repository CI remains pinned to Node 22, so that
+compatibility gate is still required.
+
 ### Current local Rust gate result, 2026-12-16
 
 On `codex/meshory-development` at `a5c9625`,
@@ -30,9 +43,8 @@ build jobs. Clippy reported the same eight existing warnings and no warning
 from the new code. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`
 and `git diff --check` passed. The check and Clippy rebuild followed a
 workspace-local Cargo target cleanup because only 0.19 GiB remained free.
-Frontend source was unchanged, so the previously recorded 57-test Node 26
-Vitest run, production build, CAD smoke checks and IPC checks remain the most
-recent frontend evidence. The 82-test result does not verify WebView2 worker
+Frontend source was unchanged, and the current Node 26 frontend rerun is
+recorded above. The 84-test result does not verify WebView2 worker
 execution or actual scheduled runtime.
 
 ### Current local gate result, 2026-12-15
