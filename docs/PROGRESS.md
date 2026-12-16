@@ -1667,6 +1667,6 @@ for manual review. STEP and IGES smoke checks each loaded one mesh.
 produced a 24,331,776-byte `modelvault.exe`. No installer was generated
 because NSIS and WiX tools remain unavailable. WebView2 rendering, real image
 texture decode behavior, persistent companion-aware thumbnail caching and
-repeated-open performance remain unverified. The current source changes follow
-`a2da9c8`; their local commit and the following documentation checkpoint will
-be recorded in the synchronization review.
+repeated-open performance remain unverified. The source changes are committed
+as `ef57427`. The following documentation checkpoint records the expanded
+local range and updated outgoing file inventory in `docs/SYNC-REVIEW.md`.
