@@ -567,6 +567,66 @@ mod tests {
             }
         }
     }
+    #[cfg(windows)]
+    struct DenyWriteAcl {
+        tool: PathBuf,
+        path: PathBuf,
+        active: bool,
+    }
+    #[cfg(windows)]
+    impl DenyWriteAcl {
+        fn new(path: &Path) -> Result<Self, String> {
+            let system_root =
+                std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+            let tool = PathBuf::from(system_root)
+                .join("System32")
+                .join("icacls.exe");
+            let guard = Self {
+                tool,
+                path: path.to_owned(),
+                active: true,
+            };
+            let output = std::process::Command::new(&guard.tool)
+                .arg(&guard.path)
+                .args(["/deny", "*S-1-1-0:(OI)(CI)(W)"])
+                .output()
+                .map_err(db_err)?;
+            if !output.status.success() {
+                return Err(format!(
+                    "icacls could not deny write access: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                ));
+            }
+            Ok(guard)
+        }
+
+        fn clear(&mut self) -> Result<(), String> {
+            let output = std::process::Command::new(&self.tool)
+                .arg(&self.path)
+                .args(["/remove:d", "*S-1-1-0"])
+                .output()
+                .map_err(db_err)?;
+            if !output.status.success() {
+                return Err(format!(
+                    "icacls could not restore inherited permissions: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                ));
+            }
+            self.active = false;
+            Ok(())
+        }
+    }
+    #[cfg(windows)]
+    impl Drop for DenyWriteAcl {
+        fn drop(&mut self) {
+            if self.active {
+                let _ = std::process::Command::new(&self.tool)
+                    .arg(&self.path)
+                    .args(["/remove:d", "*S-1-1-0"])
+                    .output();
+            }
+        }
+    }
     fn fixture() -> Fixture {
         let root = std::env::temp_dir().join(format!(
             "modelvault-copy-{}-{}",
@@ -689,6 +749,48 @@ mod tests {
         assert_eq!(undone.status, "undone");
         assert!(f.source.exists());
         assert!(!f.dest.join("model.stl").exists());
+    }
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires MODELVAULT_TEST_NETWORK_ROOT and share ACL enforcement"]
+    fn network_destination_permission_denial_is_journaled_and_retryable() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let base = std::env::var_os("MODELVAULT_TEST_NETWORK_ROOT")
+            .expect("set the explicitly authorized network test root");
+        let base = PathBuf::from(base).canonicalize().unwrap();
+        let destination = base.join(format!(
+            "modelvault-copy-permission-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        let mut f = fixture();
+        fs::create_dir(&destination).unwrap();
+        f.dest = destination.clone();
+        f.destination_cleanup = Some(destination.clone());
+        assert!(destination.canonicalize().unwrap().starts_with(&base));
+
+        let journal = prepare_fixture(&f);
+        let mut denied = DenyWriteAcl::new(&destination).unwrap();
+        let failure = execute(&f.db, journal.id).unwrap();
+        assert_eq!(failure.items[0].status, "failed");
+        assert!(failure.items[0].error.is_some());
+        assert!(!destination.join("model.stl").exists());
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+
+        denied.clear().unwrap();
+        let retry = execute(&f.db, journal.id).unwrap();
+        assert_eq!(retry.status, "complete");
+        assert_eq!(
+            fs::read(destination.join("model.stl")).unwrap(),
+            b"original"
+        );
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert_eq!(undo(&f.db, journal.id, 1).unwrap().status, "undone");
+        assert!(!destination.join("model.stl").exists());
+
+        fs::remove_dir_all(&destination).unwrap();
+        f.destination_cleanup = None;
+        assert!(!destination.exists());
     }
     #[cfg(windows)]
     fn create_directory_junction(link: &Path, target: &Path) -> Result<(), String> {
