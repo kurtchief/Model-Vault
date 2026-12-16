@@ -123,30 +123,8 @@ fn run_backup(app: &AppHandle, manual: bool) -> Result<(), String> {
     if staging.exists() {
         return Err("Backup staging path already exists".into());
     }
-    let cleanup = super::file_safety::RemoveOnDrop::new(staging.clone());
-    c.execute(
-        "VACUUM INTO ?1",
-        [staging.to_str().ok_or("Invalid staging path")?],
-    )
-    .map_err(db_err)?;
-    if exclude(&c)? {
-        let copy = Connection::open(&staging).map_err(db_err)?;
-        copy.execute_batch(
-            "DELETE FROM generated_thumbnails; DELETE FROM thumbnail_failures; VACUUM;",
-        )
-        .map_err(db_err)?;
-    }
-    let check = Connection::open_with_flags(&staging, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(db_err)?;
-    let integrity: String = check
-        .query_row("PRAGMA quick_check", [], |r| r.get(0))
-        .map_err(db_err)?;
-    if integrity != "ok" {
-        return Err("Scheduled backup integrity check failed".into());
-    }
-    drop(check);
+    create_backup_stage(&c, &staging, exclude(&c)?, quick_check)?;
     std::fs::rename(&staging, &path).map_err(db_err)?;
-    cleanup.disarm();
     c.execute("INSERT INTO app_settings(key,value) VALUES('auto_backup_last',CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[]).map_err(db_err)?;
     let days = retention(&c)?;
     drop(c);
@@ -162,9 +140,83 @@ fn run_backup(app: &AppHandle, manual: bool) -> Result<(), String> {
     );
     Ok(())
 }
+
+fn quick_check(connection: &Connection) -> Result<(), String> {
+    let integrity: String = connection
+        .query_row("PRAGMA quick_check", [], |r| r.get(0))
+        .map_err(db_err)?;
+    if integrity != "ok" {
+        return Err("Scheduled backup integrity check failed".into());
+    }
+    Ok(())
+}
+
+fn create_backup_stage(
+    source: &Connection,
+    staging: &std::path::Path,
+    exclude_thumbnails: bool,
+    validate: impl FnOnce(&Connection) -> Result<(), String>,
+) -> Result<(), String> {
+    let cleanup = super::file_safety::RemoveOnDrop::new(staging.to_owned());
+    source
+        .execute(
+            "VACUUM INTO ?1",
+            [staging.to_str().ok_or("Invalid staging path")?],
+        )
+        .map_err(db_err)?;
+    if exclude_thumbnails {
+        let copy = Connection::open(staging).map_err(db_err)?;
+        copy.execute_batch(
+            "DELETE FROM generated_thumbnails; DELETE FROM thumbnail_failures; VACUUM;",
+        )
+        .map_err(db_err)?;
+    }
+    let check = Connection::open_with_flags(staging, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(db_err)?;
+    validate(&check)?;
+    drop(check);
+    cleanup.disarm();
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{fs, path::PathBuf};
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "modelvault-backup-test-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn backup_source() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT);
+             CREATE TABLE generated_thumbnails(data BLOB);
+             CREATE TABLE thumbnail_failures(error TEXT);
+             INSERT INTO app_settings VALUES('preserved','yes');
+             INSERT INTO generated_thumbnails VALUES(x'01');
+             INSERT INTO thumbnail_failures VALUES('retry');",
+            )
+            .unwrap();
+        connection
+    }
+
     #[test]
     fn interval_defaults_off() {
         let c = Connection::open_in_memory().unwrap();
@@ -177,6 +229,51 @@ mod tests {
         )
         .unwrap();
         assert_eq!(interval(&c).unwrap(), 24);
+    }
+
+    #[test]
+    fn failed_backup_validation_removes_staged_database() {
+        let fixture = Fixture::new();
+        let staging = fixture.0.join("catalog.partial");
+        let result = create_backup_stage(&backup_source(), &staging, false, |_| {
+            Err("injected backup validation failure".into())
+        });
+        assert_eq!(result.unwrap_err(), "injected backup validation failure");
+        assert!(!staging.exists());
+    }
+
+    #[test]
+    fn successful_backup_can_exclude_thumbnail_data_and_keeps_catalog_metadata() {
+        let fixture = Fixture::new();
+        let staging = fixture.0.join("catalog.partial");
+        create_backup_stage(&backup_source(), &staging, true, quick_check).unwrap();
+        let backup =
+            Connection::open_with_flags(&staging, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .unwrap();
+        assert_eq!(
+            backup
+                .query_row(
+                    "SELECT value FROM app_settings WHERE key='preserved'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+            "yes"
+        );
+        assert_eq!(
+            backup
+                .query_row("SELECT count(*) FROM generated_thumbnails", [], |r| r
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            backup
+                .query_row("SELECT count(*) FROM thumbnail_failures", [], |r| r
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
     }
 }
 

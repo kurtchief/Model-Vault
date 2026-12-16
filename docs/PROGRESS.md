@@ -63,11 +63,13 @@ Python 3.12 virtual environment and a short pytest temporary root. An initial
 run under the sandbox's deep default temporary path had four Windows
 `os.replace` failures, which did not recur with the short temporary root.
 
-Next, evaluate whether sidecar content identity can invalidate cached previews
-without imposing a full read of large textures or network shares on every
-cache lookup. Add same-size/same-timestamp MTL and texture change tests before
-enabling sidecar-aware caching. Continue A3 network/reparse-point acceptance
-and A4.
+OBJ background thumbnails intentionally render geometry without MTL or texture
+sidecars and disclose that limitation. Since sidecars are not thumbnail
+inputs, their content is not part of the thumbnail key. Avoid introducing
+sidecar cache identity until a material-aware background renderer exists and
+can hash precisely the resources it consumes. Next, continue A2 backup/restore
+failure injection and format validation, then A3 network/reparse-point
+acceptance and A4.
 
 ## A2 Unicode search and folder matching
 
@@ -101,6 +103,19 @@ diagnostic, not a Rust application benchmark. No network root was available,
 so actual UNC performance and blocked-read cancellation remain open. Run the
 script against representative local and network archives before setting scan
 schedules or changing the content-verification policy.
+
+## A2 scheduled backup staging
+
+Scheduled backup snapshot creation now uses a focused helper with the same
+RAII cleanup guard as production. A validation-failure injection test confirms
+that a failed staged snapshot is removed. A successful snapshot test confirms
+that excluding thumbnails removes generated images and retry records while
+preserving catalog settings. The complete Windows Rust library suite passed
+73 tests, including these cases, using the locked manifest and low-debug test
+profile. Full disk-full, backup I/O interruption, restore corruption and
+installer rollback gates remain open. The first test build attempt was
+stopped before exhausting C: when free space reached 103 MB. Cleaning only the
+verified Cargo target restored space, and the clean retry passed.
 
 ## A2 Unicode print-history search
 
@@ -772,10 +787,10 @@ These attempts record the isolated shell state during the initial audit. They ar
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
 3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 71-test Rust, all-target check and Clippy results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
-4. A2: archive content identity is implemented. Run the new hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, sidecar-aware preview cache invalidation, backup/restore injection, worker recovery, large-catalog validation and format gaps.
+4. A2: archive content identity is implemented. Run the new hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format gaps. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
-7. Assess a compatible `chrono` migration, check Tauri plugin upgrades for Linux GTK/D-Bus warnings, and add npm/Cargo lockfiles only with reviewed resolution evidence.
+7. Assess a compatible `chrono` migration and check Tauri plugin upgrades for Linux GTK/D-Bus warnings. Both npm and Cargo lockfiles are now tracked and local checks use locked resolution.
 8. Complete the remaining feasible Stage A milestones before adding further Stage B scope. Previously committed Stage B work stays provisional behind local availability controls until A5 permits the transition.
 9. Complete B0 engine/code/model/output license investigation and hardware compatibility before selecting providers; validate each Tesla T4 independently. Do not deploy to Proxmox or publish production releases without authorization.
 10. Completed in `31289cb97efe799d3fa39baca1b0f68bf7c515ee` with regression follow-up in `147cebf1da69017101db64ec6a0b01270a42c2de`. Migration 023 uses source-content SHA-256, and the Windows suite now passes the archive invalidation, interruption, outage and large-fixture tests. Network and external archive-tool acceptance remain open.
