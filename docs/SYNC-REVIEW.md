@@ -4,12 +4,13 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source commit is
-`e7a8fd2` (`fix: require HTTPS consent for remote AI requests`). This documentation checkpoint records that source state.
-The local branch has 166 commits beyond common ancestor
-`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
-remote-tracking branch absent locally. The net change inventory contains 149
-repository paths. This documentation checkpoint brings the local-side count
-to 167 commits while the changed-path inventory remains 149.
+`39db613` (`fix: describe archived OBJ thumbnails accurately`). This
+documentation checkpoint records source commits `320e9a2` and `39db613` plus
+the sanitized validation and audit updates. The local branch has 169 commits
+beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three
+commits on the cached remote-tracking branch absent locally. The net change
+inventory contains 152 repository paths. This documentation checkpoint adds
+one local commit after source commit `39db613`.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -25,7 +26,8 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range is the 167 local commits beyond
+outstanding review range is the 170 local commits after this documentation
+checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
@@ -34,11 +36,16 @@ route it through another API. All commits remain local.
 
 ## Sensitive-data screening
 
-The added-line scan found zero sensitive-pattern matches, and the separate
-audit scan found zero matches. Patterns covered private-key headers, common
-provider tokens, bearer credentials, private IPv4 ranges, user home paths,
-email addresses and credential-like assignments. This screening aid does not
-replace human review of the complete outgoing range.
+The added-line scan found two expected pattern hits. One is the literal
+`<session-token>` placeholder in the API documentation and the other is a
+Python `@pytest.fixture` decorator. Neither is a credential or personal
+address. A separate scan of `docs/IMPLEMENTATION-AUDIT.md` found zero matches.
+Patterns covered private-key headers, common provider tokens, bearer
+credentials, private IPv4 ranges, user home paths, email addresses and
+credential-like assignments. The implementation-audit update, progress notes
+and validation results contain no private network path or test fixture data.
+This screening aid does not replace human review of the complete outgoing
+range.
 ## Outgoing file inventory
 
 - .github/workflows/dependency-review.yml
@@ -120,6 +127,9 @@ replace human review of the complete outgoing range.
 - src/AiConsent.test.ts
 - src/AiConsent.ts
 - src/AmfLoader.test.ts
+- src/ArchiveCompanions.test.ts
+- src/ArchiveCompanions.ts
+- src/ArchiveFormat.test.ts
 - src/ArchivePreview.tsx
 - src/BackgroundThumbnails.tsx
 - src/Duplicates.tsx

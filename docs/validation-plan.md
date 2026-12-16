@@ -685,3 +685,60 @@ Cargo unit tests used a temporary rlib-only crate type because the standard
 static-library test link exceeded available C: disk space. The original
 manifest was restored. Real provider billing, TLS service interoperability
 and runtime consent usability remain manual gates.
+
+### A2 archive companions and mapped-share revalidation, 2026-12-16
+
+Commits `320e9a2` and `39db613` add safe companion-resource reads for
+archive-backed OBJ, glTF/GLB and FBX previews. The new IPC method normalizes
+member-relative paths, rejects missing or ambiguous members, bounds each
+resource to 64 MiB and each batch to 128 MiB, and rechecks the archive's full
+SHA-256 identity before returning the framed binary response. Archived OBJ
+thumbnails use the material-aware path. The thumbnail description distinguishes
+archive members from ordinary filesystem OBJ cards, whose geometry worker still
+omits MTL sidecars.
+
+The full frontend run passed 73 tests across 24 files. The production build,
+IPC/CSP checks and STEP/IGES CAD smoke checks passed. The production bundle
+retains existing OpenCascade `path`/`crypto` externalization notices and the
+large-chunk warning. IPC validation found 169 registered commands, 140 literal
+frontend commands, 193 literal payloads and seven dynamic calls for manual
+review.
+
+With `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`,
+`CARGO_PROFILE_BUILD_OVERRIDE_DEBUG=0`, `CARGO_INCREMENTAL=0` and two Cargo
+build jobs, the original-manifest test command
+`cargo test --manifest-path src-tauri/Cargo.toml --locked --offline --lib --
+--test-threads=1` passed 116 tests with 0 failures and 2 ignored diagnostics.
+All-target Clippy passed with seven existing warnings. Rust formatting and
+`git diff --check` passed. An all-target `cargo check` also passed under the
+reduced-debug settings. Two earlier attempts made while the isolated shell
+reported less than 1.5 GiB free were stopped after disk-space errors. Only
+generated files beneath the repository Cargo target were removed. The
+application manifest and source history were preserved.
+
+The opt-in ignored test
+`archive_catalog::content_tests::network_share_archive_index_rechecks_content_and_recovers_from_unavailable_paths`
+was run with `MODELVAULT_TEST_NETWORK_ROOT` set to the user-authorized test
+folder. It created and removed a uniquely named fixture subfolder. The
+production archive index rechecked a 32 MiB replacement with identical size
+and modification time, observed a changed member name and digest, cleared stale
+member-hash and thumbnail rows, recovered after temporarily renaming the
+fixture archive, and rejected pre-cancelled work. The replacement and reindex
+sequence took 4.17 seconds in one run. This did not simulate a disconnected
+share or interrupt a blocked operating-system network read.
+
+A separate synthetic 32 MiB ZIP on the authorized mapped share preserved its
+size and timestamp across replacement while both content and member name
+changed. The SHA-256 changed as expected. A two-repeat warm-cache diagnostic
+measured 348.51 MiB/s with 64 KiB reads, 311.88 MiB/s with 1 MiB reads and
+317.46 MiB/s with 4 MiB reads. These measurements do not establish cold-read
+throughput or application indexing performance.
+
+`npm.cmd run tauri -- build --no-bundle` completed successfully at source
+commit `320e9a2` and produced a 23.2 MiB release executable. The latest
+follow-up commit only changes thumbnail accessibility text and passed the
+frontend suite and build. `makensis.exe`, `candle.exe` and `light.exe` are not
+available on the current PATH, so no installer was generated. The focused
+destination-junction test prints `SKIPPED` because Windows denied creation of
+its disposable junction. The reparse-point race remains an external validation
+gate.

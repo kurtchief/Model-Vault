@@ -1491,3 +1491,58 @@ ref remains three commits ahead. No remote write was attempted because the
 prior Auto-review denial has not been cleared. Continue A2 with broader format
 and sidecar acceptance, live network/offline validation and restore failure
 testing. Then complete A3, A4 and A5 before starting gated Stage B work.
+
+## A2 archive-backed companion previews and mapped-share verification, 2026-12-16
+
+Source commit `320e9a2` adds bounded archive companion reads for interactive
+OBJ, glTF/GLB and FBX previews. It validates relative paths against the
+selected safe member and checks the full source SHA-256 again before returning
+a batch. Archive OBJ thumbnail rendering uses this material-aware path. Follow-
+up `39db613` describes archive thumbnails differently from ordinary filesystem
+OBJ cards, which still omit MTL materials and textures in the geometry worker.
+
+The Rust archive tests verify path containment, permitted sidecar formats,
+unambiguous ZIP members and binary batches. `npm.cmd test -- --reporter=dot`
+passed 73 tests across 24 files. `npm.cmd run build`, `npm.cmd run check:ipc`,
+and `npm.cmd run test:cad` passed. The frontend build retains existing
+OpenCascade externalization notices and the large-chunk warning. IPC validation
+reported 169 registered commands, 140 literal frontend commands, 193 literal
+payloads and seven dynamic calls for manual review.
+
+With debug symbols and incremental compilation disabled, the original-manifest
+locked offline Cargo suite passed 116 tests, with 0 failures and 2 ignored
+diagnostics. All-target Cargo check, all-target Clippy, rustfmt and
+`git diff --check` passed. Clippy reported seven existing warnings. An opt-in
+network test created and removed a unique fixture folder under the approved
+synthetic-test share. The 32 MiB archive replacement had identical size and
+timestamp but a changed member name and digest. The production index cleared
+stale member-hash and thumbnail rows, recovered after the test archive was
+temporarily renamed, and rejected pre-cancelled work. One replace-and-reindex
+run took 4.17 seconds. This did not simulate a disconnection of the share or
+interrupt a blocked operating-system network read.
+
+A separate synthetic mapped-share ZIP exercise confirmed same-size,
+same-timestamp changes produce a different SHA-256. A two-repeat warm-cache
+diagnostic measured 348.51 MiB/s with 64 KiB reads, 311.88 MiB/s with 1 MiB
+reads and 317.46 MiB/s with 4 MiB reads. These are not cold-share or
+application-window measurements.
+
+`npm.cmd run tauri -- build --no-bundle` succeeded at `320e9a2` and produced a
+23.2 MiB `modelvault.exe`. Installer generation was not possible because
+`makensis.exe`, `candle.exe` and `light.exe` are unavailable on the current
+PATH. The focused A3 junction-race test reported `SKIPPED` because Windows
+denied creating its disposable junction, so that race remains unverified. Two
+early Cargo attempts while the isolated shell reported less than 1.5 GiB free
+stopped on disk exhaustion. After confirming no compiler remained active, only
+generated output in the repository Cargo target was removed. Later checks,
+tests and the release build completed successfully. The Cargo manifest and
+commit history were preserved.
+
+The source checkpoint is `39db613` on `codex/meshory-development`. The cached
+remote still has three remote-only commits. The previous Auto-review denial of
+the GitHub `create_blob` operation remains uncleared. No fetch or remote write
+was attempted. Continue A2 with the remaining format and network-offline
+acceptance, then finish A3, A4 and A5 before progressing into Stage B. The
+exact next implementation task is to extend the existing archive companion
+regressions to cover 7-Zip-backed archives when the bundled or installed tool
+is available, then continue A2 reconnect and companion-cache validation.
