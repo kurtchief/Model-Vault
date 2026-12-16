@@ -387,15 +387,16 @@ fn invalidate_changed_geometry_cache(
         return Ok(());
     }
     let path_text = path.to_str().ok_or("Unsupported non-Unicode path")?;
-    let location: Option<(i64, i64, Option<String>, bool)> = c
+    let location: Option<(i64, i64, Option<String>, bool, bool)> = c
         .query_row(
-            "SELECT f.id,f.asset_id,f.sha256,EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id) OR EXISTS(SELECT 1 FROM thumbnail_failures t WHERE t.location_id=f.id) FROM file_locations f WHERE f.path=?1 AND f.size_bytes=?2 AND f.modified_at IS ?3 AND f.format=?4 AND f.available=1 AND (f.sha256 IS NOT NULL OR EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id) OR EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id) OR EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id) OR EXISTS(SELECT 1 FROM thumbnail_failures t WHERE t.location_id=f.id))",
+            "SELECT f.id,f.asset_id,f.sha256,EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id) OR EXISTS(SELECT 1 FROM thumbnail_failures t WHERE t.location_id=f.id),f.available=0 FROM file_locations f WHERE f.path=?1 AND f.size_bytes=?2 AND f.modified_at IS ?3 AND f.format=?4 AND (f.sha256 IS NOT NULL OR EXISTS(SELECT 1 FROM geometry_fingerprints g WHERE g.location_id=f.id) OR EXISTS(SELECT 1 FROM geometry_analysis_failures e WHERE e.location_id=f.id) OR EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id) OR EXISTS(SELECT 1 FROM thumbnail_failures t WHERE t.location_id=f.id))",
             params![path_text, size, modified, ext],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
         )
         .optional()
         .map_err(db_err)?;
-    let Some((location, asset_id, previous_hash, has_cached_thumbnail)) = location else {
+    let Some((location, asset_id, previous_hash, has_cached_thumbnail, was_unavailable)) = location
+    else {
         return Ok(());
     };
     let mut statement=c.prepare("SELECT source_sha256 FROM geometry_fingerprints WHERE location_id=?1 UNION ALL SELECT source_sha256 FROM geometry_analysis_failures WHERE location_id=?1").map_err(db_err)?;
@@ -439,6 +440,14 @@ fn invalidate_changed_geometry_cache(
             [asset_id],
         )
         .map_err(db_err)?;
+        c.execute(
+            "DELETE FROM thumbnail_failures WHERE location_id=?1",
+            [location],
+        )
+        .map_err(db_err)?;
+    } else if was_unavailable {
+        // A successful scan after an unavailable interval is a new opportunity
+        // to render the unchanged model. Clear failures caused by transient I/O.
         c.execute(
             "DELETE FROM thumbnail_failures WHERE location_id=?1",
             [location],
@@ -789,7 +798,7 @@ mod tests {
         fs::remove_file(path).unwrap();
     }
     #[test]
-    fn same_size_same_timestamp_content_replacement_invalidates_derived_caches() {
+    fn same_metadata_content_replacement_after_unavailability_invalidates_derived_caches() {
         let root = std::env::temp_dir().join(format!(
             "modelvault-geometry-content-{}-{}",
             std::process::id(),
@@ -811,7 +820,7 @@ mod tests {
         .unwrap();
         c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
             .unwrap();
-        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,0)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
         c.execute("INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",params![size,modified_text,"a".repeat(64),old_hash]).unwrap();
         c.execute("INSERT INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) VALUES(1,1,?1,?2,'old failure','stl',?3)",params![size,modified_text,old_hash]).unwrap();
         c.execute(
@@ -852,6 +861,13 @@ mod tests {
             new_hash
         );
         assert_eq!(
+            c.query_row("SELECT available FROM file_locations WHERE id=1", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap(),
+            1
+        );
+        assert_eq!(
             c.query_row("SELECT count(*) FROM geometry_fingerprints", [], |r| r
                 .get::<_, i64>(0))
                 .unwrap(),
@@ -874,6 +890,68 @@ mod tests {
                 .get::<_, i64>(0))
                 .unwrap(),
             0
+        );
+        drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn unchanged_reconnected_model_clears_transient_thumbnail_failure() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-thumbnail-reconnect-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("model.stl");
+        fs::write(&path, b"unchanged-model").unwrap();
+        let meta = fs::symlink_metadata(&path).unwrap();
+        let modified = chrono::DateTime::<chrono::Utc>::from(meta.modified().unwrap()).to_rfc3339();
+        let size = meta.len() as i64;
+        let hash = stable_hash(&path, &meta).unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+            .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,0)",params![path.to_string_lossy().as_ref(),size,modified,hash]).unwrap();
+        c.execute(
+            "INSERT INTO thumbnail_failures(location_id,cache_key,attempts,error,retry_at) VALUES(1,'transient-key',3,'temporary read failure',unixepoch()+3600)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+
+        let db = Mutex::new(c);
+        scan(&db, 1, 1, root.clone(), false).unwrap();
+        let c = db.lock().unwrap();
+        assert_eq!(
+            c.query_row(
+                "SELECT available FROM file_locations WHERE id=1",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM thumbnail_failures", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            super::super::thumbnail_jobs::thumbnail_candidates_query(&c, 0)
+                .unwrap()
+                .len(),
+            1
         );
         drop(c);
         drop(db);
