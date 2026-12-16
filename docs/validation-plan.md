@@ -10,13 +10,18 @@ output and commit in [progress](PROGRESS.md).
 
 ### Current local Rust gate result, 2026-12-16
 
-On `codex/meshory-development` at `c898bf9`,
+On `codex/meshory-development` at `a5c9625`,
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --
---test-threads=2` passed 82 tests with no failures on Windows. The run used
+--test-threads=2` passed 84 tests with no failures on Windows. The run used
 `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0` and two build jobs. The
 new thumbnail-job regression covers the persisted three-attempt limit,
 retry eligibility, attempt reset after a cache-key change, stale worker
 success rejection, current-key success and manual retry clearing.
+
+Scheduler tests cover earliest due-source selection, disabled-source
+exclusion, deferral during running or cancelling scans, and advancement by
+the configured interval. Both tests use an in-memory database and exercise
+the selector/update helpers used by the scheduler loop.
 
 `cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 and `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`

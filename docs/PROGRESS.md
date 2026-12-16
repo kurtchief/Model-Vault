@@ -1,8 +1,8 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`c898bf9f8dc35b41bc6c876700200757d4e4e984` (`test: cover thumbnail retry
-cache identity`). The 82-test Windows Rust library suite, all-target Cargo
+`a5c96251c139bbfae9d9bd38a9b83f2017a3dbcf` (`test: cover scheduled scan
+selection`). The 84-test Windows Rust library suite, all-target Cargo
 check, all-target Clippy, Rust formatting and `git diff --check` passed on
 this source with locked dependencies and low-debug settings. Clippy reported
 the same eight existing warnings. The new
@@ -131,6 +131,25 @@ exercise catalog behavior with a disposable local fixture. Worker execution
 in WebView2, actual retry timing and scheduler runtime remain unverified. Next
 add deterministic scheduler decision tests, then continue network-root and
 large-library validation when a disposable reachable share is available.
+
+## A2 scheduled scan decision and interval tests
+
+Commit `a5c9625` extracts the due-source selection and next-interval update
+into small database functions used by the background scheduler. Regressions
+verify earliest-due ordering, disabled-source exclusion, deferral while a scan
+is running or cancelling, selection of the next due source, and advancement
+by the configured interval. The full locked Windows Rust library suite
+passed 84 tests. All-target Cargo check, all-target Clippy, formatting and
+whitespace checks passed. Clippy reported the same eight existing warnings.
+These deterministic tests cover scheduler decisions, while tray startup,
+pause/resume timing, real scan launch and abrupt process termination remain
+runtime gates. Next inspect reachable mapped-share availability without
+accessing user library data, continue offline and large-catalog checks, and
+then proceed through A3 failure cases. Five mapped network drives were
+detected through .NET, but no destination was designated as a disposable
+fixture. No mapped share contents were read or changed. The SMB mapping query
+was unavailable in this shell. Real network throughput remains blocked on an
+authorized disposable target path.
 
 The Windows Tauri no-bundle debug build on `8935368` ran the frontend build, then failed
 archiving `modelvault_lib.lib` with OS error 112. C: is the only available
@@ -944,4 +963,4 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 ## Resume instructions
 
-Resume at the repository root on `codex/meshory-development`. Latest source commit `c898bf9f8dc35b41bc6c876700200757d4e4e984` adds thumbnail retry-bound and stale-worker-result coverage. Run the deterministic scheduler decision tests next, then check for an authorized reachable disposable network share for archive throughput and offline/reconnect validation. Continue A2 large-library and worker-runtime checks, then A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
+Resume at the repository root on `codex/meshory-development`. Latest source commit `a5c96251c139bbfae9d9bd38a9b83f2017a3dbcf` adds deterministic scheduler selection and interval tests. Five mapped network drives are present, but none is identified as a disposable fixture. No mapped share contents were read or changed. Continue local offline and large-catalog checks and A2 worker-runtime checks. Use a reachable share only for a disposable test fixture with appropriate authorization. Then continue A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
