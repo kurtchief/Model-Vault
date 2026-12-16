@@ -1330,3 +1330,33 @@ Auto-review denial. The documentation checkpoint adds one local commit. Next
 continue A2 format and sidecar coverage, semantic-index large-catalog timing
 and provider consent boundaries, then finish remaining A2 requirements before
 A3, A4 and A5. Stage B remains after the applicable Stage A regression gates.
+## A2 byte-bounded semantic cache reads checkpoint, 2026-12-16
+
+Source commit `f0bb6cde3b02e322926084dddbf499e5497f589e` on
+`codex/meshory-development` bounds vector selection in both semantic indexing
+and search using SQLite BLOB byte length. Oversized persisted JSON is not
+materialized as a Rust string and is selected for index rebuild. Search marks
+it invalid and uses the existing profile/fingerprint-conditional cleanup. The
+database integration regression stores an oversized vector, verifies the
+indexing query returns no vector payload, and verifies a valid replacement is
+stored.
+
+The exact-source locked Windows Rust library suite passed 112 tests. Test-
+profile all-target Cargo check passed from a clean target. All-target Clippy
+passed with seven existing warnings and no new warning. `cargo fmt --check` and
+`git diff --check` passed. Validation used offline locked dependencies,
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and one build job. The
+first all-target check attempted after a test build was interrupted to avoid
+C: disk exhaustion. After removing generated Cargo output, the clean check
+completed. No frontend or Studio source changed, so prior frontend and Studio
+results remain current.
+
+The latest source commit is
+`f0bb6cde3b02e322926084dddbf499e5497f589e`. The local branch has 159 commits
+beyond the recorded common ancestor and 146 changed repository paths. The
+cached remote remains three commits ahead, no fresh remote check was made, and
+no remote write was attempted due to the prior Auto-review denial. The docs
+checkpoint adds one local commit. Continue A2 with format/sidecar acceptance,
+semantic-index large-catalog timing, and provider-consent boundaries. Complete
+remaining A2 before A3, A4 and A5, then enter Stage B after the applicable
+Stage A regression gates.

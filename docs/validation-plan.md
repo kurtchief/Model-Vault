@@ -613,3 +613,18 @@ test --all-targets` passed with seven existing warnings. Rust formatting and
 `git diff --check` passed. No frontend, Studio service, or dependency inputs
 changed in this increment. Large-catalog semantic-index timing and provider
 consent review remain open.
+### A2 byte-bounded semantic cache reads, 2026-12-16
+
+Semantic index candidate selection and search now test the stored vector's
+SQLite BLOB byte length before returning it to Rust. Values over 256 KiB are
+classified as missing or invalid for indexing, so they can be rebuilt without
+allocating the oversized string in Rust. Search treats the same oversized row
+as invalid and conditionally removes only the observed profile/fingerprint.
+The database regression inserts an oversized stored vector, verifies the
+index query returns no vector payload, and verifies normal re-embedding replaces
+it. The 112-test locked Rust library suite passed on the exact source. Test-
+profile all-target Cargo check and Clippy passed after clearing only generated
+Cargo output. Clippy retained seven existing warnings. Formatting and
+`git diff --check` passed. The initial check attempted alongside test artifacts
+was stopped before disk exhaustion; the clean-target check is the passing
+result. No frontend or Studio files changed.
