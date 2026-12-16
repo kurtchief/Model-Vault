@@ -1616,9 +1616,10 @@ scanner share test passed separately. All-target Cargo check, all-target
 Clippy, rustfmt and `git diff --check` passed. Clippy retained seven existing
 warnings and no new warning from this test.
 
-The latest source/test increment is committed separately from the following
-documentation update. The current exact branch and sync range are recorded in
-`docs/SYNC-REVIEW.md`. No GitHub fetch or write was attempted. Continue A2 with
-format/sidecar coverage and resilient archive tooling when a supported
-7-Zip executable is available. Continue independent A3 recovery tests while
-keeping actual whole-share loss, permissions and disk-full acceptance open.
+The latest source/test increment is committed as `2b76fdd`, with its
+documentation checkpoint following in `HEAD`. The current exact branch and
+sync range are recorded in `docs/SYNC-REVIEW.md`. No GitHub fetch or write was
+attempted. Continue A2 with format/sidecar coverage and resilient archive
+tooling when a supported 7-Zip executable is available. Continue independent
+A3 recovery tests while keeping actual whole-share loss, permissions and
+disk-full acceptance open.
