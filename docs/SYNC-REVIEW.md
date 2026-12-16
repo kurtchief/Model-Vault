@@ -4,19 +4,19 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`b3ada5b` (`test: recover copy journal after catalog reopen`). The local
-branch has 179 commits beyond common ancestor
+`e1c0a0b` (`test: exercise cross-volume copy recovery`). The local
+branch has 180 commits beyond common ancestor
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
 remote-tracking branch absent locally. The net change inventory contains 155
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
-The current documentation checkpoint follows the latest source/test commit,
-records the service-suite rerun, and brings the branch range through `HEAD`.
-Added lines in the source increments and this documentation update were
-screened and contain no private test-share path, credentials, or unrelated
-environment information.
+The current source/test checkpoint adds no paths outside the existing
+inventory. This documentation checkpoint will follow it and bring the branch
+range through `HEAD`. Added lines in the source increments and this
+documentation update were screened and contain no private test-share path,
+credentials, or unrelated environment information.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -32,7 +32,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range is the 179 local commits through `HEAD` beyond
+outstanding review range is the 180 local commits through `HEAD` beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
