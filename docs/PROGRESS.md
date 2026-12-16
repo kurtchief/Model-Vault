@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `0223d8aac675a8ee1e6d89960d37a6b6d51eaf06`. The latest A2 increment adds a schema-backed per-location thumbnail revision, invalidates same-size/same-timestamp caches even without a geometry fingerprint, rejects late background-worker writes/retry records after a content-changing rescan, preserves archive retry handling, bypasses filesystem sidecar preview caches for OBJ/glTF/GLB/FBX, and limits filesystem background candidates to STL/PLY/OFF. The locked offline Windows Rust suite passed 137 tests with five opt-in diagnostics ignored. The 82-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, interactive visible-worker race acceptance, runtime behavior, and wider A2/A3/A4 gates remain open. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `bd14448deb1718545b9b390f91bc1a3690601b82`. A2 now uses a schema-backed per-location thumbnail revision for both background and visible filesystem workers. It invalidates same-size/same-timestamp caches even without a geometry fingerprint and rejects late writes and retry records after content-changing rescans. Library search and duplicate-review details provide the location/revision key material. Filesystem sidecar previews for OBJ/glTF/GLB/FBX remain on-demand and non-persistent. Background filesystem candidates remain limited to worker-supported STL/PLY/OFF. The locked offline Windows Rust suite passed 138 tests with five opt-in diagnostics ignored. The 84-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, archive-index hash propagation to every preview route, runtime behavior, and wider A2/A3/A4 gates remain open. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2080,3 +2080,34 @@ in-flight cache-invalidation regression. Then continue remaining A2 format,
 sidecar, offline-root and worker recovery acceptance, followed by feasible A3
 and A4 gates. Keep A5 provisional and defer further Stage B implementation
 until core regression gates close.
+
+### Visible filesystem thumbnail revision propagation, 2026-12-16
+
+Source commit `bd14448deb1718545b9b390f91bc1a3690601b82` carries
+`location_id` and `thumbnail_revision` through library-page, search-library
+and duplicate-review model responses. Frontend filesystem preview keys now
+match the backend `filesystem-v3` key shape and include the location revision.
+The thumbnail component reruns when the revision changes. The cache writer
+already rejects a completed render whose key no longer matches the current
+database revision, so visible interactive workers cannot republish a stale
+thumbnail after a detected content replacement and rescan.
+
+Two frontend regressions verify backend/frontend key shape and revision
+changes. A Rust regression exercises `search_library` and confirms it returns
+the file-location ID and current revision. The full locked offline all-target
+Rust suite passed 138 tests with five opt-in diagnostics ignored. Frontend
+tests passed 84 tests across 27 files. The TypeScript/Vite build, IPC/CSP,
+STEP/IGES checks, all-target Cargo check, Clippy, rustfmt, and whitespace
+checks passed. Clippy retains seven pre-existing warnings. The 47-test Python
+Studio service suite passed with the repository-local pytest base described
+above.
+
+The latest no-bundle Windows build produced unsigned v1.2.0
+`src-tauri/target/release/modelvault.exe`, 24,449,536 bytes, SHA-256
+`b3e4ae60925ac72725424896110472a8a22cc7cce26f1d5ce5e60b5714650d5a`.
+No installer was generated. The next A2 task is to propagate the archive
+index source hash through library search, inspector entries and all preview
+models so workers cannot publish stale archive results under metadata-only
+keys. Add hash-propagation and late-result regression coverage. Continue
+afterward with remaining format, sidecar, offline-root and malformed-library
+acceptance.

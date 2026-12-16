@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `0223d8aac675a8ee1e6d89960d37a6b6d51eaf06`. The latest local regression suite passed 82 frontend tests, 137 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. Authorized synthetic network tests covered archive cache invalidation, scan reconnect, interrupted copy recovery and permission-denial retry. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and broader network-share gates remain open.
+- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `bd14448deb1718545b9b390f91bc1a3690601b82`. The latest local regression suite passed 84 frontend tests, 138 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. Authorized synthetic network tests covered archive cache invalidation, scan reconnect, interrupted copy recovery and permission-denial retry. Same-metadata filesystem thumbnail workers now carry a persistent location revision. The current no-bundle Windows build is unsigned. Installer generation, archive-inspector hash propagation, runtime, hardware and broader network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -197,12 +197,15 @@ archive metadata key while per-file background jobs use revision keys. Archive
 failure retry, candidate visibility and removal on success have focused
 coverage. Visible filesystem OBJ, glTF, GLB and FBX previews still reload
 mutable sidecars on demand without reusing or saving geometry-only entries.
-Interactive visible-worker previews still use their separate metadata key and
-remain an open in-flight invalidation case.
+At the `13aef58` checkpoint, interactive visible-worker previews still used a
+metadata key and remained open to late stale writes. Commit `bd14448` carries
+the per-location revision through search results and visible filesystem worker
+keys, with a regression for a revision change and API propagation. The
+separate archive-inspector route remains an open source-hash propagation case.
 
-The full locked offline all-target Windows Rust suite passed 137 tests with
+The full locked offline all-target Windows Rust suite passed 138 tests with
 five opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt and
-`git diff --check` passed. Clippy retains the same seven warnings. The 82-test
+`git diff --check` passed. Clippy retains the same seven warnings. The 84-test
 frontend suite, TypeScript/Vite build, IPC/CSP checks, STEP/IGES CAD checks and
 47-test Studio service suite passed. The first Studio test invocation used the
 sandbox system temporary directory and had four temporary-path failures; the
@@ -210,8 +213,8 @@ full rerun with a disposable repository-local pytest base passed all 47 tests,
 and its fixtures were removed.
 
 The no-bundle Windows Tauri build succeeded in release mode and produced
-`src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,448,512 bytes,
-SHA-256 `dec9df1eb66ddd46c1cdbb2671ba15411dc0ec61a950321419896ce438488a86`.
+`src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,449,536 bytes,
+SHA-256 `b3e4ae60925ac72725424896110472a8a22cc7cce26f1d5ce5e60b5714650d5a`.
 Authenticode reports `NotSigned`. No installer was produced. Authorized
 synthetic network archive, scan, copy-recovery and permission-retry tests
 remain valid evidence from the prior increment. The 64 KiB archive-hash buffer
@@ -220,4 +223,4 @@ warm-cache or variable-latency affected.
 
 ## Resume order
 
-Read `AGENTS.md`, this audit, and `docs/PROGRESS.md`; verify branch/status; next cover the separate interactive visible-worker cache key during same-metadata invalidation, then validate offline roots, malformed inputs, sidecar lifecycle and large catalogs under A2. Continue remaining feasible A3/A4 acceptance after that. Keep A4/A5 and release gates open until actual evidence is collected. Previously committed Stage B work is provisional and should not expand until the Stage A order permits it.
+Read `AGENTS.md`, this audit, and `docs/PROGRESS.md`; verify branch/status; next propagate archive index SHA-256 through library search, archive-inspector entries and every thumbnail/viewer route. Add stale-result and member-change regressions, then validate offline roots, malformed inputs, sidecar lifecycle and large catalogs under A2. Continue remaining feasible A3/A4 acceptance after that. Keep A4/A5 and release gates open until actual evidence is collected. Previously committed Stage B work is provisional and should not expand until the Stage A order permits it.

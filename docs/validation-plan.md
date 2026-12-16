@@ -1191,3 +1191,34 @@ The race test covers the background thumbnail service. Interactive visible
 worker previews still use a separate metadata-based key, so a late interactive
 render after same-metadata invalidation remains a distinct A2 follow-up. No
 installer or runtime acceptance was performed.
+
+### Visible filesystem thumbnail revision propagation, 2026-12-16
+
+Source commit `bd14448deb1718545b9b390f91bc1a3690601b82` carries
+`location_id` and `thumbnail_revision` through library search and duplicate
+review responses. Frontend filesystem thumbnail keys now match the backend
+`filesystem-v3` shape and include the location revision. A visible thumbnail
+reruns when the revision changes, and the cache writer rejects a result when
+the database revision has advanced. Tests cover frontend/backend key shape,
+revision changes and the search-library API response.
+
+On Windows with Node.js 26.15.0 and npm 11.21.3, `npm.cmd test --
+--reporter=dot` passed 84 tests across 27 files, `npm.cmd run build` passed,
+`npm.cmd run check:ipc` passed with 170 commands and 197 payloads checked,
+and `npm.cmd run test:cad` loaded one mesh each for STEP and IGES. The build
+still reports existing OpenCascade `path` and `crypto` externalization notices
+and a chunk larger than 500 kB. The locked offline all-target Windows Rust
+suite passed 138 tests with five opt-in diagnostics ignored. All-target Cargo
+check, Clippy, rustfmt and `git diff --check` passed. Clippy retains seven
+existing warnings. `studio-service/.venv/Scripts/python.exe -m pytest -q`
+passed 47 tests when run with a disposable repository-local temp base. The
+first system-temp invocation had four transient `FileNotFoundError` failures
+during artifact uploads. The no-bundle Tauri build passed and produced an
+unsigned v1.2.0 executable of 24,449,536 bytes with SHA-256
+`b3e4ae60925ac72725424896110472a8a22cc7cce26f1d5ce5e60b5714650d5a`.
+
+The next unverified code task is archive-index source-hash propagation through
+library results and every archive-inspector thumbnail or viewer model. Add
+regressions for a changed archive member and a late archive worker result,
+then rerun frontend and Rust validation. No installer, WebView2 runtime test,
+or production signing check was performed. Node 22 CI validation remains open.
