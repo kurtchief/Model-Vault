@@ -12,12 +12,13 @@ output and commit in [progress](PROGRESS.md).
 
 On branch `codex/meshory-development`, Node 26.15.0/npm 11.21.3 passed
 `npm run build`, `npm test` (54 tests) and `npm run check:ipc` at the preceding
-frontend commit. At implementation commit `69e1851`, the Windows Rust suite
-passed 65 tests with `cargo test --locked --manifest-path src-tauri/Cargo.toml
+frontend commit. At implementation commit `f05b947`, the Windows Rust suite
+passed 66 tests with `cargo test --locked --manifest-path src-tauri/Cargo.toml
 --lib -- --test-threads=2` after temporarily setting the package crate type to
 `rlib` and reducing debug output to fit available disk. `Cargo.toml` was
-restored byte-for-byte by the test wrapper. The 65-test run includes a
-deterministic cancellation between streamed hash chunks. On `20fbbf2`,
+restored byte-for-byte by the test wrapper. The suite includes deterministic
+cancellation between streamed hash chunks and termination of an external
+archive process. On `20fbbf2`,
 `cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`,
 `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and
 `git diff --check` passed. The suite's junction fixture returned early because

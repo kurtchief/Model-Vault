@@ -17,10 +17,11 @@ interrupted pass does not publish its pending batch.
 Source scans propagate cancellation through archive hashing and ZIP member
 enumeration. SHA-256 checks the scan token between 64 KiB reads, and the
 indexing transaction checks again before inserting each member. If cancellation
-arrives during publication, the transaction rolls back. Cancellation cannot
-interrupt an operating-system read already blocked on a network location, or
-an external 7-Zip listing while that process is blocked. Those cases still
-depend on the operating system or child process returning.
+arrives during publication, the transaction rolls back. External 7-Zip listing
+checks the token and terminates its child process on cancellation. An
+operating-system read already blocked on a network location cannot be
+interrupted until that read returns. User-triggered extraction still relies on
+the existing process timeout.
 
 Unavailable sources produce an error and cannot be used to validate a cache.
 Existing catalog data is retained for recovery. Archive reads verify the

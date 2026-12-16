@@ -1,21 +1,23 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. **Latest implementation commit**
-`69e1851`. The 65-test archive-cancellation suite ran at `69e1851`. The
+`f05b947`. The 66-test archive-cancellation suite ran at `f05b947`. The
 warning-free all-target Rust check ran at `20fbbf2`.
 
 ## Archive scan cancellation
 
 The scan cancellation token now reaches content hashing, archive snapshot
-verification, ZIP member enumeration and transactional cache publication.
-Hashing checks the token between 64 KiB reads. Cancellation during a database
-publication drops the SQLite transaction, so it cannot leave a partial index.
-An operating-system read blocked on an unavailable network path cannot be
-interrupted until that read returns. External 7-Zip listing also remains
-uncancellable while its process is blocked.
+verification, ZIP member enumeration, external 7-Zip listing and transactional
+cache publication. Hashing checks the token between 64 KiB reads. Cancellation
+during a database publication drops the SQLite transaction, so it cannot leave
+a partial index. Cancelled 7-Zip listings terminate their child process. An
+operating-system read blocked on an unavailable network path cannot be
+interrupted until that read returns. User-triggered extraction remains
+uncancellable until completion or its existing process timeout.
 
-The Windows rlib-only Rust suite passed 65 tests at `69e1851`, including a
-deterministic cancellation between hash chunks. The junction
+The Windows rlib-only Rust suite passed 66 tests at `f05b947`, including
+deterministic cancellation between hash chunks and external process
+termination. The junction
 fixture reports a skip because this execution environment denies creating the
 temporary junction. The focused `--nocapture` run confirms that reason. Rust
 formatting, `git diff --check` and
