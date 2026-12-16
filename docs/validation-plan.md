@@ -45,6 +45,23 @@ previously failed with OS error 112 while writing a Windows dependency import
 library. Full default static-library linking and installer packaging remain
 open.
 
+### Incremental A2 search gate, 2026-12-15
+
+Commit `0eb701821b0451ad1d19ca2c5c7294e9d654e0f6` changes version lookup in
+`portability.rs` to use the registered Unicode lowercase function. The test
+`portability::version_search_tests::version_search_matches_unicode_case`
+passed in the full Windows library suite, which reported 69 passed, 0 failed.
+The exact command was
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`
+with `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs.
+All-target Clippy passed on this source with nine existing warnings and no new
+warning. Rust formatting, `git diff --check` and
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+passed on the same source with `CARGO_PROFILE_DEV_DEBUG=0`,
+`CARGO_INCREMENTAL=0`, and two build jobs. The archive hashing, cancellation,
+cache publication and network-read limitations documented above are
+unchanged.
+
 `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 completed after the algorithm-2 geometry increment with nine warnings and exit
 code 0.
