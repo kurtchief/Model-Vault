@@ -672,9 +672,14 @@ mod content_tests {
     use super::*;
     use std::{
         io::{Cursor, Write},
-        sync::Mutex,
+        sync::{
+            atomic::{AtomicU64, Ordering},
+            Mutex,
+        },
         time::SystemTime,
     };
+
+    static FIXTURE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
     struct Fixture {
         root: std::path::PathBuf,
@@ -703,13 +708,15 @@ mod content_tests {
         zip.finish().unwrap().into_inner()
     }
     fn fixture(bytes: &[u8]) -> Fixture {
+        let sequence = FIXTURE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
-            "modelvault-archive-content-{}-{}",
+            "modelvault-archive-content-{}-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            sequence
         ));
         fs::create_dir(&root).unwrap();
         let path = root.join("models.zip");

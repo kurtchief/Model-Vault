@@ -3,7 +3,7 @@ use rusqlite::{params, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Read, path::Path};
 use tauri::State;
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 struct Record {
     path: String,
     name: String,
@@ -53,12 +53,28 @@ pub fn import_portable(
     }
     let records: Vec<Record> = serde_json::from_slice(&bytes).map_err(db_err)?;
     let mut c = db.0.lock().map_err(db_err)?;
+    import_portable_records(
+        &mut c,
+        records,
+        apply,
+        from_prefix.as_deref(),
+        to_prefix.as_deref(),
+    )
+}
+
+fn import_portable_records(
+    c: &mut Connection,
+    records: Vec<Record>,
+    apply: bool,
+    from_prefix: Option<&str>,
+    to_prefix: Option<&str>,
+) -> Result<(usize, usize), String> {
     let tx = c.transaction().map_err(db_err)?;
     let mut matched = 0;
     let mut missing = 0;
     let mut seen = std::collections::HashSet::new();
     for mut r in records {
-        r.path = remap_portable_path(&r.path, from_prefix.as_deref(), to_prefix.as_deref())?;
+        r.path = remap_portable_path(&r.path, from_prefix, to_prefix)?;
         if !seen.insert(r.path.clone())
             || r.description.len() > 16384
             || r.notes.len() > 65536
@@ -189,6 +205,193 @@ mod path_remapping_tests {
         );
         assert!(remap_portable_path("part.stl", Some("source"), Some("target")).is_err());
         assert!(remap_portable_path("part.stl", Some("source"), None).is_err());
+    }
+}
+
+#[cfg(test)]
+mod portable_import_tests {
+    use super::{import_portable_records, Record};
+    use rusqlite::Connection;
+    use std::path::Path;
+
+    fn database(destination_root: &str) -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        for migration in [
+            include_str!("../migrations/001_initial.sql"),
+            include_str!("../migrations/002_scan.sql"),
+            include_str!("../migrations/003_organization.sql"),
+        ] {
+            connection.execute_batch(migration).unwrap();
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO sources(id,path) VALUES(1,'library');
+                 INSERT INTO assets(id,display_name,description,notes,favorite)
+                    VALUES(1,'Part','old description','old notes',0);
+                 INSERT INTO tags(id,name) VALUES(1,'Existing tag');
+                 INSERT INTO asset_tags(asset_id,tag_id) VALUES(1,1);
+                 INSERT INTO collections(id,name) VALUES(1,'Existing collection');
+                 INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1);",
+            )
+            .unwrap();
+        let location = Path::new(destination_root).join("Project").join("part.stl");
+        connection
+            .execute(
+                "INSERT INTO file_locations(asset_id,source_id,path,format,available)
+                 VALUES(1,1,?1,'stl',1)",
+                [location.to_string_lossy().as_ref()],
+            )
+            .unwrap();
+        connection
+    }
+
+    fn record(path: String, description: &str) -> Record {
+        Record {
+            path,
+            name: "Portable name is informational".into(),
+            description: description.into(),
+            notes: "imported notes".into(),
+            favorite: true,
+            tags: vec!["Imported tag".into()],
+            collections: vec!["Imported collection".into()],
+        }
+    }
+
+    #[test]
+    fn preview_is_read_only_and_apply_merges_tags_and_collections() {
+        let source_root = std::env::temp_dir()
+            .join("portable-import-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination_root = std::env::temp_dir()
+            .join("portable-import-destination")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&destination_root);
+        let source_path = Path::new(&source_root)
+            .join("Project")
+            .join("part.stl")
+            .to_string_lossy()
+            .into_owned();
+        let outside_path = std::env::temp_dir()
+            .join("outside-library.stl")
+            .to_string_lossy()
+            .into_owned();
+        let records = vec![
+            record(source_path.clone(), "imported description"),
+            record(outside_path, "missing model"),
+        ];
+
+        let preview = import_portable_records(
+            &mut connection,
+            records.clone(),
+            false,
+            Some(&source_root),
+            Some(&destination_root),
+        )
+        .unwrap();
+        assert_eq!(preview, (1, 1));
+        let before: (String, String, i64, i64, i64) = connection
+            .query_row(
+                "SELECT description,notes,favorite,
+                        (SELECT count(*) FROM asset_tags WHERE asset_id=assets.id),
+                        (SELECT count(*) FROM collection_items WHERE asset_id=assets.id)
+                 FROM assets WHERE id=1",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            before,
+            ("old description".into(), "old notes".into(), 0, 1, 1)
+        );
+
+        let applied = import_portable_records(
+            &mut connection,
+            records,
+            true,
+            Some(&source_root),
+            Some(&destination_root),
+        )
+        .unwrap();
+        assert_eq!(applied, (1, 1));
+        let after: (String, String, i64, i64, i64) = connection
+            .query_row(
+                "SELECT description,notes,favorite,
+                        (SELECT count(*) FROM asset_tags WHERE asset_id=assets.id),
+                        (SELECT count(*) FROM collection_items WHERE asset_id=assets.id)
+                 FROM assets WHERE id=1",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            after,
+            (
+                "imported description".into(),
+                "imported notes".into(),
+                1,
+                2,
+                2
+            )
+        );
+    }
+
+    #[test]
+    fn invalid_remapped_record_rolls_back_prior_metadata_updates() {
+        let source_root = std::env::temp_dir()
+            .join("portable-import-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination_root = std::env::temp_dir()
+            .join("portable-import-destination")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&destination_root);
+        let valid_path = Path::new(&source_root)
+            .join("Project")
+            .join("part.stl")
+            .to_string_lossy()
+            .into_owned();
+        let escaping_path = Path::new(&source_root)
+            .join("..")
+            .join("outside.stl")
+            .to_string_lossy()
+            .into_owned();
+        let result = import_portable_records(
+            &mut connection,
+            vec![
+                record(valid_path, "must roll back"),
+                record(escaping_path, "rejected"),
+            ],
+            true,
+            Some(&source_root),
+            Some(&destination_root),
+        );
+        assert!(result.is_err());
+        let description: String = connection
+            .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(description, "old description");
     }
 }
 fn validate(c: &Connection) -> Result<(), String> {
@@ -343,15 +546,48 @@ mod restore_tests {
         assert_eq!(asset(&current), "original");
     }
     #[test]
-    fn successful_restore_retains_safety_and_applied_copies() {
+    fn successful_restore_retains_safety_copies_and_catalog_relationships() {
         let dir = Directory::new();
         let current = dir.catalog("catalog.db", "original");
-        dir.catalog("restore-pending.db", "replacement");
+        let pending = dir.catalog("restore-pending.db", "replacement");
+        let restored = Connection::open(&pending).unwrap();
+        restored
+            .execute(
+                "INSERT INTO assets(display_name) VALUES('replacement version')",
+                [],
+            )
+            .unwrap();
+        restored
+            .execute(
+                "INSERT INTO companions(asset_id,path,label) VALUES(1,'/fixture/guide.pdf','Guide')",
+                [],
+            )
+            .unwrap();
+        restored
+            .execute(
+                "INSERT INTO model_versions(asset_id,related_id,label) VALUES(1,2,'Revision')",
+                [],
+            )
+            .unwrap();
+        drop(restored);
         assert!(apply_pending(&current)
             .unwrap()
             .unwrap()
             .contains("successfully"));
         assert_eq!(asset(&current), "replacement");
+        let restored = Connection::open(&current).unwrap();
+        let relationships: (i64, String, i64, String) = restored
+            .query_row(
+                "SELECT
+                    (SELECT count(*) FROM companions WHERE asset_id=1),
+                    (SELECT label FROM companions WHERE asset_id=1),
+                    (SELECT count(*) FROM model_versions WHERE asset_id=1 AND related_id=2),
+                    (SELECT label FROM model_versions WHERE asset_id=1 AND related_id=2)",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(relationships, (1, "Guide".into(), 1, "Revision".into()));
         let names: Vec<_> = fs::read_dir(&dir.0)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
