@@ -935,3 +935,10 @@ The version 1.2.0 executable is 24,332,288 bytes with SHA-256
 `b416ca786fb0fec6a4dfce888e563505720938a810e20a689c1a139b054226bd` and is
 unsigned. Installer, install/upgrade/rollback, WebView2 runtime and Authenticode
 gates remain open.
+
+
+### A2 Windows portable path-prefix casing, 2026-12-16
+
+Commit 9ec72d8 updates portable metadata remapping to compare Windows drive and directory components without case sensitivity. The mapped suffix retains the casing supplied in the portable record. The focused command cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib portability::path_remapping_tests -- --test-threads=1 --nocapture passed four tests covering drive/directory case differences, Unicode case, sibling path boundaries, parent escapes, and invalid prefix pairs.
+
+The complete command cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2 passed 119 tests with five opt-in diagnostics ignored and zero failures. All-target cargo check, Clippy, cargo fmt --check, and git diff --check passed. Clippy retained seven existing warnings. npm.cmd run tauri -- build --no-bundle passed and ran the TypeScript check and production frontend build. It produced a version 1.2.0 Windows executable, 24,281,600 bytes, SHA-256 5df9f586101d50e64b2df28be0e4bc8552ae2e03edb515bc3fff8db92a956c44. Authenticode reports NotSigned. Installer and GUI runtime validation remain open.

@@ -1832,3 +1832,12 @@ unsigned. NSIS/WiX, installer and application-runtime gates remain open.
 Continue with feasible A3/A4 core validation, then reassess the provisional
 A5 baseline. GitHub synchronization remains paused under the earlier
 Auto-review denial.
+
+
+## A2 Windows portable-prefix matching, 2026-12-16
+
+Commit 9ec72d8 changes portable metadata path remapping to compare path components using Windows case-insensitive matching while preserving the imported suffix spelling. Component comparison retains path boundaries, and parent-directory escape rejection remains active. Regressions cover drive and directory case differences, Unicode case, similarly named sibling folders, relative prefixes, unpaired mappings, and parent escapes. The focused path-remapping suite passed all four tests.
+
+The locked offline all-target Windows Cargo suite passed 119 tests with 0 failures and 5 opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt, and git diff --check passed. Clippy retained seven existing warnings. npm.cmd run tauri -- build --no-bundle completed successfully after the source change and invoked the TypeScript and Vite production build. Version 1.2.0 modelvault.exe is 24,281,600 bytes, SHA-256 5df9f586101d50e64b2df28be0e4bc8552ae2e03edb515bc3fff8db92a956c44, and unsigned. NSIS/WiX, installer, runtime, and upgrade gates remain open.
+
+The case-insensitive source-prefix behavior is implemented and locally verified. Exact database lookup still uses the remapped path string, so catalogs whose stored suffix casing differs from the imported suffix need further review. Continue the remaining A2 runtime and metadata lifecycle gates, then finish A3/A4 and reassess A5. GitHub synchronization remains paused under the prior Auto-review decision.
