@@ -1048,23 +1048,29 @@ branch range.
 
 ## Latest implementation checkpoint, 2026-12-16
 
-Branch `codex/meshory-development`, source commit `3ecfb25`
-(`fix: retry failed scheduled scans`). Migration
-026 persists bounded retry state for scheduled scans and records which active
-scan jobs were created by the scheduler. Failed, partial, and interrupted
-scheduled scans retry after 30, 60, and 120 seconds, up to three retries, then
-return to the configured interval. Successful or cancelled scheduled scans
-clear the retry count. Manual scan failures and interruptions do not affect the
-schedule. Scan creation, schedule advancement, startup recovery, completion
-status, retry updates, and marker cleanup use transactions. Startup recovery
-preserves existing indexed locations.
+Branch `codex/meshory-development`, implementation commit `3ecfb25`
+(`fix: retry failed scheduled scans`) and test commit `3ea98c9`
+(`test: cover offline library reconnect`). Migration 026 persists bounded retry
+state for scheduled scans and records which active scan jobs were created by
+the scheduler. Failed, partial, and interrupted scheduled scans retry after
+30, 60, and 120 seconds, up to three retries, then return to the configured
+interval. Successful or cancelled scheduled scans clear the retry count.
+Manual scan failures and interruptions do not affect the schedule. Scan
+creation, schedule advancement, startup recovery, completion status, retry
+updates, and marker cleanup use transactions. Startup recovery preserves
+existing indexed locations. The reconnect regression takes an indexed local
+library offline, verifies the partial scan preserves the location and asset
+identity, then reconnects the root and verifies a completed scan reuses the
+asset without duplication. This is a local filesystem simulation, not a live
+network-share test.
 
 The final source passed
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --profile test --lib`
-with 96 passed and 0 failed, using `CARGO_PROFILE_TEST_DEBUG=0`,
+with 97 passed and 0 failed, using `CARGO_PROFILE_TEST_DEBUG=0`,
 `CARGO_INCREMENTAL=0`, and two build jobs. The migration matrix, interrupted
 scheduled and manual scan recovery, three-retry backoff, success/cancellation
-reset, and prior archive content invalidation regressions all passed.
+reset, local source outage/reconnect, and prior archive content invalidation
+regressions all passed.
 `cargo check --locked --manifest-path src-tauri/Cargo.toml --profile test
 --all-targets` passed. `cargo clippy --locked --manifest-path
 src-tauri/Cargo.toml --profile test --all-targets` passed with eight existing

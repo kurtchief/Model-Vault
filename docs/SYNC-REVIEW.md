@@ -4,16 +4,18 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 codex/meshory-development. The latest implementation commit is
-`3ecfb25` (`fix: retry failed scheduled scans`). It follows the prior docs
-checkpoint `68e02a0`. The locally cached remote-tracking
+`3ecfb25` (`fix: retry failed scheduled scans`), followed by test commit
+`3ea98c9` (`test: cover offline library reconnect`). The prior docs checkpoint
+is `68e02a0`. The locally cached remote-tracking
 branch is at `beb21ca0ded1e99951225e97080851b2c167c492`. They diverged after
 common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`. The source commit
 range begins at `fb569ba55b059d6bfc9f97ac905bb25521effe9b`. Before this
 continuation, the local branch had 141 commits unavailable on the remote
 branch, and the remote branch had three commits unavailable locally. The
-scheduled retry implementation and this documentation checkpoint add two
-local commits, bringing the outgoing count to 143. The complete local-side
-change inventory from that ancestor contains 144 repository paths.
+scheduled retry implementation and its documentation checkpoint, followed by
+the offline-source test and this documentation checkpoint, add four local
+commits, bringing the outgoing count to 145. The complete local-side change
+inventory from that ancestor contains 144 repository paths.
 A read-only GitHub comparison
 previously confirmed the remote branch head, and a local read-only
 `git ls-remote` request could not resolve github.com. No merge, rebase, or
@@ -21,10 +23,10 @@ remote write was attempted. The local development branch has no configured
 upstream, so these counts use the cached `origin/codex/meshory-development`
 reference and are not a fresh remote status check.
 
-This review snapshot covers implementation commit `3ecfb25`, its validation,
-the documentation checkpoint, and the 144-path local change inventory. The
-local-only range is
-`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160..HEAD`, with 143 commits. The remote
+This review snapshot covers implementation commit `3ecfb25`, test commit
+`3ea98c9`, their validation, the documentation checkpoint, and the 144-path
+local change inventory. The local-only range is
+`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160..HEAD`, with 145 commits. The remote
 branch has three commits absent locally.
 Both histories must be reconciled without rewriting either side before
 publication can be considered.
@@ -36,14 +38,15 @@ A previous Auto-review denied a GitHub create_blob upload for
 this continuation. The user's repository authorization is recorded, and this
 review respects the existing security decision. The required action is manual
 security review and explicit clearance of the sanitized audit document and
-the complete 143-commit local range by an authorized repository/security
+the complete 145-commit local range by an authorized repository/security
 reviewer or Auto-review. The user's repository authorization does not clear
 the prior denial by itself. After clearance, inspect and integrate the three
 remote-only commits through a non-rewriting history integration before any
 push. Do not use an alternate upload route or retry the denied operation.
 
 A targeted scan of added lines from common ancestor `68d3c6b` through
-implementation commit `3ecfb25` and this documentation checkpoint found no matches for
+implementation commit `3ecfb25`, test commit `3ea98c9`, and this documentation
+checkpoint found no matches for
 private-key headers, common GitHub, AWS or model API token formats, bearer
 tokens, private IPv4 ranges, Windows or Unix user home paths, email addresses,
 or credential-like assignments. The existing implementation audit was also checked for these

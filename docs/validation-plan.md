@@ -429,6 +429,18 @@ and test gate passed, but the source has not run in GitHub Actions since the
 local branch divergence. See [progress](PROGRESS.md) for remaining runtime,
 installer, network, and synchronization gates.
 
+### A2 offline library root and reconnect, 2026-12-16
+
+A deterministic local-filesystem fixture indexes a model, renames the library
+root to simulate an outage, scans while the configured root is absent, then
+restores the root and scans again. The partial outage scan preserves the
+existing location, availability value, and asset identity. The reconnect scan
+completes, associates the location with the new scan job, and does not create a
+duplicate asset. The full locked Windows Rust library suite passed 97 tests,
+including this regression. Formatting and `git diff --check` passed. This
+simulation does not exercise a live UNC share or a blocked operating-system
+network read. Live network throughput and outage behavior remain open.
+
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.
 - Review npm and cargo audit results; resolve high/critical issues or document exceptions.
