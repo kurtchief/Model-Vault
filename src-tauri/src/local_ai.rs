@@ -37,6 +37,10 @@ impl Drop for RequestGuard {
 const MAX_AI_REQUEST_BYTES: usize = 512 * 1024;
 const MAX_AI_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_STORED_VECTOR_BYTES: usize = 256 * 1024;
+const INDEX_VECTOR_SQL: &str =
+    "CASE WHEN length(CAST(e.vector AS BLOB))<=262144 THEN e.vector ELSE NULL END";
+const SEARCH_VECTOR_SQL: &str =
+    "CASE WHEN length(CAST(e.vector AS BLOB))<=262144 THEN e.vector ELSE '' END";
 
 fn validate_request(config: &AiConfig, route: &str, body: &Value) -> Result<String, String> {
     if config.endpoint.len() > 2048
@@ -367,7 +371,7 @@ fn read_semantic_index_batch(
 ) -> Result<Vec<SemanticIndexRow>, String> {
     let mut statement = c
         .prepare(&format!(
-            "SELECT a.id,{META},e.profile,e.fingerprint,e.vector
+            "SELECT a.id,{META},e.profile,e.fingerprint,{INDEX_VECTOR_SQL}
              FROM assets a LEFT JOIN semantic_embeddings e ON e.asset_id=a.id
              WHERE a.id>?1 ORDER BY a.id LIMIT 16"
         ))
@@ -666,7 +670,7 @@ pub async fn semantic_search(
                 let c = db.0.lock().map_err(db_err)?;
                 let mut statement = c
                     .prepare(&format!(
-                        "SELECT a.id,a.display_name,{META},e.fingerprint,e.vector
+                        "SELECT a.id,a.display_name,{META},e.fingerprint,{SEARCH_VECTOR_SQL}
                          FROM assets a JOIN semantic_embeddings e ON e.asset_id=a.id
                          WHERE e.profile=?1 AND a.id>?2
                          ORDER BY a.id LIMIT 128"
@@ -747,7 +751,8 @@ mod tests {
              INSERT INTO assets(id,display_name,description,notes) VALUES
                  (1,'Bracket','Mount',''),
                  (2,'Hinge','Door part',''),
-                 (3,'Spacer','Print aid','');",
+                 (3,'Spacer','Print aid',''),
+                 (4,'Washer','Hardware','');",
         )
         .unwrap();
         c
@@ -791,21 +796,39 @@ mod tests {
             rusqlite::params![profile, fingerprint(&metadata_for(&c, 3))],
         )
         .unwrap();
+        let oversized = format!("[{}]", "x".repeat(MAX_STORED_VECTOR_BYTES));
+        c.execute(
+            "INSERT INTO semantic_embeddings VALUES(4,?1,?2,?3)",
+            rusqlite::params![profile, fingerprint(&metadata_for(&c, 4)), oversized],
+        )
+        .unwrap();
 
         let rows = read_semantic_index_batch(&c, 0).unwrap();
-        assert_eq!(rows.len(), 3);
+        assert_eq!(rows.len(), 4);
+        assert!(
+            rows[3].4.is_none(),
+            "oversized cache payload must not be selected into Rust"
+        );
         let (work, skipped) = partition_semantic_index_rows(rows, profile);
         assert_eq!(skipped, 1);
-        assert_eq!(work.iter().map(|row| row.0).collect::<Vec<_>>(), vec![2, 3]);
+        assert_eq!(
+            work.iter().map(|row| row.0).collect::<Vec<_>>(),
+            vec![2, 3, 4]
+        );
         let expected_hashes = work
             .iter()
             .map(|(id, _, hash)| (*id, hash.clone()))
             .collect::<Vec<_>>();
 
         assert_eq!(
-            store_semantic_embeddings(&mut c, profile, work, vec![vec![0.0, 1.0], vec![1.0, 1.0]],)
-                .unwrap(),
-            (2, 0)
+            store_semantic_embeddings(
+                &mut c,
+                profile,
+                work,
+                vec![vec![0.0, 1.0], vec![1.0, 1.0], vec![0.5, 0.5]],
+            )
+            .unwrap(),
+            (3, 0)
         );
         for (id, expected_hash) in expected_hashes {
             let (stored_profile, stored_hash, vector) = stored_cache_row(&c, id);
