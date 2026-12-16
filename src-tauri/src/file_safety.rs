@@ -1,5 +1,6 @@
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 pub(crate) struct RemoveOnDrop {
@@ -50,6 +51,27 @@ pub fn regular(path: &Path) -> Result<fs::Metadata, String> {
 pub fn unchanged(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     a.len() == b.len() && a.modified().ok() == b.modified().ok()
 }
+pub(crate) fn write_new_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    write_new_file_with(path, |file| file.write_all(bytes))
+}
+fn write_new_file_with(
+    path: &Path,
+    write: impl FnOnce(&mut fs::File) -> std::io::Result<()>,
+) -> Result<(), String> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(super::db_err)?;
+    let cleanup = RemoveOnDrop::new(path.to_path_buf());
+    if let Err(error) = write(&mut file).and_then(|()| file.sync_all()) {
+        drop(file);
+        return Err(error.to_string());
+    }
+    drop(file);
+    cleanup.disarm();
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -79,6 +101,26 @@ mod tests {
         fs::write(&path, b"committed").unwrap();
         RemoveOnDrop::new(path.clone()).disarm();
         assert!(path.exists());
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn failed_new_file_write_removes_partial_output() {
+        let path = temp_path();
+        let result = write_new_file_with(&path, |file| {
+            file.write_all(b"partial")?;
+            Err(std::io::Error::other("injected write failure"))
+        });
+        assert!(result.is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn new_file_write_never_overwrites_existing_output() {
+        let path = temp_path();
+        fs::write(&path, b"preserved").unwrap();
+        assert!(write_new_file(&path, b"replacement").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"preserved");
         fs::remove_file(path).unwrap();
     }
 

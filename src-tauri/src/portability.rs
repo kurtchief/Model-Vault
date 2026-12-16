@@ -20,7 +20,6 @@ fn names(c: &Connection, sql: &str, id: i64) -> Result<Vec<String>, String> {
 }
 #[tauri::command]
 pub fn export_portable(path: String, db: State<'_, Database>) -> Result<(), String> {
-    use std::io::Write;
     let c = db.0.lock().map_err(db_err)?;
     let mut s=c.prepare("SELECT a.id,l.path,a.display_name,a.description,a.notes,a.favorite FROM assets a JOIN file_locations l ON l.asset_id=a.id WHERE l.id=(SELECT min(id) FROM file_locations WHERE asset_id=a.id) ORDER BY a.id").map_err(db_err)?;
     let mut rows = s.query([]).map_err(db_err)?;
@@ -33,13 +32,7 @@ pub fn export_portable(path: String, db: State<'_, Database>) -> Result<(), Stri
     if bytes.len() > 64 * 1024 * 1024 {
         return Err("Export exceeds 64 MiB".into());
     }
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(db_err)?
-        .write_all(&bytes)
-        .map_err(db_err)
+    super::file_safety::write_new_file(Path::new(&path), &bytes)
 }
 #[tauri::command]
 pub fn import_portable(
@@ -65,13 +58,7 @@ pub fn import_portable(
     let mut missing = 0;
     let mut seen = std::collections::HashSet::new();
     for mut r in records {
-        if let (Some(from), Some(to)) = (&from_prefix, &to_prefix) {
-            if !from.is_empty() {
-                if let Ok(suffix) = Path::new(&r.path).strip_prefix(from) {
-                    r.path = Path::new(to).join(suffix).to_string_lossy().into_owned();
-                }
-            }
-        }
+        r.path = remap_portable_path(&r.path, from_prefix.as_deref(), to_prefix.as_deref())?;
         if !seen.insert(r.path.clone())
             || r.description.len() > 16384
             || r.notes.len() > 65536
@@ -121,6 +108,88 @@ pub fn import_portable(
     }
     tx.commit().map_err(db_err)?;
     Ok((matched, missing))
+}
+
+fn remap_portable_path(
+    path: &str,
+    from_prefix: Option<&str>,
+    to_prefix: Option<&str>,
+) -> Result<String, String> {
+    use std::path::Component;
+
+    match (
+        from_prefix.filter(|p| !p.is_empty()),
+        to_prefix.filter(|p| !p.is_empty()),
+    ) {
+        (None, None) => Ok(path.to_owned()),
+        (Some(from), Some(to)) => {
+            let source = Path::new(path);
+            let from = Path::new(from);
+            let to = Path::new(to);
+            if !source.is_absolute() || !from.is_absolute() || !to.is_absolute() {
+                return Err("Path remapping requires absolute paths".into());
+            }
+            let Ok(suffix) = source.strip_prefix(from) else {
+                return Ok(path.to_owned());
+            };
+            if suffix.components().any(|component| {
+                matches!(
+                    component,
+                    Component::ParentDir | Component::RootDir | Component::Prefix(_)
+                )
+            }) {
+                return Err("Remapped path escapes its selected source folder".into());
+            }
+            Ok(to.join(suffix).to_string_lossy().into_owned())
+        }
+        _ => Err("Both source and destination path prefixes are required".into()),
+    }
+}
+
+#[cfg(test)]
+mod path_remapping_tests {
+    use super::remap_portable_path;
+    use std::path::Path;
+
+    #[test]
+    fn remaps_an_absolute_path_beneath_the_selected_source_folder() {
+        let root = std::env::temp_dir()
+            .join("modelvault-portable-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination = std::env::temp_dir()
+            .join("modelvault-portable-target")
+            .to_string_lossy()
+            .into_owned();
+        let path = Path::new(&root).join("Project A").join("part.stl");
+        let result =
+            remap_portable_path(&path.to_string_lossy(), Some(&root), Some(&destination)).unwrap();
+        let expected = Path::new(&destination)
+            .join("Project A")
+            .join("part.stl")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn rejects_parent_escape_and_unpaired_or_relative_prefixes() {
+        let root = std::env::temp_dir()
+            .join("modelvault-portable-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination = std::env::temp_dir()
+            .join("modelvault-portable-target")
+            .to_string_lossy()
+            .into_owned();
+        let escaping = Path::new(&root).join("..").join("outside.stl");
+        assert!(
+            remap_portable_path(&escaping.to_string_lossy(), Some(&root), Some(&destination),)
+                .is_err()
+        );
+        assert!(remap_portable_path("part.stl", Some("source"), Some("target")).is_err());
+        assert!(remap_portable_path("part.stl", Some("source"), None).is_err());
+    }
 }
 fn validate(c: &Connection) -> Result<(), String> {
     c.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")

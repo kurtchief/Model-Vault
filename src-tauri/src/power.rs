@@ -204,7 +204,6 @@ struct Metadata {
 }
 #[tauri::command]
 pub fn export_metadata(path: String, db: State<'_, Database>) -> Result<(), String> {
-    use std::io::Write;
     let c = db.0.lock().map_err(db_err)?;
     let mut s = c
         .prepare("SELECT id,display_name,description,notes,favorite FROM assets ORDER BY id")
@@ -222,11 +221,6 @@ pub fn export_metadata(path: String, db: State<'_, Database>) -> Result<(), Stri
         .map_err(db_err)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_err)?;
-    let mut f = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(db_err)?;
-    f.write_all(&serde_json::to_vec_pretty(&rows).map_err(db_err)?)
-        .map_err(db_err)
+    let bytes = serde_json::to_vec_pretty(&rows).map_err(db_err)?;
+    super::file_safety::write_new_file(Path::new(&path), &bytes)
 }
