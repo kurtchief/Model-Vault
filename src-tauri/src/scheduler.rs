@@ -1,5 +1,5 @@
 use super::{db_err, Database};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use tauri::{AppHandle, Manager, State};
 #[tauri::command]
 pub fn scan_schedule(
@@ -41,6 +41,22 @@ pub fn log(db: &Database, level: &str, message: &str) {
         let _=c.execute("DELETE FROM diagnostic_events WHERE id <= (SELECT max(id)-2000 FROM diagnostic_events)",[]);
     }
 }
+
+fn due_source(c: &Connection) -> Result<Option<i64>, String> {
+    c.query_row("SELECT s.source_id FROM scan_schedules s JOIN sources ON sources.id=s.source_id WHERE enabled=1 AND next_at<=unixepoch() AND NOT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling')) ORDER BY next_at LIMIT 1", [], |r| r.get(0))
+        .optional()
+        .map_err(db_err)
+}
+
+fn advance_schedule(c: &Connection, source_id: i64) -> Result<(), String> {
+    c.execute(
+        "UPDATE scan_schedules SET next_at=unixepoch()+interval_minutes*60 WHERE source_id=?1",
+        [source_id],
+    )
+    .map_err(db_err)?;
+    Ok(())
+}
+
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(30));
@@ -58,14 +74,18 @@ pub fn start(app: AppHandle) {
         }
         let due = (|| -> Result<Option<i64>, String> {
             let c = db.0.lock().map_err(db_err)?;
-            c.query_row("SELECT s.source_id FROM scan_schedules s JOIN sources ON sources.id=s.source_id WHERE enabled=1 AND next_at<=unixepoch() AND NOT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling')) ORDER BY next_at LIMIT 1",[],|r|r.get(0)).optional().map_err(db_err)
+            due_source(&c)
         })();
         match due {
             Ok(Some(id)) => {
                 match super::scanner::start_scan(id, app.clone(), app.state::<Database>()) {
                     Ok(job) => {
-                        if let Ok(c) = db.0.lock() {
-                            let _=c.execute("UPDATE scan_schedules SET next_at=unixepoch()+interval_minutes*60 WHERE source_id=?1",[id]);
+                        let timing =
+                            db.0.lock()
+                                .map_err(db_err)
+                                .and_then(|c| advance_schedule(&c, id));
+                        if let Err(e) = timing {
+                            log(&db, "error", &format!("Scheduled scan timing update: {e}"));
                         }
                         log(&db, "info", &format!("Scheduled scan {job} started"));
                     }
@@ -157,4 +177,71 @@ pub fn background_activity(db: State<'_, Database>) -> Result<Activity, String> 
         thumbnail_failures,
         last_backup,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn schedule_db() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
+             CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY,interval_minutes INTEGER NOT NULL,next_at INTEGER NOT NULL);
+             CREATE TABLE scan_jobs(status TEXT NOT NULL);",
+        )
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn due_schedule_selects_earliest_enabled_source_and_defers_active_scans() {
+        let c = schedule_db();
+        c.execute_batch(
+            "INSERT INTO sources VALUES(1,1),(2,1),(3,0);
+             INSERT INTO scan_schedules VALUES(1,15,0),(2,60,-10),(3,15,-20);",
+        )
+        .unwrap();
+
+        assert_eq!(due_source(&c).unwrap(), Some(2));
+        c.execute("INSERT INTO scan_jobs VALUES('running')", [])
+            .unwrap();
+        assert_eq!(due_source(&c).unwrap(), None);
+        c.execute("UPDATE scan_jobs SET status='finished'", [])
+            .unwrap();
+        assert_eq!(due_source(&c).unwrap(), Some(2));
+        c.execute("UPDATE scan_jobs SET status='cancelling'", [])
+            .unwrap();
+        assert_eq!(due_source(&c).unwrap(), None);
+        c.execute("DELETE FROM scan_jobs", []).unwrap();
+        c.execute(
+            "UPDATE scan_schedules SET next_at=4102444800 WHERE source_id=2",
+            [],
+        )
+        .unwrap();
+        assert_eq!(due_source(&c).unwrap(), Some(1));
+    }
+
+    #[test]
+    fn advancing_a_schedule_moves_it_past_the_next_interval() {
+        let c = schedule_db();
+        c.execute_batch(
+            "INSERT INTO sources VALUES(1,1);
+             INSERT INTO scan_schedules VALUES(1,15,0);",
+        )
+        .unwrap();
+        assert_eq!(due_source(&c).unwrap(), Some(1));
+
+        advance_schedule(&c, 1).unwrap();
+        let next_at: i64 = c
+            .query_row(
+                "SELECT next_at FROM scan_schedules WHERE source_id=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let now: i64 = c.query_row("SELECT unixepoch()", [], |r| r.get(0)).unwrap();
+        assert!(next_at >= now + 15 * 60 - 1);
+        assert_eq!(due_source(&c).unwrap(), None);
+    }
 }
