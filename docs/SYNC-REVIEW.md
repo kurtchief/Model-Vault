@@ -3,19 +3,18 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-codex/meshory-development. The latest source commit is
-`0b02069` (`fix: cancel semantic indexing requests promptly`), following
-portable metadata integration commit `0f231c8`. The pending documentation
-checkpoint records this source state. The local branch has 153 commits beyond
-common ancestor
+`codex/meshory-development`. The latest source commit is
+`4acd0795ff1e17debac8a0e688f27f707ab84ef5` (`feat: report semantic indexing
+progress and repair cache`). This documentation checkpoint records the source state. The
+local branch has 155 commits beyond common ancestor
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
-remote-tracking branch absent locally. This documentation checkpoint will
-bring the local-side count to 154. The net change inventory contains 144
-repository paths. Cached ref
+remote-tracking branch absent locally. The net change inventory contains 146
+repository paths. This documentation checkpoint will bring the local-side
+count to 156 across the same 146 changed repository paths. Cached ref
 `origin/codex/meshory-development` remains at
-`beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could
-not resolve GitHub, so the cached comparison may be stale. No history rewrite
-or remote write was attempted.
+`beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
+resolve GitHub, so the cached comparison may be stale. No history rewrite or
+remote write was attempted.
 
 ## Publication status
 
@@ -25,20 +24,21 @@ and public-safe publication, but that authorization does not clear the prior
 security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
-sanitized audit document and the complete 154-commit local range. After
-clearance, reconcile the three remote-only commits using a non-rewriting
-history integration, review the resulting range, and only then consider a
-push. Do not retry the denied upload or route it through another API.
+sanitized audit document and complete outgoing local range. The exact
+outstanding review range is the 156 local commits beyond
+`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
+source and documentation files. After explicit clearance, reconcile the three
+remote-only commits without rewriting history, review the resulting range,
+and only then consider synchronization. Do not retry the denied upload or
+route it through another API. All commits remain local.
 
-## Sensitive-content scan
+## Sensitive-data screening
 
-A local pattern scan of added lines across the common-ancestor-to-HEAD diff
-and current documentation changes found zero matches. A separate scan of
-`docs/IMPLEMENTATION-AUDIT.md` found zero matches. The patterns covered
-private-key headers, common provider token formats, bearer credentials,
-private IPv4 ranges, user home paths, email addresses, and credential-like
-assignments. This is a screening aid and does not replace human review of the
-complete outgoing range. All commits remain local.
+The added-line scan found zero sensitive-pattern matches. The separate scan
+of the sanitized audit also found zero matches. Patterns covered private-key
+headers, common provider tokens, bearer credentials, private IPv4 ranges,
+user home paths, email addresses and credential-like assignments. This is a
+screening aid and does not replace human review of the complete outgoing range.
 ## Outgoing file inventory
 
 - .github/workflows/dependency-review.yml
@@ -142,6 +142,8 @@ complete outgoing range. All commits remain local.
 - src/Organization.tsx
 - src/Preview.tsx
 - src/Safe3mf.ts
+- src/SemanticIndexProgress.test.tsx
+- src/SemanticIndexProgress.tsx
 - src/StudioLineage.tsx
 - src/StudioWorkspace.test.tsx
 - src/StudioWorkspace.tsx

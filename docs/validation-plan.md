@@ -566,3 +566,29 @@ Do not declare production readiness until build, security, migration, recovery a
 - Exercise WebView2 worker/WASM/WebGL/PDF paths on supported Windows versions. Verify signed update manifest, updater signature validation, backup-before-update and failure rollback. Record Authenticode status separately; do not include private keys in the repository or client.
 - Retain candidate installers/checksums as CI artifacts; do not publish a production release without approval.
 - Before Meshory release, add per-tool and per-template acceptance, local and remote service authentication, resource limits, artifact checksums, license notices, accessibility, offline library behavior, provider/hardware compatibility and GPU/OOM/restart results.
+
+### A2 semantic-index progress and cache validation, 2026-12-16
+
+The semantic-index progress command and accessible React status view were added.
+The view polls every 500 ms and reports running state, processed and total
+items, indexed and skipped counts, cancellation request and completion state.
+The cancellation command shares a guard with index startup to cover the race
+between a progress poll and a new run.
+
+Stored embedding JSON is bounded to 256 KiB before parsing, dimensions are
+limited to 8192, and malformed or unusable vectors are excluded from search.
+Index runs include missing or invalid vectors for re-embedding. Cache cleanup
+is conditional on the exact asset, provider profile and fingerprint observed,
+so a concurrent fresh row is not deleted. Tests cover vector profile and
+fingerprint mismatch, malformed and zero-norm vectors, and the progress view.
+
+Validation passed with 109 locked Rust library tests, 60 Vitest tests across
+20 files, `npm.cmd run build`, `npm.cmd run check:ipc`, CAD STEP/IGES smoke
+tests, test-profile all-target Cargo check and Clippy, `cargo fmt --check`, and
+`git diff --check`. IPC/CSP reported 168 registered commands, 139 literal
+frontend command calls, 192 literal payloads and seven dynamic calls requiring
+manual review. Clippy retained seven existing warnings. Large-catalog
+semantic-index timing, a database-level stale-vector purge/rebuild integration
+test, and endpoint-consent review remain open. The test profile used offline
+locked dependencies, one build job and reduced debug output due to the limited
+C: volume. No live provider request was made.

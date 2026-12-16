@@ -1256,3 +1256,46 @@ Next continue A2 semantic index large-catalog and corrupt-vector recovery,
 desktop progress reporting, and format/sidecar acceptance. Then finish all A2
 items before Stage A3, A4 and A5. Do not treat the semantic index or Stage A as
 complete based on this increment.
+
+## A2 semantic-index progress and cache validation checkpoint, 2026-12-16
+
+Source commit `4acd0795ff1e17debac8a0e688f27f707ab84ef5` on
+`codex/meshory-development` adds the registered `semantic_index_progress`
+command and an accessible React progress view that polls every 500 ms. Status
+includes processed and total items, indexed and skipped counts, and requested
+cancellation. A shared index-control lock closes the startup/cancel race.
+Stored vectors are size-bounded and dimension-checked before reuse. Invalid or
+stale rows are excluded from results and conditionally removed using their
+observed asset, provider profile and fingerprint. Missing or invalid vectors
+are scheduled for re-embedding. Unit tests cover profile/fingerprint mismatch,
+malformed and zero-norm vectors, and accessible progress rendering.
+
+The full locked Rust library suite passed 109 tests. Test-profile all-target
+Cargo check and Clippy passed offline with one job, reduced debug output and
+incremental compilation disabled. Clippy retained seven existing warnings and
+reported no new warnings. `cargo fmt --check` and `git diff --check` passed.
+Vitest passed 60 tests across 20 files; the production frontend build, IPC/CSP
+check, and CAD STEP/IGES smoke tests passed. IPC/CSP found 168 registered
+commands, 139 literal frontend calls, 192 literal payloads, and seven dynamic
+calls that still need manual review. Studio's 47 service tests were not rerun
+because this Rust and React increment does not change the service. No live
+provider call was made.
+
+Node v26.15.0/npm 11.21.3, Rust/Cargo 1.100.1, Git 2.56.1.windows.2, Visual
+Studio 2022 Build Tools, and Windows SDK 10.0.26100.0 are available. The
+repository's Node 22 CI environment remains to be verified. A full Tauri static
+link previously failed with OS error 112 on the only available C: volume. NSIS
+and WiX are absent. Installer generation, WebView2 runtime acceptance, real
+provider behavior, database-level stale-vector purge/rebuild tests, large
+semantic-index benchmarks and endpoint-consent review remain open.
+
+The latest source commit is `4acd0795ff1e17debac8a0e688f27f707ab84ef5`.
+The local branch contains 155 commits beyond the recorded common ancestor and
+146 changed repository paths. The cached remote-tracking branch remains three
+commits ahead, with no fresh remote check. No remote write was attempted due to
+the prior Auto-review denial of the implementation-audit blob operation.
+Manual security clearance for the sanitized audit and complete outgoing range
+is required before synchronization. This documentation checkpoint follows the current source checkpoint
+and adds one local commit. Continue A2 with database-level vector invalid
+cache rebuild and format/sidecar acceptance, then complete remaining A2 before
+A3, A4 and A5. Stage B remains after the applicable Stage A regression gates.
