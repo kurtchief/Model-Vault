@@ -889,3 +889,20 @@ and FileVersion `1.2.0`, SHA-256
 OpenCascade externalization and Vite chunk-size warnings remain. This was a
 no-bundle build. It did not run the GUI, installer, install/upgrade/rollback,
 WebView2 or signature gates. NSIS and WiX executables remain unavailable.
+
+### A3 real destination permission denial, 2026-12-16
+
+The opt-in Windows test
+`file_operations::copy::tests::network_destination_permission_denial_is_journaled_and_retryable`
+creates a unique destination under the authorized synthetic share. It uses
+`icacls` to temporarily deny write access only to that destination directory,
+then runs the production copy/journal path from a local fixture source. The
+operation is journaled as failed, no destination is created and the source
+remains intact. The test restores inherited ACLs, retries successfully,
+verifies the output, undoes the destination and removes its unique folder.
+
+The focused test passed twice. The full locked offline Windows suite passed
+116 tests with 0 failures and 5 ignored diagnostics. All-target check and
+Clippy passed, rustfmt and `git diff --check` passed, and Clippy retained seven
+existing warnings without a warning from this test. Whole-share loss, blocked
+OS reads, concurrent remote writers and real disk-full behavior remain open.

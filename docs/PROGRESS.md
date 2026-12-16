@@ -1759,11 +1759,11 @@ large-chunk warning. `npm.cmd run check:ipc` passed static CSP and capability
 checks with 169 registered commands, 142 literal frontend calls, 195 checked
 literal payloads and five dynamic helper calls requiring manual payload review.
 
-The source/test increment is committed as `23e2d1f`. Next, continue feasible
-A3 physical-operation failure validation and A4 release gates. The host ACL
-probe did not provide a real permission-denial result. Installer tools and the
-`cargo audit` subcommand remain unavailable, and the previous GitHub
-Auto-review denial still blocks synchronization.
+The source/test increment is committed as `23e2d1f`. At that checkpoint, the
+host ACL probe did not provide a real permission-denial result. This was later
+resolved with the mapped-share ACL regression documented below. Installer
+tools and the `cargo audit` subcommand remain unavailable, and the previous
+GitHub Auto-review denial still blocks synchronization.
 
 ## A4 current Windows no-bundle build, 2026-12-16
 
@@ -1782,3 +1782,24 @@ The implementation source remains at `23e2d1f`; the preceding documentation
 checkpoint is `dd2eb44`. The new executable is a local ignored build artifact,
 not committed. Continue with remaining feasible A3/A4 acceptance, then assess
 the provisional A5 baseline without claiming production readiness.
+
+## A3 mapped-share permission-denial recovery, 2026-12-16
+
+The opt-in Windows test
+`file_operations::copy::tests::network_destination_permission_denial_is_journaled_and_retryable`
+uses a local synthetic source and a unique destination folder under the
+authorized test share. It applies a temporary deny-write ACL only to that new
+destination folder. The real copy operation returns a failed journal item and
+creates no destination while preserving the source. The test restores the
+folder's inherited ACL, retries the copy, verifies the bytes, undoes only the
+copy and removes the fixture folder. Cleanup ran successfully with no leftover
+folder.
+
+The focused ignored test passed twice. The full locked offline Windows Rust
+suite passed 116 tests with 0 failures and 5 ignored diagnostics. All-target
+Cargo check, Clippy, rustfmt and `git diff --check` passed. Clippy reported the
+same seven existing warnings and no warning from the test. The test is
+committed as `33e831e`. Remaining A3 gates include whole-share loss, blocked OS
+reads, concurrent remote writers and real disk-full behavior. Continue A4
+release review and assess A5 only after the remaining feasible core gates are
+addressed.

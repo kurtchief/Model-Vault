@@ -4,20 +4,21 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`23e2d1f` (`feat: constrain dynamic IPC command calls`). The local branch has
-185 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 186 commits,
+`33e831e` (`test: recover copy after permission denial`). The local branch has
+187 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 188 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 158
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
-The current source/test checkpoint adds three paths to the outgoing inventory.
-The source/test commit and documentation checkpoint `dd2eb44`, plus this
-build-record update, leave the outgoing path inventory at 158. Added lines in
-the source increment and this documentation update were screened and contain
-no private test-share path, credentials, or unrelated environment information.
+The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
+The latest A3 source/test commit changes an already inventoried path. This
+documentation checkpoint leaves the outgoing path inventory at 158. Added
+lines in the source increment and this documentation update were screened and
+contain no private test-share path, credentials, or unrelated environment
+information.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -33,7 +34,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 186 local commits through this documentation
+outstanding review range will be 188 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
