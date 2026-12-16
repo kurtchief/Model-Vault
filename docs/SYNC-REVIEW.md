@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`8dcb37079ac45cba15fbc0e80778f7c284468df4` (`test: cover model version relationship lifecycle`). The local branch has
-205 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 206 commits,
+`13aef584aea9dbf4b93dd610cd165ee4e59c3a81` (`fix: invalidate stale sidecar thumbnails`). The local branch has
+208 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 209 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 160
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -17,8 +17,13 @@ The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
 The A3 writer-race and A2 portability source commits change already inventoried paths. The relocation-review source increment added `src/RelocationReview.tsx` to the outgoing path inventory.
 The thumbnail cache-policy source increment changes three paths already in the
 outgoing inventory. The OBJ background-job increment adds
-`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. The model
-version lifecycle increment changes the already inventoried `src-tauri/src/power.rs`.
+`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. The model-version
+lifecycle and companion file-preservation increments change the already
+inventoried `src-tauri/src/power.rs`. The latest thumbnail/cache increment
+changes five existing paths: `src-tauri/src/scanner.rs`,
+`src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
+`src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
+remains 160 paths.
 Added lines in the source increments and this documentation update were
 screened and contain no private test-share path, credentials, or unrelated
 environment information.
@@ -37,7 +42,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 206 local commits through this documentation
+outstanding review range will be 209 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three

@@ -62,5 +62,21 @@ On 2026-12-15, a 33,554,548-byte locally stored ZIP fixture measured median
 throughput of 351.25 MiB/s with 64 KiB reads, 317.11 MiB/s with 1 MiB reads,
 and 318.62 MiB/s with 4 MiB reads over five repeats. This local result does
 not establish physical-disk or network throughput. It gives no evidence to
-increase the application's current 64 KiB buffer. A representative UNC run
-remains a release gate.
+increase the application's current 64 KiB buffer.
+
+On 2026-12-16, a 33,554,572-byte synthetic ZIP in an authorized mapped test
+folder was read three times per size with `python scripts/benchmark_archive_hash.py <synthetic-test-archive> --repeats 3 --chunk-sizes 65536 1048576 4194304`. The 64 KiB median was 0.087384 seconds
+(366.20 MiB/s), with individual runs at 0.440748, 0.086487 and 0.087384
+seconds. The 1 MiB median was 0.099624 seconds (321.21 MiB/s), and the 4 MiB
+median was 0.097512 seconds (328.17 MiB/s). The large first-read difference
+suggests warm-cache or variable-latency effects. It does not establish cold
+SMB throughput, so the existing 64 KiB read buffer remains unchanged. A
+representative cold/warm UNC application measurement remains a release gate.
+
+The Windows `large_archive_is_streamed_and_unchanged_index_is_reused` Rust
+regression measured 1.483 seconds for a 32 MiB unchanged-archive verification
+in the test profile. This is a correctness fixture measurement, not a
+release-profile application benchmark. The full archive digest is still read
+to verify cache identity, preserving same-size/same-timestamp change
+detection. Optimizing that read without weakening content verification
+remains open.

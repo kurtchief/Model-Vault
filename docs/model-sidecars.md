@@ -15,17 +15,21 @@ continues to use the mesh alone. Background thumbnails use the mesh without
 external material sidecars, so their colors may differ from the interactive
 preview. Visible filesystem OBJ cards therefore bypass both in-memory and
 persistent geometry-only cache entries and load through the bounded companion
-reader. These sidecar-aware results are not persisted. A named cache policy has
-regression coverage for visible filesystem OBJ, background OBJ, archive members
-and other formats. New filesystem OBJ jobs are excluded from background cache
-generation because their geometry-only results are never reused by visible
-cards. Archive OBJ members are also excluded from background generation and
-render on demand through the sidecar-aware archive reader. Old filesystem OBJ
-cache entries can remain stored, but visible cards do not consume them. glTF
-and GLB Basis textures use the bundled transcoder and WebGL capability
-detection. Actual GPU transcoding and FBX texture rendering in WebView2 remain
-unverified.
+reader. Visible filesystem glTF, GLB and FBX gallery cards also render on
+demand because their material and texture files can change independently of
+the main model. These sidecar-aware results are not persisted. Cache-policy
+tests cover visible filesystem OBJ, glTF, GLB and FBX, archive members and
+other formats. Background filesystem thumbnail candidates are limited to STL,
+PLY and OFF, the formats supported by the geometry worker. Archive previews
+continue to use the archive-content hash, which covers the model and its
+companions. Older geometry-only cache entries for sidecar formats can remain
+stored, but visible cards do not consume them. glTF and GLB Basis textures use
+the bundled transcoder and WebGL capability detection. Actual GPU transcoding
+and FBX texture rendering in WebView2 remain unverified.
 
 Tests cover material colors, path resolution, rejected external references,
 FBX binary and ASCII reference discovery, and native file access restrictions.
-Network-library behavior still requires runtime validation.
+Visible card reloading is tested through the preview loader, but WebView2
+worker timing and a stale worker result that completes after a same-metadata
+file change and rescan remain unverified. Broader network-library behavior
+still requires runtime validation.

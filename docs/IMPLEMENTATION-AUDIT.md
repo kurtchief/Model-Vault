@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `8dcb37079ac45cba15fbc0e80778f7c284468df4`. The latest local regression suite passed 82 frontend tests, 133 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and some network-share gates remain open.
+- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81`. The latest local regression suite passed 82 frontend tests, 135 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests in the preceding run. Authorized synthetic network tests covered archive cache invalidation, scan reconnect, interrupted copy recovery and permission-denial retry. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and broader network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -110,7 +110,7 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 
 ## Risk and issue register
 
-1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, 47 Studio service tests, and 133 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,422,400-byte version 1.2.0 executable with SHA-256 `432721ec5995a906243d415ae9bfa56e7080c51e2ec079b5337d63fb558121a2`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
+1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, plus 135 Rust tests in the latest locked offline all-target Windows run passed. The 47-test Studio service suite passed in the preceding unchanged-service run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,424,448-byte version 1.2.0 executable with SHA-256 `dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
 4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
@@ -160,6 +160,47 @@ locked offline Rust suite passed. All-target Cargo check, Clippy, rustfmt,
 `git diff --check` and the no-bundle Tauri build passed. Clippy retains seven
 existing warnings. The current unsigned executable details are in
 [validation-plan.md](validation-plan.md).
+
+### Companion unlink file-preservation regression, 2026-12-16
+
+Commit `ed60fd2` adds a temporary synthetic companion file with an RAII
+cleanup guard. The focused relationship tests verify cross-owner unlink is
+rejected and valid unlink removes the catalog row while preserving the exact
+file contents. The focused three-test group and full locked offline all-target
+Rust suite passed, with 134 passed and five opt-in diagnostics ignored. Cargo
+check, Clippy, rustfmt and whitespace checks passed. The frontend and Studio
+service suites were not rerun for this Rust test-only increment. The most
+recent no-bundle build remains the unsigned v1.2.0 artifact at source commit
+`8dcb370`.
+
+The Node SQLite synthetic catalog benchmark passed at 10k, 100k and 500k
+records. Authorized synthetic network tests also passed a 32 MiB archive
+replacement/cache invalidation and reconnect check, an 8 MiB source scan
+offline/reconnect check, and a 16 MiB interrupted copy-journal recovery test.
+The measurements and exact commands are in [validation-plan.md](validation-plan.md)
+and [PROGRESS.md](PROGRESS.md). No user model-library files were accessed.
+
+### Same-metadata thumbnail and sidecar cache correction, 2026-12-16
+
+Commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81` extends scanner cache
+invalidation to sources that have cached thumbnails without geometry
+fingerprints. The regression replaces mesh bytes while preserving size and
+timestamp and verifies stale thumbnails and retry failures are removed.
+Visible filesystem OBJ, glTF, GLB and FBX previews now reload mutable
+sidecars on demand and do not consume or save geometry-only thumbnail cache
+entries. Background candidate selection matches the actual STL, PLY and OFF
+worker support. The 82-test frontend suite and 135-test locked offline Rust
+suite passed. IPC/CSP, CAD, all-target check, Clippy, rustfmt and whitespace
+checks passed. Clippy retains seven existing warnings. The release no-bundle
+build produced the unsigned v1.2.0 executable at 24,424,448 bytes, SHA-256
+`dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`.
+
+Four authorized synthetic network tests passed archive replacement/cache
+invalidation, scan offline/reconnect, interrupted copy recovery, and
+permission-denial retry. The hash-buffer diagnostic did not justify changing
+the current 64 KiB buffer. A cached worker result racing with a same-metadata
+content change and rescan has not been tested. This remains the next cache
+consistency regression before considering the stale-thumbnail work complete.
 
 ## Resume order
 

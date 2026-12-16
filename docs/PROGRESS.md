@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `8dcb37079ac45cba15fbc0e80778f7c284468df4`. The latest A2 increments formalize and test OBJ thumbnail cache eligibility, skip sidecarless background OBJ work, and cover model-version relationship validation, update, unlink and cascade behavior. The current locked offline Windows Rust suite passed 133 tests with five opt-in diagnostics ignored. The 82-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP and CAD checks also passed in the recent increments. Cargo check, rustfmt, Clippy and the no-bundle Tauri build passed. Clippy retains seven existing warnings. Installer packaging, runtime acceptance, network-share checks and the wider A2/A3/A4 gates remain open. Exact validation details and the current executable checksum are recorded at the end of this file and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81`. The latest A2 increment invalidates same-size/same-timestamp thumbnail caches even when no geometry fingerprint exists, bypasses filesystem sidecar preview caches for OBJ/glTF/GLB/FBX, and limits background candidates to worker-supported STL/PLY/OFF. The locked offline Windows Rust suite passed 135 tests with five opt-in diagnostics ignored. The 82-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, runtime acceptance, worker race validation and wider A2/A3/A4 gates remain open. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -1946,3 +1946,94 @@ TypeScript/Vite production build and produced the version 1.2.0 executable,
 Authenticode reports `NotSigned`. Continue A2 offline-root, malformed-input,
 sidecar lifecycle and large-catalog validation. Keep A3/A4 release gates open,
 and do not advance A5 or Stage B.
+
+## A2 companion-file preservation and scale/network checks, 2026-12-16
+
+Commit `ed60fd2` adds a synthetic companion-file regression. It rejects unlink
+through a different owner asset, permits the valid relationship unlink, and
+checks that the underlying fixture bytes still exist unchanged. An RAII guard
+removes only the exact temporary file it created. Three focused companion
+relationship tests passed. The full locked offline all-target Rust suite
+passed 134 tests with five opt-in diagnostics ignored. Cargo check, Clippy,
+`cargo fmt --check`, and `git diff --check` passed. Clippy retains seven
+existing warnings. This test-only increment did not change production code,
+so the 82-test frontend suite, 47-test service suite, and no-bundle build at
+`8dcb370` remain the latest applicable frontend/service/build evidence.
+
+With explicit authorization, the existing ignored archive, scanner, and copy
+tests ran against a dedicated synthetic network test folder. The archive test
+replaced a 32 MiB archive while preserving size and timestamp, changed its
+member name/content, and verified hash, thumbnail, and member-cache
+invalidation. Replacement plus reindex took 4.290 seconds. Its unavailable
+path, reconnect, and cancellation assertions passed. The 8 MiB scanner test
+passed offline/reconnect and preserved catalog identity, taking 0.489
+seconds. The 16 MiB copy-journal test passed unavailable-source recovery,
+interrupted partial-output review, verified retry, source preservation, and
+undo. Copy and checksum verification took 2.654 seconds. Tests cleaned their
+uniquely named synthetic folders. These timings include test setup and mapped
+filesystem effects and are not general network performance guarantees.
+
+The repository's Node SQLite catalog benchmark also completed at 10k, 100k,
+and 500k synthetic records on Node 26.15.0. Insertion took 0.445, 5.690, and
+29.576 seconds, with database sizes 2.6, 24.4, and 124.4 MiB. At 500k, count,
+first-page, last-page, substring, and `quick_check` queries took 0.035,
+0.001, 0.032, 0.117, and 0.560 seconds. The script used an isolated database
+and removed its temporary directory. These measurements do not substitute for
+application UI, memory, startup, or representative library measurements.
+
+Next, finish A2 format/sidecar lifecycle and worker recovery review, then
+continue the remaining A3 fault cases and A4 release validation. Keep A5
+provisional and Stage B expansion queued until Stage A is complete.
+
+## A2 stale-thumbnail and sidecar cache correction, 2026-12-16
+
+Commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81` fixes two stale-preview
+paths. Source scanning now compares the current SHA-256 against the stored
+location hash even when geometry fingerprints are absent, and clears generated
+thumbnails and retry failures when content changed without a size or timestamp
+change. A new regression creates a cached thumbnail without geometry cache
+rows, replaces the bytes at identical size and modification time, rescans, and
+verifies the old digest, thumbnail and retry state are discarded.
+
+Visible filesystem OBJ, glTF, GLB and FBX cards now load supported sidecars on
+demand and neither reuse nor persist geometry-only thumbnail entries. Archive
+members continue to use the archive SHA-256 cache identity. Background
+thumbnail SQL now returns only STL, PLY and OFF, the formats supported by the
+geometry worker. Legacy cache rows for sidecar formats may remain stored but
+are not read by visible cards. A same-metadata worker completion racing with a
+rescan has not yet been tested, so cached worker-result publication remains an
+open cache-consistency gate.
+
+On Windows with Node 26.15.0, the full frontend suite passed 82 tests across
+27 files. The production frontend build passed, followed by IPC/CSP checks
+(170 registered commands, 142 literal calls, 197 payloads and five dynamic
+groups for manual review) and STEP/IGES checks that each loaded one mesh. The
+locked offline all-target Rust suite passed 135 tests with five opt-in
+diagnostics ignored. All-target Cargo check, Clippy, rustfmt and
+`git diff --check` passed. Clippy retained seven existing warnings. The
+47-test Studio service suite was not rerun because its source was unchanged.
+
+The no-bundle Windows Tauri build completed in release mode and produced
+`src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,424,448 bytes,
+SHA-256 `dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`.
+Authenticode reports `NotSigned`. No installer was produced.
+
+The authorized synthetic mapped-folder SHA-256 diagnostic read a 33,554,572
+byte ZIP fixture three times at each buffer size. The 64 KiB median was
+0.087384 seconds (366.20 MiB/s), with run times 0.440748, 0.086487 and
+0.087384 seconds. The 1 MiB median was 0.099624 seconds (321.21 MiB/s), and
+the 4 MiB median was 0.097512 seconds (328.17 MiB/s). The large first-to-later
+64 KiB difference indicates warm-cache or variable-latency effects, so this
+does not establish cold network throughput. The Rust 32 MiB unchanged-archive
+verification regression measured 1.483 seconds in the Windows test profile.
+These measurements do not justify changing the 64 KiB production buffer and
+are not release-grade application or representative-library timings.
+
+The exact next task is to add a deterministic regression for a thumbnail
+worker result that completes after same-size/same-timestamp content changes
+and a scan invalidates the cache. Then continue the remaining A2 format,
+sidecar and worker recovery acceptance before feasible A3/A4 tasks.
+
+The branch remains local. No push or alternative publication route was
+attempted. The earlier Auto-review denial for the audit-document upload still
+requires explicit security/repository review before any synchronization.

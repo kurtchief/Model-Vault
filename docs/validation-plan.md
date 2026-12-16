@@ -1015,9 +1015,10 @@ Python 3.12 Studio service suite passed 47 tests.
 
 The no-bundle build produced version 1.2.0 `modelvault.exe`, 24,414,720 bytes,
 SHA-256 `961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`.
-Authenticode reports `NotSigned`; no installer was generated. The five
-ignored diagnostics include network-share tests that could not be run in this
-isolated environment. No new network result is claimed.
+Authenticode reports `NotSigned`; no installer was generated. At this earlier
+validation checkpoint, the five ignored diagnostics included network-share
+tests that could not be run in the isolated environment. Subsequent authorized
+synthetic-share results are recorded in the later A2 section below.
 
 
 ### A2 model-version relationship lifecycle, 2026-12-16
@@ -1063,3 +1064,103 @@ The no-bundle Windows Tauri build produced version 1.2.0 `modelvault.exe`,
 `996af382b8b2752da071e673e686a5f306468d6199fe76fc3822569cad999303`.
 Authenticode reports `NotSigned`. The Python 3.12 service suite was not rerun
 for this desktop-only increment; its preceding run passed 47 tests.
+
+
+### A2 companion unlink and scale/network checks, 2026-12-16
+
+The focused Rust companion relationship group passed three tests, including
+cross-owner unlink rejection and a valid unlink that leaves the synthetic
+companion file unchanged. The fixture guard removed the exact temporary file.
+The full locked offline all-target Rust suite passed 134 tests, with five
+opt-in diagnostics ignored. Cargo check, Clippy, rustfmt and `git diff --check`
+passed. Clippy retained seven existing warnings. This was test-only source
+work, so the 82-test frontend suite, 47-test Python service suite, and latest
+no-bundle Tauri build at `8dcb370` were not rerun for this increment.
+
+After explicit authorization for generated fixtures in a dedicated test
+folder, these existing ignored diagnostics passed:
+
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_archive_index_rechecks_content_and_recovers_from_unavailable_paths -- --ignored --nocapture --test-threads=1` passed with a 32 MiB replacement archive preserving size and timestamp, changed member content/name, stale member-hash and thumbnail invalidation, unavailable-path recovery, and cancellation assertions. Replacement plus reindex took 4.290 seconds.
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_source_scan_preserves_catalog_during_unavailability_and_reconnects -- --ignored --nocapture --test-threads=1` passed with an 8 MiB synthetic model. Scan time was 0.489 seconds.
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_copy_journal_recovers_interrupted_operations_and_undoes_safely -- --ignored --nocapture --test-threads=1` passed a 16 MiB synthetic copy, unavailable-source handling, interrupted partial-output review, verified retry, source preservation, and undo. Copy and verification took 2.654 seconds.
+
+Each test used its generated fixture directory and cleaned it on completion.
+Results are sanitized and omit the private network path. The timings include
+setup and filesystem operations and are not representative general network
+benchmarks.
+
+The Node 26.15.0 `scripts/benchmark_catalog.mjs` run used repository schema
+migrations and isolated synthetic databases. Commands and measurements were:
+
+| Models | Insert | DB size | Count | First page | Last page | Substring | `quick_check` |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10,000 | 0.445 s | 2.6 MiB | 0.001 s | 0.001 s | 0.001 s | 0.002 s | 0.010 s |
+| 100,000 | 5.690 s | 24.4 MiB | 0.007 s | 0.001 s | 0.006 s | 0.022 s | 0.097 s |
+| 500,000 | 29.576 s | 124.4 MiB | 0.035 s | 0.001 s | 0.032 s | 0.117 s | 0.560 s |
+
+The commands were `node scripts/benchmark_catalog.mjs 10000`, `100000`, and
+`500000`. The script removed the synthetic database in its `finally` block.
+These measurements describe Node SQLite, not application UI, memory, startup,
+rendering, or real library performance.
+
+
+### A2 same-metadata thumbnail invalidation and sidecar preview policy, 2026-12-16
+
+Source commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81` extends scanner
+invalidation to compare the stored source digest even when no geometry
+fingerprint or analysis failure exists. The new
+`scanner::tests::same_metadata_replacement_invalidates_thumbnail_without_geometry_cache`
+regression verifies equal size and modification time, changed SHA-256, and
+removal of the old generated thumbnail and retry failure. The existing scanner
+regression continues to cover stale geometry fingerprints.
+
+Visible filesystem OBJ, glTF, GLB and FBX previews now load supported sidecars
+on demand without reusing or persisting a thumbnail cache entry. Archive
+members remain on their content-addressed archive cache. The thumbnail job
+query returns only STL, PLY and OFF, matching the actual worker allowlist. The
+frontend policy tests cover visible sidecar formats, cache bypass, archive
+behavior and unaffected formats. The Rust query test covers exclusions and
+retains all three worker-supported formats.
+
+On Windows with Node.js 26.15.0, `npm.cmd test -- --reporter=dot` passed 82
+tests across 27 files. The no-bundle Tauri build reran TypeScript and Vite.
+`npm.cmd run check:ipc` passed with 170 registered commands, 142 literal
+frontend commands, 197 checked payloads and five dynamic groups left for
+manual review. `npm.cmd run test:cad` loaded one mesh in each of the STEP and
+IGES checks. The locked offline all-target Rust command
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
+passed 135 tests with five opt-in diagnostics ignored. All-target Cargo
+check, Clippy, `cargo fmt --check` and `git diff --check` passed. Clippy
+retained seven existing warnings. The 47-test Python Studio service suite was
+not rerun because its source was unchanged.
+
+`npm.cmd run tauri -- build --no-bundle` succeeded in release mode and produced
+version 1.2.0 `src-tauri/target/release/modelvault.exe`, 24,424,448 bytes,
+SHA-256 `dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`.
+Authenticode reports `NotSigned`. No installer was generated.
+
+Four authorized network-root tests passed. Archive indexing verified a 32 MiB
+same-size/same-timestamp replacement and invalidated old members, member
+hashes and thumbnails. The 8 MiB source scan test passed temporary
+unavailability and reconnect while preserving catalog identity. The 16 MiB
+copy-journal test passed interruption review, recovery, source preservation
+and undo. The permission-denial test applied a temporary ACL to its own
+fixture, verified journal failure, restored inherited permissions, retried
+successfully and undid the output. Copy, verification and archive timings are
+recorded in [PROGRESS.md](PROGRESS.md). Generated fixture folders were cleaned.
+
+The mapped-folder command was
+`python scripts/benchmark_archive_hash.py <synthetic-test-archive> --repeats 3 --chunk-sizes 65536 1048576 4194304`.
+It used three reads per buffer size on a generated 33,554,572-byte ZIP. The
+64 KiB median was
+0.087384 seconds, 366.20 MiB/s, with one initial 0.440748-second run followed
+by 0.086487 and 0.087384 seconds. The 1 MiB median was 0.099624 seconds and
+the 4 MiB median was 0.097512 seconds. These repeated reads appear warm-cache
+or variable-latency affected and do not establish cold SMB throughput. The
+Rust 32 MiB unchanged-archive verification fixture took 1.483 seconds in the
+test profile. The production hash buffer remains 64 KiB.
+
+A race gate remains open. The regression suite does not yet verify that an
+in-flight thumbnail worker completing after same-metadata content replacement
+and a rescan cannot republish its stale result. Implement and test cache-key
+identity or result revalidation before marking thumbnail consistency complete.
