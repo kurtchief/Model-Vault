@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source/test commit `f8b4876585e0287cee2acfe70fa6fb4a33fa50fe`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture now loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite passes 90 tests across 28 files. TypeScript/Vite production build, IPC/CSP checks, STEP/IGES smoke checks and the no-bundle Windows Tauri build passed in the preceding implementation increment. The executable is unsigned, version 1.2.0, 24,454,144 bytes, SHA-256 `254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`. The most recent full Rust suite passed 141 tests with five opt-in diagnostics ignored. The 47-test Studio service result is from a prior increment. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The approved network fixture folder was unavailable in this shell, so no network-root tests ran in the recent increments. Installer packaging, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
+**Branch** `codex/meshory-development`, latest source/test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture now loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite passes 90 tests across 28 files. TypeScript/Vite production build, IPC/CSP checks, STEP/IGES smoke checks and the no-bundle Windows Tauri build passed in the preceding implementation increment. The executable is unsigned, version 1.2.0, 24,454,144 bytes, SHA-256 `254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`. The most recent full Rust suite passed 142 tests with five opt-in diagnostics ignored. The 47-test Studio service result is from a prior increment. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The approved network fixture folder was unavailable in this shell, so no network-root tests ran in the recent increments. Installer packaging, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2214,3 +2214,31 @@ no-bundle executable remains the one built at `f5c232d`. No share or Studio
 service checks ran in this increment. Continue A2 with offline or unreadable
 root state, worker recovery, broader organization coverage and large-catalog
 application measurements.
+### Cancelled scans preserve unvisited catalog locations, 2026-12-16
+
+Test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0` adds a scan job
+already marked cancelling, an existing available catalog entry that the scan
+has not visited, and a new model file. The scan finishes as cancelled, leaves
+the prior entry available and does not index the unvisited file. This protects
+the catalog from interpreting cancellation as a complete scan.
+
+The focused regression passed. The full locked offline all-target Rust suite
+passed 142 tests, with five opt-in diagnostics ignored. Rust formatting, all-
+target Cargo check and Clippy passed. Clippy reported seven pre-existing
+warnings. This increment changed tests only, so the production binary remains
+the unsigned version 1.2.0 build from `f5c232d`. The next A2 task remains
+offline/unreadable library acceptance and background worker recovery.
+### Cancelled scans preserve unvisited catalog locations, 2026-12-16
+
+Test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0` adds a scan job
+already marked cancelling, an existing available catalog entry that the scan
+has not visited, and a new model file. The scan finishes as cancelled, leaves
+the prior entry available and does not index the unvisited file. This protects
+the catalog from interpreting cancellation as a complete scan.
+
+The focused regression passed. The full locked offline all-target Rust suite
+passed 142 tests, with five opt-in diagnostics ignored. Rust formatting, all-
+target Cargo check and Clippy passed. Clippy reported seven pre-existing
+warnings. This increment changed tests only, so the production binary remains
+the unsigned version 1.2.0 build from `f5c232d`. The next A2 task remains
+offline/unreadable library acceptance and background worker recovery.

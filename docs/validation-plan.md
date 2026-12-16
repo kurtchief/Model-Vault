@@ -1332,3 +1332,25 @@ corrected it before the final passing sequence. The frontend suite remains at
 90 passing tests. No production Rust code changed, so the unsigned no-bundle
 application remains the binary built at source commit `f5c232d`. Network-root
 and Studio service tests were not run in this increment.
+### Cancelled scan catalog retention, 2026-12-16
+
+Test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0` seeds an unvisited
+available catalog row and a new file, then starts a scan job already marked
+cancelling. The scan records a cancelled outcome, preserves the existing
+location as available and does not index the new file. This directly exercises
+the guard that prevents cancelled or partial scans from marking unseen assets
+missing.
+
+The focused scanner test passed. The full locked offline all-target Windows
+suite passed 142 tests with five opt-in diagnostics ignored. These exact
+commands passed after rustfmt had run.
+
+- `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
+- `cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets`
+- `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets`
+
+Clippy retained seven pre-existing warnings. No application code changed, so
+the no-bundle binary remains the unsigned v1.2.0 build from `f5c232d`. The
+network-root folder and Studio service were unavailable or not exercised in
+this increment. Continue with offline/unreadable roots and worker recovery.
