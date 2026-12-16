@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, local HEAD `48fa5806355022dbe35c34905ce32703ba7f90f4`. The latest A2 increment scopes companion viewing, unlink and label editing to their owning model. Its frontend, IPC, Rust test/check/format/lint and no-bundle Windows build results are recorded at the end of this file. The prior full Rust suite passed 94 tests at an earlier checkpoint. Latest suite results are 122 passed and five opt-in diagnostics ignored. Installer packaging, runtime acceptance, some network-share checks and the wider A2/A3/A4 gates remain open.
+**Branch** `codex/meshory-development`, local HEAD `4b5dd20b770b7e9837aafea264e4c1f515506f16`. The latest A2 increment scopes companion viewing, unlink and label editing to their owning model. Its frontend, IPC, Rust test/check/format/lint and no-bundle Windows build results are recorded at the end of this file. The prior full Rust suite passed 94 tests at an earlier checkpoint. Latest suite results are 125 passed and five opt-in diagnostics ignored. Installer packaging, runtime acceptance, some network-share checks and the wider A2/A3/A4 gates remain open.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -1839,3 +1839,12 @@ The source increment is committed locally as `48fa5806355022dbe35c34905ce32703ba
 The dedicated network fixture location could not be accessed by this execution environment during the prior extended competing-writer test, before a fixture was created. No existing library files were read or changed. The mapped-share ACL and archive checks recorded in prior checkpoints are separate earlier evidence and do not validate this new race extension. This blocker is recorded without the private share path.
 
 Continue A2 with exact stored-path case reconciliation and companion/sidecar lifecycle coverage, then address the remaining A2 acceptance and A3/A4 gates. Do not claim the provisional v1.x baseline or installer/runtime readiness. Stage B remains provisional under the roadmap's A5 ordering.
+
+
+## A2 portable import path reconciliation, 2026-12-16
+
+Portable JSON import now matches existing Windows catalog paths case-insensitively when an exact indexed path misses. It first runs indexed exact lookups. If any unmatched absolute paths remain, it streams the catalog locations once and compares normalized path components. Multiple model IDs with the same Windows-style path are reported as ambiguous and rejected. Input records that differ only by path case are treated as duplicates. Relative paths retain exact-match behavior. This avoids per-record full-catalog rescans and never updates metadata for an ambiguous target.
+
+The source implementation and three Windows-only regression tests are committed as `4b5dd20b770b7e9837aafea264e4c1f515506f16`. The tests verify suffix case mismatch applies metadata to the intended model, ambiguous case-insensitive catalog rows reject the import without changes, and duplicate records differing only by case are rejected without changes. The focused portable-import suite passed all five tests. The full locked offline all-target Rust suite passed 125 tests with five opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt and `git diff --check` passed. Clippy reported the same seven existing warnings. Frontend tests passed 79 across 26 files, IPC/CSP checks passed, and `npm.cmd run tauri -- build --no-bundle` completed. The version 1.2.0 executable is 24,433,152 bytes, SHA-256 `bb24804e983c62030940a2efc4ccc5ff57b4cd1d7b62917d83225a9f556bd598`, and unsigned. Vite emitted its existing OpenCascade externalization and large-chunk warnings. No installer was generated.
+
+Continue Stage A2 with sidecar and portable relationship lifecycle gaps, and review remaining local/UNC, offline, malformed-input and large-catalog acceptance. Do not advance the stable-baseline status. Stage B remains provisional until feasible core regression gates are resolved.
