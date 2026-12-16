@@ -174,8 +174,26 @@ pub fn cancel_scan(id: i64, db: State<'_, Database>) -> Result<(), String> {
 }
 #[tauri::command]
 pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Result<i64, String> {
-    let c = db.0.lock().map_err(db_err)?;
-    let active: i64 = c
+    start_scan_inner(source_id, app, db, false)
+}
+
+pub(super) fn start_scheduled_scan(
+    source_id: i64,
+    app: AppHandle,
+    db: State<'_, Database>,
+) -> Result<i64, String> {
+    start_scan_inner(source_id, app, db, true)
+}
+
+fn start_scan_inner(
+    source_id: i64,
+    app: AppHandle,
+    db: State<'_, Database>,
+    scheduled: bool,
+) -> Result<i64, String> {
+    let mut c = db.0.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    let active: i64 = tx
         .query_row(
             "SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",
             [],
@@ -185,19 +203,25 @@ pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Re
     if active > 0 {
         return Err("Another scan is already active".into());
     }
-    let (root, include_subfolders): (String, bool) = c
+    let (root, include_subfolders): (String, bool) = tx
         .query_row(
             "SELECT path,include_subfolders FROM sources WHERE id=?1 AND enabled=1",
             [source_id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .map_err(db_err)?;
-    c.execute(
+    tx.execute(
         "INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",
         [source_id],
     )
     .map_err(db_err)?;
-    let id = c.last_insert_rowid();
+    let id = tx.last_insert_rowid();
+    if scheduled {
+        tx.execute("INSERT INTO scheduled_scan_jobs(job_id) VALUES(?1)", [id])
+            .map_err(db_err)?;
+        super::scheduler::advance_schedule(&tx, source_id)?;
+    }
+    tx.commit().map_err(db_err)?;
     drop(c);
     let cancelled = Arc::new(AtomicBool::new(false));
     SCAN_CANCELLATION
@@ -220,17 +244,42 @@ pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Re
         if let Ok(mut ids) = PAUSED_SCANS.lock() {
             ids.retain(|existing| *existing != id);
         }
-        if let Err(ref e) = result {
+        let scan_error = result.err();
+        if let Some(e) = &scan_error {
             super::scheduler::log(&state, "error", &format!("Scan {id}: {e}"));
         } else {
             super::scheduler::log(&state, "info", &format!("Scan {id} ended"));
         }
-        if let Ok(c) = state.0.lock() {
-            if let Err(e) = result {
-                let _ = record_error(&c, id, "", &e);
-                let _=c.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",[id]);
-            }
+        let finished = if let Ok(mut c) = state.0.lock() {
+            (|| -> Result<(), String> {
+                let tx = c.transaction().map_err(db_err)?;
+                if let Some(error) = scan_error {
+                    record_error(&tx, id, "", &error)?;
+                    tx.execute(
+                        "UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP WHERE id=?1",
+                        [id],
+                    )
+                    .map_err(db_err)?;
+                }
+                if scheduled {
+                    let status: String = tx
+                        .query_row("SELECT status FROM scan_jobs WHERE id=?1", [id], |r| {
+                            r.get(0)
+                        })
+                        .map_err(db_err)?;
+                    super::scheduler::record_scheduled_scan_outcome(&tx, source_id, &status)?;
+                    tx.execute("DELETE FROM scheduled_scan_jobs WHERE job_id=?1", [id])
+                        .map_err(db_err)?;
+                }
+                tx.commit().map_err(db_err)?;
+                Ok(())
+            })()
+        } else {
+            Err("Scan completion could not lock the catalog".into())
         };
+        if let Err(error) = finished {
+            super::scheduler::log(&state, "error", &format!("Scan {id} completion: {error}"));
+        }
     });
     Ok(id)
 }

@@ -57,10 +57,10 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(db_err)?;
-    if version > 25 {
+    if version > 26 {
         return Err("Catalog belongs to a newer ModelVault version".into());
     }
-    if version > 0 && version < 25 {
+    if version > 0 && version < 26 {
         let snapshot = path.with_file_name(format!(
             "pre-migration-v{}-{}.db",
             version,
@@ -321,8 +321,36 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         .map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
-    conn.execute("UPDATE scan_schedules SET next_at=unixepoch() WHERE source_id IN (SELECT source_id FROM scan_jobs WHERE status IN ('running','cancelling'))",[]).map_err(db_err)?;
-    conn.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
+    if version < 26 {
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/026_scheduled_scan_retries.sql"))
+            .map_err(db_err)?;
+        tx.execute_batch(
+            "INSERT INTO schema_migrations(version) VALUES(26); PRAGMA user_version=26;",
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    let recovery = conn.transaction().map_err(db_err)?;
+    let abandoned_scheduled_scans = {
+        let mut statement = recovery
+            .prepare("SELECT DISTINCT j.id,j.source_id FROM scan_jobs j JOIN scheduled_scan_jobs s ON s.job_id=j.id WHERE j.status IN ('running','cancelling') AND j.source_id IS NOT NULL")
+            .map_err(db_err)?;
+        let sources = statement
+            .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))
+            .map_err(db_err)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_err)?;
+        sources
+    };
+    recovery.execute("UPDATE scan_jobs SET status='interrupted',finished_at=CURRENT_TIMESTAMP WHERE status IN ('running','cancelling')",[]).map_err(db_err)?;
+    for (job_id, source_id) in abandoned_scheduled_scans {
+        scheduler::record_scheduled_scan_outcome(&recovery, source_id, "interrupted")?;
+        recovery
+            .execute("DELETE FROM scheduled_scan_jobs WHERE job_id=?1", [job_id])
+            .map_err(db_err)?;
+    }
+    recovery.commit().map_err(db_err)?;
     Ok(conn)
 }
 #[tauri::command]
@@ -687,6 +715,7 @@ mod hardening_tests {
             include_str!("../migrations/023_archive_content_hash.sql"),
             include_str!("../migrations/024_copy_journal.sql"),
             include_str!("../migrations/025_studio_provenance.sql"),
+            include_str!("../migrations/026_scheduled_scan_retries.sql"),
         ];
         let root = std::env::temp_dir().join(format!(
             "modelvault-migration-matrix-{}-{}",
@@ -735,7 +764,7 @@ mod hardening_tests {
                 .unwrap();
             assert_eq!(
                 result,
-                (25, "Existing model".into(), 1, 1),
+                (26, "Existing model".into(), 1, 1),
                 "schema {version}"
             );
         }
@@ -754,7 +783,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            25
+            26
         );
         c.execute("INSERT INTO assets(display_name) VALUES('test model')", [])
             .unwrap();
@@ -816,7 +845,7 @@ mod hardening_tests {
         ));
         let path = dir.join("catalog.db");
         let c = initialize_db(&path).unwrap();
-        c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();
+        c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE scheduled_scan_jobs; DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DROP TABLE scan_schedules; CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,interval_minutes INTEGER NOT NULL CHECK(interval_minutes BETWEEN 15 AND 10080),next_at INTEGER NOT NULL); DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();
         c.execute_batch("DROP TABLE studio_derivations; DROP TABLE studio_runs; DROP TABLE file_copy_items; DROP TABLE file_copy_plans; DROP TABLE archive_index_state;").unwrap();
         c.execute_batch(include_str!("../migrations/012_archive_state.sql"))
             .unwrap();
@@ -825,7 +854,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            25
+            26
         );
         assert_eq!(
             c.query_row(
@@ -888,13 +917,14 @@ mod hardening_tests {
         {
             let c = initialize_db(&path).unwrap();
             c.execute_batch(
-                "INSERT INTO sources(id,path) VALUES(1,'offline-source-a'),(2,'offline-source-b');
+                "INSERT INTO sources(id,path) VALUES(1,'offline-source-a'),(2,'offline-source-b'),(3,'manual-source');
                  INSERT INTO assets(id,display_name) VALUES(1,'Previously indexed model');
                  INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,available)
                    VALUES(1,1,'offline-source-a/model.stl',4,'unchanged','stl',1);
-                 INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running'),(2,2,'cancelling');
+                 INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running'),(2,2,'cancelling'),(3,3,'running');
                  INSERT INTO scan_schedules(source_id,interval_minutes,next_at)
-                   VALUES(1,15,unixepoch()+3600),(2,30,unixepoch()+3600);",
+                   VALUES(1,15,unixepoch()+3600),(2,30,unixepoch()+3600),(3,45,unixepoch()+3600);
+                 INSERT INTO scheduled_scan_jobs(job_id) VALUES(1),(2);",
             )
             .unwrap();
         }
@@ -907,18 +937,21 @@ mod hardening_tests {
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
-        assert_eq!(statuses.len(), 2);
+        assert_eq!(statuses.len(), 3);
         assert!(statuses
             .iter()
             .all(|(status, finished)| status == "interrupted" && finished.is_some()));
-        let due_schedules: i64 = c
+        let retry_schedules: i64 = c
             .query_row(
-                "SELECT count(*) FROM scan_schedules WHERE next_at<=unixepoch()",
+                "SELECT count(*) FROM scan_schedules WHERE retry_attempt=1 AND next_at BETWEEN unixepoch()+29 AND unixepoch()+31",
                 [],
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(due_schedules, 2);
+        assert_eq!(
+            retry_schedules, 2,
+            "manual interrupted scans do not consume scheduled retries"
+        );
         let active_scans: i64 = c
             .query_row(
                 "SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",

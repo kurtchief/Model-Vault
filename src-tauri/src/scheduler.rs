@@ -24,7 +24,7 @@ pub fn scan_schedule(
         }
         Some(m) => {
             validate_interval(m)?;
-            c.execute("INSERT INTO scan_schedules VALUES(?1,?2,unixepoch()+?2*60) ON CONFLICT(source_id) DO UPDATE SET interval_minutes=excluded.interval_minutes,next_at=excluded.next_at",params![source_id,m]).map_err(db_err)?;
+            c.execute("INSERT INTO scan_schedules(source_id,interval_minutes,next_at) VALUES(?1,?2,unixepoch()+?2*60) ON CONFLICT(source_id) DO UPDATE SET interval_minutes=excluded.interval_minutes,next_at=excluded.next_at,retry_attempt=0",params![source_id,m]).map_err(db_err)?;
         }
     }
     Ok(())
@@ -57,12 +57,61 @@ fn due_source(c: &Connection) -> Result<Option<i64>, String> {
         .map_err(db_err)
 }
 
-fn advance_schedule(c: &Connection, source_id: i64) -> Result<(), String> {
+pub(super) fn advance_schedule(c: &Connection, source_id: i64) -> Result<(), String> {
     c.execute(
         "UPDATE scan_schedules SET next_at=unixepoch()+interval_minutes*60 WHERE source_id=?1",
         [source_id],
     )
     .map_err(db_err)?;
+    Ok(())
+}
+
+const MAX_SCHEDULE_RETRIES: i64 = 3;
+const SCHEDULE_RETRY_DELAYS_SECONDS: [i64; 3] = [30, 60, 120];
+
+pub(super) fn record_scheduled_scan_outcome(
+    c: &Connection,
+    source_id: i64,
+    status: &str,
+) -> Result<(), String> {
+    let schedule = c
+        .query_row(
+            "SELECT retry_attempt FROM scan_schedules WHERE source_id=?1",
+            [source_id],
+            |r| r.get::<_, i64>(0),
+        )
+        .optional()
+        .map_err(db_err)?;
+    let Some(attempt) = schedule else {
+        return Ok(());
+    };
+
+    match status {
+        "completed" | "cancelled" => {
+            c.execute(
+                "UPDATE scan_schedules SET retry_attempt=0 WHERE source_id=?1",
+                [source_id],
+            )
+            .map_err(db_err)?;
+        }
+        "partial" | "failed" | "interrupted" if attempt < MAX_SCHEDULE_RETRIES => {
+            let next_attempt = attempt + 1;
+            let delay = SCHEDULE_RETRY_DELAYS_SECONDS[attempt as usize];
+            c.execute(
+                "UPDATE scan_schedules SET retry_attempt=?1,next_at=unixepoch()+?2 WHERE source_id=?3",
+                params![next_attempt, delay, source_id],
+            )
+            .map_err(db_err)?;
+        }
+        "partial" | "failed" | "interrupted" => {
+            c.execute(
+                "UPDATE scan_schedules SET retry_attempt=0,next_at=unixepoch()+interval_minutes*60 WHERE source_id=?1",
+                [source_id],
+            )
+            .map_err(db_err)?;
+        }
+        _ => {}
+    }
     Ok(())
 }
 
@@ -87,15 +136,9 @@ pub fn start(app: AppHandle) {
         })();
         match due {
             Ok(Some(id)) => {
-                match super::scanner::start_scan(id, app.clone(), app.state::<Database>()) {
+                match super::scanner::start_scheduled_scan(id, app.clone(), app.state::<Database>())
+                {
                     Ok(job) => {
-                        let timing =
-                            db.0.lock()
-                                .map_err(db_err)
-                                .and_then(|c| advance_schedule(&c, id));
-                        if let Err(e) = timing {
-                            log(&db, "error", &format!("Scheduled scan timing update: {e}"));
-                        }
                         log(&db, "info", &format!("Scheduled scan {job} started"));
                     }
                     Err(e) => {
@@ -196,7 +239,7 @@ mod tests {
         let c = Connection::open_in_memory().unwrap();
         c.execute_batch(
             "CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
-             CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY,interval_minutes INTEGER NOT NULL,next_at INTEGER NOT NULL);
+             CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY,interval_minutes INTEGER NOT NULL,next_at INTEGER NOT NULL,retry_attempt INTEGER NOT NULL DEFAULT 0);
              CREATE TABLE scan_jobs(status TEXT NOT NULL);",
         )
         .unwrap();
@@ -216,7 +259,7 @@ mod tests {
         let c = schedule_db();
         c.execute_batch(
             "INSERT INTO sources VALUES(1,1),(2,1),(3,0);
-             INSERT INTO scan_schedules VALUES(1,15,0),(2,60,-10),(3,15,-20);",
+             INSERT INTO scan_schedules(source_id,interval_minutes,next_at) VALUES(1,15,0),(2,60,-10),(3,15,-20);",
         )
         .unwrap();
 
@@ -244,7 +287,7 @@ mod tests {
         let c = schedule_db();
         c.execute_batch(
             "INSERT INTO sources VALUES(1,1);
-             INSERT INTO scan_schedules VALUES(1,15,0);",
+             INSERT INTO scan_schedules(source_id,interval_minutes,next_at) VALUES(1,15,0);",
         )
         .unwrap();
         assert_eq!(due_source(&c).unwrap(), Some(1));
@@ -260,5 +303,65 @@ mod tests {
         let now: i64 = c.query_row("SELECT unixepoch()", [], |r| r.get(0)).unwrap();
         assert!(next_at >= now + 15 * 60 - 1);
         assert_eq!(due_source(&c).unwrap(), None);
+    }
+
+    #[test]
+    fn scheduled_scan_failures_use_three_bounded_backoff_retries() {
+        let c = schedule_db();
+        c.execute_batch(
+            "INSERT INTO sources VALUES(1,1);
+             INSERT INTO scan_schedules VALUES(1,15,0,0);",
+        )
+        .unwrap();
+
+        for (attempt, delay) in [(1, 30), (2, 60), (3, 120)] {
+            let before: i64 = c.query_row("SELECT unixepoch()", [], |r| r.get(0)).unwrap();
+            record_scheduled_scan_outcome(&c, 1, "partial").unwrap();
+            let (stored_attempt, next_at): (i64, i64) = c
+                .query_row(
+                    "SELECT retry_attempt,next_at FROM scan_schedules WHERE source_id=1",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(stored_attempt, attempt);
+            assert!((before + delay..=before + delay + 1).contains(&next_at));
+        }
+
+        let before: i64 = c.query_row("SELECT unixepoch()", [], |r| r.get(0)).unwrap();
+        record_scheduled_scan_outcome(&c, 1, "failed").unwrap();
+        let (stored_attempt, next_at): (i64, i64) = c
+            .query_row(
+                "SELECT retry_attempt,next_at FROM scan_schedules WHERE source_id=1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(stored_attempt, 0);
+        assert!(next_at >= before + 15 * 60);
+    }
+
+    #[test]
+    fn scheduled_success_or_cancellation_clears_retry_count_without_early_retry() {
+        let c = schedule_db();
+        c.execute_batch(
+            "INSERT INTO sources VALUES(1,1);
+             INSERT INTO scan_schedules VALUES(1,15,4102444800,2);",
+        )
+        .unwrap();
+
+        for status in ["completed", "cancelled"] {
+            record_scheduled_scan_outcome(&c, 1, status).unwrap();
+            let (attempt, next_at): (i64, i64) = c
+                .query_row(
+                    "SELECT retry_attempt,next_at FROM scan_schedules WHERE source_id=1",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(attempt, 0);
+            assert_eq!(next_at, 4102444800);
+        }
+        record_scheduled_scan_outcome(&c, 99, "partial").unwrap();
     }
 }
