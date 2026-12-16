@@ -399,11 +399,49 @@ pub fn companion_bytes(id: i64, db: State<'_, Database>) -> Result<(String, Vec<
 #[tauri::command]
 pub fn find_versions(query: String, db: State<'_, Database>) -> Result<Vec<(i64, String)>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT id,display_name FROM assets WHERE instr(lower(display_name),lower(?1))>0 ORDER BY display_name LIMIT 100").map_err(db_err)?;
+    let mut s = c.prepare(VERSION_SEARCH_SQL).map_err(db_err)?;
     let rows = s
         .query_map([query], |r| Ok((r.get(0)?, r.get(1)?)))
         .map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+}
+
+const VERSION_SEARCH_SQL: &str = "SELECT id,display_name FROM assets WHERE instr(unicode_lower(display_name),unicode_lower(?1))>0 ORDER BY display_name LIMIT 100";
+
+#[cfg(test)]
+mod version_search_tests {
+    use super::VERSION_SEARCH_SQL;
+    use rusqlite::Connection;
+
+    #[test]
+    fn version_search_matches_unicode_case() {
+        let connection = Connection::open_in_memory().unwrap();
+        crate::organization::register_search_functions(&connection).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE assets(id INTEGER,display_name TEXT);
+                 INSERT INTO assets VALUES(7,'Étagère Δοκιμή');",
+            )
+            .unwrap();
+        for query in ["éTAGÈRE", "ΔΟΚΙΜΉ"] {
+            let count: i64 = connection
+                .query_row(
+                    &format!("SELECT count(*) FROM ({VERSION_SEARCH_SQL})"),
+                    [query],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(count, 1, "{query}");
+        }
+        let count: i64 = connection
+            .query_row(
+                &format!("SELECT count(*) FROM ({VERSION_SEARCH_SQL})"),
+                ["unrelated"],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
+    }
 }
 
 #[tauri::command]
