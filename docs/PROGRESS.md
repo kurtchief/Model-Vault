@@ -1360,3 +1360,26 @@ checkpoint adds one local commit. Continue A2 with format/sidecar acceptance,
 semantic-index large-catalog timing, and provider-consent boundaries. Complete
 remaining A2 before A3, A4 and A5, then enter Stage B after the applicable
 Stage A regression gates.
+## A2 synthetic large-archive throughput checkpoint, 2026-12-16
+
+The read-only archive hash diagnostic measured a generated 256 MiB ZIP using
+three repeats at each buffer size. Median local throughput was 343.27 MiB/s
+with 64 KiB reads, 311.43 MiB/s with 1 MiB reads and 320.12 MiB/s with 4 MiB
+reads. All nine runs returned the same SHA-256
+`9455be3cf1654d653c3d236d74842848d482dc5150cb37c1225f630c3ddf1842`. The two
+diagnostic unit tests passed. Results are warm-cache Python file hashing and
+do not represent application archive indexing or UNC performance. UNC remains
+unmeasured. A 1 GiB fixture attempt filled the remaining C: space before
+completion. The task-created temporary fixture was removed, generated Cargo
+output was cleaned to restore process capacity, and the 256 MiB diagnostic
+completed without leaving a fixture in the workspace or temp folder.
+
+The latest source remains
+`f0bb6cde3b02e322926084dddbf499e5497f589e`. The local branch contains 160
+commits beyond the recorded common ancestor across 146 changed repository
+paths. This documentation checkpoint adds one local commit. The cached remote
+remains three commits ahead and no remote operation was attempted because the
+prior Auto-review denial remains uncleared. Continue with A2 format/sidecar
+acceptance, semantic-index large-catalog timing and consent review, then finish
+A2 before A3, A4 and A5. Stage B remains gated by applicable Stage A regression
+requirements.

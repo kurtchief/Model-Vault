@@ -628,3 +628,16 @@ Cargo output. Clippy retained seven existing warnings. Formatting and
 `git diff --check` passed. The initial check attempted alongside test artifacts
 was stopped before disk exhaustion; the clean-target check is the passing
 result. No frontend or Studio files changed.
+### A2 synthetic large-archive hash throughput, 2026-12-16
+
+The existing read-only hashing diagnostic was run against a generated 256 MiB
+ZIP containing one stored payload. Each buffer size was repeated three times.
+Median throughput was 343.27 MiB/s with 64 KiB reads, 311.43 MiB/s with 1 MiB
+reads, and 320.12 MiB/s with 4 MiB reads. Every run produced the same SHA-256
+`9455be3cf1654d653c3d236d74842848d482dc5150cb37c1225f630c3ddf1842`. The
+benchmark unit suite passed two tests. The fixture lived in a temporary
+directory and was removed automatically. An earlier attempt to create a 1 GiB
+fixture exceeded the available C: capacity, so the benchmark was reduced to
+256 MiB. These are local warm-cache Python hash measurements and do not measure
+archive indexing, application overhead, cold-cache reads or network shares.
+UNC throughput remains unmeasured.
