@@ -27,7 +27,7 @@ async function sweep(){
    const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
    if(!live())break;
    if(bytes>=limit*1048576*.9){update({message:'Cache near capacity; increase limit to continue'});break}
-   const rows=await invoke<Candidate[]>(archives?'archive_thumbnail_candidates':'thumbnail_candidates',{after:cursor});
+    const rows=archives?await invoke<Candidate[]>('archive_thumbnail_candidates',{after:cursor}):await invoke<Candidate[]>('thumbnail_candidates',{after:cursor});
    if(!rows.length){if(!archives&&localStorage.getItem('modelvault.archiveThumbnails')==='true'){archives=true;cursor=0;continue}update({message:'Library pass complete'});break}
    for(const model of rows){
     if(!live()||geometryActive())break;

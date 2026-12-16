@@ -34,7 +34,7 @@ export function GeometryDuplicates(){
  let result:GeometryAnalysisResult;
  try{result=await task.result}finally{if(cancelWorker.current===task.cancel)cancelWorker.current=null}
  if(cancelled.current)break;
- await invoke('save_geometry',{locationId:m.location_id,sizeBytes:m.size_bytes,modifiedAt:m.modified_at,format:m.format,...result});processed++;
+ await invoke('save_geometry',{locationId:m.location_id,algorithm:result.algorithm,sizeBytes:m.size_bytes,modifiedAt:m.modified_at,format:m.format,triangleCount:result.triangleCount,fingerprint:result.fingerprint,descriptor:result.descriptor,sourceSha256:result.sourceSha256});processed++;
  }catch(e){if(cancelled.current)break;errors++;const sourceSha256=e instanceof GeometryAnalysisError?e.sourceSha256:'';if(hasVerifiedGeometryHash(sourceSha256))await invoke('record_geometry_failure',{locationId:m.location_id,sizeBytes:m.size_bytes,modifiedAt:m.modified_at,format:m.format,sourceSha256,message:String(e)});else uncached++}
  if(mounted.current)setStatus(processed+' indexed, '+errors+' failed'+(uncached?' ('+uncached+' not cached; source SHA-256 unavailable)':''));await new Promise(r=>setTimeout(r,paceRef.current==='fast'?250:paceRef.current==='balanced'?1000:2500));
  }if(!cancelled.current)await stats()}

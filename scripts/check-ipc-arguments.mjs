@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import ts from 'typescript';
 
 function files(directory, pattern) {
@@ -28,6 +28,18 @@ function parameters(source, start) {
   throw Error('Unterminated Rust command signature');
 }
 const camel = name => name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+const configFile = ts.readConfigFile('tsconfig.json', ts.sys.readFile);
+if (configFile.error) throw Error(ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n'));
+const config = ts.parseJsonConfigFileContent(configFile.config, ts.sys, process.cwd());
+const program = ts.createProgram(config.fileNames, config.options);
+const checker = program.getTypeChecker();
+const programSources = new Map(program.getSourceFiles().map(source => [resolve(source.fileName), source]));
+function stringLiteralUnion(node) {
+  const type = checker.getTypeAtLocation(node);
+  const members = type.isUnion() ? type.types : [type];
+  if (!members.length || members.some(member => !(member.flags & ts.TypeFlags.StringLiteral))) return null;
+  return members.map(member => member.value);
+}
 const commands = new Map();
 for (const path of files('src-tauri/src', /\.rs$/)) {
   const source = readFileSync(path, 'utf8');
@@ -43,20 +55,29 @@ for (const path of files('src-tauri/src', /\.rs$/)) {
     commands.set(match[1], args);
   }
 }
-let checked = 0, dynamic = 0;
+let checked = 0;
+const dynamicCalls = [];
 const errors = [];
 for (const path of files('src', /(?<!\.test)\.tsx?$/)) {
-  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  const source = programSources.get(resolve(path));
+  if (!source) throw Error(`TypeScript program did not include ${path}`);
   function visit(node) {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'invoke') {
       const [name, payload] = node.arguments;
-      if (!name || !ts.isStringLiteralLike(name)) dynamic++;
+      const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      const location = `${path}:${line}`;
+      if (!name || !ts.isStringLiteralLike(name)) {
+        const constrained = name && stringLiteralUnion(name);
+        if (constrained) {
+          for (const command of constrained) if (!commands.has(command)) errors.push(`${location} constrained command ${command} has no parsed signature`);
+          dynamicCalls.push(`${location} command is constrained to ${constrained.join(', ')}; verify helper payload mapping`);
+        } else dynamicCalls.push(`${location} command name is dynamic`);
+      }
       else if (!name.text.startsWith('plugin:')) {
         const expected = commands.get(name.text);
-        const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-        const location = `${path}:${line} ${name.text}`;
-        if (!expected) errors.push(`${location} has no parsed signature`);
-        else if (payload && !ts.isObjectLiteralExpression(payload)) dynamic++;
+        const commandLocation = `${location} ${name.text}`;
+        if (!expected) errors.push(`${commandLocation} has no parsed signature`);
+        else if (payload && !ts.isObjectLiteralExpression(payload)) dynamicCalls.push(`${commandLocation} payload is dynamic`);
         else {
           const properties = new Set();
           let spread = false;
@@ -67,7 +88,7 @@ for (const path of files('src', /(?<!\.test)\.tsx?$/)) {
             } else spread = true;
           }
           for (const key of properties) if (!expected.has(key)) errors.push(`${location} unexpected ${key}`);
-          if (spread) dynamic++;
+          if (spread) dynamicCalls.push(`${commandLocation} payload contains a spread`);
           if (!spread) for (const [key, required] of expected) {
             if (required && !properties.has(key)) errors.push(`${location} missing ${key}`);
           }
@@ -79,7 +100,8 @@ for (const path of files('src', /(?<!\.test)\.tsx?$/)) {
   }
   visit(source);
 }
-console.log(`Checked ${checked} literal IPC payloads; ${dynamic} dynamic calls require manual review`);
+console.log(`Checked ${checked} literal IPC payloads; ${dynamicCalls.length} dynamic calls require manual review`);
+if (dynamicCalls.length) console.log(dynamicCalls.join('\n'));
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exitCode = 1;
