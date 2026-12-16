@@ -877,3 +877,15 @@ across 26 files. `npm.cmd run check:ipc` passed with 169 registered commands,
 142 literal frontend calls, 195 literal payloads and five dynamic helper
 calls reported for manual payload review. Existing OpenCascade externalization
 notices and the large-chunk warning remain.
+
+### A4 current Windows no-bundle build, 2026-12-16
+
+`npm.cmd run tauri -- build --no-bundle` passed on the current branch. It ran
+the TypeScript check and frontend production build, then completed optimized
+Rust release compilation in 1 minute 23 seconds. The executable is
+`src-tauri/target/release/modelvault.exe`, 24,331,776 bytes, ProductVersion
+and FileVersion `1.2.0`, SHA-256
+`221f333e6be95bb2d2fc1a30fb8fe64856174e4687cf57ff669ba7c250c607ea`. Existing
+OpenCascade externalization and Vite chunk-size warnings remain. This was a
+no-bundle build. It did not run the GUI, installer, install/upgrade/rollback,
+WebView2 or signature gates. NSIS and WiX executables remain unavailable.

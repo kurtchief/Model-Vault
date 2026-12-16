@@ -1764,3 +1764,21 @@ A3 physical-operation failure validation and A4 release gates. The host ACL
 probe did not provide a real permission-denial result. Installer tools and the
 `cargo audit` subcommand remain unavailable, and the previous GitHub
 Auto-review denial still blocks synchronization.
+
+## A4 current Windows no-bundle build, 2026-12-16
+
+`npm.cmd run tauri -- build --no-bundle` completed successfully on the current
+branch after running the TypeScript check and production frontend build. It
+produced `src-tauri/target/release/modelvault.exe`, 24,331,776 bytes, with
+ProductVersion and FileVersion `1.2.0`. The SHA-256 is
+`221f333e6be95bb2d2fc1a30fb8fe64856174e4687cf57ff669ba7c250c607ea`. The
+existing OpenCascade `path`/`crypto` externalization notices and Vite large-
+chunk warning remain. This verifies a no-bundle Windows build only. It does
+not verify launching the application, clean installation, upgrades, rollback
+or WebView2 runtime behavior. `Get-AuthenticodeSignature` reported
+`NotSigned`. NSIS/WiX executables are absent, so no installer was generated.
+
+The implementation source remains at `23e2d1f`; the preceding documentation
+checkpoint is `dd2eb44`. The new executable is a local ignored build artifact,
+not committed. Continue with remaining feasible A3/A4 acceptance, then assess
+the provisional A5 baseline without claiming production readiness.
