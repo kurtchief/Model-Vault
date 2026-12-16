@@ -1222,3 +1222,42 @@ library results and every archive-inspector thumbnail or viewer model. Add
 regressions for a changed archive member and a late archive worker result,
 then rerun frontend and Rust validation. No installer, WebView2 runtime test,
 or production signing check was performed. Node 22 CI validation remains open.
+
+### Archive preview and retry content identity, 2026-12-16
+
+Source commit `3538a6415342d67bc138ac0c43657dddd3ca9d9e` adds the indexed
+archive source hash to `search_library` responses and every archive preview
+route used by the library, inspector and direct single-model open. The visible
+viewer reloads on content-hash changes. Matching hashes already processed in
+the component do not trigger a redundant content read.
+
+Background archive thumbnail retry keys now include the location, asset,
+format and verified archive digest. Candidate selection, retry recording and
+failure display compare that key with the current index. A stale archive
+thumbnail write and a late failure after same-size/same-timestamp content
+replacement are rejected. Tests also verify member-preview cache identity and
+that library results return only an index digest matching the file metadata.
+
+On Windows with Node.js 26.15.0 and npm 11.21.3, the final `npm.cmd test --
+--reporter=dot` run passed 87 tests across 28 files. The TypeScript/Vite
+production build passed as part of `npm.cmd run tauri -- build --no-bundle`.
+The build retains OpenCascade `path` and `crypto` externalization notices and
+the large-chunk warning. `npm.cmd run check:ipc` passed with 170 registered
+commands, 142 literal frontend commands, 197 literal payloads and five dynamic
+groups left for manual review. `npm.cmd run test:cad` loaded one mesh in each
+of the STEP and IGES checks. The locked offline all-target Windows Rust suite
+passed 140 tests with five opt-in diagnostics ignored. All-target Cargo check,
+Clippy and rustfmt passed. Clippy retains seven existing warnings. The 47-test
+Python service result is from the prior increment and was not rerun. The
+no-bundle build produced `src-tauri/target/release/modelvault.exe`, version
+1.2.0, 24,454,144 bytes, SHA-256
+`629adf31a49eaae7b3d61a355222fb008b7d56c29c015314cb4cf3ec7c408d66`.
+Authenticode reports `NotSigned`. No installer was generated.
+
+The approved synthetic network fixture folder was unavailable from this
+execution shell, so no network-root test ran in this increment. Earlier
+synthetic network archive invalidation, scan reconnect and copy recovery tests
+remain documented evidence. No WebView2 runtime, clean install, upgrade,
+rollback, installer packaging or production signing validation was performed.
+Node 22 CI validation remains open. Next validate remaining format/sidecar
+gaps and malformed/offline library trees under A2.

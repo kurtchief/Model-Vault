@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `bd14448deb1718545b9b390f91bc1a3690601b82`. A2 now uses a schema-backed per-location thumbnail revision for both background and visible filesystem workers. It invalidates same-size/same-timestamp caches even without a geometry fingerprint and rejects late writes and retry records after content-changing rescans. Library search and duplicate-review details provide the location/revision key material. Filesystem sidecar previews for OBJ/glTF/GLB/FBX remain on-demand and non-persistent. Background filesystem candidates remain limited to worker-supported STL/PLY/OFF. The locked offline Windows Rust suite passed 138 tests with five opt-in diagnostics ignored. The 84-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, archive-index hash propagation to every preview route, runtime behavior, and wider A2/A3/A4 gates remain open. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `3538a6415342d67bc138ac0c43657dddd3ca9d9e`. A2 now uses a schema-backed per-location thumbnail revision for both background and visible filesystem workers. It invalidates same-size/same-timestamp caches even without a geometry fingerprint and rejects late writes and retry records after content-changing rescans. Library search and duplicate-review details provide the location/revision key material. Filesystem sidecar previews for OBJ/glTF/GLB/FBX remain on-demand and non-persistent. Background filesystem candidates remain limited to worker-supported STL/PLY/OFF. The locked offline Windows Rust suite passed 140 tests with five opt-in diagnostics ignored. The 87-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, remaining A2 format/sidecar gaps, runtime behavior, and wider A2/A3/A4 gates remain open. The approved network fixture folder was unavailable in the current shell, so no new network-root tests ran in this increment. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2111,3 +2111,43 @@ models so workers cannot publish stale archive results under metadata-only
 keys. Add hash-propagation and late-result regression coverage. Continue
 afterward with remaining format, sidecar, offline-root and malformed-library
 acceptance.
+
+### Archive preview and background retry content identity, 2026-12-16
+
+Source commit `3538a6415342d67bc138ac0c43657dddd3ca9d9e` carries the indexed
+archive SHA-256 through library search, archive-inspector entries, direct
+single-member opens and visible archive thumbnails. A shared preview-model
+helper keeps member name, format, index and source digest aligned across these
+routes. Viewer effects reload when archive content identity changes, while
+matching already-indexed identities avoid redundant archive hashing.
+
+Background archive thumbnail retries now use an archive-content key whenever
+an indexed digest is available. The candidate query and failure display ignore
+failures from an earlier archive digest. Recording a worker failure requires
+the digest to still match the current index. The thumbnail cache writer also
+rejects a late archive thumbnail after reindexing. Regressions cover library
+digest propagation, metadata-mismatch suppression, same-index member identity
+changes, stale thumbnail writes, stale failure rejection and current-content
+retry behavior.
+
+The final frontend run passed 87 tests across 28 files. The TypeScript/Vite
+build passed as part of `npm.cmd run tauri -- build --no-bundle`, which built
+the v1.2.0 Windows application. Static IPC/CSP checks passed with 170 commands
+and 197 payloads checked, leaving five dynamic groups for manual review. STEP
+and IGES smoke tests each loaded one mesh. The locked offline all-target Rust
+suite passed 140 tests with five opt-in diagnostics ignored. All-target Cargo
+check, Clippy, rustfmt and whitespace checks passed. Clippy retains seven
+pre-existing warnings. The 47-test Studio service suite result is from the
+prior increment and was not rerun because this change touched no service code.
+The application executable is unsigned and measures 24,454,144 bytes with
+SHA-256 `629adf31a49eaae7b3d61a355222fb008b7d56c29c015314cb4cf3ec7c408d66`.
+No installer was produced.
+
+The synthetic network fixture folder approved for this assignment was not
+available to this execution shell, so no network-root test ran in this
+increment. Earlier synthetic archive-cache, reconnect and copy-journal tests
+remain evidence from prior increments. The next task is to inspect the
+remaining advertised format and sidecar acceptance gaps, then validate
+offline roots, malformed library trees, background worker recovery and large
+catalog behavior under A2. Continue through A3 and A4 afterward. Keep A5 and
+the release posture open until the full acceptance gates have evidence.

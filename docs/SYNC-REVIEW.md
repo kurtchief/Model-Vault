@@ -4,11 +4,11 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`bd14448deb1718545b9b390f91bc1a3690601b82` (`fix: use revisions for interactive thumbnails`). The local branch has
-213 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 214 commits,
+`3538a6415342d67bc138ac0c43657dddd3ca9d9e` (`fix: key archive previews by verified content`). The local branch has
+215 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 216 commits,
 with three commits on the cached remote-tracking branch absent locally. The
-net change inventory contains 161
+net change inventory contains 163
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
@@ -26,7 +26,7 @@ inventoried `src-tauri/src/power.rs`. The `13aef58` thumbnail/cache increment
 changes five existing paths: `src-tauri/src/scanner.rs`,
 `src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
 `src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
-remains 161 paths.
+contains 163 paths, including the new archive preview helper and its regression test.
 Added lines in the source increments and this documentation update were
 screened and contain no private test-share path, credentials, or unrelated
 environment information.
@@ -45,7 +45,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 214 local commits through this documentation
+outstanding review range will be 216 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
@@ -150,6 +150,8 @@ range.
 - src/ArchiveCompanions.ts
 - src/ArchiveFormat.test.ts
 - src/ArchivePreview.tsx
+- src/ArchivePreviewModel.test.ts
+- src/ArchivePreviewModel.ts
 - src/BackgroundThumbnails.tsx
 - src/Duplicates.tsx
 - src/FbxResources.test.ts
