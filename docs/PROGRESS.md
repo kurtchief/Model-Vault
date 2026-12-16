@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `0abc566a6e346a599f457a84871cfb61953a2e01`. The latest A2 increment formalizes and tests the cache-reuse policy that prevents visible filesystem OBJ cards from displaying geometry-only thumbnails without their external material and texture sidecars. The current Windows run passed 80 frontend tests, 130 Rust tests with five opt-in diagnostics ignored, 47 Studio service tests, the production build, IPC/CSP and CAD smoke checks, all-target Cargo check, formatting, and Tauri no-bundle build. Clippy passed with seven existing warnings. Installer packaging, runtime acceptance, network-share checks and the wider A2/A3/A4 gates remain open. Exact validation details and the current executable checksum are recorded at the end of this file and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b`. The latest A2 increments formalize and test the OBJ cache-reuse policy, and skip filesystem or archive OBJ background work whose geometry-only results cannot replace the sidecar-aware on-demand previews. The current Windows run passed 82 frontend tests, 131 Rust tests with five opt-in diagnostics ignored, 47 Studio service tests, the production build, IPC/CSP and CAD smoke checks, all-target Cargo check, formatting, and Tauri no-bundle build. Clippy passed with seven existing warnings. Installer packaging, runtime acceptance, network-share checks and the wider A2/A3/A4 gates remain open. Exact validation details and the current executable checksum are recorded at the end of this file and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -1896,3 +1896,31 @@ accessed in this isolated execution environment, so no new share-backed test
 result is claimed. Continue A2 offline, malformed-input, sidecar lifecycle and
 large-catalog acceptance, then close feasible A3 and A4 gates. A5 remains
 provisional and Stage B expansion remains queued.
+
+
+## A2 OBJ background job eligibility, 2026-12-16
+
+Commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b` removes filesystem OBJ
+locations from background thumbnail candidates and shared thumbnail-worker
+eligibility. Visible filesystem OBJ cards already load supported MTL and image
+sidecars on demand and bypass geometry-only cache entries. Archive OBJ members
+are filtered from background archive sweeps because their previews also need
+the sidecar-aware path. The settings panel now describes this behavior. Other
+worker-supported formats retain background generation.
+
+On Windows, `npm.cmd test -- --reporter=dot` passed 82 tests across 27 files.
+The production TypeScript/Vite build, IPC/CSP checks, STEP/IGES smoke checks,
+all-target locked offline Rust tests, Cargo check, Clippy, rustfmt and
+`git diff --check` passed. Rust reported 131 passed and five opt-in diagnostics
+ignored. Clippy retained seven existing warnings. The Rust regression verifies
+that the background candidate query omits OBJ while retaining STL. Frontend
+tests verify OBJ worker exclusion and worker support for STL, PLY and OFF.
+
+The Tauri no-bundle build produced version 1.2.0 `modelvault.exe`,
+24,414,720 bytes, SHA-256
+`996af382b8b2752da071e673e686a5f306468d6199fe76fc3822569cad999303`.
+Authenticode reports `NotSigned`. The 47-test Studio service suite passed in
+the preceding A2 cache-policy increment and was not rerun because this change
+does not touch the service. The precise next task is A2 validation of offline
+roots, malformed inputs, sidecar lifecycle and large catalogs, followed by
+remaining feasible A3/A4 acceptance. A5 remains provisional.

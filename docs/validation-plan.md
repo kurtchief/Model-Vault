@@ -1018,3 +1018,28 @@ SHA-256 `961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`.
 Authenticode reports `NotSigned`; no installer was generated. The five
 ignored diagnostics include network-share tests that could not be run in this
 isolated environment. No new network result is claimed.
+
+
+### A2 OBJ background job eligibility, 2026-12-16
+
+Commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b` excludes filesystem OBJ
+locations from the database background thumbnail candidate query and removes
+OBJ from the shared thumbnail worker format list. Archive OBJ members are
+filtered from background archive sweeps. Visible filesystem and archive OBJ
+cards continue to render through their supported companion readers on demand.
+This avoids generating geometry-only cache entries that cannot serve those
+cards and avoids recording archive OBJ worker deferrals as failures. Existing
+OBJ cache rows are retained but cannot be consumed by visible filesystem OBJ
+cards.
+
+The Rust regression verifies the candidate query returns STL but not OBJ. The
+frontend suite passed 82 tests across 27 files, including worker eligibility
+checks for OBJ, STL, PLY and OFF. The full locked offline all-target Rust suite
+passed 131 tests with five opt-in diagnostics ignored. Cargo check, Clippy,
+rustfmt and `git diff --check` passed. Clippy retained seven existing warnings.
+The production frontend build, IPC/CSP checks and STEP/IGES smoke checks passed.
+The no-bundle Windows Tauri build produced version 1.2.0 `modelvault.exe`,
+24,414,720 bytes, SHA-256
+`996af382b8b2752da071e673e686a5f306468d6199fe76fc3822569cad999303`.
+Authenticode reports `NotSigned`. The Python 3.12 service suite was not rerun
+for this desktop-only increment; its preceding run passed 47 tests.

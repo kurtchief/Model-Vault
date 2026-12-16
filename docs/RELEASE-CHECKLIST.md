@@ -51,4 +51,4 @@ Run `49325456374` added `cargo tree --target x86_64-unknown-linux-gnu --invert <
 
 ## Latest local Windows build, 2026-12-16
 
-At local development commit `0abc566`, `npm.cmd run tauri -- build --no-bundle` completed and produced version 1.2.0 `modelvault.exe` (24,414,720 bytes, SHA-256 `961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`). Authenticode reports `NotSigned`. This is a build check only. Installer packaging, clean install, upgrade, rollback, updater verification and runtime checks remain open. NSIS and WiX are unavailable in this environment.
+At local development commit `0e5a33a`, `npm.cmd run tauri -- build --no-bundle` completed and produced version 1.2.0 `modelvault.exe` (24,414,720 bytes, SHA-256 `996af382b8b2752da071e673e686a5f306468d6199fe76fc3822569cad999303`). Authenticode reports `NotSigned`. This is a build check only. Installer packaging, clean install, upgrade, rollback, updater verification and runtime checks remain open. NSIS and WiX are unavailable in this environment.

@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `0abc566a6e346a599f457a84871cfb61953a2e01`. The latest local regression suite passed 80 frontend tests, 130 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and some network-share gates remain open.
+- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b`. The latest local regression suite passed 82 frontend tests, 131 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and some network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -110,7 +110,7 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 
 ## Risk and issue register
 
-1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 80 tests across 26 files, 47 Studio service tests, and 130 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,414,720-byte version 1.2.0 executable with SHA-256 `961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
+1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, 47 Studio service tests, and 131 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,414,720-byte version 1.2.0 executable with SHA-256 `996af382b8b2752da071e673e686a5f306468d6199fe76fc3822569cad999303`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
 4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
@@ -133,6 +133,22 @@ commands and the unsigned executable checksum. The new source and documentation
 lines were screened for credentials, personal paths, private network details
 and unrelated environment data before publication consideration.
 
+## A2 OBJ background worker eligibility, 2026-12-16
+
+Filesystem OBJ candidates are now excluded from the persistent background
+thumbnail query. The frontend worker-format allowlist likewise excludes OBJ,
+which prevents sidecarless background generation for both filesystem and
+archive members. OBJ cards remain generated on demand through their supported
+filesystem or archive companion reader. A Rust candidate-query test verifies
+that OBJ is omitted while STL remains eligible. Frontend policy tests verify
+that OBJ uses the on-demand route and that STL, PLY and OFF remain
+worker-supported. The 82-test frontend suite, 131-test locked offline Rust
+suite, 47-test Python service suite, production build, IPC/CSP and CAD smoke
+checks, Cargo check, formatting, Clippy and Tauri no-bundle build passed.
+Clippy retains seven existing warnings. The current executable details are in
+[validation-plan.md](validation-plan.md). New source and documentation lines
+were screened for sensitive information before publication consideration.
+
 ## Resume order
 
-Read `AGENTS.md`, this audit, and `docs/PROGRESS.md`; verify branch/status; continue remaining feasible Stage A work. Local tools are available. Run full static-library linking when sufficient disk is available. Keep A4/A5 and release gates open until actual evidence is collected. Previously committed Stage B work is provisional and should not expand until the Stage A order permits it.
+Read `AGENTS.md`, this audit, and `docs/PROGRESS.md`; verify branch/status; next validate offline roots, malformed inputs, sidecar lifecycle and large catalogs under A2. Then continue remaining feasible A3/A4 acceptance and run full static-library linking when the available environment permits. Keep A4/A5 and release gates open until actual evidence is collected. Previously committed Stage B work is provisional and should not expand until the Stage A order permits it.
