@@ -359,6 +359,123 @@ fn cached_embedding_matches(
 }
 const META:&str="a.display_name||' '||substr(a.description,1,2000)||' '||substr(a.notes,1,1000)||' '||coalesce((SELECT group_concat(name,' ') FROM (SELECT tags.name FROM tags JOIN asset_tags ON tags.id=tag_id WHERE asset_id=a.id ORDER BY tags.name)),'')";
 type SemanticIndexRow = (i64, String, Option<String>, Option<String>, Option<String>);
+type SemanticIndexWork = (i64, String, String);
+
+fn read_semantic_index_batch(
+    c: &rusqlite::Connection,
+    cursor: i64,
+) -> Result<Vec<SemanticIndexRow>, String> {
+    let mut statement = c
+        .prepare(&format!(
+            "SELECT a.id,{META},e.profile,e.fingerprint,e.vector
+             FROM assets a LEFT JOIN semantic_embeddings e ON e.asset_id=a.id
+             WHERE a.id>?1 ORDER BY a.id LIMIT 16"
+        ))
+        .map_err(db_err)?;
+    let rows = statement
+        .query_map([cursor], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        })
+        .map_err(db_err)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+}
+
+fn partition_semantic_index_rows(
+    rows: Vec<SemanticIndexRow>,
+    active_profile: &str,
+) -> (Vec<SemanticIndexWork>, usize) {
+    let mut work = Vec::new();
+    let mut skipped = 0;
+    for (id, text, old_profile, old_hash, old_vector) in rows {
+        let hash = fingerprint(&text);
+        if cached_embedding_matches(
+            old_profile.as_deref(),
+            old_hash.as_deref(),
+            active_profile,
+            &hash,
+            old_vector.as_deref(),
+        ) {
+            skipped += 1;
+        } else {
+            work.push((id, text, hash));
+        }
+    }
+    (work, skipped)
+}
+
+fn store_semantic_embeddings(
+    c: &mut rusqlite::Connection,
+    active_profile: &str,
+    work: Vec<SemanticIndexWork>,
+    vectors: Vec<Vec<f64>>,
+) -> Result<(usize, usize), String> {
+    if vectors.len() != work.len() {
+        return Err("Embedding count mismatch".into());
+    }
+    let count = work.len();
+    let tx = c.transaction().map_err(db_err)?;
+    let mut stored = 0usize;
+    for ((id, _, hash), vector) in work.into_iter().zip(vectors) {
+        if vector.len() > 8192 || cosine(&vector, &vector).is_none() {
+            return Err("Invalid embedding".into());
+        }
+        let current = tx.query_row(
+            &format!("SELECT {META} FROM assets a WHERE a.id=?1"),
+            [id],
+            |row| row.get::<_, String>(0),
+        );
+        if current
+            .map(|text| fingerprint(&text) == hash)
+            .unwrap_or(false)
+        {
+            tx.execute(
+                "INSERT INTO semantic_embeddings
+                 VALUES(?1,?2,?3,?4)
+                 ON CONFLICT(asset_id) DO UPDATE SET
+                 profile=excluded.profile,
+                 fingerprint=excluded.fingerprint,
+                 vector=excluded.vector",
+                rusqlite::params![
+                    id,
+                    active_profile,
+                    hash,
+                    serde_json::to_string(&vector).map_err(db_err)?
+                ],
+            )
+            .map_err(db_err)?;
+            stored += 1;
+        }
+    }
+    tx.commit().map_err(db_err)?;
+    Ok((stored, count - stored))
+}
+
+fn remove_observed_invalid_embeddings(
+    c: &mut rusqlite::Connection,
+    active_profile: &str,
+    invalid: &[(i64, String)],
+) -> Result<(), String> {
+    if invalid.is_empty() {
+        return Ok(());
+    }
+    let tx = c.transaction().map_err(db_err)?;
+    for (id, stored_fingerprint) in invalid {
+        tx.execute(
+            "DELETE FROM semantic_embeddings
+             WHERE asset_id=?1 AND profile=?2 AND fingerprint=?3",
+            rusqlite::params![id, active_profile, stored_fingerprint],
+        )
+        .map_err(db_err)?;
+    }
+    tx.commit().map_err(db_err)
+}
+
 static INDEXING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static INDEX_CONTROL: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -464,25 +581,7 @@ pub async fn build_semantic_index(
         let rows: Vec<SemanticIndexRow> = tauri::async_runtime::spawn_blocking(move || {
             let db = query_app.state::<Database>();
             let c = db.0.lock().map_err(db_err)?;
-            let mut statement = c
-                .prepare(&format!(
-                    "SELECT a.id,{META},e.profile,e.fingerprint,e.vector
-                     FROM assets a LEFT JOIN semantic_embeddings e ON e.asset_id=a.id
-                     WHERE a.id>?1 ORDER BY a.id LIMIT 16"
-                ))
-                .map_err(db_err)?;
-            let rows = statement
-                .query_map([cursor], |row| {
-                    Ok((
-                        row.get::<_, i64>(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, Option<String>>(2)?,
-                        row.get::<_, Option<String>>(3)?,
-                        row.get::<_, Option<String>>(4)?,
-                    ))
-                })
-                .map_err(db_err)?;
-            rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+            read_semantic_index_batch(&c, cursor)
         })
         .await
         .map_err(db_err)??;
@@ -492,21 +591,8 @@ pub async fn build_semantic_index(
         }
         let batch_size = rows.len();
         cursor = rows.last().expect("non-empty batch").0;
-        let mut work: Vec<(i64, String, String)> = Vec::new();
-        for (id, text, old_profile, old_hash, old_vector) in rows {
-            let hash = fingerprint(&text);
-            if cached_embedding_matches(
-                old_profile.as_deref(),
-                old_hash.as_deref(),
-                &active_profile,
-                &hash,
-                old_vector.as_deref(),
-            ) {
-                skipped += 1;
-            } else {
-                work.push((id, text, hash));
-            }
-        }
+        let (work, cached_skipped) = partition_semantic_index_rows(rows, &active_profile);
+        skipped += cached_skipped;
         if work.is_empty() {
             processed += batch_size;
             update_index_progress(|progress| {
@@ -533,45 +619,10 @@ pub async fn build_semantic_index(
 
         let store_app = app.clone();
         let store_profile = active_profile.clone();
-        let count = work.len();
         let (stored, stale) = tauri::async_runtime::spawn_blocking(move || {
             let db = store_app.state::<Database>();
             let mut c = db.0.lock().map_err(db_err)?;
-            let tx = c.transaction().map_err(db_err)?;
-            let mut stored = 0usize;
-            for ((id, _, hash), vector) in work.into_iter().zip(vectors) {
-                if vector.len() > 8192 || cosine(&vector, &vector).is_none() {
-                    return Err("Invalid embedding".into());
-                }
-                let current = tx.query_row(
-                    &format!("SELECT {META} FROM assets a WHERE a.id=?1"),
-                    [id],
-                    |row| row.get::<_, String>(0),
-                );
-                if current
-                    .map(|text| fingerprint(&text) == hash)
-                    .unwrap_or(false)
-                {
-                    tx.execute(
-                        "INSERT INTO semantic_embeddings
-                         VALUES(?1,?2,?3,?4)
-                         ON CONFLICT(asset_id) DO UPDATE SET
-                         profile=excluded.profile,
-                         fingerprint=excluded.fingerprint,
-                         vector=excluded.vector",
-                        rusqlite::params![
-                            id,
-                            store_profile,
-                            hash,
-                            serde_json::to_string(&vector).map_err(db_err)?
-                        ],
-                    )
-                    .map_err(db_err)?;
-                    stored += 1;
-                }
-            }
-            tx.commit().map_err(db_err)?;
-            Ok::<_, String>((stored, count - stored))
+            store_semantic_embeddings(&mut c, &store_profile, work, vectors)
         })
         .await
         .map_err(db_err)??;
@@ -657,16 +708,7 @@ pub async fn semantic_search(
 
             if !invalid.is_empty() {
                 let mut c = db.0.lock().map_err(db_err)?;
-                let tx = c.transaction().map_err(db_err)?;
-                for (id, stored_fingerprint) in invalid {
-                    tx.execute(
-                        "DELETE FROM semantic_embeddings
-                         WHERE asset_id=?1 AND profile=?2 AND fingerprint=?3",
-                        rusqlite::params![id, active_profile, stored_fingerprint],
-                    )
-                    .map_err(db_err)?;
-                }
-                tx.commit().map_err(db_err)?;
+                remove_observed_invalid_embeddings(&mut c, &active_profile, &invalid)?;
             }
             if count == 0 {
                 break;
@@ -684,6 +726,154 @@ pub async fn semantic_search(
 mod tests {
     use super::*;
     static NETWORK_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn semantic_test_db() -> rusqlite::Connection {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE assets(
+                 id INTEGER PRIMARY KEY,
+                 display_name TEXT NOT NULL,
+                 description TEXT NOT NULL DEFAULT '',
+                 notes TEXT NOT NULL DEFAULT ''
+             );
+             CREATE TABLE tags(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+             CREATE TABLE asset_tags(asset_id INTEGER NOT NULL, tag_id INTEGER NOT NULL);
+             CREATE TABLE semantic_embeddings(
+                 asset_id INTEGER PRIMARY KEY,
+                 profile TEXT NOT NULL,
+                 fingerprint TEXT NOT NULL,
+                 vector TEXT NOT NULL
+             );
+             INSERT INTO assets(id,display_name,description,notes) VALUES
+                 (1,'Bracket','Mount',''),
+                 (2,'Hinge','Door part',''),
+                 (3,'Spacer','Print aid','');",
+        )
+        .unwrap();
+        c
+    }
+
+    fn metadata_for(c: &rusqlite::Connection, id: i64) -> String {
+        c.query_row(
+            &format!("SELECT {META} FROM assets a WHERE a.id=?1"),
+            [id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    fn stored_cache_row(c: &rusqlite::Connection, id: i64) -> (String, String, String) {
+        c.query_row(
+            "SELECT profile,fingerprint,vector FROM semantic_embeddings WHERE asset_id=?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn database_index_rebuild_replaces_stale_and_corrupt_vectors() {
+        let mut c = semantic_test_db();
+        let profile = "openai|http://localhost:8000|8000|embed-v2";
+        let valid_hash = fingerprint(&metadata_for(&c, 1));
+        c.execute(
+            "INSERT INTO semantic_embeddings VALUES(1,?1,?2,'[1.0,0.0]')",
+            rusqlite::params![profile, valid_hash],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO semantic_embeddings VALUES(2,?1,'old-fingerprint','[0.0,1.0]')",
+            [profile],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO semantic_embeddings VALUES(3,?1,?2,'not-json')",
+            rusqlite::params![profile, fingerprint(&metadata_for(&c, 3))],
+        )
+        .unwrap();
+
+        let rows = read_semantic_index_batch(&c, 0).unwrap();
+        assert_eq!(rows.len(), 3);
+        let (work, skipped) = partition_semantic_index_rows(rows, profile);
+        assert_eq!(skipped, 1);
+        assert_eq!(work.iter().map(|row| row.0).collect::<Vec<_>>(), vec![2, 3]);
+        let expected_hashes = work
+            .iter()
+            .map(|(id, _, hash)| (*id, hash.clone()))
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            store_semantic_embeddings(&mut c, profile, work, vec![vec![0.0, 1.0], vec![1.0, 1.0]],)
+                .unwrap(),
+            (2, 0)
+        );
+        for (id, expected_hash) in expected_hashes {
+            let (stored_profile, stored_hash, vector) = stored_cache_row(&c, id);
+            assert_eq!(stored_profile, profile);
+            assert_eq!(stored_hash, expected_hash);
+            assert!(decode_embedding_vector(&vector).is_some());
+        }
+        assert_eq!(stored_cache_row(&c, 1).1, valid_hash);
+    }
+
+    #[test]
+    fn database_index_store_rolls_back_a_partially_invalid_batch() {
+        let mut c = semantic_test_db();
+        let profile = "openai|http://localhost:8000|8000|embed-v2";
+        c.execute(
+            "INSERT INTO semantic_embeddings VALUES(1,?1,'old-1','[1.0,0.0]'),
+             (2,?1,'old-2','[0.0,1.0]')",
+            [profile],
+        )
+        .unwrap();
+        let work = vec![
+            (1, metadata_for(&c, 1), fingerprint(&metadata_for(&c, 1))),
+            (2, metadata_for(&c, 2), fingerprint(&metadata_for(&c, 2))),
+        ];
+        assert!(store_semantic_embeddings(
+            &mut c,
+            profile,
+            work,
+            vec![vec![0.5, 0.5], vec![0.0, 0.0]],
+        )
+        .is_err());
+        assert_eq!(stored_cache_row(&c, 1).1, "old-1");
+        assert_eq!(stored_cache_row(&c, 2).1, "old-2");
+    }
+
+    #[test]
+    fn database_invalid_cache_cleanup_preserves_a_concurrent_rebuild() {
+        let mut c = semantic_test_db();
+        let profile = "openai|http://localhost:8000|8000|embed-v2";
+        c.execute(
+            "INSERT INTO semantic_embeddings VALUES
+             (1,?1,'observed-stale','not-json'),
+             (2,?1,'observed-corrupt','[0.0,0.0]')",
+            [profile],
+        )
+        .unwrap();
+        let observed = vec![
+            (1, "observed-stale".to_string()),
+            (2, "observed-corrupt".to_string()),
+        ];
+        let refreshed_hash = fingerprint(&metadata_for(&c, 1));
+        c.execute(
+            "UPDATE semantic_embeddings SET fingerprint=?1,vector='[1.0,0.0]' WHERE asset_id=1",
+            [&refreshed_hash],
+        )
+        .unwrap();
+
+        remove_observed_invalid_embeddings(&mut c, profile, &observed).unwrap();
+
+        assert_eq!(stored_cache_row(&c, 1).1, refreshed_hash);
+        assert!(c
+            .query_row(
+                "SELECT 1 FROM semantic_embeddings WHERE asset_id=2",
+                [],
+                |_| Ok(())
+            )
+            .is_err());
+    }
 
     #[test]
     fn metadata_fingerprint_changes_with_tags_and_notes() {
