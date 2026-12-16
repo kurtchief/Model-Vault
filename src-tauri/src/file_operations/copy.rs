@@ -603,6 +603,29 @@ mod tests {
         )
         .unwrap()
     }
+    #[cfg(windows)]
+    fn create_directory_junction(link: &Path, target: &Path) -> Result<(), String> {
+        let output = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "New-Item -ItemType Junction -Path $env:MV_TEST_LINK -Target $env:MV_TEST_TARGET -ErrorAction Stop | Out-Null",
+            ])
+            .env("MV_TEST_LINK", link)
+            .env("MV_TEST_TARGET", target)
+            .output()
+            .map_err(|error| error.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            ))
+        }
+    }
     #[test]
     fn copy_preserves_source_and_asset_identity() {
         let _guard = TEST_LOCK.lock().unwrap();
@@ -673,6 +696,35 @@ mod tests {
             "failed"
         );
         assert!(!f.dest.join("model.stl").exists());
+    }
+    #[cfg(windows)]
+    #[test]
+    fn destination_junction_swap_after_review_is_rejected() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let original_destination = f.root.join("destination-before-swap");
+        let redirected_destination = f.root.join("redirected-destination");
+        fs::create_dir(&redirected_destination).unwrap();
+        fs::rename(&f.dest, &original_destination).unwrap();
+        if let Err(error) = create_directory_junction(&f.dest, &redirected_destination) {
+            let _ = fs::rename(&original_destination, &f.dest);
+            if error.to_ascii_lowercase().contains("access is denied")
+                || error.to_ascii_lowercase().contains("access denied")
+            {
+                eprintln!(
+                    "SKIPPED: Windows denied creation of the disposable destination junction"
+                );
+                return;
+            }
+            panic!("Could not create a disposable destination junction: {error}");
+        }
+
+        let result = execute(&f.db, journal.id).unwrap();
+        assert_eq!(result.items[0].status, "failed");
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert!(!redirected_destination.join("model.stl").exists());
+        fs::remove_dir(&f.dest).unwrap();
     }
     #[test]
     fn interrupted_output_requires_explicit_verified_review() {
