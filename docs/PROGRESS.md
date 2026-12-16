@@ -1689,3 +1689,6 @@ No production code behavior changed in this increment. Continue A3 with
 whole-share loss and real permission/disk-full validation where safely
 simulatable, then continue A4 release gates while 7-Zip and installer tools
 remain unavailable.
+The regression and evidence were committed as `b3ada5b`. The following
+documentation checkpoint records the expanded branch range in
+`docs/SYNC-REVIEW.md`.
