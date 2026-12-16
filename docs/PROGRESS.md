@@ -1,15 +1,25 @@
 # Development progress
 
-**Branch** `codex/meshory-development`. **Latest implementation commit**
-`68bfba5`. The 66-test archive-cancellation suite ran at `f05b947`, followed
-by 67 Rust tests at `4ad5ae5`. The expanded 16-shape A1 fixture passed within
-the 54-test frontend suite at `68bfba5`. The warning-free all-target Rust
-check ran at `4ad5ae5`. Clippy completed at `4ad5ae5` with exit code 0 and
-nine pre-existing warnings. Six are style
-findings in duplicate, local AI, archive, background, monitor and print-detail
-code. Three concern argument counts in geometry and Studio functions. The
-archive-cancellation changes introduced no Clippy warnings. Review these
-findings during A4 cleanup without adding suppressions.
+**Branch** `codex/meshory-development`. Latest implementation commit
+`04025fdbcaa4a58924cc806344c4bbf149200845` (`feat: improve geometry
+similarity across tessellations`). The current frontend increment adds a
+screen-reader description and tooltip explaining that OBJ thumbnail cards omit
+MTL materials and textures. Its test and the full frontend gate passed 57
+tests across 19 files. The production build and IPC/CSP checks passed. The
+Windows Rust suite passed 67 tests with debug symbols and incremental builds
+disabled. Rust formatting passed. A default-profile all-target check hit the
+disk limit, then passed after generated outputs were cleaned and debug symbols
+and incremental compilation were disabled. Clippy's prior all-target run at
+the implementation commit exited 0 with nine existing warnings. The junction
+test reports the documented skip because the environment denied creating its
+fixture. The full static-library link and installer remain open. See
+[validation](validation-plan.md) for exact commands and limits.
+
+The development shell reports Node.js 26.15.0, npm 11.21.3, Rust/Cargo
+1.100.1, Visual Studio 2022 Build Tools, and Windows SDK 10.0.26100.0. These
+tools are accessible here. The repository documents Node.js 22 LTS, so Node
+26 results are useful local evidence and still require the supported Node 22
+CI gate.
 
 ## Archive scan cancellation
 
@@ -41,13 +51,18 @@ roots. Changed archives are hashed again after member listing before their
 replacement index is committed. Throughput still needs real network
 measurement. Archive-member search now uses the catalog's Unicode-lowercase
 SQLite function. The 67-test Windows suite passed with accented and Cyrillic
-search regressions. Background thumbnail sidecars remain a documented gap.
-Next, make OBJ thumbnails reflect MTL and texture content safely. Define a
-companion-identity method that detects same-size/same-timestamp changes
-without requiring a full network read for each thumbnail, then test MTL and
-texture invalidation plus rejected paths. If no sound incremental identity is
-available, retain geometry-only generated thumbnails and make that limit
-visible in the UI. Continue A3 network/reparse-point acceptance and A4.
+search regressions. OBJ thumbnail cards now disclose that MTL and texture
+sidecars are omitted; the interactive viewer continues to load supported
+sidecars. The 46-test Studio service suite passed using its project-local
+Python 3.12 virtual environment and a short pytest temporary root. An initial
+run under the sandbox's deep default temporary path had four Windows
+`os.replace` failures, which did not recur with the short temporary root.
+
+Next, evaluate whether sidecar content identity can invalidate cached previews
+without imposing a full read of large textures or network shares on every
+cache lookup. Add same-size/same-timestamp MTL and texture change tests before
+enabling sidecar-aware caching. Continue A3 network/reparse-point acceptance
+and A4.
 
 ## A1 retessellation-aware similarity and synthetic precision sample
 

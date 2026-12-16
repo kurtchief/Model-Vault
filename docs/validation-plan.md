@@ -10,9 +10,10 @@ output and commit in [progress](PROGRESS.md).
 
 ### Current local gate result, 2026-12-15
 
-On branch `codex/meshory-development`, Node 26.15.0/npm 11.21.3 passed
-`npm test -- --reporter=dot` (55 tests across 18 files), `npm run build`,
-`npm run check:ipc`, and `git diff --check`. The production build emitted
+On branch `codex/meshory-development` at implementation commit `04025fd` and
+the current thumbnail-disclosure worktree, Node 26.15.0/npm 11.21.3 passed
+`npm test -- --reporter=dot` (57 tests across 19 files), `npm run build`,
+`npm run check:ipc`, `npm run test:cad`, and `git diff --check`. The production build emitted
 existing Vite warnings for externalized Node `path`/`crypto` imports in the
 OpenCascade package and chunks larger than 500 kB. Static IPC checks found 166
 registered commands, 137 literal frontend commands and seven dynamic calls
@@ -22,14 +23,20 @@ The in-memory geometry fingerprint path processed synthetic 120,000- and
 source I/O, parser cost, Web Worker transfer and broader memory measurement.
 
 The Windows Rust suite passed 67 tests after the algorithm-2 increment with
-`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`.
-The wrapper temporarily set the package crate type to `rlib` and disabled
-debug output and incremental compilation to fit available disk. It restored
-`Cargo.toml` byte-for-byte. `cargo check --locked --manifest-path
-src-tauri/Cargo.toml --all-targets`, `cargo fmt --manifest-path
-src-tauri/Cargo.toml -- --check` and `git diff --check` passed with the
-original manifest. `cargo clippy --locked --manifest-path
-src-tauri/Cargo.toml --all-targets` exited 0 with nine existing warnings,
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`,
+using `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs.
+This run used the original `Cargo.toml` and did not change Rust sources. Rust
+formatting passed with `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`.
+The all-target check command was `cargo check --locked --manifest-path
+src-tauri/Cargo.toml --all-targets`. It had passed on `04025fd` with the
+original manifest. A
+fresh default-profile retry after cleaning 1.7 GiB of ignored Cargo outputs
+stopped with OS error 112 and MSVC PDB limit error 1318 while rebuilding
+dependencies. After cleaning 1.4 GiB of generated outputs, a repeat all-target
+check passed with `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two
+build jobs. The successful check used the original manifest. `cargo clippy
+--locked --manifest-path src-tauri/Cargo.toml --all-targets` exited 0 on
+`04025fd` with nine existing warnings,
 which are enumerated below. The algorithm-2 increment introduced no new
 warning. Tests include deterministic cancellation between
 streamed hash chunks, external archive-process termination, and
@@ -48,8 +55,13 @@ counts in existing geometry and Studio functions. The archive cancellation
 changes produced no Clippy warning. These findings remain unsuppressed and
 should be reviewed during the A4 cleanup pass.
 
-The locked Studio service suite passed 46 tests with the project-local Python
-3.12 toolchain using `uv run --locked --extra mcp pytest -q`. Synthetic ComfyUI
+The Studio service suite passed 46 tests with Python 3.12.16 using
+`Push-Location studio-service; .\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp; Pop-Location`.
+The shell has no `uv` command, so the checked-in venv was invoked directly. An
+initial run with the sandbox's long default temp path produced four
+`FileNotFoundError` failures during Windows `os.replace`; the short-base rerun
+passed. The temporary directory was removed after the run. `npm run test:cad`
+passed its STEP and IGES fixtures. Synthetic ComfyUI
 protocol tests do not verify model inference. A clean Windows installer,
 upgrade, rollback, slicer, GPU, UNC and performance gates remain open. Earlier
 baseline records below are retained as historical results.
