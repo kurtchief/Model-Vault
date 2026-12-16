@@ -804,3 +804,30 @@ from the `studio-service` working directory passed all 47 tests in 94.20
 seconds. The temporary test root was created specifically for this run and
 removed afterward. This reproduces the existing short-path workaround and
 does not claim that the default sandbox temp path is fixed.
+
+### A2 filesystem OBJ card companions, 2026-12-16
+
+Visible filesystem OBJ cards now bypass previously cached geometry-only
+thumbnails and use the existing main-thread preview parser, which retrieves
+safe referenced MTL and image files through the native companion IPC. This
+visible path does not persist its result. Background off-screen jobs continue
+using the geometry worker and may omit OBJ sidecars. A policy regression
+checks visible filesystem OBJ selection, unchanged background-worker behavior,
+archive handling and non-OBJ handling. A loader regression verifies that the
+production filesystem model path reads a referenced MTL through
+`model_companion` and applies its material color.
+
+The focused preview run passed 13 tests across four files. The complete
+`npm.cmd test -- --reporter=dot` run passed 79 tests across 26 files.
+`npm.cmd run build`, `npm.cmd run check:ipc` and `npm.cmd run test:cad` passed.
+The checks retained the existing OpenCascade `path`/`crypto` externalization
+notices and large-chunk warning. IPC validation reported 169 registered
+commands, 140 literal frontend commands, 193 literal payloads and seven
+dynamic calls for manual review. The STEP and IGES CAD smoke checks each
+loaded one mesh.
+
+`npm.cmd run tauri -- build --no-bundle` completed successfully and produced
+`src-tauri/target/release/modelvault.exe` at 24,331,776 bytes. No installer was
+generated because NSIS and WiX tools are unavailable. WebView2 visual review,
+image texture decode behavior, persistent companion-aware caching and repeat
+open profiling remain manual or implementation gates.

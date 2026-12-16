@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { thumbnailDescription } from './ThumbnailDescription';
 
 describe('thumbnail descriptions', () => {
-  it('discloses omitted OBJ sidecars and points to the material-aware viewer', () => {
+  it('describes companion-aware filesystem OBJ thumbnails', () => {
+    expect(thumbnailDescription('OBJ', false, true)).toContain('MTL materials and textures are loaded for visible previews');
+  });
+
+  it('discloses omitted sidecars when only the geometry worker is used', () => {
     expect(thumbnailDescription('OBJ')).toContain('MTL materials and textures are omitted');
     expect(thumbnailDescription('obj')).toContain('Open the model viewer');
   });

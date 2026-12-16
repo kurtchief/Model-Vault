@@ -1639,3 +1639,34 @@ test-only directory was verified as a newly created repository child and
 removed after the run. This records service regression health only and does not
 complete Stage A or mark any Meshory tool/template as complete. Continue the
 remaining Model-Vault milestones before expanding Stage B.
+
+## A2 filesystem OBJ thumbnail companions, 2026-12-16
+
+Visible filesystem OBJ gallery cards now bypass both the in-memory thumbnail
+map and persistent geometry-only cache, then use the main-thread preview path
+that loads OBJ and safe filesystem companions. The existing native companion
+reader enforces root containment, rejects links/reparse points and limits each
+resource; the parser caps aggregate referenced companions. Material-aware
+renders for visible filesystem cards are not persisted. Off-screen background
+jobs remain on the worker geometry path, and their cached thumbnails can omit
+MTL and texture sidecars. Archive OBJ thumbnails retain their bounded,
+content-revalidated archive path.
+
+The new thumbnail policy tests verify that visible filesystem OBJ cards use
+the companion path, off-screen jobs retain worker rendering, archive models
+retain their archive path and other formats are unchanged. A new loader test
+invokes the production filesystem model path and verifies an MTL-defined red
+material from `model_companion`. The focused preview tests passed 13 tests
+across four files. The full frontend suite passed 79 tests across 26 files.
+The production build passed with the existing OpenCascade externalization and
+large-chunk warnings. IPC/CSP checks passed with 169 registered commands, 140
+literal frontend commands, 193 literal payloads and seven dynamic calls left
+for manual review. STEP and IGES smoke checks each loaded one mesh.
+
+`npm.cmd run tauri -- build --no-bundle` passed with the updated frontend and
+produced a 24,331,776-byte `modelvault.exe`. No installer was generated
+because NSIS and WiX tools remain unavailable. WebView2 rendering, real image
+texture decode behavior, persistent companion-aware thumbnail caching and
+repeated-open performance remain unverified. The current source changes follow
+`a2da9c8`; their local commit and the following documentation checkpoint will
+be recorded in the synchronization review.
