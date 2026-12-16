@@ -25,18 +25,25 @@ export function companionPath(directory: string, reference: string): string {
 }
 
 export async function parseObjWithMaterials(
-  source: string, read: (path: string) => Promise<ArrayBuffer>,
+  source: string,
+  read: (path: string) => Promise<ArrayBuffer>,
+  readBatch?: (paths: string[]) => Promise<Map<string, ArrayBuffer>>,
 ): Promise<THREE.Object3D> {
   const libraries = [...source.matchAll(/^\s*mtllib\s+([^\r\n]+)$/gim)].map(m => m[1].trim());
   if (!libraries.length) return new OBJLoader().parse(source);
   if (libraries.length > 8) throw Error('OBJ material library limit exceeded');
   const urls = new Map<string, string>();
   let total = 0;
-  const get = async (path: string) => {
-    const bytes = await read(path);
-    total += bytes.byteLength;
-    if (total > 128 * 1024 * 1024) throw Error('OBJ companion budget exceeded');
-    return bytes;
+  const getMany = async (paths: string[]) => {
+    const unique = [...new Set(paths)];
+    const values = readBatch ? await readBatch(unique) : new Map(await Promise.all(unique.map(async path => [path, await read(path)] as const)));
+    for (const path of unique) {
+      const bytes = values.get(path);
+      if (!bytes) throw Error('Missing OBJ companion');
+      total += bytes.byteLength;
+      if (total > 128 * 1024 * 1024) throw Error('OBJ companion budget exceeded');
+    }
+    return values;
   };
   const manager = new THREE.LoadingManager().setURLModifier(url => {
     const mapped = urls.get(url);
@@ -45,25 +52,34 @@ export async function parseObjWithMaterials(
   });
   const creators: MTLLoader.MaterialCreator[] = [];
   try {
-    for (const library of libraries) {
-      const path = companionPath('', library);
+    const libraryPaths = libraries.map(library => companionPath('', library));
+    const libraryBytes = await getMany(libraryPaths);
+    const textureLookups = new Map<string, Set<string>>();
+    for (const path of libraryPaths) {
       const directory = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
-      const material = new MTLLoader(manager).parse(new TextDecoder().decode(await get(path)), directory);
+      const material = new MTLLoader(manager).parse(new TextDecoder().decode(libraryBytes.get(path)!), directory);
       for (const info of Object.values(material.materialsInfo)) {
         for (const [key, value] of Object.entries(info)) {
           if (!textureKeys.has(key) || typeof value !== 'string') continue;
           const reference = material.getTextureParams(value, {}).url;
           const resolved = companionPath(directory, reference);
           const lookup = directory + reference;
-          if (urls.has(lookup)) continue;
-          if (urls.size >= 128) throw Error('OBJ texture count limit exceeded');
           const extension = resolved.split('.').pop()?.toLowerCase() ?? '';
-          const mime = imageTypes[extension];
-          if (!mime) throw Error('Unsupported OBJ texture type');
-          urls.set(lookup, URL.createObjectURL(new Blob([await get(resolved)], { type: mime })));
+          if (!imageTypes[extension]) throw Error('Unsupported OBJ texture type');
+          const lookups = textureLookups.get(resolved) ?? new Set<string>();
+          lookups.add(lookup);
+          textureLookups.set(resolved, lookups);
         }
       }
       creators.push(material);
+    }
+    if (textureLookups.size > 128) throw Error('OBJ texture count limit exceeded');
+    const textureBytes = await getMany([...textureLookups.keys()]);
+    for (const [path, lookups] of textureLookups) {
+      const extension = path.split('.').pop()?.toLowerCase() ?? '';
+      const bytes = textureBytes.get(path)!;
+      const url = URL.createObjectURL(new Blob([bytes], { type: imageTypes[extension] }));
+      for (const lookup of lookups) urls.set(lookup, url);
     }
     // Material creation starts image loading. Keep object URLs alive until
     // the loading manager has finished all image requests.

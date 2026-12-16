@@ -605,6 +605,7 @@ pub fn run() {
             duplicate_review::undo_duplicate_metadata,
             duplicate_review::duplicate_metadata_history,
             archives::archive_stl_bytes,
+            archives::archive_companions,
             archives::inspect_archive,
             archives::extract_archive_entry,
             archives::cancel_archive_extraction,

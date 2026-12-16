@@ -25,6 +25,19 @@ describe('OBJ material companions', () => {
     expect(color?.getHex()).toBe(0xff0000);
   });
 
+  it('loads archive material libraries through a batch reader', async () => {
+    const read = vi.fn(async () => bytes('unexpected individual read'));
+    const readBatch = vi.fn(async (paths: string[]) => new Map(paths.map(path => [path, bytes('newmtl red\nKd 1 0 0')])));
+    const root = await parseObjWithMaterials(obj, read, readBatch);
+    let color: THREE.Color | undefined;
+    root.traverse(node => {
+      if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshPhongMaterial) color = node.material.color;
+    });
+    expect(readBatch).toHaveBeenCalledWith(['materials/red.mtl']);
+    expect(read).not.toHaveBeenCalled();
+    expect(color?.getHex()).toBe(0xff0000);
+  });
+
   it('rejects external texture references before attempting to read them', async () => {
     const read = vi.fn(async () => bytes('newmtl red\nmap_Kd https://example.com/red.png'));
     await expect(parseObjWithMaterials(obj, read)).rejects.toThrow('Unsafe model companion path');

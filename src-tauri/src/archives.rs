@@ -563,6 +563,345 @@ pub async fn archive_stl_bytes(
  }).await.map_err(db_err)?
 }
 
+const MAX_COMPANIONS: usize = 128;
+const MAX_COMPANION_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_COMPANION_TOTAL: usize = 128 * 1024 * 1024;
+
+fn archive_companion_path(
+    model_name: &str,
+    relative: &str,
+    format: &str,
+) -> Result<String, String> {
+    if !safe_name(model_name)
+        || relative.is_empty()
+        || relative.starts_with('/')
+        || relative.contains('\\')
+        || relative.contains(':')
+        || relative.contains('?')
+        || relative.contains('#')
+        || relative.chars().any(|c| c.is_control())
+    {
+        return Err("Invalid archive companion path".into());
+    }
+    let mut parts: Vec<&str> = model_name
+        .rsplit_once('/')
+        .map(|(parent, _)| parent.split('/').collect())
+        .unwrap_or_default();
+    for part in relative.split('/') {
+        match part {
+            "" | "." => return Err("Invalid archive companion path".into()),
+            ".." => {
+                if parts.pop().is_none() {
+                    return Err("Archive companion escapes archive root".into());
+                }
+            }
+            value
+                if value.ends_with('.')
+                    || value.ends_with(' ')
+                    || value.chars().any(|c| c.is_control()) =>
+            {
+                return Err("Invalid archive companion path".into());
+            }
+            value => parts.push(value),
+        }
+    }
+    if parts.is_empty() {
+        return Err("Invalid archive companion path".into());
+    }
+    let resolved = parts.join("/");
+    if !safe_name(&resolved) {
+        return Err("Invalid archive companion path".into());
+    }
+    let extension = Path::new(&resolved)
+        .extension()
+        .and_then(|v| v.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let supported = match format {
+        "obj" => matches!(
+            extension.as_str(),
+            "mtl" | "png" | "jpg" | "jpeg" | "webp" | "bmp"
+        ),
+        "gltf" | "glb" => matches!(
+            extension.as_str(),
+            "bin" | "png" | "jpg" | "jpeg" | "webp" | "bmp" | "ktx2"
+        ),
+        "fbx" => matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "webp" | "bmp"),
+        _ => false,
+    };
+    if !supported {
+        return Err("Unsupported archive companion type".into());
+    }
+    Ok(resolved)
+}
+
+fn zip_archive_member_name(
+    archive: &mut zip::ZipArchive<File>,
+    index: usize,
+    require_model: bool,
+) -> Result<(String, u64), String> {
+    let member = archive.by_index(index).map_err(db_err)?;
+    let name = member.name().map_err(db_err)?.into_owned();
+    let regular = member
+        .unix_mode()
+        .map(|mode| mode & 0o170000 == 0 || mode & 0o170000 == 0o100000)
+        .unwrap_or(true);
+    if !safe_name(&name)
+        || (require_model && !is_model(&name))
+        || member.is_dir()
+        || !regular
+        || member.size() > MAX_COMPANION_BYTES
+    {
+        return Err("Unsafe or oversized archive member".into());
+    }
+    let size = member.size();
+    Ok((name, size))
+}
+
+fn read_zip_archive_member(
+    archive: &mut zip::ZipArchive<File>,
+    index: usize,
+) -> Result<(String, Vec<u8>), String> {
+    let (name, size) = zip_archive_member_name(archive, index, false)?;
+    let mut member = archive.by_index(index).map_err(db_err)?;
+    let mut bytes = Vec::new();
+    member
+        .by_ref()
+        .take(MAX_COMPANION_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(db_err)?;
+    if bytes.len() as u64 != size {
+        return Err("Invalid archive member size".into());
+    }
+    Ok((name, bytes))
+}
+
+fn archive_companion_bytes(
+    path: &str,
+    format: &str,
+    index: usize,
+    relatives: &[String],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut output = Vec::with_capacity(relatives.len());
+    if format == "zip" {
+        let file = File::open(path).map_err(db_err)?;
+        let mut archive = zip::ZipArchive::new(file).map_err(db_err)?;
+        if archive.len() > MAX_ENTRIES {
+            return Err("Archive entry limit exceeded".into());
+        }
+        let (model_name, _) = zip_archive_member_name(&mut archive, index, true)?;
+        let mut model_matches = 0;
+        for entry in 0..archive.len() {
+            let member = archive.by_index(entry).map_err(db_err)?;
+            if member
+                .name()
+                .map_err(db_err)?
+                .eq_ignore_ascii_case(&model_name)
+            {
+                model_matches += 1;
+            }
+        }
+        if model_matches != 1 {
+            return Err("Archive model is ambiguous".into());
+        }
+        let model_format = Path::new(&model_name)
+            .extension()
+            .and_then(|v| v.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let targets = relatives
+            .iter()
+            .map(|relative| archive_companion_path(&model_name, relative, &model_format))
+            .collect::<Result<Vec<_>, _>>()?;
+        for target in targets {
+            let mut matches = Vec::new();
+            for entry in 0..archive.len() {
+                let member = archive.by_index(entry).map_err(db_err)?;
+                if member.name().map_err(db_err)?.eq_ignore_ascii_case(&target) {
+                    matches.push(entry);
+                }
+            }
+            if matches.len() != 1 {
+                return Err("Archive companion is missing or ambiguous".into());
+            }
+            output.push(read_zip_archive_member(&mut archive, matches[0])?.1);
+        }
+    } else {
+        let members = super::archive_catalog::list_external(path)?;
+        let model = members
+            .iter()
+            .find(|member| member.index == index)
+            .ok_or("Missing archive model")?;
+        if !model.safe || !model.model {
+            return Err("Unsafe archive model".into());
+        }
+        let model_name = model.name.clone();
+        if members
+            .iter()
+            .filter(|member| member.name.eq_ignore_ascii_case(&model_name))
+            .count()
+            != 1
+        {
+            return Err("Archive model is ambiguous".into());
+        }
+        let model_format = Path::new(&model_name)
+            .extension()
+            .and_then(|v| v.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let targets = relatives
+            .iter()
+            .map(|relative| archive_companion_path(&model_name, relative, &model_format))
+            .collect::<Result<Vec<_>, _>>()?;
+        for target in targets {
+            let matches: Vec<_> = members
+                .iter()
+                .filter(|member| member.name.eq_ignore_ascii_case(&target))
+                .collect();
+            if matches.len() != 1 || !matches[0].safe || matches[0].size > MAX_COMPANION_BYTES {
+                return Err("Archive companion is missing, unsafe, or ambiguous".into());
+            }
+            let bytes = super::archive_catalog::run_external(
+                &[
+                    "x",
+                    "-so",
+                    "-spd",
+                    "-y",
+                    "-pMODELVAULT_NO_PASSWORD",
+                    "--",
+                    path,
+                    &matches[0].name,
+                ],
+                MAX_COMPANION_BYTES as usize,
+            )?;
+            if bytes.len() as u64 != matches[0].size {
+                return Err("Invalid archive companion size".into());
+            }
+            output.push(bytes);
+        }
+    }
+    let total = output.iter().try_fold(0usize, |sum, bytes| {
+        sum.checked_add(bytes.len())
+            .ok_or("Archive companion size overflow")
+    })?;
+    if total > MAX_COMPANION_TOTAL {
+        return Err("Archive companion budget exceeded".into());
+    }
+    Ok(output)
+}
+
+#[tauri::command]
+pub async fn archive_companions(
+    id: i64,
+    index: usize,
+    source_sha256: Option<String>,
+    relatives: Vec<String>,
+    app: AppHandle,
+) -> Result<tauri::ipc::Response, String> {
+    if relatives.is_empty() || relatives.len() > MAX_COMPANIONS {
+        return Err("Select 1–128 archive companions".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let expected = indexed_hash(&app, id, source_sha256.as_deref(), None)?;
+        let (path, format, size, modified): (String, String, Option<i64>, Option<String>) = {
+            let db = app.state::<Database>();
+            let c = db.0.lock().map_err(db_err)?;
+            c.query_row("SELECT f.path,f.format,f.size_bytes,f.modified_at FROM file_locations f JOIN sources s ON s.id=f.source_id AND s.enabled=1 WHERE f.asset_id=?1 AND f.available=1 AND f.source_id IS NOT NULL AND f.format IN ('zip','7z','rar') ORDER BY f.id LIMIT 1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(db_err)?
+        };
+        let before = super::file_safety::regular(Path::new(&path))?;
+        if !archive_matches_catalog(&before, size, modified.as_deref()) {
+            return Err("Archive changed since scan; rescan source".into());
+        }
+        let files = archive_companion_bytes(&path, &format, index, &relatives)?;
+        let after = super::file_safety::regular(Path::new(&path))?;
+        if !super::file_safety::unchanged(&before, &after) {
+            return Err("Archive changed while reading companions".into());
+        }
+        verify_indexed_hash(&app, id, &expected, None)?;
+        let mut response = Vec::new();
+        response.extend_from_slice(&(files.len() as u32).to_le_bytes());
+        for bytes in files {
+            let length = u32::try_from(bytes.len()).map_err(db_err)?;
+            response.extend_from_slice(&length.to_le_bytes());
+            response.extend_from_slice(&bytes);
+        }
+        Ok(tauri::ipc::Response::new(response))
+    })
+    .await
+    .map_err(db_err)?
+}
+
+#[cfg(test)]
+mod companion_path_tests {
+    use super::*;
+
+    #[test]
+    fn archive_companion_paths_stay_within_the_archive_root() {
+        assert_eq!(
+            archive_companion_path("models/robot/model.obj", "materials/red.mtl", "obj").unwrap(),
+            "models/robot/materials/red.mtl"
+        );
+        assert_eq!(
+            archive_companion_path("models/robot/model.obj", "../textures/red.png", "obj").unwrap(),
+            "models/textures/red.png"
+        );
+        for path in [
+            "../../../escape.png",
+            "/absolute.png",
+            "https://example.test/red.png",
+            "C:/red.png",
+            "red.png?query",
+            "red\\blue.png",
+            "red.txt",
+        ] {
+            assert!(
+                archive_companion_path("models/robot/model.obj", path, "obj").is_err(),
+                "{path}"
+            );
+        }
+        assert!(archive_companion_path("models/robot/model.obj", "mesh.bin", "obj").is_err());
+        assert!(archive_companion_path("models/robot/model.obj", "mesh.bin", "gltf").is_ok());
+    }
+
+    #[test]
+    fn archive_companion_batch_reads_only_unambiguous_siblings() {
+        use std::{
+            fs,
+            io::Write,
+            time::{SystemTime, UNIX_EPOCH},
+        };
+        let path = std::env::temp_dir().join(format!(
+            "modelvault-companions-{}-{}.zip",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut archive = zip::ZipWriter::new(File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, bytes) in [
+            ("models/robot/model.obj", b"mtllib robot.mtl".as_slice()),
+            ("models/robot/robot.mtl", b"newmtl red".as_slice()),
+            ("models/textures/red.png", b"image".as_slice()),
+        ] {
+            archive.start_file(name, options).unwrap();
+            archive.write_all(bytes).unwrap();
+        }
+        archive.finish().unwrap();
+
+        let result = archive_companion_bytes(
+            path.to_str().unwrap(),
+            "zip",
+            0,
+            &["robot.mtl".into(), "../textures/red.png".into()],
+        )
+        .unwrap();
+        assert_eq!(result, [b"newmtl red".to_vec(), b"image".to_vec()]);
+        fs::remove_file(path).unwrap();
+    }
+}
+
 #[tauri::command]
 pub async fn export_archive_models(
     id: i64,

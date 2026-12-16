@@ -718,6 +718,9 @@ mod content_tests {
                 .as_nanos(),
             sequence
         ));
+        fixture_at(bytes, root)
+    }
+    fn fixture_at(bytes: &[u8], root: std::path::PathBuf) -> Fixture {
         fs::create_dir(&root).unwrap();
         let path = root.join("models.zip");
         fs::write(&path, bytes).unwrap();
@@ -873,6 +876,69 @@ mod content_tests {
                 .unwrap();
         assert_eq!(name, "two.stl");
     }
+
+    #[test]
+    #[ignore = "requires MODELVAULT_TEST_NETWORK_ROOT to point at an authorized disposable share"]
+    fn network_share_archive_index_rechecks_content_and_recovers_from_unavailable_paths() {
+        let base = std::env::var_os("MODELVAULT_TEST_NETWORK_ROOT")
+            .expect("set the explicitly authorized network test root");
+        let sequence = FIXTURE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let root = std::path::PathBuf::from(base).join(format!(
+            "modelvault-archive-network-test-{}-{sequence}",
+            std::process::id()
+        ));
+        let payload = vec![0x41; 32 * 1024 * 1024];
+        let f = fixture_at(&zip_bytes("one.stl", &payload), root);
+        drop(payload);
+        index_if_changed(&f.db, 1).unwrap();
+        let original = snapshot(&f.db, 1).unwrap();
+        {
+            let c = f.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO archive_member_hashes VALUES(1,0,1,'old','one.stl',33554432,?1,?2)",
+                params!["a".repeat(64), original.sha256],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO generated_thumbnails VALUES(1,'old',x'00',0)",
+                [],
+            )
+            .unwrap();
+        }
+
+        let replacement = vec![0x42; 32 * 1024 * 1024];
+        let start = std::time::Instant::now();
+        replace_preserving_time(&f, &zip_bytes("two.stl", &replacement));
+        index_if_changed(&f.db, 1).unwrap();
+        eprintln!(
+            "32 MiB mapped-share archive reindex took {:?}",
+            start.elapsed()
+        );
+        let refreshed = snapshot(&f.db, 1).unwrap();
+        assert_ne!(refreshed.sha256, original.sha256);
+        assert_eq!(count(&f, "archive_member_hashes"), 0);
+        assert_eq!(count(&f, "generated_thumbnails"), 0);
+        let member: String =
+            f.db.lock()
+                .unwrap()
+                .query_row("SELECT name FROM archive_members", [], |row| row.get(0))
+                .unwrap();
+        assert_eq!(member, "two.stl");
+
+        let unavailable = f.root.join("models-offline.zip");
+        fs::rename(&f.path, &unavailable).unwrap();
+        assert!(snapshot(&f.db, 1).is_err());
+        fs::rename(&unavailable, &f.path).unwrap();
+        index_if_changed(&f.db, 1).unwrap();
+
+        let interrupted_root = f.root.join("interrupted");
+        let interrupted = fixture_at(&zip_bytes("pending.stl", b"pending"), interrupted_root);
+        let cancelled = std::sync::atomic::AtomicBool::new(true);
+        assert!(index_if_changed_cancellable(&interrupted.db, 1, &cancelled).is_err());
+        assert_eq!(count(&interrupted, "archive_index_state"), 0);
+        drop(interrupted);
+    }
+
     #[test]
     fn offline_reconnect_rechecks_content_and_invalidates_archive_caches() {
         let f = fixture(&zip_bytes("one.stl", b"AAAA"));
