@@ -731,6 +731,62 @@ mod content_tests {
         assert_eq!(name, "two.stl");
     }
     #[test]
+    fn offline_reconnect_rechecks_content_and_invalidates_archive_caches() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        index_if_changed(&f.db, 1).unwrap();
+        let original = snapshot(&f.db, 1).unwrap();
+        let original_modified = fs::metadata(&f.path).unwrap().modified().unwrap();
+        {
+            let c = f.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO archive_member_hashes VALUES(1,0,1,'old','one.stl',4,?1,?2)",
+                params!["a".repeat(64), original.sha256],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO generated_thumbnails VALUES(1,'old',x'00',0)",
+                [],
+            )
+            .unwrap();
+            c.execute("INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) VALUES(1,'old','failed',0)", []).unwrap();
+        }
+
+        let unavailable = f.root.join("models-offline.zip");
+        fs::rename(&f.path, &unavailable).unwrap();
+        assert!(index_if_changed(&f.db, 1).is_err());
+        assert_eq!(count(&f, "archive_index_state"), 1);
+        assert_eq!(count(&f, "archive_members"), 1);
+        assert_eq!(count(&f, "archive_member_hashes"), 1);
+        assert_eq!(count(&f, "generated_thumbnails"), 1);
+        assert_eq!(count(&f, "thumbnail_failures"), 1);
+
+        let replacement = zip_bytes("two.stl", b"BBBB");
+        assert_eq!(replacement.len() as i64, original.size.unwrap());
+        fs::write(&f.path, &replacement).unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&f.path)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(original_modified))
+            .unwrap();
+        assert_eq!(
+            fs::metadata(&f.path).unwrap().modified().unwrap(),
+            original_modified
+        );
+
+        index_if_changed(&f.db, 1).unwrap();
+        assert_ne!(snapshot(&f.db, 1).unwrap().sha256, original.sha256);
+        assert_eq!(count(&f, "archive_member_hashes"), 0);
+        assert_eq!(count(&f, "generated_thumbnails"), 0);
+        assert_eq!(count(&f, "thumbnail_failures"), 0);
+        let name: String =
+            f.db.lock()
+                .unwrap()
+                .query_row("SELECT name FROM archive_members", [], |r| r.get(0))
+                .unwrap();
+        assert_eq!(name, "two.stl");
+    }
+    #[test]
     fn interrupted_or_unavailable_archive_never_publishes_partial_index() {
         let f = fixture(&zip_bytes("one.stl", b"AAAA"));
         let original = snapshot(&f.db, 1).unwrap();
