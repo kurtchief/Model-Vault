@@ -213,6 +213,15 @@ fn record_completed(db: &Mutex<Connection>, plan: i64, item: &CopyItem) -> Resul
 }
 
 fn copy_one(db: &Mutex<Connection>, journal: &CopyJournal, item: &CopyItem) -> Result<(), String> {
+    copy_one_with(db, journal, item, || Ok(()))
+}
+
+fn copy_one_with(
+    db: &Mutex<Connection>,
+    journal: &CopyJournal,
+    item: &CopyItem,
+    before_create: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
     let source = Path::new(&item.source_path);
     let before = super::super::file_safety::regular(source)?;
     if before.len() != item.size_bytes as u64
@@ -241,6 +250,7 @@ fn copy_one(db: &Mutex<Connection>, journal: &CopyJournal, item: &CopyItem) -> R
     if !super::super::file_safety::unchanged(&before, &input.metadata().map_err(db_err)?) {
         return Err("Source changed while opening".into());
     }
+    before_create()?;
     // create_new prevents overwrites, including races with other programs.
     let mut output = fs::OpenOptions::new()
         .write(true)
@@ -778,6 +788,18 @@ mod tests {
         assert_eq!(fs::read(&f.source).unwrap(), b"original");
 
         denied.clear().unwrap();
+        let competing = b"created by another network writer";
+        let raced = execute_with(&f.db, journal.id, |db, journal, item| {
+            copy_one_with(db, journal, item, || {
+                fs::write(&item.destination_path, competing).map_err(db_err)
+            })
+        })
+        .unwrap();
+        assert_eq!(raced.items[0].status, "review");
+        assert_eq!(fs::read(destination.join("model.stl")).unwrap(), competing);
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert!(review(&f.db, journal.id, 1).is_err());
+        fs::remove_file(destination.join("model.stl")).unwrap();
         let retry = execute(&f.db, journal.id).unwrap();
         assert_eq!(retry.status, "complete");
         assert_eq!(
@@ -885,6 +907,36 @@ mod tests {
             "failed"
         );
         assert!(!f.dest.join("model.stl").exists());
+    }
+    #[test]
+    fn competing_writer_after_catalog_check_is_preserved_for_review() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let competing = b"created by another writer";
+        let raced = execute_with(&f.db, journal.id, |db, journal, item| {
+            copy_one_with(db, journal, item, || {
+                fs::write(&item.destination_path, competing).map_err(db_err)
+            })
+        })
+        .unwrap();
+
+        assert_eq!(raced.items[0].status, "review");
+        assert_eq!(
+            fs::read(&journal.items[0].destination_path).unwrap(),
+            competing
+        );
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert!(review(&f.db, journal.id, 1).is_err());
+
+        fs::remove_file(&journal.items[0].destination_path).unwrap();
+        assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
+        assert_eq!(
+            fs::read(&journal.items[0].destination_path).unwrap(),
+            b"original"
+        );
+        assert_eq!(undo(&f.db, journal.id, 1).unwrap().status, "undone");
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
     }
     #[cfg(windows)]
     #[test]
