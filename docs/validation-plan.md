@@ -83,6 +83,19 @@ src-tauri/Cargo.toml --all-targets` passed on the same source with
 reported the same nine existing warnings and none from this change. Formatting
 and `git diff --check` passed.
 
+### Archive hashing throughput diagnostic, 2026-12-15
+
+The read-only `scripts/benchmark_archive_hash.py` tool was tested with
+`& .\studio-service\.venv\Scripts\python.exe scripts/test_benchmark_archive_hash.py`.
+Both unit tests passed. A generated 33,554,548-byte ZIP_STORED fixture was
+measured with
+`& .\studio-service\.venv\Scripts\python.exe scripts/benchmark_archive_hash.py --repeats 5 src-tauri/target/archive-hash-fixture.zip`.
+The 64 KiB buffer measured 351.25 MiB/s median, 1 MiB measured 317.11 MiB/s,
+and 4 MiB measured 318.62 MiB/s. All repetitions produced the same SHA-256.
+This is a local Python streaming diagnostic. It does not measure the Rust
+archive pipeline, confirm cold disk reads, or represent UNC throughput. No
+network model-library root was available for a representative test.
+
 `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 completed after the algorithm-2 geometry increment with nine warnings and exit
 code 0.

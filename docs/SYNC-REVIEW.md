@@ -4,20 +4,20 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 codex/meshory-development. The local branch is at
-`2e97f7442f147d4505e9ac84b5d6417d8b9ede21`. Its configured remote-tracking
+`95457db689eaf838b6e5646a91d033ddead89a6d`. Its configured remote-tracking
 branch is at `beb21ca0ded1e99951225e97080851b2c167c492`. They diverged after
 common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`: the local branch
-contains 108 commits unavailable on the remote branch, and the remote branch
+contains 110 commits unavailable on the remote branch, and the remote branch
 contains three commits unavailable locally. The local-side change inventory
-from that ancestor contains 140 repository paths. A read-only GitHub comparison
+from that ancestor contains 142 repository paths. A read-only GitHub comparison
 previously confirmed the remote branch head, and a local read-only
 `git ls-remote` request could not resolve github.com. No merge, rebase, or
 remote write was attempted.
 
-This review snapshot covers implementation commit `2e97f74` and the 140-path
+This review snapshot covers implementation commit `95457db` and the 142-path
 local change inventory. The documentation update recording this state adds a
 local commit without introducing a new path, bringing the local-only range to
-109 commits. The histories must be reconciled
+111 commits. The histories must be reconciled
 without rewriting either side before a fast-forward publication can occur.
 
 ## Publication status
@@ -26,12 +26,12 @@ A previous Auto-review denied a GitHub create_blob upload for
 `docs/IMPLEMENTATION-AUDIT.md`. No remote write or push was attempted during
 this continuation. The user's repository authorization is recorded, and this
 review respects the existing security decision. Manual security review or
-clearance of the sanitized audit document and the complete 108-commit local
+clearance of the sanitized audit document and the complete 110-commit local
 range is still required before synchronization. The three remote-only commits
 also need to be incorporated through an authorized, non-rewriting integration
 after that clearance. No alternate upload route should be used.
 
-A scan of added lines from common ancestor `68d3c6b` through `2e97f74` and the
+A scan of added lines from common ancestor `68d3c6b` through `95457db` and the
 current documentation diff found no
 matches for private-key headers, common GitHub, AWS or model API token formats,
 bearer tokens, private IPv4 ranges, Windows or Unix user home paths, or email
@@ -67,6 +67,7 @@ security review. All commits remain local. The remote-tracking branch is still
 - docs/validation-plan.md
 - package-lock.json
 - package.json
+- scripts/benchmark_archive_hash.py
 - scripts/benchmark_catalog.mjs
 - scripts/benchmark_catalog.py
 - scripts/Build-Windows.ps1
@@ -75,6 +76,7 @@ security review. All commits remain local. The remote-tracking branch is still
 - scripts/check-ipc.mjs
 - scripts/New-Icon.ps1
 - scripts/Studio-Service.ps1
+- scripts/test_benchmark_archive_hash.py
 - scripts/studio-service.sh
 - src-tauri/build.rs
 - src-tauri/capabilities/main.json

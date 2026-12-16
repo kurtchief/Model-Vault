@@ -36,3 +36,19 @@ Original files and catalog metadata are preserved. The Rust regression suite
 includes same-metadata replacements, member changes, unavailable files,
 interrupted publication and a 32 MiB stored ZIP fixture. Geometry cache
 replacement is covered by the scanner regression suite.
+
+## Hash throughput diagnostic
+
+Run `python scripts/benchmark_archive_hash.py --repeats 5 <archive-path>` to
+measure sequential SHA-256 throughput at 64 KiB, 1 MiB and 4 MiB read sizes.
+The tool is read-only, verifies consistent digests and file metadata during
+each repetition, and prints only the file basename by default. Its Python
+results help compare local and reachable network paths. They do not replace
+measurements of the Rust application, archive listing, or UNC cancellation.
+
+On 2026-12-15, a 33,554,548-byte locally stored ZIP fixture measured median
+throughput of 351.25 MiB/s with 64 KiB reads, 317.11 MiB/s with 1 MiB reads,
+and 318.62 MiB/s with 4 MiB reads over five repeats. This local result does
+not establish physical-disk or network throughput. It gives no evidence to
+increase the application's current 64 KiB buffer. A representative UNC run
+remains a release gate.

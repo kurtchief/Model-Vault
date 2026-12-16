@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation snapshot: 2026-12-15, branch `codex/meshory-development`, commit `2e97f74`.
+- Current implementation snapshot: 2026-12-15, branch `codex/meshory-development`, commit `95457db`.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -59,7 +59,7 @@ The ten original v1.2 milestone titles were recovered from `git log` on the upst
 
 The source release notes in `docs/v1.2-release.md` record that the 1.2.0 candidate deferred physical cleanup, 3MF geometry fingerprinting, automatic geometry analysis, and claims of tessellation-independent matching. A local follow-up now adds bounded 3MF geometry analysis and manual candidate browsing; it remains unverified and does not change the historical 1.2.0 release record. Physical cleanup and tessellation-independent matching remain unimplemented claims.
 
-Detailed evidence and gaps are in [FEATURE-INVENTORY.md](FEATURE-INVENTORY.md). The current local implementation snapshot is `2e97f74`. A1 remains partial and lacks representative false-match measurements. A2 has substantial library/background functionality, and its archive cache now uses content identity with scan cancellation. Network and runtime acceptance remain. A3 planning, verified copy, journals, recovery and undo are implemented with external failure cases open. A4/A5 have not passed their gates. The frontend and Studio suites pass. The 71-test Windows Rust suite passes using the original manifest with low-debug test settings, with the junction fixture skipped after access was denied. All-target check passes and Clippy reports the same nine existing warnings. Meshory B1–B16 now contain multiple partial implementations, including the optional desktop workspace and local processing service. Every unimplemented tool/template and external gate remains tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md) and [TEMPLATE-CATALOG.md](TEMPLATE-CATALOG.md).
+Detailed evidence and gaps are in [FEATURE-INVENTORY.md](FEATURE-INVENTORY.md). The current local implementation snapshot is `95457db`. A1 remains partial and lacks representative false-match measurements. A2 has substantial library/background functionality, and its archive cache now uses content identity with scan cancellation. Network and runtime acceptance remain. A3 planning, verified copy, journals, recovery and undo are implemented with external failure cases open. A4/A5 have not passed their gates. The frontend and Studio suites pass. The 71-test Windows Rust suite passes on Rust commit `2e97f74` using the original manifest with low-debug test settings, with the junction fixture skipped after access was denied. All-target check passes and Clippy reports the same nine existing warnings. The archive hash benchmark and its two tests are present, but no network throughput result is available. Meshory B1–B16 now contain multiple partial implementations, including the optional desktop workspace and local processing service. Every unimplemented tool/template and external gate remains tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md) and [TEMPLATE-CATALOG.md](TEMPLATE-CATALOG.md).
 
 ## Initial environment probe, superseded
 

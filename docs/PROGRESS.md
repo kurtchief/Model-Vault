@@ -1,12 +1,15 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`2e97f7442f147d4505e9ac84b5d6417d8b9ede21` (`fix: use Unicode case matching
-in analysis lookups`). Geometry-reference search and archive-folder path
-comparison now use the registered Unicode lowercase function. Regressions
-cover accented Latin, Greek and folder-component boundaries. The 71-test Rust
-suite, formatting, all-target check and Clippy passed with low-debug settings.
-Clippy reported nine existing warnings and no new findings. The latest frontend code
+`95457db689eaf838b6e5646a91d033ddead89a6d` (`feat: add archive hash
+throughput benchmark`). The read-only benchmark supports local and network
+archive paths, compares buffer sizes and emits path-redacted JSON. Its two
+unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
+with 64 KiB reads, 317.11 MiB/s with 1 MiB reads, and 318.62 MiB/s with 4 MiB
+reads. These Python measurements are not application timings and do not
+represent a network share. The 71-test Rust suite, formatting, all-target
+check and Clippy passed on the preceding Rust source at `2e97f74`. Clippy
+reported nine existing warnings and no new findings. The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
 files, the production build and IPC/CSP checks passed, and STEP/IGES CAD smoke
@@ -82,6 +85,22 @@ warnings and no new findings. Rust formatting, `git diff --check`, and
 all-target `cargo check` passed with low-debug settings. The remaining Unicode
 search limitation is full canonical normalization and locale-specific case
 folding.
+
+## A2 archive hash throughput diagnostic
+
+Added `scripts/benchmark_archive_hash.py` to compare streaming SHA-256 read
+sizes for one or more archive paths. It reports only each basename by default,
+checks that metadata and digest remain stable during the run, and does not
+write to the measured files. The standard-library test suite passed two tests.
+
+A 33,554,548-byte ZIP fixture stored locally on 2026-12-15 measured median
+throughput of 351.25 MiB/s for 64 KiB reads, 317.11 MiB/s for 1 MiB reads, and
+318.62 MiB/s for 4 MiB reads over five repeats. The result supports retaining
+the current 64 KiB hash buffer for now. It is a Python local-filesystem
+diagnostic, not a Rust application benchmark. No network root was available,
+so actual UNC performance and blocked-read cancellation remain open. Run the
+script against representative local and network archives before setting scan
+schedules or changing the content-verification policy.
 
 ## A2 Unicode print-history search
 
@@ -753,7 +772,7 @@ These attempts record the isolated shell state during the initial audit. They ar
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
 3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 71-test Rust, all-target check and Clippy results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
-4. A2: archive cache replacement is complete. Continue offline/UNC/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format/sidecar gaps.
+4. A2: archive content identity is implemented. Run the new hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, sidecar-aware preview cache invalidation, backup/restore injection, worker recovery, large-catalog validation and format gaps.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
 7. Assess a compatible `chrono` migration, check Tauri plugin upgrades for Linux GTK/D-Bus warnings, and add npm/Cargo lockfiles only with reviewed resolution evidence.
