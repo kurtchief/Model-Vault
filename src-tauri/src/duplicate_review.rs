@@ -101,6 +101,76 @@ fn apply(c: &Connection, id: i64, s: &Snapshot) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub(crate) fn merge_metadata_assets(
+    connection: &Connection,
+    target_asset: i64,
+    source_asset: i64,
+) -> Result<i64, String> {
+    if target_asset == source_asset {
+        return Err("Choose separate metadata records".into());
+    }
+    let before = snapshot(connection, target_asset)?;
+    let source = snapshot(connection, source_asset)?;
+    let after = merge(before.clone(), source);
+    if before == after {
+        return Err("No additional metadata to copy".into());
+    }
+    apply(connection, target_asset, &after)?;
+    connection
+        .execute(
+            "INSERT INTO duplicate_metadata_operations(target_asset,source_asset,before_json,after_json)
+             VALUES(?1,?2,?3,?4)",
+            params![
+                target_asset,
+                source_asset,
+                serde_json::to_string(&before).map_err(db_err)?,
+                serde_json::to_string(&after).map_err(db_err)?
+            ],
+        )
+        .map_err(db_err)?;
+    Ok(connection.last_insert_rowid())
+}
+
+fn undo_metadata_copy(connection: &Connection, id: i64) -> Result<(), String> {
+    let (target, before, after): (i64, String, String) = connection
+        .query_row(
+            "SELECT target_asset,before_json,after_json FROM duplicate_metadata_operations
+             WHERE id=?1 AND undone=0",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .map_err(db_err)?;
+    let after: Snapshot = serde_json::from_str(&after).map_err(db_err)?;
+    if snapshot(connection, target)? != after {
+        return Err(
+            "Metadata changed since this operation; undo blocked to preserve later edits".into(),
+        );
+    }
+    let later: bool = connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM duplicate_metadata_operations
+             WHERE target_asset=?1 AND id>?2 AND undone=0)",
+            params![target, id],
+            |row| row.get(0),
+        )
+        .map_err(db_err)?;
+    if later {
+        return Err("Undo newer operations first".into());
+    }
+    apply(
+        connection,
+        target,
+        &serde_json::from_str(&before).map_err(db_err)?,
+    )?;
+    connection
+        .execute(
+            "UPDATE duplicate_metadata_operations SET undone=1 WHERE id=?1",
+            [id],
+        )
+        .map_err(db_err)?;
+    Ok(())
+}
 fn identity(c: &Connection, id: i64) -> Result<(i64, String, Option<String>, String), String> {
     c.query_row("SELECT f.asset_id,json_array(f.asset_id,f.path,f.size_bytes,f.modified_at,f.sha256,f.format),f.sha256,f.format FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND f.available=1 AND s.enabled=1 AND f.modified_at IS NOT NULL AND f.size_bytes IS NOT NULL",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).map_err(db_err)
 }
@@ -166,14 +236,7 @@ pub fn copy_duplicate_metadata(
             "Copy requires separate assets with identical indexed hashes and formats".into(),
         );
     }
-    let before = snapshot(&tx, a.0)?;
-    let after = merge(before.clone(), snapshot(&tx, b.0)?);
-    if before == after {
-        return Err("No additional metadata to copy".into());
-    }
-    apply(&tx, a.0, &after)?;
-    tx.execute("INSERT INTO duplicate_metadata_operations(target_asset,source_asset,before_json,after_json) VALUES(?1,?2,?3,?4)",params![a.0,b.0,serde_json::to_string(&before).map_err(db_err)?,serde_json::to_string(&after).map_err(db_err)?]).map_err(db_err)?;
-    let id = tx.last_insert_rowid();
+    let id = merge_metadata_assets(&tx, a.0, b.0)?;
     tx.commit().map_err(db_err)?;
     Ok(id)
 }
@@ -181,23 +244,7 @@ pub fn copy_duplicate_metadata(
 pub fn undo_duplicate_metadata(id: i64, db: State<'_, Database>) -> Result<(), String> {
     let mut c = db.0.lock().map_err(db_err)?;
     let tx = c.transaction().map_err(db_err)?;
-    let (target,before,after):(i64,String,String)=tx.query_row("SELECT target_asset,before_json,after_json FROM duplicate_metadata_operations WHERE id=?1 AND undone=0",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(db_err)?;
-    let after: Snapshot = serde_json::from_str(&after).map_err(db_err)?;
-    if snapshot(&tx, target)? != after {
-        return Err(
-            "Metadata changed since this operation; undo blocked to preserve later edits".into(),
-        );
-    }
-    let later:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM duplicate_metadata_operations WHERE target_asset=?1 AND id>?2 AND undone=0)",params![target,id],|r|r.get(0)).map_err(db_err)?;
-    if later {
-        return Err("Undo newer operations first".into());
-    }
-    apply(&tx, target, &serde_json::from_str(&before).map_err(db_err)?)?;
-    tx.execute(
-        "UPDATE duplicate_metadata_operations SET undone=1 WHERE id=?1",
-        [id],
-    )
-    .map_err(db_err)?;
+    undo_metadata_copy(&tx, id)?;
     tx.commit().map_err(db_err)
 }
 #[derive(Serialize)]
@@ -259,6 +306,67 @@ mod tests {
 #[cfg(test)]
 mod integration_tests {
     use super::*;
+
+    fn merge_catalog() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        for migration in [
+            include_str!("../migrations/001_initial.sql"),
+            include_str!("../migrations/003_organization.sql"),
+            include_str!("../migrations/017_model_sets.sql"),
+            include_str!("../migrations/021_duplicate_review.sql"),
+        ] {
+            connection.execute_batch(migration).unwrap();
+        }
+        connection.execute_batch("INSERT INTO assets(id,display_name) VALUES(1,'original'),(2,'relocated'); UPDATE assets SET favorite=1,description='source description',notes='source notes' WHERE id=2; INSERT INTO tags(id,name) VALUES(1,'source tag'); INSERT INTO asset_tags VALUES(2,1); INSERT INTO collections(id,name) VALUES(1,'source collection'); INSERT INTO collection_items VALUES(1,2); INSERT INTO model_sets(id,name) VALUES(1,'source project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,2,4);").unwrap();
+        connection
+    }
+
+    #[test]
+    fn relocation_metadata_merge_is_durable_and_undoable() {
+        let mut connection = merge_catalog();
+        let before = snapshot(&connection, 1).unwrap();
+        let source = snapshot(&connection, 2).unwrap();
+        let expected = merge(before.clone(), source.clone());
+
+        let tx = connection.transaction().unwrap();
+        let operation = merge_metadata_assets(&tx, 1, 2).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(snapshot(&connection, 1).unwrap(), expected);
+        assert_eq!(snapshot(&connection, 2).unwrap(), source);
+        assert!(operation > 0);
+
+        let tx = connection.transaction().unwrap();
+        undo_metadata_copy(&tx, operation).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(snapshot(&connection, 1).unwrap(), before);
+        assert_eq!(snapshot(&connection, 2).unwrap(), source);
+    }
+
+    #[test]
+    fn relocation_metadata_undo_preserves_later_target_edits() {
+        let mut connection = merge_catalog();
+        let tx = connection.transaction().unwrap();
+        let operation = merge_metadata_assets(&tx, 1, 2).unwrap();
+        tx.commit().unwrap();
+        connection
+            .execute(
+                "UPDATE assets SET notes='later reviewed edit' WHERE id=1",
+                [],
+            )
+            .unwrap();
+
+        let tx = connection.transaction().unwrap();
+        assert!(undo_metadata_copy(&tx, operation)
+            .unwrap_err()
+            .contains("undo blocked"));
+        drop(tx);
+        let notes: String = connection
+            .query_row("SELECT notes FROM assets WHERE id=1", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(notes, "later reviewed edit");
+    }
+
     #[test]
     fn transactional_metadata_roundtrip() {
         let c = Connection::open_in_memory().unwrap();

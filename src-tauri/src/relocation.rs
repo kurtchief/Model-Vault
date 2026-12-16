@@ -136,15 +136,10 @@ pub fn consolidate_metadata(
     new_id: i64,
     db: State<'_, Database>,
 ) -> Result<(), String> {
-    use rusqlite::params;
     let mut c = db.0.lock().map_err(db_err)?;
     let tx = c.transaction().map_err(db_err)?;
     let p = pair(&tx, old_id, new_id)?;
-    let args = params![p.old_asset, p.new_asset];
-    tx.execute("UPDATE assets SET favorite=max(favorite,(SELECT favorite FROM assets WHERE id=?2)),description=CASE WHEN trim(description)='' THEN (SELECT description FROM assets WHERE id=?2) ELSE description END,notes=CASE WHEN trim(notes)='' THEN (SELECT notes FROM assets WHERE id=?2) ELSE notes END,updated_at=CURRENT_TIMESTAMP WHERE id=?1",args).map_err(db_err)?;
-    tx.execute("INSERT OR IGNORE INTO asset_tags(asset_id,tag_id) SELECT ?1,tag_id FROM asset_tags WHERE asset_id=?2",args).map_err(db_err)?;
-    tx.execute("INSERT OR IGNORE INTO collection_items(asset_id,collection_id) SELECT ?1,collection_id FROM collection_items WHERE asset_id=?2",args).map_err(db_err)?;
-    tx.execute("INSERT OR IGNORE INTO model_set_items(asset_id,set_id,quantity) SELECT ?1,set_id,quantity FROM model_set_items WHERE asset_id=?2",args).map_err(db_err)?;
+    super::duplicate_review::merge_metadata_assets(&tx, p.old_asset, p.new_asset)?;
     tx.commit().map_err(db_err)
 }
 #[derive(Serialize)]
