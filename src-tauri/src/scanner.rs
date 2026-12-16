@@ -365,6 +365,16 @@ fn invalidate_changed_geometry_cache(
             [location],
         )
         .map_err(db_err)?;
+        c.execute(
+            "DELETE FROM generated_thumbnails WHERE asset_id=(SELECT asset_id FROM file_locations WHERE id=?1)",
+            [location],
+        )
+        .map_err(db_err)?;
+        c.execute(
+            "DELETE FROM thumbnail_failures WHERE location_id=?1",
+            [location],
+        )
+        .map_err(db_err)?;
     }
     Ok(())
 }
@@ -705,7 +715,7 @@ mod tests {
         fs::remove_file(path).unwrap();
     }
     #[test]
-    fn same_size_same_timestamp_content_replacement_invalidates_geometry_and_exact_hash_caches() {
+    fn same_size_same_timestamp_content_replacement_invalidates_derived_caches() {
         let root = std::env::temp_dir().join(format!(
             "modelvault-geometry-content-{}-{}",
             std::process::id(),
@@ -730,6 +740,16 @@ mod tests {
         c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
         c.execute("INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",params![size,modified_text,"a".repeat(64),old_hash]).unwrap();
         c.execute("INSERT INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) VALUES(1,1,?1,?2,'old failure','stl',?3)",params![size,modified_text,old_hash]).unwrap();
+        c.execute(
+            "INSERT INTO generated_thumbnails(asset_id,cache_key,data,accessed) VALUES(1,'old-thumbnail-cache-key',x'01',0)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) VALUES(1,'old-thumbnail-failure-key','old failure',0)",
+            [],
+        )
+        .unwrap();
         c.execute(
             "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
             [],
@@ -765,6 +785,18 @@ mod tests {
         );
         assert_eq!(
             c.query_row("SELECT count(*) FROM geometry_analysis_failures", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM generated_thumbnails", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM thumbnail_failures", [], |r| r
                 .get::<_, i64>(0))
                 .unwrap(),
             0
