@@ -62,13 +62,64 @@ pub fn add_companion(
         .map_err(db_err)?;
     Ok(())
 }
-#[tauri::command]
-pub fn remove_companion(id: i64, db: State<'_, Database>) -> Result<(), String> {
-    db.0.lock()
-        .map_err(db_err)?
-        .execute("DELETE FROM companions WHERE id=?1", [id])
+
+fn unlink_companion(
+    connection: &rusqlite::Connection,
+    asset_id: i64,
+    companion_id: i64,
+) -> Result<(), String> {
+    let removed = connection
+        .execute(
+            "DELETE FROM companions WHERE id=?1 AND asset_id=?2",
+            params![companion_id, asset_id],
+        )
         .map_err(db_err)?;
+    if removed == 0 {
+        return Err("Companion link not found for this model".into());
+    }
     Ok(())
+}
+
+fn rename_companion(
+    connection: &rusqlite::Connection,
+    asset_id: i64,
+    companion_id: i64,
+    label: &str,
+) -> Result<(), String> {
+    if label.len() > 200 {
+        return Err("Companion label exceeds 200 bytes".into());
+    }
+    let updated = connection
+        .execute(
+            "UPDATE companions SET label=?1 WHERE id=?2 AND asset_id=?3",
+            params![label, companion_id, asset_id],
+        )
+        .map_err(db_err)?;
+    if updated == 0 {
+        return Err("Companion link not found for this model".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn remove_companion(
+    asset_id: i64,
+    companion_id: i64,
+    db: State<'_, Database>,
+) -> Result<(), String> {
+    let connection = db.0.lock().map_err(db_err)?;
+    unlink_companion(&connection, asset_id, companion_id)
+}
+
+#[tauri::command]
+pub fn rename_companion_label(
+    asset_id: i64,
+    companion_id: i64,
+    label: String,
+    db: State<'_, Database>,
+) -> Result<(), String> {
+    let connection = db.0.lock().map_err(db_err)?;
+    rename_companion(&connection, asset_id, companion_id, &label)
 }
 #[tauri::command]
 pub fn link_version(
@@ -223,4 +274,61 @@ pub fn export_metadata(path: String, db: State<'_, Database>) -> Result<(), Stri
         .map_err(db_err)?;
     let bytes = serde_json::to_vec_pretty(&rows).map_err(db_err)?;
     super::file_safety::write_new_file(Path::new(&path), &bytes)
+}
+
+#[cfg(test)]
+mod companion_relationship_tests {
+    use super::{rename_companion, unlink_companion};
+    use rusqlite::Connection;
+
+    fn catalog() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE companions(
+                    id INTEGER PRIMARY KEY,
+                    asset_id INTEGER NOT NULL,
+                    path TEXT NOT NULL,
+                    label TEXT NOT NULL
+                 );
+                 INSERT INTO companions VALUES(10,1,'/fixture/guide.pdf','Guide');
+                 INSERT INTO companions VALUES(11,2,'/fixture/notes.txt','Notes');",
+            )
+            .unwrap();
+        connection
+    }
+
+    #[test]
+    fn companion_unlink_is_scoped_to_its_model() {
+        let connection = catalog();
+        assert!(unlink_companion(&connection, 2, 10).is_err());
+
+        let count: i64 = connection
+            .query_row("SELECT count(*) FROM companions WHERE id=10", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(count, 1);
+
+        unlink_companion(&connection, 1, 10).unwrap();
+        let remaining: i64 = connection
+            .query_row("SELECT count(*) FROM companions", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn companion_label_edit_is_scoped_and_bounded() {
+        let connection = catalog();
+        assert!(rename_companion(&connection, 2, 10, "Changed").is_err());
+        assert!(rename_companion(&connection, 1, 10, &"x".repeat(201)).is_err());
+
+        rename_companion(&connection, 1, 10, "Assembly guide").unwrap();
+        let label: String = connection
+            .query_row("SELECT label FROM companions WHERE id=10", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(label, "Assembly guide");
+    }
 }

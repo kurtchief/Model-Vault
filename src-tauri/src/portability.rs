@@ -753,15 +753,28 @@ fn apply_pending_with(
     fs::rename(pending, applied).map_err(db_err)?;
     Ok(Some("Staged catalog restored successfully".into()))
 }
+fn companion_path_for_asset(
+    connection: &Connection,
+    asset_id: i64,
+    companion_id: i64,
+) -> Result<String, String> {
+    connection
+        .query_row(
+            "SELECT path FROM companions WHERE id=?1 AND asset_id=?2",
+            params![companion_id, asset_id],
+            |row| row.get(0),
+        )
+        .map_err(db_err)
+}
+
 #[tauri::command]
-pub fn companion_bytes(id: i64, db: State<'_, Database>) -> Result<(String, Vec<u8>), String> {
-    let path: String =
-        db.0.lock()
-            .map_err(db_err)?
-            .query_row("SELECT path FROM companions WHERE id=?1", [id], |r| {
-                r.get(0)
-            })
-            .map_err(db_err)?;
+pub fn companion_bytes(
+    asset_id: i64,
+    companion_id: i64,
+    db: State<'_, Database>,
+) -> Result<(String, Vec<u8>), String> {
+    let connection = db.0.lock().map_err(db_err)?;
+    let path = companion_path_for_asset(&connection, asset_id, companion_id)?;
     super::file_safety::regular(Path::new(&path))?;
     let mut bytes = vec![];
     fs::File::open(&path)
@@ -788,6 +801,35 @@ pub fn companion_bytes(id: i64, db: State<'_, Database>) -> Result<(String, Vec<
     };
     Ok((mime.into(), bytes))
 }
+
+#[cfg(test)]
+mod companion_access_tests {
+    use super::companion_path_for_asset;
+    use rusqlite::Connection;
+
+    #[test]
+    fn companion_access_is_scoped_to_its_model() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE companions(
+                    id INTEGER PRIMARY KEY,
+                    asset_id INTEGER NOT NULL,
+                    path TEXT NOT NULL
+                );
+                INSERT INTO companions(id,asset_id,path)
+                VALUES(10,1,'C:/fixture/guide.pdf');",
+            )
+            .unwrap();
+
+        assert!(companion_path_for_asset(&connection, 2, 10).is_err());
+        assert_eq!(
+            companion_path_for_asset(&connection, 1, 10).unwrap(),
+            "C:/fixture/guide.pdf"
+        );
+    }
+}
+
 #[tauri::command]
 pub fn find_versions(query: String, db: State<'_, Database>) -> Result<Vec<(i64, String)>, String> {
     let c = db.0.lock().map_err(db_err)?;

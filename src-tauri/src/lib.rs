@@ -633,6 +633,7 @@ pub fn run() {
             power::model_extras,
             power::add_companion,
             power::remove_companion,
+            power::rename_companion_label,
             power::link_version,
             power::unlink_version,
             power::set_custom_thumbnail,
