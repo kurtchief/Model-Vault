@@ -4,16 +4,15 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 codex/meshory-development. The latest source commit is
-`0f231c8f179502f749266c02e55b51b04145434d`
-(`test: cover portable metadata and relationship restore`), following the
-portable path/write fix `937e3ba` and printing validation `d337359`. The
-pending documentation checkpoint records that source state. The local branch
-has 151 commits beyond common ancestor
+`0b02069` (`fix: cancel semantic indexing requests promptly`), following
+portable metadata integration commit `0f231c8`. The pending documentation
+checkpoint records this source state. The local branch has 153 commits beyond
+common ancestor
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
-remote-tracking branch that are absent locally. This documentation commit will
-bring the local-side count to 152. The net change inventory contains 144
-repository paths. Remote state is based on cached ref
-`origin/codex/meshory-development` at
+remote-tracking branch absent locally. This documentation checkpoint will
+bring the local-side count to 154. The net change inventory contains 144
+repository paths. Cached ref
+`origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could
 not resolve GitHub, so the cached comparison may be stale. No history rewrite
 or remote write was attempted.
@@ -26,7 +25,7 @@ and public-safe publication, but that authorization does not clear the prior
 security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
-sanitized audit document and the complete 152-commit local range. After
+sanitized audit document and the complete 154-commit local range. After
 clearance, reconcile the three remote-only commits using a non-rewriting
 history integration, review the resulting range, and only then consider a
 push. Do not retry the denied upload or route it through another API.

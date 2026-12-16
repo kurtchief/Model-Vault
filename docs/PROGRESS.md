@@ -1216,3 +1216,43 @@ for required review before any future publication.
 Next inspect semantic index pagination, cache invalidation, provider failures
 and cancellation. Add deterministic tests around the first verified gap, then
 continue A2 format and sidecar coverage before A3. A2 remains partial.
+
+## A2 semantic indexing cancellation checkpoint, 2026-12-16
+
+Source commit `0b02069` (`fix: cancel semantic indexing requests promptly`)
+updates `local_ai.rs` to run indexing through a cancellable async provider
+request. Cancellation drops the active client future and returns promptly
+instead of waiting through the 90-second request timeout. Completed batches
+remain transactionally stored. The current batch is applied only after its
+response is complete, validated and checked against the latest metadata
+fingerprint. Streaming response bodies remain capped at 4 MiB. The synchronous
+AI request and indexing request share a request guard, which the cancellation
+test verifies is released. Added dependencies are direct, version-locked
+`futures-util` and Tokio time, plus Reqwest's stream feature.
+
+The targeted mock-provider cancellation test passed. The mock server held its
+response for 700 ms, while cancellation returned under a 400 ms assertion. Mock
+HTTP 503 errors are tested on the synchronous and indexing request paths. The
+full locked Windows Rust library suite passed 108 tests. Fresh all-target
+test-profile `cargo check` and Clippy passed with offline locked resolution,
+debug info and incremental compilation disabled, and one build job. Clippy
+reported seven existing warnings and no new findings. `cargo fmt --check` and
+`git diff --check` passed. The first default-debug compile exceeded the
+available C: disk space before compiling the crate. Removing only the
+generated Cargo target and rerunning with reduced debug output resolved it.
+After verification, about 590 MiB remained free on C:.
+
+The validated source commit is `0b02069` on `codex/meshory-development`. The
+cached remote remains three commits ahead. There are 153 local-only commits
+beyond the recorded common ancestor across 144 changed repository paths before
+this documentation checkpoint. Its commit will raise the local-only count to
+154. No synchronization was attempted. The prior Auto-review denial for a
+GitHub `create_blob` upload of the implementation audit remains uncleared.
+Manual explicit security clearance is required for the sanitized audit and
+complete outgoing range before synchronization. The local added-line scan and
+the separate audit scan each found zero sensitive-pattern matches.
+
+Next continue A2 semantic index large-catalog and corrupt-vector recovery,
+desktop progress reporting, and format/sidecar acceptance. Then finish all A2
+items before Stage A3, A4 and A5. Do not treat the semantic index or Stage A as
+complete based on this increment.

@@ -511,6 +511,30 @@ validation. Windows case-insensitive import matching, companion editing
 lifecycle, process-termination restore injection and disk-full behavior remain
 open.
 
+### A2 semantic index cancellation and provider failures, 2026-12-16
+
+Semantic index batches now use an async HTTP request. The cancellation command
+drops the in-flight request future and returns without waiting for the
+provider's 90-second timeout. Completed earlier batches remain committed
+transactionally, and the current batch is written only after a complete,
+validated response and a fresh metadata fingerprint check. Streaming response
+bodies retain the 4 MiB limit. Requests remain serialized with metadata
+suggestions and semantic search. The change adds direct locked `futures-util`
+and Tokio time dependencies and enables the existing Reqwest stream feature.
+
+A local TCP mock-provider regression held a response open for 700 ms.
+Cancellation returned under the 400 ms assertion while the provider was still
+waiting, and the shared request guard was released. Mock 503 responses are
+covered on both the synchronous AI request and async indexing request paths.
+The full locked Windows Rust library suite passed 108 tests. Fresh low-debug
+test-profile all-target `cargo check` and all-target Clippy passed. Clippy
+reported seven existing warnings and no new findings. `cargo fmt --check` and
+`git diff --check` passed. The check and Clippy commands used offline locked
+resolution, debug info and incremental compilation disabled, and one build job
+due to C: disk limits. No live provider call was made. Large-catalog
+performance, stored-vector corruption recovery, endpoint-consent review and
+desktop progress visibility remain open.
+
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.
 - Review npm and cargo audit results; resolve high/critical issues or document exceptions.
