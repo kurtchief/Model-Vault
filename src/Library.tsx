@@ -12,7 +12,7 @@ import {ArchiveInspector} from './Duplicates';
 import {ThumbnailProgress,Thumbnail,Viewer,supported,type PreviewModel} from './Preview';
 import {defaults,emptyOptions,FiltersPanel,CollectionBrowser,MetadataEditor,type Filters,type Options} from './Organization';
 type Job={id:number;source_id:number|null;status:string;discovered:number;errors:number;paused:boolean};
-type Model={id:number;name:string;path:string;format:string;size_bytes:number|null;modified_at:string|null;available:boolean;favorite:boolean};
+type Model={id:number;name:string;path:string;format:string;size_bytes:number|null;modified_at:string|null;available:boolean;favorite:boolean;location_id:number;thumbnail_revision:number};
 type Library={total:number;models:Model[]};
 export function ScanControls({sourceId}:{sourceId:number}){
  const [jobs,setJobs]=useState<Job[]>([]);const [detail,setDetail]=useState<number|null>(null);const [error,setError]=useState('');

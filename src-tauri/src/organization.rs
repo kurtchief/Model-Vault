@@ -47,6 +47,8 @@ pub struct Model {
     modified_at: Option<String>,
     available: bool,
     favorite: bool,
+    location_id: i64,
+    thumbnail_revision: i64,
 }
 #[derive(Serialize)]
 pub struct Page {
@@ -61,6 +63,15 @@ pub fn search_library(
     db: State<'_, Database>,
 ) -> Result<Page, String> {
     let c = db.0.lock().map_err(db_err)?;
+    search_library_query(&c, filters, offset, page_size)
+}
+
+fn search_library_query(
+    c: &Connection,
+    filters: Filters,
+    offset: u32,
+    page_size: Option<u32>,
+) -> Result<Page, String> {
     let predicate = format!(" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND {SEARCH_TEXT} AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9)) AND (?10='all' OR (f.format NOT IN ('zip','7z','rar')) OR (?10<>'hide' AND (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) OR EXISTS(SELECT 1 FROM archive_members m WHERE m.archive_id=a.id AND m.model=1))))");
     let predicate=format!("{predicate} AND (?11=\'\' OR substr(replace(f.path,char(92),\'/\'),1,length(?11))=?11 COLLATE NOCASE)");
     let predicate=format!("{predicate} AND (?12 IS NULL OR EXISTS(SELECT 1 FROM model_set_items i WHERE i.asset_id=a.id AND i.set_id=?12))");
@@ -89,7 +100,7 @@ pub fn search_library(
         _ => "a.display_name COLLATE NOCASE ASC",
     };
     let limit = page_size.unwrap_or(100).clamp(25, 200);
-    let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite{predicate} ORDER BY {order},f.id LIMIT {limit} OFFSET {offset}");
+    let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite,f.id,f.thumbnail_revision{predicate} ORDER BY {order},f.id LIMIT {limit} OFFSET {offset}");
     let mut s = c.prepare(&sql).map_err(db_err)?;
     let models = s
         .query_map(args, |r| {
@@ -102,6 +113,8 @@ pub fn search_library(
                 modified_at: r.get(5)?,
                 available: r.get(6)?,
                 favorite: r.get(7)?,
+                location_id: r.get(8)?,
+                thumbnail_revision: r.get(9)?,
             })
         })
         .map_err(db_err)?
@@ -289,6 +302,7 @@ pub fn save_search(name: String, filters: Filters, db: State<'_, Database>) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::SystemTime;
     #[test]
     fn search_matches_unicode_names_paths_and_tags() {
         let c = Connection::open_in_memory().unwrap();
@@ -326,6 +340,40 @@ mod tests {
                 .unwrap(),
             0
         );
+    }
+    #[test]
+    fn search_library_includes_file_location_and_thumbnail_revision() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-library-thumbnail-revision-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let c = crate::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO assets(id,display_name) VALUES(1,'fixture')",
+            [],
+        )
+        .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,format,size_bytes,modified_at,available,thumbnail_revision) VALUES(41,1,1,?1,'stl',42,'stamp',1,9)", [root.join("fixture.stl").to_string_lossy().as_ref()])
+            .unwrap();
+
+        let page = search_library_query(&c, Filters::default(), 0, Some(100)).unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.models.len(), 1);
+        assert_eq!(page.models[0].location_id, 41);
+        assert_eq!(page.models[0].thumbnail_revision, 9);
+
+        drop(c);
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn name_validation() {

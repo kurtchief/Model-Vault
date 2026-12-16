@@ -3,6 +3,8 @@ type ThumbnailIdentity = {
   format: string;
   modified_at: string | null;
   size_bytes: number | null;
+  location_id?: number;
+  thumbnail_revision?: number;
   archiveIndex?: number;
   archiveSourceHash?: string | null;
 };
@@ -10,6 +12,9 @@ type ThumbnailIdentity = {
 export function thumbnailKey(model: ThumbnailIdentity): string {
   if (model.archiveIndex !== undefined && model.archiveSourceHash) {
     return JSON.stringify(['archive-v3', model.id, model.archiveSourceHash, model.format, model.archiveIndex]);
+  }
+  if (model.archiveIndex === undefined && model.location_id !== undefined && model.thumbnail_revision !== undefined) {
+    return JSON.stringify(['filesystem-v3', model.location_id, model.id, model.format, model.modified_at, model.size_bytes, model.thumbnail_revision]);
   }
   return JSON.stringify(['v2', model.id, model.format, model.modified_at, model.size_bytes, model.archiveIndex]);
 }

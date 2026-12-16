@@ -100,12 +100,14 @@ fn scan_can_continue(db: &Mutex<Connection>, id: i64) -> Result<bool, String> {
 #[derive(Serialize)]
 pub struct Model {
     id: i64,
+    location_id: i64,
     name: String,
     path: String,
     format: String,
     size_bytes: Option<i64>,
     modified_at: Option<String>,
     available: bool,
+    thumbnail_revision: i64,
 }
 #[derive(Serialize)]
 pub struct Library {
@@ -122,17 +124,19 @@ pub fn library_page(offset: u32, db: State<'_, Database>) -> Result<Library, Str
             |r| r.get(0),
         )
         .map_err(db_err)?;
-    let mut s=c.prepare("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL ORDER BY a.display_name COLLATE NOCASE,f.id LIMIT 100 OFFSET ?1").map_err(db_err)?;
+    let mut s=c.prepare("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,f.id,f.thumbnail_revision FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL ORDER BY a.display_name COLLATE NOCASE,f.id LIMIT 100 OFFSET ?1").map_err(db_err)?;
     let models = s
         .query_map([offset], |r| {
             Ok(Model {
                 id: r.get(0)?,
+                location_id: r.get(7)?,
                 name: r.get(1)?,
                 path: r.get(2)?,
                 format: r.get(3)?,
                 size_bytes: r.get(4)?,
                 modified_at: r.get(5)?,
                 available: r.get(6)?,
+                thumbnail_revision: r.get(8)?,
             })
         })
         .map_err(db_err)?

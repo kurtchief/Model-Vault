@@ -12,3 +12,13 @@ describe('archive thumbnail identity', () => {
       .not.toBe(thumbnailKey({ ...model, archiveIndex: 1, archiveSourceHash: 'a'.repeat(64) }));
   });
 });
+
+describe('filesystem thumbnail identity', () => {
+  const model = { id: 7, location_id: 12, thumbnail_revision: 3, format: 'stl', modified_at: 'same', size_bytes: 42 };
+  it('matches the revision-aware backend key shape', () => {
+    expect(thumbnailKey(model)).toBe(JSON.stringify(['filesystem-v3', 12, 7, 'stl', 'same', 42, 3]));
+  });
+  it('changes after content invalidation advances the location revision', () => {
+    expect(thumbnailKey(model)).not.toBe(thumbnailKey({ ...model, thumbnail_revision: 4 }));
+  });
+});

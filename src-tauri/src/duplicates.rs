@@ -140,6 +140,7 @@ mod tests {
 #[derive(Serialize)]
 pub struct ReviewDetail {
     location_id: i64,
+    thumbnail_revision: i64,
     id: i64,
     name: String,
     path: String,
@@ -172,7 +173,7 @@ pub fn duplicate_review_details(
     let c = db.0.lock().map_err(db_err)?;
     let mut result = Vec::new();
     for id in location_ids {
-        let row=c.query_row("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,f.sha256,a.favorite,a.description,a.notes,(SELECT count(*) FROM file_locations x WHERE x.asset_id=a.id AND x.available=1 AND x.source_id IS NOT NULL)=1,(SELECT count(*) FROM asset_tags WHERE asset_id=a.id),(SELECT count(*) FROM collection_items WHERE asset_id=a.id),(SELECT count(*) FROM model_set_items WHERE asset_id=a.id),(SELECT count(*) FROM print_history WHERE asset_id=a.id),(SELECT count(*) FROM companions WHERE asset_id=a.id),EXISTS(SELECT 1 FROM model_print_settings WHERE asset_id=a.id),EXISTS(SELECT 1 FROM custom_thumbnails WHERE asset_id=a.id),(SELECT count(*) FROM model_versions WHERE asset_id=a.id OR related_id=a.id) FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND s.enabled=1",[id],|r|Ok(ReviewDetail{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?,available:r.get(7)?,hash:r.get(8)?,favorite:r.get(9)?,description:r.get(10)?,notes:r.get(11)?,preview_safe:r.get(12)?,tags:r.get(13)?,collections:r.get(14)?,projects:r.get(15)?,prints:r.get(16)?,companions:r.get(17)?,print_settings:r.get(18)?,custom_thumbnail:r.get(19)?,versions:r.get(20)?})).map_err(db_err)?;
+        let row=c.query_row("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,f.sha256,a.favorite,a.description,a.notes,(SELECT count(*) FROM file_locations x WHERE x.asset_id=a.id AND x.available=1 AND x.source_id IS NOT NULL)=1,(SELECT count(*) FROM asset_tags WHERE asset_id=a.id),(SELECT count(*) FROM collection_items WHERE asset_id=a.id),(SELECT count(*) FROM model_set_items WHERE asset_id=a.id),(SELECT count(*) FROM print_history WHERE asset_id=a.id),(SELECT count(*) FROM companions WHERE asset_id=a.id),EXISTS(SELECT 1 FROM model_print_settings WHERE asset_id=a.id),EXISTS(SELECT 1 FROM custom_thumbnails WHERE asset_id=a.id),(SELECT count(*) FROM model_versions WHERE asset_id=a.id OR related_id=a.id),f.thumbnail_revision FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND s.enabled=1",[id],|r|Ok(ReviewDetail{location_id:r.get(0)?,id:r.get(1)?,name:r.get(2)?,path:r.get(3)?,format:r.get(4)?,size_bytes:r.get(5)?,modified_at:r.get(6)?,available:r.get(7)?,hash:r.get(8)?,favorite:r.get(9)?,description:r.get(10)?,notes:r.get(11)?,preview_safe:r.get(12)?,tags:r.get(13)?,collections:r.get(14)?,projects:r.get(15)?,prints:r.get(16)?,companions:r.get(17)?,print_settings:r.get(18)?,custom_thumbnail:r.get(19)?,versions:r.get(20)?,thumbnail_revision:r.get(21)?})).map_err(db_err)?;
         result.push(row);
     }
     Ok(result)
