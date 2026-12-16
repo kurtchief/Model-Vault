@@ -49,7 +49,7 @@ pub(crate) fn record_thumbnail_result_inner(
 ) -> Result<(), String> {
     if let Some(error) = error {
         let error: String = error.chars().take(1000).collect();
-        c.execute("INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) SELECT f.id,?2,?3,unixepoch()+300 FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.id=?1 AND (json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision)=?2 OR (f.format IN ('zip','7z','rar') AND json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL)=?2)) ON CONFLICT(location_id) DO UPDATE SET attempts=CASE WHEN cache_key=excluded.cache_key THEN attempts+1 ELSE 1 END,cache_key=excluded.cache_key,error=excluded.error,retry_at=excluded.retry_at",rusqlite::params![location_id,key,error]).map_err(db_err)?;
+        c.execute("INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) SELECT f.id,?2,?3,unixepoch()+300 FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.id=?1 AND (json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision)=?2 OR (f.format IN ('zip','7z','rar') AND (EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at AND json_array('archive-background-v3',f.id,a.id,f.format,s.source_sha256)=?2) OR (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) AND json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL)=?2)))) ON CONFLICT(location_id) DO UPDATE SET attempts=CASE WHEN cache_key=excluded.cache_key THEN attempts+1 ELSE 1 END,cache_key=excluded.cache_key,error=excluded.error,retry_at=excluded.retry_at",rusqlite::params![location_id,key,error]).map_err(db_err)?;
     } else {
         c.execute(
             "DELETE FROM thumbnail_failures WHERE location_id=?1 AND cache_key=?2",
@@ -86,7 +86,7 @@ pub struct Failure {
 #[tauri::command]
 pub fn thumbnail_failures(db: State<'_, Database>) -> Result<Vec<Failure>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT j.location_id,a.display_name,j.attempts,j.error FROM thumbnail_failures j JOIN file_locations f ON f.id=j.location_id JOIN assets a ON a.id=f.asset_id WHERE (j.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) OR (f.format IN ('zip','7z','rar') AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL))) AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=j.cache_key) ORDER BY j.attempts DESC,j.location_id LIMIT 100").map_err(db_err)?;
+    let mut s=c.prepare("SELECT j.location_id,a.display_name,j.attempts,j.error FROM thumbnail_failures j JOIN file_locations f ON f.id=j.location_id JOIN assets a ON a.id=f.asset_id WHERE (j.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) OR (f.format IN ('zip','7z','rar') AND (EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at AND j.cache_key=json_array('archive-background-v3',f.id,a.id,f.format,s.source_sha256)) OR (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL))))) AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=j.cache_key) ORDER BY j.attempts DESC,j.location_id LIMIT 100").map_err(db_err)?;
     let rows = s
         .query_map([], |r| {
             Ok(Failure {
@@ -118,7 +118,7 @@ pub(crate) fn archive_thumbnail_candidates_query(
     c: &Connection,
     after: i64,
 ) -> Result<Vec<Candidate>, String> {
-    let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND f.format IN ('zip','7z','rar') AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 12").map_err(db_err)?;
+    let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,CASE WHEN s.source_sha256 IS NULL THEN json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) ELSE json_array('archive-background-v3',f.id,a.id,f.format,s.source_sha256) END FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id LEFT JOIN archive_index_state s ON s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND f.format IN ('zip','7z','rar') AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=CASE WHEN s.source_sha256 IS NULL THEN json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL) ELSE json_array('archive-background-v3',f.id,a.id,f.format,s.source_sha256) END AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 12").map_err(db_err)?;
     let rows = s
         .query_map([after], |r| {
             Ok(Candidate {
@@ -297,6 +297,87 @@ mod tests {
         );
         record_thumbnail_result_inner(&c, 2, &archive.cache_key, None).unwrap();
         assert_eq!(archive_thumbnail_candidates_query(&c, 0).unwrap().len(), 1);
+
+        drop(c);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn archive_thumbnail_retry_identity_tracks_content_and_rejects_late_failures() {
+        let (root, c) = test_catalog();
+        c.execute(
+            "INSERT INTO assets(id,display_name) VALUES(2,'archive')",
+            [],
+        )
+        .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available) VALUES(2,2,1,?1,4,'stamp','zip',1)", [root.join("fixture.zip").to_string_lossy().as_ref()]).unwrap();
+        let first_hash = "a".repeat(64);
+        c.execute(
+            "INSERT INTO archive_index_state(asset_id,size_bytes,modified_at,source_sha256) VALUES(2,4,'stamp',?1)",
+            [&first_hash],
+        )
+        .unwrap();
+
+        let first = archive_thumbnail_candidates_query(&c, 0).unwrap().remove(0);
+        assert_eq!(
+            first.cache_key,
+            format!("[\"archive-background-v3\",2,2,\"zip\",\"{first_hash}\"]")
+        );
+        record_thumbnail_result_inner(
+            &c,
+            first.location_id,
+            &first.cache_key,
+            Some("old content failure"),
+        )
+        .unwrap();
+        assert!(archive_thumbnail_candidates_query(&c, 0)
+            .unwrap()
+            .is_empty());
+
+        let second_hash = "b".repeat(64);
+        c.execute(
+            "UPDATE archive_index_state SET source_sha256=?1 WHERE asset_id=2",
+            [&second_hash],
+        )
+        .unwrap();
+        c.execute("DELETE FROM thumbnail_failures WHERE location_id=2", [])
+            .unwrap();
+        record_thumbnail_result_inner(
+            &c,
+            first.location_id,
+            &first.cache_key,
+            Some("late old content failure"),
+        )
+        .unwrap();
+        let failures: i64 = c
+            .query_row(
+                "SELECT count(*) FROM thumbnail_failures WHERE location_id=2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(failures, 0);
+
+        let second = archive_thumbnail_candidates_query(&c, 0).unwrap().remove(0);
+        assert_ne!(first.cache_key, second.cache_key);
+        record_thumbnail_result_inner(
+            &c,
+            second.location_id,
+            &second.cache_key,
+            Some("current content failure"),
+        )
+        .unwrap();
+        assert!(archive_thumbnail_candidates_query(&c, 0)
+            .unwrap()
+            .is_empty());
+        let stored: (String, i64) = c
+            .query_row(
+                "SELECT cache_key,attempts FROM thumbnail_failures WHERE location_id=2",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(stored, (second.cache_key, 1));
 
         drop(c);
         fs::remove_dir_all(root).unwrap();

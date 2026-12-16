@@ -18,3 +18,12 @@ export function thumbnailKey(model: ThumbnailIdentity): string {
   }
   return JSON.stringify(['v2', model.id, model.format, model.modified_at, model.size_bytes, model.archiveIndex]);
 }
+
+export function archiveBackgroundThumbnailKey(
+  locationId: number,
+  assetId: number,
+  format: string,
+  sourceSha256: string,
+): string {
+  return JSON.stringify(['archive-background-v3', locationId, assetId, format, sourceSha256]);
+}

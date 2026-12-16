@@ -49,6 +49,7 @@ pub struct Model {
     favorite: bool,
     location_id: i64,
     thumbnail_revision: i64,
+    archive_source_hash: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Page {
@@ -100,7 +101,7 @@ fn search_library_query(
         _ => "a.display_name COLLATE NOCASE ASC",
     };
     let limit = page_size.unwrap_or(100).clamp(25, 200);
-    let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite,f.id,f.thumbnail_revision{predicate} ORDER BY {order},f.id LIMIT {limit} OFFSET {offset}");
+    let sql=format!("SELECT a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at,f.available,a.favorite,f.id,f.thumbnail_revision,(SELECT s.source_sha256 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at){predicate} ORDER BY {order},f.id LIMIT {limit} OFFSET {offset}");
     let mut s = c.prepare(&sql).map_err(db_err)?;
     let models = s
         .query_map(args, |r| {
@@ -115,6 +116,7 @@ fn search_library_query(
                 favorite: r.get(7)?,
                 location_id: r.get(8)?,
                 thumbnail_revision: r.get(9)?,
+                archive_source_hash: r.get(10)?,
             })
         })
         .map_err(db_err)?
@@ -366,11 +368,59 @@ mod tests {
         c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,format,size_bytes,modified_at,available,thumbnail_revision) VALUES(41,1,1,?1,'stl',42,'stamp',1,9)", [root.join("fixture.stl").to_string_lossy().as_ref()])
             .unwrap();
 
+        c.execute(
+            "INSERT INTO assets(id,display_name) VALUES(2,'archive')",
+            [],
+        )
+        .unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,format,size_bytes,modified_at,available,thumbnail_revision) VALUES(42,2,1,?1,'zip',128,'archive-stamp',1,0)", [root.join("fixture.zip").to_string_lossy().as_ref()])
+            .unwrap();
+        let archive_hash = "a".repeat(64);
+        c.execute(
+            "INSERT INTO archive_index_state(asset_id,size_bytes,modified_at,source_sha256) VALUES(2,128,'archive-stamp',?1)",
+            [&archive_hash],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO archive_members(archive_id,entry_index,name,size_bytes,safe,model) VALUES(2,0,'part.stl',4,1,1)",
+            [],
+        )
+        .unwrap();
+
         let page = search_library_query(&c, Filters::default(), 0, Some(100)).unwrap();
-        assert_eq!(page.total, 1);
-        assert_eq!(page.models.len(), 1);
-        assert_eq!(page.models[0].location_id, 41);
-        assert_eq!(page.models[0].thumbnail_revision, 9);
+        assert_eq!(page.total, 2);
+        let filesystem = page.models.iter().find(|model| model.id == 1).unwrap();
+        assert_eq!(filesystem.location_id, 41);
+        assert_eq!(filesystem.thumbnail_revision, 9);
+        assert_eq!(filesystem.archive_source_hash, None);
+        let archive = page.models.iter().find(|model| model.id == 2).unwrap();
+        assert_eq!(archive.location_id, 42);
+        assert_eq!(
+            archive.archive_source_hash.as_deref(),
+            Some(archive_hash.as_str())
+        );
+
+        let changed_hash = "b".repeat(64);
+        c.execute(
+            "UPDATE archive_index_state SET source_sha256=?1 WHERE asset_id=2",
+            [&changed_hash],
+        )
+        .unwrap();
+        let refreshed = search_library_query(&c, Filters::default(), 0, Some(100)).unwrap();
+        let archive = refreshed.models.iter().find(|model| model.id == 2).unwrap();
+        assert_eq!(
+            archive.archive_source_hash.as_deref(),
+            Some(changed_hash.as_str())
+        );
+
+        c.execute(
+            "UPDATE archive_index_state SET modified_at='stale' WHERE asset_id=2",
+            [],
+        )
+        .unwrap();
+        let stale = search_library_query(&c, Filters::default(), 0, Some(100)).unwrap();
+        let archive = stale.models.iter().find(|model| model.id == 2).unwrap();
+        assert_eq!(archive.archive_source_hash, None);
 
         drop(c);
         std::fs::remove_dir_all(root).unwrap();

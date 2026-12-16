@@ -228,6 +228,61 @@ mod tests {
         assert!(decode("data:image/png;base64,YQ==").is_err());
         assert!(decode("data:image/svg+xml;base64,YQ==").is_err());
     }
+
+    #[test]
+    fn late_archive_thumbnail_write_is_rejected_after_same_metadata_content_change() {
+        let mut c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE generated_thumbnails(asset_id INTEGER NOT NULL,cache_key TEXT NOT NULL,data BLOB NOT NULL,accessed INTEGER NOT NULL,PRIMARY KEY(asset_id,cache_key));
+             CREATE TABLE archive_index_state(asset_id INTEGER PRIMARY KEY,size_bytes INTEGER,modified_at TEXT,source_sha256 TEXT);
+             CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+             INSERT INTO app_settings(key,value) VALUES('thumbnail_cache_mb','128');
+             INSERT INTO archive_index_state(asset_id,size_bytes,modified_at,source_sha256) VALUES(7,512,'unchanged','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');",
+        )
+        .unwrap();
+
+        let old_key = serde_json::json!([
+            "archive-v3",
+            7,
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "stl",
+            2
+        ])
+        .to_string();
+        let new_key = serde_json::json!([
+            "archive-v3",
+            7,
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "stl",
+            2
+        ])
+        .to_string();
+        let data = encode(b"\x89PNG\r\n\x1a\nfixture").unwrap();
+
+        c.execute(
+            "UPDATE archive_index_state SET source_sha256=?1 WHERE asset_id=7",
+            ["b".repeat(64)],
+        )
+        .unwrap();
+        let error = cache_thumbnail_inner(&mut c, 7, &old_key, &data).unwrap_err();
+        assert_eq!(error, "Archive changed while rendering thumbnail");
+        let count: i64 = c
+            .query_row("SELECT count(*) FROM generated_thumbnails", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(count, 0);
+
+        cache_thumbnail_inner(&mut c, 7, &new_key, &data).unwrap();
+        let stored: String = c
+            .query_row(
+                "SELECT cache_key FROM generated_thumbnails WHERE asset_id=7",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, new_key);
+    }
 }
 
 #[tauri::command]

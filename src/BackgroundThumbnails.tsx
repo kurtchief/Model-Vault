@@ -3,7 +3,8 @@ import {previewMembers,type Entry} from './ArchivePreview';
 import {useEffect,useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import {backgroundThumbnailSupported} from './ThumbnailGeometry';
-import {thumbnail,thumbnailKey,type PreviewModel} from './Preview';
+import {thumbnail,type PreviewModel} from './Preview';
+import {archiveBackgroundThumbnailKey,thumbnailKey} from './ThumbnailCacheKey';
 type Candidate=PreviewModel & {location_id:number;cache_key:string};
 type Status={enabled:boolean;running:boolean;processed:number;failed:number;message:string};
 let state:Status={enabled:localStorage.getItem('modelvault.backgroundThumbnails')==='true',running:false,processed:0,failed:0,message:'Ready'};
@@ -29,11 +30,43 @@ async function sweep(){
    if(bytes>=limit*1048576*.9){update({message:'Cache near capacity; increase limit to continue'});break}
     const rows=archives?await invoke<Candidate[]>('archive_thumbnail_candidates',{after:cursor}):await invoke<Candidate[]>('thumbnail_candidates',{after:cursor});
    if(!rows.length){if(!archives&&localStorage.getItem('modelvault.archiveThumbnails')==='true'){archives=true;cursor=0;continue}update({message:'Library pass complete'});break}
-   for(const model of rows){
-    if(!live()||geometryActive())break;
-    if(await invoke<boolean>('background_paused')){update({message:'Background scheduling paused'});return}
-    try{if(archives){const members=previewMembers(await invoke<Entry[]>('cached_archive_members',{id:model.id})).filter(e=>backgroundThumbnailSupported(e.name.split('.').pop()!.toLowerCase()));for(const e of members){if(!live()||geometryActive()||await invoke<boolean>('background_paused')||await scanning())return;const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');if(bytes>=limit*1048576*.9){update({message:'Cache near capacity'});return}const member={...model,name:e.name,format:e.name.split('.').pop()!.toLowerCase(),size_bytes:e.size,archiveIndex:e.index,archiveSourceHash:e.source_sha256};const key=thumbnailKey(member);if(!await invoke<string|null>('cached_thumbnail',{id:model.id,key})){const data=await thumbnail(member,live,()=>false);if(live())await invoke('cache_thumbnail',{id:model.id,key,data});}await new Promise(r=>setTimeout(r,delays[pace()]));}}else{if(!backgroundThumbnailSupported(model.format)){cursor=model.location_id;continue}const data=await thumbnail(model,live,()=>false);if(live())await invoke('cache_thumbnail',{id:model.id,key:model.cache_key,data});}if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:null});update({processed:state.processed+1})}}
-    catch(e){if(live()){await invoke('record_thumbnail_result',{locationId:model.location_id,key:model.cache_key,error:String(e)});update({failed:state.failed+1,message:String(e)})}}
+   for (const model of rows) {
+    if (!live() || geometryActive()) break;
+    if (await invoke<boolean>('background_paused')) { update({message:'Background scheduling paused'}); return; }
+    let resultKey=model.cache_key;
+    try {
+     if (archives) {
+      const indexed=await invoke<Entry[]>('cached_archive_members',{id:model.id});
+      const sourceHash=indexed.find(entry=>entry.source_sha256)?.source_sha256;
+      if (sourceHash) resultKey=archiveBackgroundThumbnailKey(model.location_id,model.id,model.format,sourceHash);
+      const members=previewMembers(indexed).filter(e=>backgroundThumbnailSupported(e.name.split('.').pop()!.toLowerCase()));
+      for (const e of members) {
+       if (!live() || geometryActive() || await invoke<boolean>('background_paused') || await scanning()) return;
+       const [,bytes,limit]=await invoke<[number,number,number]>('thumbnail_cache_stats');
+       if (bytes>=limit*1048576*.9) { update({message:'Cache near capacity'}); return; }
+       const member={...model,name:e.name,format:e.name.split('.').pop()!.toLowerCase(),size_bytes:e.size,archiveIndex:e.index,archiveSourceHash:e.source_sha256};
+       const key=thumbnailKey(member);
+       if (!await invoke<string|null>('cached_thumbnail',{id:model.id,key})) {
+        const data=await thumbnail(member,live,()=>false);
+        if (live()) await invoke('cache_thumbnail',{id:model.id,key,data});
+       }
+       await new Promise(r=>setTimeout(r,delays[pace()]));
+      }
+     } else {
+      if (!backgroundThumbnailSupported(model.format)) { cursor=model.location_id; continue; }
+      const data=await thumbnail(model,live,()=>false);
+      if (live()) await invoke('cache_thumbnail',{id:model.id,key:model.cache_key,data});
+     }
+     if (live()) {
+      await invoke('record_thumbnail_result',{locationId:model.location_id,key:resultKey,error:null});
+      update({processed:state.processed+1});
+     }
+    } catch(e) {
+     if (live()) {
+      await invoke('record_thumbnail_result',{locationId:model.location_id,key:resultKey,error:String(e)});
+      update({failed:state.failed+1,message:String(e)});
+     }
+    }
     cursor=model.location_id;
     await new Promise(r=>setTimeout(r,delays[pace()]));
    }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { thumbnailKey } from './ThumbnailCacheKey';
+import { archiveBackgroundThumbnailKey, thumbnailKey } from './ThumbnailCacheKey';
 
 describe('archive thumbnail identity', () => {
   const model = { id: 1, format: 'stl', modified_at: 'same', size_bytes: 42, archiveIndex: 0 };
@@ -20,5 +20,14 @@ describe('filesystem thumbnail identity', () => {
   });
   it('changes after content invalidation advances the location revision', () => {
     expect(thumbnailKey(model)).not.toBe(thumbnailKey({ ...model, thumbnail_revision: 4 }));
+  });
+});
+
+describe('archive background retry identity', () => {
+  it('changes when same-metadata archive content changes', () => {
+    const before = archiveBackgroundThumbnailKey(14, 3, 'zip', 'a'.repeat(64));
+    const after = archiveBackgroundThumbnailKey(14, 3, 'zip', 'b'.repeat(64));
+    expect(before).toBe(JSON.stringify(['archive-background-v3', 14, 3, 'zip', 'a'.repeat(64)]));
+    expect(after).not.toBe(before);
   });
 });
