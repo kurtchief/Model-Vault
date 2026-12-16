@@ -130,6 +130,102 @@ pub async fn reconnect_relocation(
  }).await.map_err(db_err)?
 }
 
+#[cfg(test)]
+mod eligibility_tests {
+    use super::pair;
+    use rusqlite::Connection;
+
+    fn catalog() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE assets(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL);
+                 CREATE TABLE sources(id INTEGER PRIMARY KEY,path TEXT NOT NULL,enabled INTEGER NOT NULL);
+                 CREATE TABLE file_locations(
+                    id INTEGER PRIMARY KEY,
+                    asset_id INTEGER NOT NULL,
+                    source_id INTEGER NOT NULL,
+                    path TEXT NOT NULL,
+                    available INTEGER NOT NULL,
+                    sha256 TEXT,
+                    size_bytes INTEGER,
+                    format TEXT NOT NULL
+                 );
+                 CREATE TABLE scan_jobs(status TEXT NOT NULL);
+                 INSERT INTO assets VALUES(1,'Original'),(2,'Relocated copy');
+                 INSERT INTO sources VALUES(1,'C:/old library',1),(2,'D:/new library',1);
+                 INSERT INTO file_locations VALUES
+                    (10,1,1,'C:/old library/part.stl',0,'sha-a',4096,'stl'),
+                    (20,2,2,'D:/new library/part.stl',1,'sha-a',4096,'stl');",
+            )
+            .unwrap();
+        connection
+    }
+
+    #[test]
+    fn eligible_reconnect_pair_requires_same_indexed_identity() {
+        let connection = catalog();
+        let match_pair = pair(&connection, 10, 20).unwrap();
+        assert_eq!(match_pair.old_asset, 1);
+        assert_eq!(match_pair.new_asset, 2);
+        assert_eq!(match_pair.hash, "sha-a");
+        assert_eq!(match_pair.old_source, 1);
+        assert_eq!(match_pair.new_source, 2);
+    }
+
+    #[test]
+    fn reconnect_pair_rejects_changed_or_unsupported_identity() {
+        let connection = catalog();
+        connection
+            .execute("UPDATE file_locations SET sha256='sha-b' WHERE id=20", [])
+            .unwrap();
+        assert!(pair(&connection, 10, 20).is_err());
+
+        connection
+            .execute(
+                "UPDATE file_locations SET sha256='sha-a',size_bytes=8192 WHERE id=20",
+                [],
+            )
+            .unwrap();
+        assert!(pair(&connection, 10, 20).is_err());
+
+        connection
+            .execute(
+                "UPDATE file_locations SET size_bytes=4096,format='zip' WHERE id=20",
+                [],
+            )
+            .unwrap();
+        assert!(pair(&connection, 10, 20).is_err());
+    }
+
+    #[test]
+    fn reconnect_pair_rejects_disabled_sources_active_scans_and_extra_locations() {
+        let connection = catalog();
+        connection
+            .execute("UPDATE sources SET enabled=0 WHERE id=2", [])
+            .unwrap();
+        assert!(pair(&connection, 10, 20).is_err());
+
+        connection
+            .execute("UPDATE sources SET enabled=1 WHERE id=2", [])
+            .unwrap();
+        connection
+            .execute("INSERT INTO scan_jobs(status) VALUES('running')", [])
+            .unwrap();
+        assert!(pair(&connection, 10, 20).is_err());
+
+        connection.execute("DELETE FROM scan_jobs", []).unwrap();
+        connection
+            .execute(
+                "INSERT INTO file_locations VALUES
+                 (11,1,1,'C:/old library/alternate.stl',0,'sha-a',4096,'stl')",
+                [],
+            )
+            .unwrap();
+        assert!(pair(&connection, 10, 20).is_err());
+    }
+}
+
 #[tauri::command]
 pub fn consolidate_metadata(
     old_id: i64,
