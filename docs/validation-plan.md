@@ -641,3 +641,15 @@ fixture exceeded the available C: capacity, so the benchmark was reduced to
 256 MiB. These are local warm-cache Python hash measurements and do not measure
 archive indexing, application overhead, cold-cache reads or network shares.
 UNC throughput remains unmeasured.
+### A2 AMF XML and package preview, 2026-12-16
+
+Added a browser-environment regression that parses a plain XML AMF triangle
+and a ZIP-packaged `.amf` with the Three.js loader through the application
+format dispatcher. Both produce one triangle and a geometry fingerprint.
+`npm.cmd test -- --reporter=dot` passed 61 tests across 21 files. The first
+production build caught an unsafe TypeScript type check in test geometry
+cleanup. After replacing it with explicit Three.js object type guards,
+`npm.cmd run build` passed. Existing OpenCascade `path` and `crypto`
+externalization notices and the over-500-kB chunk warning remain. `git diff
+--check` passed. AMF is one verified format fixture; the broader format and
+sidecar/runtime matrix remains open.

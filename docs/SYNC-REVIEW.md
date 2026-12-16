@@ -4,12 +4,10 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source commit is
-`f0bb6cde3b02e322926084dddbf499e5497f589e` (`fix: bound stored embedding reads`). This documentation checkpoint records that source state.
-The local branch has 160 commits beyond common ancestor
+`47d4e9b7bbb377395d0d7f17966f104cfe23af6e` (`test: verify plain and packaged AMF previews`). This documentation checkpoint records that source state.
+The local branch has 162 commits beyond common ancestor
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
-remote-tracking branch absent locally. The net change inventory contains 146
-repository paths. This documentation checkpoint brings the local-side count
-to 161 across the same 146 changed repository paths. Cached ref
+remote-tracking branch absent locally. The net change inventory contains 147 repository paths. This documentation checkpoint brings the local-side count to 163 commits while the changed-path inventory remains 147. Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
 resolve GitHub, so the cached comparison may be stale. No history rewrite or
@@ -24,7 +22,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range is the 161 local commits beyond
+outstanding review range is the 163 local commits beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
@@ -116,6 +114,7 @@ replace human review of the complete outgoing range.
 - src-tauri/src/thumbnail_jobs.rs
 - src-tauri/src/updates.rs
 - src/Advanced.tsx
+- src/AmfLoader.test.ts
 - src/ArchivePreview.tsx
 - src/BackgroundThumbnails.tsx
 - src/Duplicates.tsx

@@ -1383,3 +1383,28 @@ prior Auto-review denial remains uncleared. Continue with A2 format/sidecar
 acceptance, semantic-index large-catalog timing and consent review, then finish
 A2 before A3, A4 and A5. Stage B remains gated by applicable Stage A regression
 requirements.
+## A2 AMF XML and package preview checkpoint, 2026-12-16
+
+Source commit `47d4e9b7bbb377395d0d7f17966f104cfe23af6e` on
+`codex/meshory-development` adds an AMF format regression for plain XML and
+ZIP-packaged `.amf` input. Both use the app's format dispatcher, parse one
+triangle, and produce a geometry fingerprint. This verifies the parser path
+for those two AMF encodings. It does not complete the broader advertised
+format or sidecar acceptance matrix.
+
+`npm.cmd test -- --reporter=dot` passed 61 tests across 21 files. The first
+production build failed on TypeScript narrowing in test geometry cleanup.
+Explicit Three.js object type guards corrected the test. The rerun of
+`npm.cmd run build` passed. Existing OpenCascade externalization warnings for
+`path` and `crypto`, and the large-chunk warning, remain. `git diff --check`
+passed. Rust source and Studio service inputs did not change in this increment.
+
+The latest source commit is
+`47d4e9b7bbb377395d0d7f17966f104cfe23af6e`. The local branch contains 162
+commits beyond the recorded common ancestor across 147 changed repository
+paths. This documentation checkpoint adds one local commit. The cached remote
+remains three commits ahead. No remote operation was attempted because the
+prior Auto-review denial remains uncleared. Continue A2 format/sidecar
+acceptance and semantic-index large-catalog/consent review, then finish A2
+before A3, A4 and A5. Stage B remains gated by applicable Stage A regression
+gates.
