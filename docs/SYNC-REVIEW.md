@@ -4,10 +4,10 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 codex/meshory-development. The latest implementation commit is
-`893536878800843d9a4e9c49c1044a90f777133f`. Its locally cached remote-tracking
+`393114eb1a816685284a2384aa20dc6328bf21d1`. Its locally cached remote-tracking
 branch is at `beb21ca0ded1e99951225e97080851b2c167c492`. They diverged after
 common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`: the local branch
-contained 118 commits unavailable on the remote branch at the code snapshot,
+contained 120 commits unavailable on the remote branch at the code snapshot,
 and the remote branch contains three commits unavailable locally. The
 local-side change inventory from that ancestor contains 143 repository paths.
 A read-only GitHub comparison
@@ -17,16 +17,14 @@ remote write was attempted. The local development branch has no configured
 upstream, so these counts use the cached `origin/codex/meshory-development`
 reference and are not a fresh remote status check.
 
-This review snapshot covers implementation commit `8935368` and the 143-path
-local change inventory. Earlier local-only commit counts were 113 after the
-initial synchronization review, 114 after archive benchmark documentation,
-115 after retention documentation, 116 after the geometry cache source fix,
-117 after its documentation update, and 118 after cancellable extraction.
-Extraction adds `src/Duplicates.tsx` to the outgoing path inventory. This
-synchronization documentation commit adds one more local-only commit without
-introducing a new path, for 119 after it is committed. The histories must be
-reconciled without rewriting either side before a fast-forward publication can
-occur.
+This review snapshot covers implementation commit `393114e` and the 143-path
+local change inventory. The local-only range reached 116 after the geometry
+cache source fix, 117 after its documentation update, 118 after cancellable
+extraction, 119 after the build-gate documentation, and 120 after the archive
+revalidation-cleanup fix. This synchronization documentation update adds one
+local-only commit without introducing a new path, for 121 after it is
+committed. The histories must be reconciled without rewriting either side
+before a fast-forward publication can occur.
 
 ## Publication status
 
@@ -40,7 +38,7 @@ also need to be incorporated through an authorized, non-rewriting integration
 after that clearance. No alternate upload route should be used.
 
 A scan of added lines from common ancestor `68d3c6b` through implementation
-commit `8935368` and the current documentation diff found no matches for
+commit `393114e` and the current documentation diff found no matches for
 private-key headers, common GitHub, AWS or model API token formats, bearer
 tokens, private IPv4 ranges, Windows or Unix user home paths, email addresses,
 or credential-like assignments. The existing implementation audit was also checked for these

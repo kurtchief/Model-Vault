@@ -1,13 +1,13 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`893536878800843d9a4e9c49c1044a90f777133f` (`feat: make archive member
-extraction cancellable`). The 76-test Windows Rust library suite passed on this
-source with the locked manifest and low-debug test settings. It includes
-cancellation through the asset-ID command, bounded ZIP writes, 7-Zip process
-termination, and removal of partially extracted cache files. Rust formatting
+`393114eb1a816685284a2384aa20dc6328bf21d1` (`fix: remove unverified archive
+cache entries`). The 77-test Windows Rust library suite passed on this source
+with the locked manifest and low-debug test settings. It includes cancellation
+through the asset-ID command, bounded ZIP writes, 7-Zip process termination,
+and cleanup of partial or unverified extracted cache files. Rust formatting
 and `git diff --check` passed. All-target Clippy exited 0 with eight existing
-warnings and no findings from this change. The frontend suite passed 57 tests
+warnings and no findings from the archive changes. The frontend suite passed 57 tests
 across 19 files, the production build passed, and static IPC/CSP checks passed
 with 167 registered commands.
 The read-only archive benchmark supports local and network
@@ -47,7 +47,18 @@ production build and IPC/CSP checks passed. All-target Clippy passed with eight
 existing warnings, and Rust formatting passed. A blocked operating-system
 read on an unavailable network path remains uninterruptible until it returns.
 
-The Windows Tauri no-bundle debug build ran the frontend build, then failed
+Follow-up commit `393114e` closes a post-extraction validation gap. If the
+archive becomes unavailable or its content check fails after bytes were fully
+written, the unverified cached copy is now removed. The new injected
+revalidation-failure regression passed in the full 77-test Windows suite.
+All-target Clippy still reports eight existing warnings and no warning from
+the cleanup fix. The no-bundle Tauri build was attempted on `8935368`, before
+this follow-up, and failed at static-library archive creation with OS error
+112 due to the sole C: volume. NSIS and WiX remain unavailable. Next, audit A2
+offline-source and malformed-archive recovery behavior, then extend A3
+reparse-point and permission fault injection where the environment permits.
+
+The Windows Tauri no-bundle debug build on `8935368` ran the frontend build, then failed
 archiving `modelvault_lib.lib` with OS error 112. C: is the only available
 filesystem volume. The Cargo target was cleaned, returning the volume to 1.71
 GB free. `makensis.exe`, `candle.exe`, `light.exe` and `wix.exe` were not found

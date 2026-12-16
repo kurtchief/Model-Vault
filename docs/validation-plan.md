@@ -75,6 +75,21 @@ was produced. The build used Node 26.15.0, while the repository's supported
 Node 22 workflow remains the CI target. A blocked operating-system read on an
 unavailable network path remains uninterruptible until it returns.
 
+### A2 post-extraction revalidation cleanup, 2026-12-15
+
+Commit `393114eb1a816685284a2384aa20dc6328bf21d1` ensures that an extracted
+copy is removed if post-write archive metadata or content verification fails.
+This also covers a root that becomes unavailable after the member bytes are
+written. The regression injects a failed revalidation and confirms removal of
+the completed but unverified cache file.
+
+The full Windows Rust library suite passed 77 tests, 0 failed, with the locked
+manifest and low-debug test settings. Rust formatting and all-target Clippy
+passed. Clippy reported eight existing warnings and no warning from this fix.
+The Tauri no-bundle build was last attempted on the preceding extraction
+commit `8935368`; it failed at Windows static-library archiving with OS error
+112. This cleanup follow-up did not change the packaging environment.
+
 ### Incremental A2 search gate, 2026-12-15
 
 Commit `0eb701821b0451ad1d19ca2c5c7294e9d654e0f6` changes version lookup in
@@ -228,6 +243,7 @@ was suppressed. The affected Windows dependency paths were checked with
 | Scheduled backup staging, validation failure cleanup, thumbnail exclusion and retention | Implemented and locally verified | `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2` passed 74 tests on commit `468b25f`. Injected validation failure removes the staged snapshot. Excluding thumbnails preserves settings while removing generated previews and failure records. Retention removes expired snapshots after preserving the newest two and leaves unrelated recovery copies intact. Manual disk-full and interrupted-I/O validation remain open. |
 | Same-size, same-timestamp mesh content replacement invalidates all derived caches | Implemented and locally verified on `34b5bf2` | The full Windows library suite passed 74 tests. The regression verifies stale geometry fingerprints, geometry failure state, asset thumbnails and location retry failures are cleared. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. All-target Clippy passed with nine existing warnings and no new findings. All-target `cargo check` predates this scanner change. |
 | User-triggered archive extraction cancellation and partial-output cleanup | Implemented and locally verified on `8935368` | Full Windows Rust suite passed 76 tests. Cancellation is tested by archive ID and during a chunked member write. The cleanup guard removes the partial cache file. Frontend suite/build/IPC checks passed. All-target Clippy passed with eight existing warnings. Tauri no-bundle build failed with OS error 112 during static library generation. Installer tools are absent. |
+| Post-extraction archive revalidation cleanup | Implemented and locally verified on `393114e` | Full Windows Rust suite passed 77 tests. An injected archive revalidation error removes the completed extracted copy. Formatting and all-target Clippy passed with eight existing warnings and no findings from this fix. |
 | Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 74-test Windows Rust library suite at `468b25f`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
 | Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
