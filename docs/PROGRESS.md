@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `3538a6415342d67bc138ac0c43657dddd3ca9d9e`. A2 now uses a schema-backed per-location thumbnail revision for both background and visible filesystem workers. It invalidates same-size/same-timestamp caches even without a geometry fingerprint and rejects late writes and retry records after content-changing rescans. Library search and duplicate-review details provide the location/revision key material. Filesystem sidecar previews for OBJ/glTF/GLB/FBX remain on-demand and non-persistent. Background filesystem candidates remain limited to worker-supported STL/PLY/OFF. The locked offline Windows Rust suite passed 140 tests with five opt-in diagnostics ignored. The 87-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, remaining A2 format/sidecar gaps, runtime behavior, and wider A2/A3/A4 gates remain open. The approved network fixture folder was unavailable in the current shell, so no new network-root tests ran in this increment. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `f5c232d7a16514cfed0e7a74a49195c54d87cd5f`. Archive galleries now include bounded glTF/FBX companion previews. Single-model archives open through any viewer-supported format, while the inspector provides explicit on-demand preview actions for other supported formats, including CAD. The frontend suite passed 89 tests across 28 files, the production build and no-bundle Windows Tauri build passed, IPC/CSP checks passed, and STEP/IGES smoke checks loaded one mesh each. The most recent full Rust suite remains 140 passed with five opt-in diagnostics ignored, from the prior Rust-source increment. The 47-test Studio service result is also from a prior increment. Clippy retains seven existing warnings. The latest executable is unsigned, version 1.2.0, 24,454,144 bytes, SHA-256 `254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`. Authorized synthetic network tests from earlier increments passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. The approved network fixture folder was unavailable in this shell, so no network-root tests ran in this increment. Installer packaging, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2151,3 +2151,32 @@ remaining advertised format and sidecar acceptance gaps, then validate
 offline roots, malformed library trees, background worker recovery and large
 catalog behavior under A2. Continue through A3 and A4 afterward. Keep A5 and
 the release posture open until the full acceptance gates have evidence.
+
+### Archive preview format coverage, 2026-12-16
+
+Source commit `f5c232d7a16514cfed0e7a74a49195c54d87cd5f` expands archive
+preview access. Gallery archive thumbnails now include glTF and FBX, using the
+existing bounded, source-hash-verified companion readers. A single-model
+archive opens whenever its format is supported by the viewer and its member is
+safe and within the existing 64 MiB preview limit. The archive inspector now
+offers explicit on-demand preview actions for supported formats outside the
+automatic thumbnail set, including STEP and IGES. CAD remains on demand so
+inspecting an archive does not eagerly start multiple CAD workers. Automatic
+archive thumbnails stay limited to four eligible members.
+
+The new Vitest cases cover case-insensitive glTF/FBX thumbnail selection and
+exclude CAD from automatic archive thumbnails. The full frontend suite passed
+89 tests across 28 files. TypeScript and the production Vite build passed after
+a build check caught and prompted correction of a missing `supported` import.
+Static IPC/CSP checks passed with 170 commands, 197 literal payloads and five
+dynamic helper groups requiring manual review. STEP and IGES smoke checks each
+loaded one mesh. The no-bundle Windows Tauri build passed at version 1.2.0 and
+produced a 24,454,144-byte unsigned executable with SHA-256
+`254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`.
+
+No Rust source changed in this increment and the full Cargo suite was not
+rerun. Its latest recorded result remains 140 passed and five opt-in diagnostics
+ignored. The Studio service suite was also not rerun. The mapped network test
+folder was unavailable in this shell, and no share tests ran. Next continue A2
+with malformed/offline library behavior, worker recovery and broader
+organization acceptance. Keep A3, A4 and A5 gates open.

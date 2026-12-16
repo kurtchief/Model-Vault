@@ -1261,3 +1261,34 @@ remain documented evidence. No WebView2 runtime, clean install, upgrade,
 rollback, installer packaging or production signing validation was performed.
 Node 22 CI validation remains open. Next validate remaining format/sidecar
 gaps and malformed/offline library trees under A2.
+
+### Archive inspector format coverage, 2026-12-16
+
+Source commit `f5c232d7a16514cfed0e7a74a49195c54d87cd5f` extends archive
+preview coverage. Archive gallery thumbnails now select glTF and FBX models so
+they use the existing bounded companion readers and content-addressed archive
+identity. A single safe model within the 64 MiB viewer limit opens directly
+from an archive for any viewer-supported format. The inspector exposes an
+on-demand preview action for the remaining supported formats, including STEP
+and IGES. CAD formats are excluded from automatic archive thumbnails to avoid
+starting multiple CAD workers while browsing an archive. Automatic thumbnails
+remain limited to four entries.
+
+`npm.cmd test -- --reporter=dot` passed 89 tests across 28 files. One initial
+build found a missing frontend import, which was corrected before the passing
+build. `npm.cmd run build` passed TypeScript and Vite production output.
+`npm.cmd run check:ipc` passed static CSP and capability checks with 170
+registered commands, 142 literal frontend commands, 197 literal payloads and
+five dynamic helper groups left for manual review. `npm.cmd run test:cad`
+loaded one mesh for STEP and one for IGES. `npm.cmd run tauri -- build
+--no-bundle` passed and produced the 1.2.0 Windows executable at 24,454,144
+bytes, SHA-256
+`254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`.
+Authenticode reports `NotSigned`; no installer was generated.
+
+No Rust source changed, so Cargo tests were not rerun in this increment. The
+latest full locked offline all-target run remains 140 passed with five opt-in
+diagnostics ignored. Studio service tests were also not rerun. The approved
+network test folder was unavailable from this shell, so no network fixture
+checks ran. Next acceptance covers malformed/offline library roots, worker
+recovery, broader format fixtures and actual application behavior.

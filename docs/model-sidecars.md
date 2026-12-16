@@ -33,3 +33,11 @@ Visible card reloading is tested through the preview loader, but WebView2
 worker timing and a stale worker result that completes after a same-metadata
 file change and rescan remain unverified. Broader network-library behavior
 still requires runtime validation.
+
+Archive gallery thumbnails include glTF and FBX and load companions through the
+same bounded, archive-hash-verified readers. Opening a single-model archive
+uses any format accepted by the viewer. The archive inspector offers an
+on-demand preview action for every supported member format. STEP and IGES stay
+on demand in the inspector so listing an archive does not start several CAD
+workers at once. Automatic archive thumbnails remain limited to four eligible
+members, each no larger than 64 MiB.
