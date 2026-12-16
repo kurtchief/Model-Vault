@@ -4,11 +4,11 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`13aef584aea9dbf4b93dd610cd165ee4e59c3a81` (`fix: invalidate stale sidecar thumbnails`). The local branch has
-208 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 209 commits,
+`0223d8aac675a8ee1e6d89960d37a6b6d51eaf06` (`fix: preserve archive thumbnail retry tracking`). The local branch has
+211 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 212 commits,
 with three commits on the cached remote-tracking branch absent locally. The
-net change inventory contains 160
+net change inventory contains 161
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
@@ -17,13 +17,16 @@ The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
 The A3 writer-race and A2 portability source commits change already inventoried paths. The relocation-review source increment added `src/RelocationReview.tsx` to the outgoing path inventory.
 The thumbnail cache-policy source increment changes three paths already in the
 outgoing inventory. The OBJ background-job increment adds
-`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. The model-version
+`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. Migration 027
+adds `src-tauri/migrations/027_thumbnail_revisions.sql`, bringing the total to
+161 paths. The thumbnail-worker revision and archive-retry increments change
+six already inventoried source paths. The model-version
 lifecycle and companion file-preservation increments change the already
-inventoried `src-tauri/src/power.rs`. The latest thumbnail/cache increment
+inventoried `src-tauri/src/power.rs`. The `13aef58` thumbnail/cache increment
 changes five existing paths: `src-tauri/src/scanner.rs`,
 `src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
 `src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
-remains 160 paths.
+remains 161 paths.
 Added lines in the source increments and this documentation update were
 screened and contain no private test-share path, credentials, or unrelated
 environment information.
@@ -42,7 +45,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 209 local commits through this documentation
+outstanding review range will be 212 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
@@ -109,6 +112,7 @@ range.
 - src-tauri/migrations/024_copy_journal.sql
 - src-tauri/migrations/025_studio_provenance.sql
 - src-tauri/migrations/026_scheduled_scan_retries.sql
+- src-tauri/migrations/027_thumbnail_revisions.sql
 - src-tauri/src/archive_catalog.rs
 - src-tauri/src/archive_duplicates.rs
 - src-tauri/src/archives.rs

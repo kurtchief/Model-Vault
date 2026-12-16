@@ -410,7 +410,7 @@ budget. Schedule advancement, job creation, startup recovery, scan completion,
 retry updates, and marker cleanup are transactional. The startup regression
 checks an interrupted manual scan beside interrupted scheduled scans and
 confirms that prior indexed locations remain intact. Migration coverage
-upgrades every supported schema through version 26.
+upgrades every supported schema through version 27.
 
 On the final source, `cargo test --locked --manifest-path
 src-tauri/Cargo.toml --profile test --lib` passed all 96 tests with
@@ -1129,14 +1129,17 @@ frontend commands, 197 checked payloads and five dynamic groups left for
 manual review. `npm.cmd run test:cad` loaded one mesh in each of the STEP and
 IGES checks. The locked offline all-target Rust command
 `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
-passed 135 tests with five opt-in diagnostics ignored. All-target Cargo
+passed 137 tests with five opt-in diagnostics ignored. All-target Cargo
 check, Clippy, `cargo fmt --check` and `git diff --check` passed. Clippy
-retained seven existing warnings. The 47-test Python Studio service suite was
-not rerun because its source was unchanged.
+retained seven existing warnings. The 47-test Python Studio service suite
+passed using a repository-local disposable pytest base. Its initial run using
+the sandbox system temporary path had four `FileNotFoundError` failures during
+artifact uploads. The local-base rerun passed all 47 tests and removed its
+fixtures afterward.
 
 `npm.cmd run tauri -- build --no-bundle` succeeded in release mode and produced
-version 1.2.0 `src-tauri/target/release/modelvault.exe`, 24,424,448 bytes,
-SHA-256 `dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`.
+version 1.2.0 `src-tauri/target/release/modelvault.exe`, 24,448,512 bytes,
+SHA-256 `dec9df1eb66ddd46c1cdbb2671ba15411dc0ec61a950321419896ce438488a86`.
 Authenticode reports `NotSigned`. No installer was generated.
 
 Four authorized network-root tests passed. Archive indexing verified a 32 MiB
@@ -1160,7 +1163,31 @@ or variable-latency affected and do not establish cold SMB throughput. The
 Rust 32 MiB unchanged-archive verification fixture took 1.483 seconds in the
 test profile. The production hash buffer remains 64 KiB.
 
-A race gate remains open. The regression suite does not yet verify that an
-in-flight thumbnail worker completing after same-metadata content replacement
-and a rescan cannot republish its stale result. Implement and test cache-key
-identity or result revalidation before marking thumbnail consistency complete.
+### Same-metadata background thumbnail worker result rejection, 2026-12-16
+
+Source commits `9fd7842` and `0223d8a` add a per-location thumbnail revision
+through schema migration 027. Background filesystem thumbnail candidate keys
+include that revision. When source-content comparison detects a change, the
+scanner increments the revision before invalidating geometry, thumbnail and
+retry state. Thumbnail writes and failure recording must match the current
+key. A deterministic Windows regression captures a candidate, replaces model
+bytes with identical size and timestamp, rescans, then verifies a late render
+and failure record are rejected while the new candidate remains usable. The
+migration matrix and v18 upgrade regression pass through schema 27, and
+restore validation accepts version 27.
+
+Archive retry tracking retains its distinct metadata-key behavior, with a
+focused regression covering error recording, retry suppression and success
+cleanup. The full locked offline all-target Rust suite passed 137 tests with
+five opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt and
+whitespace checks passed. Clippy retains seven existing warnings. Frontend
+tests passed 82 tests across 27 files. The TypeScript/Vite build, IPC/CSP,
+CAD smoke checks and 47-test Studio service suite passed. Studio tests
+required a repository-local pytest temp base because the sandbox system temp
+path disappeared during artifact uploads. The no-bundle Windows build passed
+and its unsigned executable details appear above.
+
+The race test covers the background thumbnail service. Interactive visible
+worker previews still use a separate metadata-based key, so a late interactive
+render after same-metadata invalidation remains a distinct A2 follow-up. No
+installer or runtime acceptance was performed.

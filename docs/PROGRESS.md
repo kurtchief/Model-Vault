@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81`. The latest A2 increment invalidates same-size/same-timestamp thumbnail caches even when no geometry fingerprint exists, bypasses filesystem sidecar preview caches for OBJ/glTF/GLB/FBX, and limits background candidates to worker-supported STL/PLY/OFF. The locked offline Windows Rust suite passed 135 tests with five opt-in diagnostics ignored. The 82-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, runtime acceptance, worker race validation and wider A2/A3/A4 gates remain open. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `0223d8aac675a8ee1e6d89960d37a6b6d51eaf06`. The latest A2 increment adds a schema-backed per-location thumbnail revision, invalidates same-size/same-timestamp caches even without a geometry fingerprint, rejects late background-worker writes/retry records after a content-changing rescan, preserves archive retry handling, bypasses filesystem sidecar preview caches for OBJ/glTF/GLB/FBX, and limits filesystem background candidates to STL/PLY/OFF. The locked offline Windows Rust suite passed 137 tests with five opt-in diagnostics ignored. The 82-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP, CAD checks, Cargo check, Clippy and formatting passed. The no-bundle Tauri build passed and produced an unsigned v1.2.0 executable. Clippy retains seven existing warnings. Authorized synthetic network tests passed archive reindex/cache invalidation, source scan reconnect, interrupted copy recovery and permission-denial retry. Installer packaging, interactive visible-worker race acceptance, runtime behavior, and wider A2/A3/A4 gates remain open. Exact results and the executable checksum are recorded below and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2037,3 +2037,46 @@ sidecar and worker recovery acceptance before feasible A3/A4 tasks.
 The branch remains local. No push or alternative publication route was
 attempted. The earlier Auto-review denial for the audit-document upload still
 requires explicit security/repository review before any synchronization.
+
+## A2 stale background-worker result and archive retry follow-up, 2026-12-16
+
+Source commit `9fd7842` adds migration 027 with a persisted thumbnail revision
+per file location. Scanner content invalidation advances the revision before
+removing derived cache state. Background filesystem thumbnail candidates
+include the revision, and cache insertion checks the current location, asset,
+format, metadata and revision in the same SQLite transaction. A deterministic
+Windows regression captures a worker candidate, replaces bytes while
+preserving size and timestamp, rescans, and confirms a late thumbnail write
+and retry failure are rejected. A fresh candidate can be stored successfully.
+Backup restore validation now accepts schema 27, and the full migration matrix
+plus the v18 upgrade regression pass.
+
+Follow-up source commit `0223d8a` preserves archive-thumbnail retry tracking
+under its existing archive metadata key. The focused regression confirms
+archive failures are recorded, suppress a retry during the backoff period and
+clear on success. Scheduler status recognizes both current filesystem
+revision keys and archive keys.
+
+The focused thumbnail-job group passed three tests. The full locked offline
+all-target Rust suite passed 137 tests with five opt-in diagnostics ignored.
+All-target Cargo check, Clippy, rustfmt and `git diff --check` passed. Clippy
+retains seven pre-existing warnings. Frontend tests passed 82 tests across 27
+files. The TypeScript/Vite build, IPC/CSP checks, STEP/IGES CAD checks and
+47-test Studio service suite passed. Studio tests first encountered four
+`FileNotFoundError` failures when pytest used the sandbox system temp path.
+Rerunning with a disposable repository-local pytest base passed all 47 tests,
+and that fixture directory was removed.
+
+The Windows no-bundle Tauri release build passed. The resulting unsigned v1.2.0
+`modelvault.exe` is 24,448,512 bytes with SHA-256
+`dec9df1eb66ddd46c1cdbb2671ba15411dc0ec61a950321419896ce438488a86`.
+Authenticode status is `NotSigned`. No installer was generated. Network
+fixture results remain as recorded in the prior increment and were not rerun
+for this thumbnail-only code change.
+
+The background service race is covered. The separate visible interactive
+worker preview still uses its metadata-only key and needs an equivalent
+in-flight cache-invalidation regression. Then continue remaining A2 format,
+sidecar, offline-root and worker recovery acceptance, followed by feasible A3
+and A4 gates. Keep A5 provisional and defer further Stage B implementation
+until core regression gates close.

@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81`. The latest local regression suite passed 82 frontend tests, 135 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests in the preceding run. Authorized synthetic network tests covered archive cache invalidation, scan reconnect, interrupted copy recovery and permission-denial retry. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and broader network-share gates remain open.
+- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `0223d8aac675a8ee1e6d89960d37a6b6d51eaf06`. The latest local regression suite passed 82 frontend tests, 137 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. Authorized synthetic network tests covered archive cache invalidation, scan reconnect, interrupted copy recovery and permission-denial retry. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and broader network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -110,7 +110,7 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 
 ## Risk and issue register
 
-1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, plus 135 Rust tests in the latest locked offline all-target Windows run passed. The 47-test Studio service suite passed in the preceding unchanged-service run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,424,448-byte version 1.2.0 executable with SHA-256 `dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
+1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, plus 137 Rust tests in the latest locked offline all-target Windows run passed. The 47-test Studio service suite passed with a repository-local disposable pytest base after system-temp failures. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,448,512-byte version 1.2.0 executable with SHA-256 `dec9df1eb66ddd46c1cdbb2671ba15411dc0ec61a950321419896ce438488a86`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
 4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
@@ -182,26 +182,42 @@ and [PROGRESS.md](PROGRESS.md). No user model-library files were accessed.
 
 ### Same-metadata thumbnail and sidecar cache correction, 2026-12-16
 
-Commit `13aef584aea9dbf4b93dd610cd165ee4e59c3a81` extends scanner cache
-invalidation to sources that have cached thumbnails without geometry
-fingerprints. The regression replaces mesh bytes while preserving size and
-timestamp and verifies stale thumbnails and retry failures are removed.
-Visible filesystem OBJ, glTF, GLB and FBX previews now reload mutable
-sidecars on demand and do not consume or save geometry-only thumbnail cache
-entries. Background candidate selection matches the actual STL, PLY and OFF
-worker support. The 82-test frontend suite and 135-test locked offline Rust
-suite passed. IPC/CSP, CAD, all-target check, Clippy, rustfmt and whitespace
-checks passed. Clippy retains seven existing warnings. The release no-bundle
-build produced the unsigned v1.2.0 executable at 24,424,448 bytes, SHA-256
-`dac25fb2bb0bcacfb7d6a9599ef560e9044600c4e9c7a93657a0dbe9309530b6`.
+Commits `9fd7842` and `0223d8a` add a persisted per-file thumbnail revision and
+validate filesystem worker cache writes against the current location, asset,
+format, metadata and revision in a single database transaction. Scanner
+invalidation advances the revision before removing derived state when the
+source digest changes. A deterministic regression captures a worker candidate,
+replaces bytes at the same size and timestamp, rescans, and verifies a late
+thumbnail write and failure record are rejected while a fresh candidate can
+be cached. The schema is now version 27. Backup validation accepts version 27,
+and the migration matrix and an upgrade-from-v18 regression pass.
 
-Four authorized synthetic network tests passed archive replacement/cache
-invalidation, scan offline/reconnect, interrupted copy recovery, and
-permission-denial retry. The hash-buffer diagnostic did not justify changing
-the current 64 KiB buffer. A cached worker result racing with a same-metadata
-content change and rescan has not been tested. This remains the next cache
-consistency regression before considering the stale-thumbnail work complete.
+The follow-up also preserves archive retry behavior, which uses its existing
+archive metadata key while per-file background jobs use revision keys. Archive
+failure retry, candidate visibility and removal on success have focused
+coverage. Visible filesystem OBJ, glTF, GLB and FBX previews still reload
+mutable sidecars on demand without reusing or saving geometry-only entries.
+Interactive visible-worker previews still use their separate metadata key and
+remain an open in-flight invalidation case.
+
+The full locked offline all-target Windows Rust suite passed 137 tests with
+five opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt and
+`git diff --check` passed. Clippy retains the same seven warnings. The 82-test
+frontend suite, TypeScript/Vite build, IPC/CSP checks, STEP/IGES CAD checks and
+47-test Studio service suite passed. The first Studio test invocation used the
+sandbox system temporary directory and had four temporary-path failures; the
+full rerun with a disposable repository-local pytest base passed all 47 tests,
+and its fixtures were removed.
+
+The no-bundle Windows Tauri build succeeded in release mode and produced
+`src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,448,512 bytes,
+SHA-256 `dec9df1eb66ddd46c1cdbb2671ba15411dc0ec61a950321419896ce438488a86`.
+Authenticode reports `NotSigned`. No installer was produced. Authorized
+synthetic network archive, scan, copy-recovery and permission-retry tests
+remain valid evidence from the prior increment. The 64 KiB archive-hash buffer
+remains unchanged because the available repeated-read measurements were
+warm-cache or variable-latency affected.
 
 ## Resume order
 
-Read `AGENTS.md`, this audit, and `docs/PROGRESS.md`; verify branch/status; next validate offline roots, malformed inputs, sidecar lifecycle and large catalogs under A2. Then continue remaining feasible A3/A4 acceptance and run full static-library linking when the available environment permits. Keep A4/A5 and release gates open until actual evidence is collected. Previously committed Stage B work is provisional and should not expand until the Stage A order permits it.
+Read `AGENTS.md`, this audit, and `docs/PROGRESS.md`; verify branch/status; next cover the separate interactive visible-worker cache key during same-metadata invalidation, then validate offline roots, malformed inputs, sidecar lifecycle and large catalogs under A2. Continue remaining feasible A3/A4 acceptance after that. Keep A4/A5 and release gates open until actual evidence is collected. Previously committed Stage B work is provisional and should not expand until the Stage A order permits it.
