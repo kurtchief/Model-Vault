@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source/test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture now loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite passes 90 tests across 28 files. TypeScript/Vite production build, IPC/CSP checks, STEP/IGES smoke checks and the no-bundle Windows Tauri build passed in the preceding implementation increment. The executable is unsigned, version 1.2.0, 24,454,144 bytes, SHA-256 `254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`. The most recent full Rust suite passed 142 tests with five opt-in diagnostics ignored. The 47-test Studio service result is from a prior increment. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The approved network fixture folder was unavailable in this shell, so no network-root tests ran in the recent increments. Installer packaging, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
+**Branch** `codex/meshory-development`, latest source/test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture now loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite passes 90 tests across 28 files. TypeScript/Vite production build, IPC/CSP checks, STEP/IGES smoke checks and the no-bundle Windows Tauri build passed in the preceding implementation increment. The executable is unsigned, version 1.2.0, 24,454,144 bytes, SHA-256 `254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`. The most recent full Rust suite passed 142 tests with five opt-in diagnostics ignored. The 47-test Studio service result is from a prior increment. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The approved network fixture folder was unavailable in this shell, so no network-root tests ran in the recent increments. `npm.cmd audit --offline --audit-level=high` returned `found 0 vulnerabilities` against the locked frontend dependencies. Installer packaging, Node 22 current-branch CI, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2242,3 +2242,10 @@ target Cargo check and Clippy passed. Clippy reported seven pre-existing
 warnings. This increment changed tests only, so the production binary remains
 the unsigned version 1.2.0 build from `f5c232d`. The next A2 task remains
 offline/unreadable library acceptance and background worker recovery.
+### Current frontend dependency advisory check, 2026-12-16
+
+`npm.cmd audit --offline --audit-level=high` ran against the checked-in lock
+and local advisory cache and returned `found 0 vulnerabilities`. No package
+files changed. This does not replace the Node 22 GitHub Actions validation,
+which cannot be run from the local branch while synchronization remains
+blocked.

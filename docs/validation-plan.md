@@ -1354,3 +1354,9 @@ Clippy retained seven pre-existing warnings. No application code changed, so
 the no-bundle binary remains the unsigned v1.2.0 build from `f5c232d`. The
 network-root folder and Studio service were unavailable or not exercised in
 this increment. Continue with offline/unreadable roots and worker recovery.
+### Current frontend dependency audit, 2026-12-16
+
+`npm.cmd audit --offline --audit-level=high` completed against the repository
+lock and local advisory cache and returned `found 0 vulnerabilities`. No package
+or lockfile changes were needed. The Windows workflow still pins Node.js 22,
+so its current-branch install, audit, build and test jobs remain a CI gate.
