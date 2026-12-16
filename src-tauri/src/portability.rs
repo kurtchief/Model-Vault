@@ -64,18 +64,15 @@ pub fn import_portable(
 
 fn import_portable_records(
     c: &mut Connection,
-    records: Vec<Record>,
+    mut records: Vec<Record>,
     apply: bool,
     from_prefix: Option<&str>,
     to_prefix: Option<&str>,
 ) -> Result<(usize, usize), String> {
-    let tx = c.transaction().map_err(db_err)?;
-    let mut matched = 0;
-    let mut missing = 0;
     let mut seen = std::collections::HashSet::new();
-    for mut r in records {
+    for r in &mut records {
         r.path = remap_portable_path(&r.path, from_prefix, to_prefix)?;
-        if !seen.insert(r.path.clone())
+        if !seen.insert(portable_path_key(&r.path))
             || r.description.len() > 16384
             || r.notes.len() > 65536
             || r.tags.len() + r.collections.len() > 1000
@@ -86,15 +83,17 @@ fn import_portable_records(
         {
             return Err("Invalid or duplicate metadata record".into());
         }
-        use rusqlite::OptionalExtension;
-        let id: Option<i64> = tx
-            .query_row(
-                "SELECT asset_id FROM file_locations WHERE path=?1",
-                [&r.path],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(db_err)?;
+    }
+
+    let paths = records
+        .iter()
+        .map(|record| record.path.clone())
+        .collect::<Vec<_>>();
+    let asset_ids = resolve_catalog_paths(c, &paths)?;
+    let tx = c.transaction().map_err(db_err)?;
+    let mut matched = 0;
+    let mut missing = 0;
+    for (r, id) in records.into_iter().zip(asset_ids) {
         let Some(id) = id else {
             missing += 1;
             continue;
@@ -124,6 +123,93 @@ fn import_portable_records(
     }
     tx.commit().map_err(db_err)?;
     Ok((matched, missing))
+}
+
+fn resolve_catalog_paths(
+    connection: &Connection,
+    paths: &[String],
+) -> Result<Vec<Option<i64>>, String> {
+    use rusqlite::OptionalExtension;
+
+    let mut resolved = vec![None; paths.len()];
+    {
+        let mut statement = connection
+            .prepare("SELECT asset_id FROM file_locations WHERE path=?1")
+            .map_err(db_err)?;
+        for (index, path) in paths.iter().enumerate() {
+            resolved[index] = statement
+                .query_row([path], |row| row.get(0))
+                .optional()
+                .map_err(db_err)?;
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        let mut unresolved = std::collections::HashMap::<String, Vec<usize>>::new();
+        for (index, asset_id) in resolved.iter().enumerate() {
+            if asset_id.is_none() && Path::new(&paths[index]).is_absolute() {
+                unresolved
+                    .entry(portable_path_key(&paths[index]))
+                    .or_default()
+                    .push(index);
+            }
+        }
+        if unresolved.is_empty() {
+            return Ok(resolved);
+        }
+
+        let mut candidates =
+            std::collections::HashMap::<String, std::collections::HashSet<i64>>::new();
+        let mut statement = connection
+            .prepare("SELECT path,asset_id FROM file_locations")
+            .map_err(db_err)?;
+        let mut rows = statement.query([]).map_err(db_err)?;
+        while let Some(row) = rows.next().map_err(db_err)? {
+            let catalog_path: String = row.get(0).map_err(db_err)?;
+            let key = portable_path_key(&catalog_path);
+            if !unresolved.contains_key(&key) {
+                continue;
+            }
+            let asset_id: i64 = row.get(1).map_err(db_err)?;
+            candidates.entry(key).or_default().insert(asset_id);
+        }
+
+        for (key, indices) in unresolved {
+            let asset_ids = candidates.remove(&key).unwrap_or_default();
+            if asset_ids.len() > 1 {
+                return Err("Portable path matches multiple catalog models on this system".into());
+            }
+            if let Some(asset_id) = asset_ids.into_iter().next() {
+                for index in indices {
+                    resolved[index] = Some(asset_id);
+                }
+            }
+        }
+    }
+
+    Ok(resolved)
+}
+
+#[cfg(windows)]
+fn portable_path_key(path: &str) -> String {
+    let mut key = String::new();
+    for component in Path::new(path).components() {
+        for character in component.as_os_str().to_string_lossy().chars() {
+            let mut lowercase = character.to_lowercase();
+            match (lowercase.next(), lowercase.next()) {
+                (Some(single), None) => key.push(single),
+                _ => key.push(character),
+            }
+        }
+        key.push('\0');
+    }
+    key
+}
+
+#[cfg(not(windows))]
+fn portable_path_key(path: &str) -> String {
+    path.to_owned()
 }
 
 fn remap_portable_path(
@@ -343,6 +429,136 @@ mod portable_import_tests {
             tags: vec!["Imported tag".into()],
             collections: vec!["Imported collection".into()],
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn applies_portable_metadata_when_stored_path_suffix_case_differs() {
+        let source_root = std::env::temp_dir()
+            .join("portable-import-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination_root = std::env::temp_dir()
+            .join("portable-import-destination")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&destination_root);
+        let source_path = Path::new(&source_root)
+            .join("project")
+            .join("PART.STL")
+            .to_string_lossy()
+            .into_owned();
+
+        let result = import_portable_records(
+            &mut connection,
+            vec![record(source_path, "matched ignoring path case")],
+            true,
+            Some(&source_root),
+            Some(&destination_root),
+        )
+        .unwrap();
+
+        assert_eq!(result, (1, 0));
+        let description: String = connection
+            .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(description, "matched ignoring path case");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_ambiguous_case_insensitive_catalog_paths() {
+        let source_root = std::env::temp_dir()
+            .join("portable-import-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination_root = std::env::temp_dir()
+            .join("portable-import-destination")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&destination_root);
+        let alternate = Path::new(&destination_root)
+            .join("project")
+            .join("PART.STL")
+            .to_string_lossy()
+            .into_owned();
+        connection
+            .execute(
+                "INSERT INTO assets(id,display_name,description,notes,favorite)
+                 VALUES(2,'Other part','keep','keep',0)",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO file_locations(asset_id,source_id,path,format,available)
+                 VALUES(2,1,?1,'stl',1)",
+                [&alternate],
+            )
+            .unwrap();
+        let source_path = Path::new(&source_root)
+            .join("PROJECT")
+            .join("part.stl")
+            .to_string_lossy()
+            .into_owned();
+
+        let result = import_portable_records(
+            &mut connection,
+            vec![record(source_path, "must remain unchanged")],
+            true,
+            Some(&source_root),
+            Some(&destination_root),
+        );
+
+        assert!(result.unwrap_err().contains("multiple catalog models"));
+        let description: String = connection
+            .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(description, "old description");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn duplicate_portable_paths_that_differ_only_by_case_are_rejected() {
+        let source_root = std::env::temp_dir()
+            .join("portable-import-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination_root = std::env::temp_dir()
+            .join("portable-import-destination")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&destination_root);
+        let first = Path::new(&source_root)
+            .join("Project")
+            .join("part.stl")
+            .to_string_lossy()
+            .into_owned();
+        let second = Path::new(&source_root)
+            .join("project")
+            .join("PART.STL")
+            .to_string_lossy()
+            .into_owned();
+
+        let result = import_portable_records(
+            &mut connection,
+            vec![record(first, "first"), record(second, "duplicate")],
+            true,
+            Some(&source_root),
+            Some(&destination_root),
+        );
+
+        assert!(result.unwrap_err().contains("Invalid or duplicate"));
+        let description: String = connection
+            .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(description, "old description");
     }
 
     #[test]
