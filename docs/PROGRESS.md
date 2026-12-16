@@ -1,8 +1,8 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`04025fdbcaa4a58924cc806344c4bbf149200845` (`feat: improve geometry
-similarity across tessellations`). The current frontend increment adds a
+`8a96d0ff7d360df49454709a95e16631c0ba74d8` (`fix: disclose geometry-only
+OBJ thumbnails`). The current frontend increment adds a
 screen-reader description and tooltip explaining that OBJ thumbnail cards omit
 MTL materials and textures. Its test and the full frontend gate passed 57
 tests across 19 files. The production build and IPC/CSP checks passed. The

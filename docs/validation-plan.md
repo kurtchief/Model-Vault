@@ -10,8 +10,8 @@ output and commit in [progress](PROGRESS.md).
 
 ### Current local gate result, 2026-12-15
 
-On branch `codex/meshory-development` at implementation commit `04025fd` and
-the current thumbnail-disclosure worktree, Node 26.15.0/npm 11.21.3 passed
+On branch `codex/meshory-development` at implementation commit `8a96d0f`,
+Node 26.15.0/npm 11.21.3 passed
 `npm test -- --reporter=dot` (57 tests across 19 files), `npm run build`,
 `npm run check:ipc`, `npm run test:cad`, and `git diff --check`. The production build emitted
 existing Vite warnings for externalized Node `path`/`crypto` imports in the

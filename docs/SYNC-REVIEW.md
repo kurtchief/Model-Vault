@@ -9,11 +9,12 @@ found no commits between that hash and the remote branch head. A local
 read-only git ls-remote request could not resolve github.com, so the GitHub
 comparison connector was used only to verify branch state.
 
-The local snapshot used for the path inventory was c1b80b9 and contained
-94 commits after the remote base. This review update adds one local
-documentation commit, making the branch range 95 commits after the remote base.
-The changed-path inventory contains 138 repository files and includes
-this review document. Retrieve the final local tip with git rev-parse HEAD.
+The current review snapshot is local commit `8a96d0ff7d360df49454709a95e16631c0ba74d8`.
+The read-only comparison reports the remote branch at the remote base, with
+101 local commits after it and no remote commits ahead. The changed-path
+inventory contains 140 repository files and includes this review document.
+The documentation commit that records this snapshot adds one local commit and
+no new paths, for 102 outgoing commits in total.
 
 ## Publication status
 
@@ -24,13 +25,15 @@ review respects the existing security decision. Manual security review or
 clearance of the denied audit-document upload and outgoing branch is still
 required before synchronization. No alternate upload route should be used.
 
-A scan of added lines from the remote base through the local snapshot found no
-matches for private-key headers, common GitHub or AWS tokens, common model API
-key formats, private IPv4 ranges, Windows or Unix user home paths, or email
+A scan of added lines from the remote base through `8a96d0f` found no
+matches for private-key headers, common GitHub, AWS or model API token formats,
+bearer tokens, private IPv4 ranges, Windows or Unix user home paths, or email
 addresses. The source and documentation inventory is confined to this
 repository. Pattern checks cannot establish that all content is public-safe,
 so the blocked audit document and complete outgoing range remain subject to
-security review. All commits remain local.
+security review. All commits remain local. The read-only GitHub comparison
+reported the remote branch identical to its base at
+`beb21ca0ded1e99951225e97080851b2c167c492`.
 
 ## Outgoing file inventory
 
@@ -137,6 +140,8 @@ security review. All commits remain local.
 - src/ThreeMfLoader.test.ts
 - src/ThumbnailCacheKey.test.ts
 - src/ThumbnailCacheKey.ts
+- src/ThumbnailDescription.test.ts
+- src/ThumbnailDescription.ts
 - src/ThumbnailGeometry.ts
 - src/WorkflowEditor.test.ts
 - src/WorkflowEditor.tsx
