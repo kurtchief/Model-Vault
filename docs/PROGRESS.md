@@ -1692,3 +1692,23 @@ remain unavailable.
 The regression and evidence were committed as `b3ada5b`. The following
 documentation checkpoint records the expanded branch range in
 `docs/SYNC-REVIEW.md`.
+
+## A3 cross-volume network-to-local copy validation, 2026-12-16
+
+The opt-in synthetic-share copy recovery test now places its destination in a
+unique scratch directory under the repository's Rust target folder. This
+exercises a real mapped-share-to-local-volume transfer while keeping cleanup
+scoped to the test-created source fixture and destination. The test passed with
+a 16 MiB payload in 2.79 seconds for copy and checksum verification. It also
+verified source unavailability, interrupted partial-output review, successful
+retry, source preservation and undo of only the destination. The test removed
+its unique local scratch directory and network fixture.
+
+The focused test command passed with `--locked --offline`. A full locked
+offline Windows Rust library suite passed 116 tests with 0 failures and 4
+ignored diagnostics. The fixture cleanup ordering was then hardened, and the
+network-copy and durable-journal tests both passed again. All-target Cargo
+check and Clippy, Rust formatting, and `git diff --check` passed. Clippy
+reported seven existing warnings and no new warning. No production behavior
+changed. Next, continue A3 permission and interruption acceptance plus the
+open A4 gates.

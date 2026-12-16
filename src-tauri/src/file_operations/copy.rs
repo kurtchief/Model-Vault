@@ -552,6 +552,7 @@ mod tests {
         root: PathBuf,
         source: PathBuf,
         dest: PathBuf,
+        destination_cleanup: Option<PathBuf>,
         db: Mutex<Connection>,
     }
     impl Drop for Fixture {
@@ -561,6 +562,9 @@ mod tests {
                 Mutex::new(Connection::open_in_memory().unwrap()),
             ));
             let _ = fs::remove_dir_all(&self.root);
+            if let Some(destination) = self.destination_cleanup.take() {
+                let _ = fs::remove_dir_all(destination);
+            }
         }
     }
     fn fixture() -> Fixture {
@@ -593,6 +597,7 @@ mod tests {
             root,
             source,
             dest,
+            destination_cleanup: None,
             db: Mutex::new(c),
         }
     }
@@ -624,8 +629,21 @@ mod tests {
             chrono::Utc::now().timestamp_nanos_opt().unwrap()
         ));
         let payload = vec![0x5a; 16 * 1024 * 1024];
-        let f = fixture_at(root);
+        let mut f = fixture_at(root);
         assert!(f.root.canonicalize().unwrap().starts_with(&base));
+        let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target");
+        let local_destination = target.join(format!(
+            "modelvault-copy-network-destination-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        fs::create_dir(&local_destination).unwrap();
+        f.dest = local_destination.clone();
+        f.destination_cleanup = Some(local_destination.clone());
+        let canonical_target = target.canonicalize().unwrap();
+        let canonical_destination = local_destination.canonicalize().unwrap();
+        assert!(canonical_destination.starts_with(canonical_target));
+        assert!(!canonical_destination.starts_with(&base));
         fs::write(&f.source, &payload).unwrap();
         {
             let c = f.db.lock().unwrap();
@@ -660,7 +678,7 @@ mod tests {
         let started = std::time::Instant::now();
         let completed = execute(&f.db, journal.id).unwrap();
         eprintln!(
-            "16 MiB mapped-share copy and verification took {:?}",
+            "16 MiB network-to-local cross-volume copy and verification took {:?}",
             started.elapsed()
         );
         assert_eq!(completed.status, "complete");
