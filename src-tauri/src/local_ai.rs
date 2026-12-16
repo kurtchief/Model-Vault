@@ -14,27 +14,42 @@ pub struct AiConfig {
     #[serde(default)]
     token: String,
 }
-static REQUEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-fn request(config: &AiConfig, route: &str, body: Value) -> Result<Value, String> {
-    let _guard = REQUEST_LOCK
-        .try_lock()
-        .map_err(|_| "Another AI request is active")?;
+static REQUEST_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+struct RequestGuard;
+impl RequestGuard {
+    fn acquire() -> Result<Self, String> {
+        REQUEST_ACTIVE
+            .compare_exchange(
+                false,
+                true,
+                std::sync::atomic::Ordering::Acquire,
+                std::sync::atomic::Ordering::Relaxed,
+            )
+            .map(|_| Self)
+            .map_err(|_| "Another AI request is active".to_string())
+    }
+}
+impl Drop for RequestGuard {
+    fn drop(&mut self) {
+        REQUEST_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+const MAX_AI_REQUEST_BYTES: usize = 512 * 1024;
+const MAX_AI_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+
+fn validate_request(config: &AiConfig, route: &str, body: &Value) -> Result<String, String> {
     if config.endpoint.len() > 2048
         || config.token.len() > 4096
-        || body.to_string().len() > 512 * 1024
+        || body.to_string().len() > MAX_AI_REQUEST_BYTES
     {
         return Err("AI request exceeds limits".into());
     }
     if config.port == 0 || config.model.len() > 200 || config.embedding_model.len() > 200 {
         return Err("Invalid local AI configuration".into());
     }
-    let client = reqwest::blocking::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(90))
-        .redirect(reqwest::redirect::Policy::none())
-        .no_proxy()
-        .build()
-        .map_err(db_err)?;
+    if !route.starts_with('/') || route.contains("..") {
+        return Err("Invalid AI route".into());
+    }
     let base = if config.endpoint.trim().is_empty() {
         format!("http://127.0.0.1:{}", config.port)
     } else {
@@ -56,7 +71,20 @@ fn request(config: &AiConfig, route: &str, body: Value) -> Result<Value, String>
     {
         return Err("Remote credentials require HTTPS".into());
     }
-    let mut req = client.post(format!("{base}{route}")).json(&body);
+    Ok(format!("{base}{route}"))
+}
+
+fn request(config: &AiConfig, route: &str, body: Value) -> Result<Value, String> {
+    let _guard = RequestGuard::acquire()?;
+    let url = validate_request(config, route, &body)?;
+    let client = reqwest::blocking::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build()
+        .map_err(db_err)?;
+    let mut req = client.post(url).json(&body);
     if !config.token.is_empty() {
         req = req.bearer_auth(&config.token)
     }
@@ -72,13 +100,73 @@ fn request(config: &AiConfig, route: &str, body: Value) -> Result<Value, String>
         })?;
     let mut bytes = vec![];
     response
-        .take(4 * 1024 * 1024 + 1)
+        .take(MAX_AI_RESPONSE_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(db_err)?;
-    if bytes.len() > 4 * 1024 * 1024 {
+    if bytes.len() > MAX_AI_RESPONSE_BYTES {
         return Err("AI response too large".into());
     }
     serde_json::from_slice(&bytes).map_err(db_err)
+}
+
+async fn wait_for_index_cancellation() {
+    use std::sync::atomic::Ordering::SeqCst;
+    while !CANCEL.load(SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+}
+
+async fn request_for_index(
+    config: &AiConfig,
+    route: &str,
+    body: Value,
+) -> Result<Option<Value>, String> {
+    let _guard = RequestGuard::acquire()?;
+    let url = validate_request(config, route, &body)?;
+    let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build()
+        .map_err(db_err)?;
+    let mut req = client.post(url).json(&body);
+    if !config.token.is_empty() {
+        req = req.bearer_auth(&config.token);
+    }
+    let request = async move {
+        let mut response = req
+            .send()
+            .await
+            .map_err(|_| "AI connection failed or timed out".to_string())?;
+        if !response.status().is_success() {
+            return Err(format!("AI HTTP error: {}", response.status().as_u16()));
+        }
+        if response
+            .content_length()
+            .is_some_and(|length| length > MAX_AI_RESPONSE_BYTES as u64)
+        {
+            return Err("AI response too large".into());
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| "AI response read failed".to_string())?
+        {
+            if bytes.len().saturating_add(chunk.len()) > MAX_AI_RESPONSE_BYTES {
+                return Err("AI response too large".into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        serde_json::from_slice(&bytes).map_err(db_err).map(Some)
+    };
+    match futures_util::future::select(Box::pin(request), Box::pin(wait_for_index_cancellation()))
+        .await
+    {
+        futures_util::future::Either::Left((result, _)) => result,
+        futures_util::future::Either::Right((_, _)) => Ok(None),
+    }
 }
 #[derive(Serialize, Deserialize)]
 pub struct Suggestion {
@@ -159,6 +247,37 @@ fn embed(config: &AiConfig, input: Vec<String>) -> Result<Vec<Vec<f64>>, String>
         return Err("Unsupported provider".into());
     };
     let v = request(config, route, body)?;
+    parse_embeddings(config, expected, v)
+}
+
+async fn embed_for_index(
+    config: &AiConfig,
+    input: Vec<String>,
+) -> Result<Option<Vec<Vec<f64>>>, String> {
+    let expected = input.len();
+    if expected == 0 || expected > 16 {
+        return Err("Invalid embedding batch".into());
+    }
+    let (route, body) = if config.provider == "ollama" {
+        (
+            "/api/embed",
+            json!({"model":config.embedding_model,"input":input}),
+        )
+    } else if config.provider == "openai" {
+        (
+            "/v1/embeddings",
+            json!({"model":config.embedding_model,"input":input}),
+        )
+    } else {
+        return Err("Unsupported provider".into());
+    };
+    let Some(response) = request_for_index(config, route, body).await? else {
+        return Ok(None);
+    };
+    parse_embeddings(config, expected, response).map(Some)
+}
+
+fn parse_embeddings(config: &AiConfig, expected: usize, v: Value) -> Result<Vec<Vec<f64>>, String> {
     let vectors: Vec<Vec<f64>> = if config.provider == "ollama" {
         serde_json::from_value(v.get("embeddings").cloned().ok_or("Missing embeddings")?)
             .map_err(db_err)?
@@ -236,12 +355,128 @@ pub async fn build_semantic_index(
 ) -> Result<(usize, usize, bool), String> {
     use std::sync::atomic::Ordering::SeqCst;
     use tauri::Manager;
+
     if INDEXING.swap(true, SeqCst) {
         return Err("Index already running".into());
     }
     CANCEL.store(false, SeqCst);
-    let guard = Guard;
-    tauri::async_runtime::spawn_blocking(move||{let _guard=guard;let db=app.state::<Database>();let p=profile(&config);let mut cursor=0i64;let mut indexed=0;let mut skipped=0;loop{if CANCEL.load(SeqCst){return Ok((indexed,skipped,true))}let rows={let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare(&format!("SELECT a.id,{META},e.profile,e.fingerprint FROM assets a LEFT JOIN semantic_embeddings e ON e.asset_id=a.id WHERE a.id>?1 ORDER BY a.id LIMIT 16")).map_err(db_err)?;let rows=s.query_map([cursor],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,Option<String>>(3)?))).map_err(db_err)?;rows.collect::<Result<Vec<_>,_>>().map_err(db_err)?};if rows.is_empty(){break}cursor=rows.last().unwrap().0;let mut work=vec![];for (id,text,old_profile,old_hash) in rows{let hash=fingerprint(&text);if old_profile.as_deref()==Some(p.as_str())&&old_hash.as_deref()==Some(hash.as_str()){skipped+=1}else{work.push((id,text,hash))}}if work.is_empty(){continue}let vectors=embed(&config,work.iter().map(|r|r.1.clone()).collect())?;if vectors.len()!=work.len(){return Err("Embedding count mismatch".into())}if CANCEL.load(SeqCst){return Ok((indexed,skipped,true))}let mut c=db.0.lock().map_err(db_err)?;let tx=c.transaction().map_err(db_err)?;for ((id,_,hash),v) in work.into_iter().zip(vectors){if v.len()>8192||cosine(&v,&v).is_none(){return Err("Invalid embedding".into())}let current=tx.query_row(&format!("SELECT {META} FROM assets a WHERE a.id=?1"),[id],|r|r.get::<_,String>(0));if current.map(|s|fingerprint(&s)==hash).unwrap_or(false){tx.execute("INSERT INTO semantic_embeddings VALUES(?1,?2,?3,?4) ON CONFLICT(asset_id) DO UPDATE SET profile=excluded.profile,fingerprint=excluded.fingerprint,vector=excluded.vector",rusqlite::params![id,p,hash,serde_json::to_string(&v).map_err(db_err)?]).map_err(db_err)?;indexed+=1;}}tx.commit().map_err(db_err)?;}Ok((indexed,skipped,false))}).await.map_err(db_err)?
+    let _guard = Guard;
+    let active_profile = profile(&config);
+    let mut cursor = 0i64;
+    let mut indexed = 0usize;
+    let mut skipped = 0usize;
+
+    loop {
+        if CANCEL.load(SeqCst) {
+            return Ok((indexed, skipped, true));
+        }
+
+        let query_app = app.clone();
+        let rows: Vec<(i64, String, Option<String>, Option<String>)> =
+            tauri::async_runtime::spawn_blocking(move || {
+                let db = query_app.state::<Database>();
+                let c = db.0.lock().map_err(db_err)?;
+                let mut statement = c
+                    .prepare(&format!(
+                        "SELECT a.id,{META},e.profile,e.fingerprint
+                     FROM assets a LEFT JOIN semantic_embeddings e ON e.asset_id=a.id
+                     WHERE a.id>?1 ORDER BY a.id LIMIT 16"
+                    ))
+                    .map_err(db_err)?;
+                let rows = statement
+                    .query_map([cursor], |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, Option<String>>(2)?,
+                            row.get::<_, Option<String>>(3)?,
+                        ))
+                    })
+                    .map_err(db_err)?;
+                rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+            })
+            .await
+            .map_err(db_err)??;
+
+        if rows.is_empty() {
+            break;
+        }
+        cursor = rows.last().expect("non-empty batch").0;
+        let mut work: Vec<(i64, String, String)> = Vec::new();
+        for (id, text, old_profile, old_hash) in rows {
+            let hash = fingerprint(&text);
+            if old_profile.as_deref() == Some(active_profile.as_str())
+                && old_hash.as_deref() == Some(hash.as_str())
+            {
+                skipped += 1;
+            } else {
+                work.push((id, text, hash));
+            }
+        }
+        if work.is_empty() {
+            continue;
+        }
+
+        let Some(vectors) =
+            embed_for_index(&config, work.iter().map(|row| row.1.clone()).collect()).await?
+        else {
+            return Ok((indexed, skipped, true));
+        };
+        if vectors.len() != work.len() {
+            return Err("Embedding count mismatch".into());
+        }
+        if CANCEL.load(SeqCst) {
+            return Ok((indexed, skipped, true));
+        }
+
+        let store_app = app.clone();
+        let store_profile = active_profile.clone();
+        let count = work.len();
+        let (stored, stale) = tauri::async_runtime::spawn_blocking(move || {
+            let db = store_app.state::<Database>();
+            let mut c = db.0.lock().map_err(db_err)?;
+            let tx = c.transaction().map_err(db_err)?;
+            let mut stored = 0usize;
+            for ((id, _, hash), vector) in work.into_iter().zip(vectors) {
+                if vector.len() > 8192 || cosine(&vector, &vector).is_none() {
+                    return Err("Invalid embedding".into());
+                }
+                let current = tx.query_row(
+                    &format!("SELECT {META} FROM assets a WHERE a.id=?1"),
+                    [id],
+                    |row| row.get::<_, String>(0),
+                );
+                if current
+                    .map(|text| fingerprint(&text) == hash)
+                    .unwrap_or(false)
+                {
+                    tx.execute(
+                        "INSERT INTO semantic_embeddings
+                         VALUES(?1,?2,?3,?4)
+                         ON CONFLICT(asset_id) DO UPDATE SET
+                         profile=excluded.profile,
+                         fingerprint=excluded.fingerprint,
+                         vector=excluded.vector",
+                        rusqlite::params![
+                            id,
+                            store_profile,
+                            hash,
+                            serde_json::to_string(&vector).map_err(db_err)?
+                        ],
+                    )
+                    .map_err(db_err)?;
+                    stored += 1;
+                }
+            }
+            tx.commit().map_err(db_err)?;
+            Ok::<_, String>((stored, count - stored))
+        })
+        .await
+        .map_err(db_err)??;
+        indexed += stored;
+        skipped += stale;
+    }
+    Ok((indexed, skipped, false))
 }
 #[tauri::command]
 pub async fn semantic_search(
@@ -258,6 +493,8 @@ pub async fn semantic_search(
 #[cfg(test)]
 mod tests {
     use super::*;
+    static NETWORK_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn metadata_fingerprint_changes_with_tags_and_notes() {
         let c = rusqlite::Connection::open_in_memory().unwrap();
@@ -291,7 +528,11 @@ mod tests {
     fn embedding_responses_are_ordered_and_validated() {
         use std::io::{BufRead, BufReader, Write};
         use std::net::TcpListener;
-        fn response(body: &'static str) -> (u16, std::thread::JoinHandle<()>) {
+        let _network_guard = NETWORK_TEST_LOCK.lock().unwrap();
+        fn response(
+            status: &'static str,
+            body: &'static str,
+        ) -> (u16, std::thread::JoinHandle<()>) {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let port = listener.local_addr().unwrap().port();
             let thread = std::thread::spawn(move || {
@@ -310,7 +551,7 @@ mod tests {
                 }
                 let mut input = vec![0; length];
                 std::io::Read::read_exact(&mut reader, &mut input).unwrap();
-                write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+                write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
             });
             (port, thread)
         }
@@ -322,16 +563,102 @@ mod tests {
             endpoint: String::new(),
             token: String::new(),
         };
-        let (port, thread) =
-            response(r#"{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}"#);
+        let (port, thread) = response(
+            "200 OK",
+            r#"{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}"#,
+        );
         assert_eq!(
             embed(&config(port), vec!["a".into(), "b".into()]).unwrap(),
             vec![vec![1., 0.], vec![0., 1.]]
         );
         thread.join().unwrap();
-        let (port, thread) = response(r#"{"data":[{"index":0,"embedding":[0,0]}]}"#);
+        let (port, thread) = response("200 OK", r#"{"data":[{"index":0,"embedding":[0,0]}]}"#);
         assert!(embed(&config(port), vec!["a".into()]).is_err());
         thread.join().unwrap();
+
+        let (port, thread) = response("503 Service Unavailable", "{}");
+        let error = request(&config(port), "/v1/embeddings", json!({})).unwrap_err();
+        assert!(error.contains("503"));
+        thread.join().unwrap();
+
+        let (port, thread) = response("503 Service Unavailable", "{}");
+        let error = tauri::async_runtime::block_on(request_for_index(
+            &config(port),
+            "/v1/embeddings",
+            json!({}),
+        ))
+        .unwrap_err();
+        assert!(error.contains("503"));
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn semantic_index_cancellation_drops_an_in_flight_request() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpListener;
+        use std::sync::atomic::Ordering::SeqCst;
+        use std::sync::mpsc;
+        use std::time::{Duration, Instant};
+
+        let _network_guard = NETWORK_TEST_LOCK.lock().unwrap();
+        struct ResetCancellation;
+        impl Drop for ResetCancellation {
+            fn drop(&mut self) {
+                CANCEL.store(false, SeqCst);
+            }
+        }
+        let _reset = ResetCancellation;
+        CANCEL.store(false, SeqCst);
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (accepted_tx, accepted_rx) = mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse::<usize>().unwrap();
+                }
+            }
+            let mut input = vec![0; length];
+            std::io::Read::read_exact(&mut reader, &mut input).unwrap();
+            accepted_tx.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(700));
+            let body = r#"{"data":[{"index":0,"embedding":[1,0]}]}"#;
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+        });
+        let cancel = std::thread::spawn(move || {
+            accepted_rx.recv().unwrap();
+            std::thread::sleep(Duration::from_millis(40));
+            CANCEL.store(true, SeqCst);
+        });
+        let config = AiConfig {
+            port,
+            model: String::new(),
+            embedding_model: "test".into(),
+            provider: "openai".into(),
+            endpoint: String::new(),
+            token: String::new(),
+        };
+        let started = Instant::now();
+        let result = tauri::async_runtime::block_on(request_for_index(
+            &config,
+            "/v1/embeddings",
+            json!({"input":["fixture"]}),
+        ))
+        .unwrap();
+        assert!(result.is_none());
+        assert!(!REQUEST_ACTIVE.load(SeqCst));
+        assert!(started.elapsed() < Duration::from_millis(400));
+        cancel.join().unwrap();
+        server.join().unwrap();
     }
     #[test]
     fn cosine_checks() {
