@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`1c4161b7b9469e5eaa49087b3b8d5a9b68b2fad1` (`test: load archive glTF companion buffers`). The local branch has
-219 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 220 commits,
+`f8b4876585e0287cee2acfe70fa6fb4a33fa50fe` (`test: preserve library scan after malformed archive`). The local branch has
+221 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 222 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 163
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -45,7 +45,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 220 local commits through this documentation
+outstanding review range will be 222 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three

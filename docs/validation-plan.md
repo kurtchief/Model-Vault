@@ -1309,3 +1309,26 @@ and Windows no-bundle build results remain recorded in the preceding archive
 preview format section. Rust and Studio service tests were not rerun because
 this increment changed only a frontend test. The next A2 task is malformed
 and offline library acceptance plus background worker recovery.
+
+### Malformed archive scan behavior, 2026-12-16
+
+Test commit `f8b4876585e0287cee2acfe70fa6fb4a33fa50fe` adds a synthetic
+source directory containing a valid STL and a truncated ZIP. Scanning completes
+and keeps the valid model available. The malformed ZIP remains a catalog file,
+its archive index state is not published, and a warning is recorded. This
+confirms a malformed archive does not conceal valid neighboring library items.
+
+The final validation sequence reported these results.
+
+- `cargo fmt --manifest-path src-tauri/Cargo.toml` completed successfully.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed.
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2` passed 141 tests, with five opt-in diagnostics ignored.
+- `cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets` passed.
+- `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets` passed with seven pre-existing warnings.
+- `git diff --check` passed before commit.
+
+The first formatting check found one layout issue in the new test. Rustfmt
+corrected it before the final passing sequence. The frontend suite remains at
+90 passing tests. No production Rust code changed, so the unsigned no-bundle
+application remains the binary built at source commit `f5c232d`. Network-root
+and Studio service tests were not run in this increment.
