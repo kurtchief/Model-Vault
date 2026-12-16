@@ -1,6 +1,15 @@
 use super::{db_err, Database};
 use rusqlite::{params, Connection, OptionalExtension};
 use tauri::{AppHandle, Manager, State};
+
+fn validate_interval(minutes: i64) -> Result<(), String> {
+    if (15..=10080).contains(&minutes) {
+        Ok(())
+    } else {
+        Err("Interval must be 15–10080 minutes".into())
+    }
+}
+
 #[tauri::command]
 pub fn scan_schedule(
     source_id: i64,
@@ -13,10 +22,10 @@ pub fn scan_schedule(
             c.execute("DELETE FROM scan_schedules WHERE source_id=?1", [source_id])
                 .map_err(db_err)?;
         }
-        Some(m) if (15..=10080).contains(&m) => {
+        Some(m) => {
+            validate_interval(m)?;
             c.execute("INSERT INTO scan_schedules VALUES(?1,?2,unixepoch()+?2*60) ON CONFLICT(source_id) DO UPDATE SET interval_minutes=excluded.interval_minutes,next_at=excluded.next_at",params![source_id,m]).map_err(db_err)?;
         }
-        _ => return Err("Interval must be 15–10080 minutes".into()),
     }
     Ok(())
 }
@@ -192,6 +201,14 @@ mod tests {
         )
         .unwrap();
         c
+    }
+
+    #[test]
+    fn schedule_interval_validation_includes_both_supported_bounds() {
+        assert!(validate_interval(15).is_ok());
+        assert!(validate_interval(10080).is_ok());
+        assert!(validate_interval(14).is_err());
+        assert!(validate_interval(10081).is_err());
     }
 
     #[test]

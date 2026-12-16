@@ -113,6 +113,7 @@ pub fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{fs, sync::Mutex, time::SystemTime};
     #[test]
     fn tray_is_opt_in() {
         let c = rusqlite::Connection::open_in_memory().unwrap();
@@ -125,6 +126,33 @@ mod tests {
         )
         .unwrap();
         assert!(read(&c).unwrap());
+    }
+
+    #[test]
+    fn pause_and_resume_setting_survives_catalog_reopen() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-background-pause-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("catalog.db");
+
+        let db = super::super::Database(Mutex::new(super::super::initialize_db(&path).unwrap()));
+        assert!(!paused(&db).unwrap());
+        set_pause(&db, true).unwrap();
+        assert!(paused(&db).unwrap());
+        drop(db);
+
+        let db = super::super::Database(Mutex::new(super::super::initialize_db(&path).unwrap()));
+        assert!(paused(&db).unwrap());
+        set_pause(&db, false).unwrap();
+        assert!(!paused(&db).unwrap());
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
     }
 }
 
