@@ -66,6 +66,23 @@ pub(crate) fn write_extracted_cancellable<R: Read>(
     cleanup.disarm();
     Ok(())
 }
+
+fn keep_extraction_after_validation(
+    destination: &Path,
+    validate: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    if let Err(error) = validate() {
+        if let Err(cleanup_error) = fs::remove_file(destination) {
+            if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                return Err(format!(
+                    "{error}; could not remove unverified extracted copy: {cleanup_error}"
+                ));
+            }
+        }
+        return Err(error);
+    }
+    Ok(())
+}
 #[derive(Serialize)]
 pub struct Entry {
     index: usize,
@@ -282,16 +299,13 @@ pub async fn extract_archive_entry(
                 &path,
                 &worker_cancelled,
             )?;
-            let after = super::file_safety::regular(Path::new(&path))?;
-            let verified = if super::file_safety::unchanged(&before, &after) {
+            keep_extraction_after_validation(Path::new(&extracted), || {
+                let after = super::file_safety::regular(Path::new(&path))?;
+                if !super::file_safety::unchanged(&before, &after) {
+                    return Err("Archive changed during extraction".into());
+                }
                 verify_indexed_hash(&app, id, &expected, Some(&worker_cancelled))
-            } else {
-                Err("Archive changed during extraction".into())
-            };
-            if let Err(error) = verified {
-                let _ = fs::remove_file(&extracted);
-                return Err(error);
-            }
+            })?;
             return Ok(extracted);
         }
 
@@ -327,15 +341,13 @@ pub async fn extract_archive_entry(
         drop(zip);
         write_result?;
 
-        let after = super::file_safety::regular(Path::new(&path))?;
-        if !super::file_safety::unchanged(&before, &after) {
-            let _ = fs::remove_file(&destination);
-            return Err("Archive changed during extraction".into());
-        }
-        if let Err(error) = verify_indexed_hash(&app, id, &expected, Some(&worker_cancelled)) {
-            let _ = fs::remove_file(&destination);
-            return Err(error);
-        }
+        keep_extraction_after_validation(&destination, || {
+            let after = super::file_safety::regular(Path::new(&path))?;
+            if !super::file_safety::unchanged(&before, &after) {
+                return Err("Archive changed during extraction".into());
+            }
+            verify_indexed_hash(&app, id, &expected, Some(&worker_cancelled))
+        })?;
         Ok(destination.to_string_lossy().into_owned())
     })
     .await
@@ -454,6 +466,29 @@ mod tests {
 
         assert_eq!(result.unwrap_err(), "Archive extraction cancelled");
         assert!(cancelled.load(Ordering::SeqCst));
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn failed_archive_revalidation_removes_completed_extraction() {
+        let destination = std::env::temp_dir().join(format!(
+            "modelvault-extract-revalidation-{}-{}.stl",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::write(&destination, b"extracted model").unwrap();
+
+        let result = keep_extraction_after_validation(&destination, || {
+            Err("Archive became unavailable during verification".into())
+        });
+
+        assert_eq!(
+            result.unwrap_err(),
+            "Archive became unavailable during verification"
+        );
         assert!(!destination.exists());
     }
 
