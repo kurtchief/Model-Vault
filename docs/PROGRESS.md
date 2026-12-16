@@ -1,15 +1,16 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`95457db689eaf838b6e5646a91d033ddead89a6d` (`feat: add archive hash
-throughput benchmark`). The read-only benchmark supports local and network
+`7cb462886546d4bac4823ab1f0706fb7350adf6c` (`test: verify scheduled backup
+failure cleanup`). The read-only archive benchmark supports local and network
 archive paths, compares buffer sizes and emits path-redacted JSON. Its two
 unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
 with 64 KiB reads, 317.11 MiB/s with 1 MiB reads, and 318.62 MiB/s with 4 MiB
 reads. These Python measurements are not application timings and do not
-represent a network share. The 71-test Rust suite, formatting, all-target
-check and Clippy passed on the preceding Rust source at `2e97f74`. Clippy
-reported nine existing warnings and no new findings. The latest frontend code
+represent a network share. The 73-test Rust suite and formatting pass on
+`7cb4628`. All-target check and Clippy passed on preceding Rust source
+`2e97f74`, where Clippy reported nine existing warnings and no new findings.
+The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
 files, the production build and IPC/CSP checks passed, and STEP/IGES CAD smoke
@@ -786,7 +787,7 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 71-test Rust, all-target check and Clippy results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting and 73-test Rust results are recorded at the top. All-target check and Clippy results are from `2e97f74`. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
 4. A2: archive content identity is implemented. Run the new hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format gaps. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
