@@ -990,3 +990,31 @@ Executed on Windows with Node.js 26.15.0 and Rust/Cargo 1.100.1:
 Test-only commit `7a6fa95` exercises the database eligibility helper used by manual reconnect. The focused `relocation::eligibility_tests` suite passed three tests for a valid same-hash/same-size model pair across enabled sources and rejection for hash mismatch, size mismatch, unsupported format, disabled source, active scan and an asset with multiple locations.
 
 The full `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2` command passed 130 tests with 0 failures and five opt-in diagnostics ignored. All-target Cargo check, Clippy, `cargo fmt --check` and `git diff --check` passed. Clippy retained seven existing warnings. No frontend or production source changed in this test-only commit. The last frontend tests/build and Tauri no-bundle Windows build were run at implementation commit `aee71dd` and remain applicable to the unchanged application source.
+
+
+### A2 visible filesystem OBJ cache policy, 2026-12-16
+
+Commit `0abc566a6e346a599f457a84871cfb61953a2e01` centralizes and tests
+thumbnail-cache reuse eligibility. The visible filesystem OBJ card route does
+not read geometry-only cache entries and continues through the existing
+bounded MTL and image companion loader. The companion-aware render is not
+persisted. Background OBJ jobs remain geometry-only. Their old cache entries
+may be stale after sidecar changes but cannot be reused by visible filesystem
+OBJ cards. Archive-member and non-OBJ cache behavior remains unchanged.
+
+On Windows with Node.js 26.15.0, `npm.cmd test -- --reporter=dot` passed 80
+tests across 26 files. `npm.cmd run tauri -- build --no-bundle` passed and
+reran the TypeScript/Vite production build. `npm.cmd run check:ipc` passed with
+170 registered commands, 142 literal frontend commands, 197 checked payloads
+and five helper-call groups left for manual review. `npm.cmd run test:cad`
+loaded one mesh in each of the STEP and IGES checks. The locked offline
+all-target Rust suite passed 130 tests, with five opt-in network and benchmark
+diagnostics ignored. All-target Cargo check, Clippy, `cargo fmt --check` and
+`git diff --check` passed. Clippy retained seven existing warnings. The local
+Python 3.12 Studio service suite passed 47 tests.
+
+The no-bundle build produced version 1.2.0 `modelvault.exe`, 24,414,720 bytes,
+SHA-256 `961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`.
+Authenticode reports `NotSigned`; no installer was generated. The five
+ignored diagnostics include network-share tests that could not be run in this
+isolated environment. No new network result is claimed.

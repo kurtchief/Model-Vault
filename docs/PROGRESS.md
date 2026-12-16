@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest implementation commit `aee71dd23195bfbb48cc2b2fe7eef59477563c14`, latest regression-test commit `7a6fa95b6dd590cc751d02723bbd5b8246828a2b`. The latest A2 increment adds durable, undoable metadata merges to relocation review. Earlier companion viewing, unlink and label-edit access is scoped to its owning model. Its frontend, IPC, Rust test/check/format/lint and no-bundle Windows build results are recorded at the end of this file. The prior full Rust suite passed 94 tests at an earlier checkpoint. Latest suite results are 130 passed and five opt-in diagnostics ignored. Installer packaging, runtime acceptance, some network-share checks and the wider A2/A3/A4 gates remain open.
+**Branch** `codex/meshory-development`, latest source commit `0abc566a6e346a599f457a84871cfb61953a2e01`. The latest A2 increment formalizes and tests the cache-reuse policy that prevents visible filesystem OBJ cards from displaying geometry-only thumbnails without their external material and texture sidecars. The current Windows run passed 80 frontend tests, 130 Rust tests with five opt-in diagnostics ignored, 47 Studio service tests, the production build, IPC/CSP and CAD smoke checks, all-target Cargo check, formatting, and Tauri no-bundle build. Clippy passed with seven existing warnings. Installer packaging, runtime acceptance, network-share checks and the wider A2/A3/A4 gates remain open. Exact validation details and the current executable checksum are recorded at the end of this file and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -1864,3 +1864,35 @@ The earlier network fixture access limitation remains relevant only to the mappe
 Test-only commit `7a6fa95b6dd590cc751d02723bbd5b8246828a2b` adds in-memory database tests for the reconnect pair eligibility used by manual relocation. They verify matching indexed identity across enabled roots and reject changed content hashes, changed sizes, unsupported archive format, disabled source, active scan, and assets with multiple file locations. The focused suite passed three tests. The full locked offline all-target Cargo suite passed 130 tests with 0 failures and five opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt and `git diff --check` passed. Clippy reports the same seven warnings.
 
 This was a test-only increment. No frontend or production Rust code changed, so the previously successful frontend suite and no-bundle build at `aee71dd` remain the latest source-build evidence. Live filesystem reconnect and undo still need runtime acceptance, and the share-backed diagnostics remain unavailable in this execution environment. Next inspect `thumbnail_jobs.rs`, `Thumbnail.worker.ts` and their consumers to determine whether external OBJ material or texture changes can leave a persisted background thumbnail visible. Add cache-identity invalidation tests or document and enforce that stale entries are never displayed. Then continue the remaining local/UNC, offline, malformed-input, large-catalog and A3/A4 gates.
+
+
+## A2 visible filesystem OBJ cache policy, 2026-12-16
+
+Commit `0abc566a6e346a599f457a84871cfb61953a2e01` centralizes the decision to
+reuse a thumbnail cache entry. A visible filesystem OBJ card never reads an
+in-memory or persistent geometry-only preview. It continues through the
+bounded OBJ companion loader, and its sidecar-aware render is not persisted.
+Off-screen background OBJ jobs, archive-member cache keys and other formats
+retain their existing behavior. Existing background OBJ cache entries may be
+stale after an MTL or texture change, but the visible filesystem card path does
+not consume them.
+
+On Windows with Node.js 26.15.0, `npm.cmd test -- --reporter=dot` passed 80
+tests across 26 files. The Tauri no-bundle build reran the TypeScript/Vite
+production build and succeeded. IPC/CSP checks passed with 170 registered
+commands, 142 literal frontend commands, 197 checked payloads and five helper
+call groups left for manual review. STEP and IGES smoke checks each loaded one
+mesh. The locked offline all-target Cargo suite passed 130 tests, with five
+opt-in network and benchmark diagnostics ignored. Cargo check, Clippy,
+`cargo fmt --check` and `git diff --check` passed. Clippy retained seven
+existing warnings. The Python 3.12 Studio service suite passed 47 tests.
+
+`npm.cmd run tauri -- build --no-bundle` produced the version 1.2.0
+`modelvault.exe`, 24,414,720 bytes, SHA-256
+`961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`.
+Authenticode status is `NotSigned`. The generated local pytest temporary
+files were removed after the run. The approved network test share was not
+accessed in this isolated execution environment, so no new share-backed test
+result is claimed. Continue A2 offline, malformed-input, sidecar lifecycle and
+large-catalog acceptance, then close feasible A3 and A4 gates. A5 remains
+provisional and Stage B expansion remains queued.

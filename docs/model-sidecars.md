@@ -11,11 +11,16 @@ GLB JSON chunks are inspected before loading and external URLs are rejected.
 FBX preview discovers local image references in ASCII and binary video
 records. Ambiguous names and paths outside the model folder are rejected.
 Missing or rejected companions produce a preview error. Geometry analysis
-continues to use the mesh alone. Background thumbnails currently use the mesh
-without external material sidecars, so their colors may differ from the
-interactive preview. glTF and GLB Basis textures use the bundled transcoder
-and WebGL capability detection. Actual GPU transcoding and FBX texture
-rendering in WebView2 remain unverified.
+continues to use the mesh alone. Background thumbnails use the mesh without
+external material sidecars, so their colors may differ from the interactive
+preview. Visible filesystem OBJ cards therefore bypass both in-memory and
+persistent geometry-only cache entries and load through the bounded companion
+reader. These sidecar-aware results are not persisted. A named cache policy has
+regression coverage for visible filesystem OBJ, background OBJ, archive members
+and other formats. Old background OBJ cache entries can remain stored, but the
+visible card path does not consume them. glTF and GLB Basis textures use the
+bundled transcoder and WebGL capability detection. Actual GPU transcoding and
+FBX texture rendering in WebView2 remain unverified.
 
 Tests cover material colors, path resolution, rejected external references,
 FBX binary and ASCII reference discovery, and native file access restrictions.

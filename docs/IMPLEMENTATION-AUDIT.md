@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, scheduled retry source commit `3ecfb25`, offline-source test follow-up `3ea98c9`, schedule-reset follow-up `010fd75`, print accounting/slicer validation commit `d337359`, portable metadata path/write hardening commit `937e3ba`, portable import/restore regression commit `0f231c8`, async semantic cancellation commit `0b02069`, semantic progress/cache validation commit `4acd0795ff1e17debac8a0e688f27f707ab84ef5`, database cache recovery commit `ed499410020453fb9424a9529a3822569612457f`, byte-bounded semantic cache read commit `f0bb6cde3b02e322926084dddbf499e5497f589e`, plain/packaged AMF preview test commit `47d4e9b7bbb377395d0d7f17966f104cfe23af6e`, archived companion preview commit `320e9a2`, and archive thumbnail description follow-up `39db613`.
+- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `0abc566a6e346a599f457a84871cfb61953a2e01`. The latest local regression suite passed 80 frontend tests, 130 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and some network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -110,12 +110,28 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 
 ## Risk and issue register
 
-1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 79 tests across 26 files, 47 Studio service tests from the last service checkpoint, and 130 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,414,720-byte version 1.2.0 executable with SHA-256 8f3e81ee3f3e342bd34cfbc938ea17d79112f611cdcd7733f3b313ff7d9c98ef. Authenticode is NotSigned. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
+1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 80 tests across 26 files, 47 Studio service tests, and 130 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,414,720-byte version 1.2.0 executable with SHA-256 `961b1b36b16aa7ce6e28e9081e4c353137852c67c97b110e8147b8fd44d27c9e`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
 4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
 5. **Release gates open:** the validation plan is partially executed; signing, updater manifest, installer upgrades/rollback, network measurements and several runtime gates remain unverified.
 6. **Meshory remains partial:** local ComfyUI and TripoSR adapters are opt-in and synthetic-protocol tested. Real inference, GPU compatibility, licenses and reference-template end-to-end acceptance remain open.
+
+## A2 OBJ thumbnail cache policy, 2026-12-16
+
+The visible filesystem OBJ card path bypasses memory and SQLite geometry-only
+thumbnail cache entries and renders through the existing bounded companion
+loader. The new named reuse policy is exercised for filesystem OBJ, off-screen
+OBJ, archive members and other formats. Background OBJ generation continues to
+omit sidecars, so old background previews may remain cached after companion
+changes. They are isolated from the visible filesystem OBJ card path. The
+current 80-test frontend suite, 130-test Rust suite, 47-test Studio service
+suite, production build, IPC/CSP checks, CAD smoke tests, all-target Cargo
+check, formatting, Clippy and Tauri no-bundle build passed. Clippy retains
+seven existing warnings. See [validation-plan.md](validation-plan.md) for
+commands and the unsigned executable checksum. The new source and documentation
+lines were screened for credentials, personal paths, private network details
+and unrelated environment data before publication consideration.
 
 ## Resume order
 
