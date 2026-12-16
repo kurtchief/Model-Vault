@@ -482,12 +482,34 @@ create-new semantics, synchronizes successful output, and removes partial
 files after write or sync errors. Tests cover successful remapping, path
 escape, relative/unpaired prefix rejection, injected partial-write cleanup,
 and preservation of an existing output. The full locked Windows Rust library
-suite passed 105 tests. A fresh low-debug test-profile all-target `cargo check`,
+suite passed 107 tests. A fresh low-debug test-profile all-target `cargo check`,
 all-target Clippy, formatting, and `git diff --check` passed. Clippy reported
 the same eight existing warnings. Generated Cargo output was cleaned after
-verification. Full portable import/apply integration, companion/version
-relationship transfer, process-termination injection and disk-full behavior
-remain untested.
+verification. At this checkpoint, portable import/apply integration and
+relationship restoration remained untested. The follow-up below records the
+integration coverage added afterward. Process-termination injection and
+disk-full behavior remain open.
+
+### A2 portable metadata integration and relationship restore, 2026-12-16
+
+The import command now shares a transactional record-application helper with
+the database integration tests. Preview against the migrated schema leaves
+metadata unchanged. Apply replaces description, notes and favorite state while
+merging tags and collections. Paths outside a selected prefix are reported as
+missing, and a later invalid escaping record rolls back prior updates. Portable
+JSON intentionally contains descriptive metadata only. A full SQLite catalog
+backup/restore test confirms companion and model-version relationship rows are
+retained by catalog restore.
+
+The full locked Windows Rust library suite passed 107 tests. A fresh low-debug
+test-profile all-target `cargo check`, all-target Clippy, `cargo fmt --check`,
+and `git diff --check` passed. Clippy retained eight existing warnings with no
+new findings. The first suite run exposed an existing archive fixture temp-name
+collision at Windows clock resolution. The fixture now includes an atomic
+process-wide sequence, and the full rerun passed. Cargo output was cleaned after
+validation. Windows case-insensitive import matching, companion editing
+lifecycle, process-termination restore injection and disk-full behavior remain
+open.
 
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.

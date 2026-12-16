@@ -1174,3 +1174,45 @@ and companion/model-version retention across backup/restore. Verify whether
 these relationships belong in portable JSON or should remain documented as
 catalog-backup-only. Then continue other A2 gaps, especially semantic index
 rebuild/cancellation and format/sidecar acceptance, before proceeding to A3.
+
+## A2 portable metadata integration checkpoint, 2026-12-16
+
+Source commit `0f231c8f179502f749266c02e55b51b04145434d` on
+`codex/meshory-development` completes the documented database integration
+test task. Portable import preview is verified as non-mutating. Apply replaces
+descriptive metadata and merges tags and collections in a transaction. An
+out-of-prefix path is counted as missing, while an invalid escaping record
+causes all earlier updates in that import transaction to roll back. Full
+SQLite catalog backup/restore preserves companion and model-version
+relationship rows. Portable JSON remains descriptive metadata and does not
+include those relationship records.
+
+The full locked Windows Rust library suite passed 107 tests. The fresh
+test-profile all-target `cargo check`, all-target Clippy, `cargo fmt --check`,
+and `git diff --check` passed. Clippy reported the same eight existing warnings
+and no new findings. One initial full-suite run hit an existing archive test
+fixture name collision at Windows clock resolution. A process-wide atomic
+sequence now makes those temp names unique, and the complete rerun passed.
+Cargo-generated outputs were removed after verification. Frontend and Studio
+checks remain as recorded at the previous source checkpoint because this
+increment changed Rust-only files.
+
+The execution environment directly resolves Git 2.56.1.windows.2, Node
+v26.15.0, npm 11.21.3, rustup 1.29.3, rustc 1.100.1 and Cargo 1.100.1.
+Visual Studio 2022 C++ Build Tools and Windows SDK 10.0.26100.0 are present.
+The repository workflow uses Node 22, so its current-branch result remains
+pending. WebView2, real slicer/printer behavior, installer generation,
+disk-full and process-termination restore failure injection, live UNC
+throughput, and Windows case-insensitive path matching remain unverified.
+
+At the source checkpoint the branch is clean at `0f231c8`; the cached remote
+tracking branch still has three remote-only commits. The local side is 151
+commits ahead and 144 repository paths differ from the recorded common
+ancestor. A docs checkpoint is being prepared, which will add one local commit.
+No synchronization was attempted. The earlier Auto-review denial for the
+implementation audit remains uncleared. See [SYNC-REVIEW.md](SYNC-REVIEW.md)
+for required review before any future publication.
+
+Next inspect semantic index pagination, cache invalidation, provider failures
+and cancellation. Add deterministic tests around the first verified gap, then
+continue A2 format and sidecar coverage before A3. A2 remains partial.
