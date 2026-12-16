@@ -17,6 +17,10 @@ pub fn scan_schedule(
     db: State<'_, Database>,
 ) -> Result<(), String> {
     let c = db.0.lock().map_err(db_err)?;
+    set_scan_schedule(&c, source_id, minutes)
+}
+
+fn set_scan_schedule(c: &Connection, source_id: i64, minutes: Option<i64>) -> Result<(), String> {
     match minutes {
         None => {
             c.execute("DELETE FROM scan_schedules WHERE source_id=?1", [source_id])
@@ -363,5 +367,49 @@ mod tests {
             assert_eq!(next_at, 4102444800);
         }
         record_scheduled_scan_outcome(&c, 99, "partial").unwrap();
+    }
+
+    #[test]
+    fn changing_or_removing_a_schedule_clears_retry_state() {
+        let c = schedule_db();
+        c.execute_batch(
+            "INSERT INTO sources VALUES(1,1);
+             INSERT INTO scan_schedules VALUES(1,15,0,2);",
+        )
+        .unwrap();
+
+        let before: i64 = c.query_row("SELECT unixepoch()", [], |r| r.get(0)).unwrap();
+        set_scan_schedule(&c, 1, Some(30)).unwrap();
+        let (interval, next_at, attempt): (i64, i64, i64) = c
+            .query_row(
+                "SELECT interval_minutes,next_at,retry_attempt FROM scan_schedules WHERE source_id=1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(interval, 30);
+        assert!(next_at >= before + 30 * 60 - 1);
+        assert_eq!(attempt, 0);
+
+        assert!(set_scan_schedule(&c, 1, Some(14)).is_err());
+        let attempt: i64 = c
+            .query_row(
+                "SELECT retry_attempt FROM scan_schedules WHERE source_id=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(attempt, 0);
+
+        set_scan_schedule(&c, 1, None).unwrap();
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_schedules WHERE source_id=1",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap(),
+            0
+        );
     }
 }
