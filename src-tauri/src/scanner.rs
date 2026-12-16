@@ -273,10 +273,18 @@ fn stable_hash_inner(
     meta: &fs::Metadata,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<String, String> {
+    stable_hash_with_cancel_check(path, meta, || {
+        cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst))
+    })
+}
+
+fn stable_hash_with_cancel_check(
+    path: &Path,
+    meta: &fs::Metadata,
+    was_cancelled: impl Fn() -> bool,
+) -> Result<String, String> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
-    let was_cancelled =
-        || cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst));
     if was_cancelled() {
         return Err("Hashing cancelled".into());
     }
@@ -674,6 +682,27 @@ mod tests {
     fn extensions() {
         assert_eq!(format(Path::new("part.STL")).as_deref(), Some("stl"));
         assert!(format(Path::new("notes.txt")).is_none());
+    }
+    #[test]
+    fn streamed_hash_observes_cancellation_between_chunks() {
+        use std::cell::Cell;
+
+        let path = std::env::temp_dir().join(format!(
+            "modelvault-hash-cancel-{}-{}.bin",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::write(&path, vec![0x7b; 256 * 1024]).unwrap();
+        let metadata = fs::metadata(&path).unwrap();
+        let checks = Cell::new(0);
+        let result = stable_hash_with_cancel_check(&path, &metadata, || {
+            let next = checks.get() + 1;
+            checks.set(next);
+            next >= 3
+        });
+        assert_eq!(result.unwrap_err(), "Hashing cancelled");
+        assert_eq!(checks.get(), 3);
+        fs::remove_file(path).unwrap();
     }
     #[test]
     fn same_size_same_timestamp_content_replacement_invalidates_geometry_and_exact_hash_caches() {
