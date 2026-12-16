@@ -1,12 +1,12 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`0eb701821b0451ad1d19ca2c5c7294e9d654e0f6` (`fix: use Unicode search for
-version lookup`). Version lookup now uses the registered Unicode lowercase
-function, with an accented Latin and Greek regression. The 69-test Rust suite,
-formatting and all-target Clippy passed with low-debug settings. Clippy
-reported nine existing warnings. The all-target check passed on the same
-source using low-debug settings. The latest frontend code
+`2e97f7442f147d4505e9ac84b5d6417d8b9ede21` (`fix: use Unicode case matching
+in analysis lookups`). Geometry-reference search and archive-folder path
+comparison now use the registered Unicode lowercase function. Regressions
+cover accented Latin, Greek and folder-component boundaries. The 71-test Rust
+suite, formatting, all-target check and Clippy passed with low-debug settings.
+Clippy reported nine existing warnings and no new findings. The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
 files, the production build and IPC/CSP checks passed, and STEP/IGES CAD smoke
@@ -66,17 +66,22 @@ cache lookup. Add same-size/same-timestamp MTL and texture change tests before
 enabling sidecar-aware caching. Continue A3 network/reparse-point acceptance
 and A4.
 
-## A2 Unicode version lookup
+## A2 Unicode search and folder matching
 
-Version relationship lookup in `portability.rs` now uses the registered
-Unicode lowercase SQLite function, matching library, archive-member and
-print-history searches. The regression checks mixed-case accented Latin and
-Greek queries plus a nonmatching query. The full Windows Rust suite passed 69
-tests on commit `0eb7018` using the original manifest and
-`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs.
-All-target Clippy passed on the same source with nine existing warnings and no
-new finding. Rust formatting and `git diff --check` passed. Geometry search
-paths remain on SQLite `lower` and are the next search-consistency review.
+Geometry-reference search and archive-folder comparison now use the registered
+Unicode lowercase SQLite function. The folder query preserves path-component
+boundaries, so `Étage2` does not match an `Étage` folder. Regression coverage
+includes accented Latin and Greek text, case-insensitive path matching, an
+unrelated term, and sibling-folder exclusion. The full Windows Rust suite
+passed 71 tests on commit `2e97f74` using the original manifest and
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs. An
+initial run could not write the 32 MiB archive fixture because only 8 MB was
+free on C:. Removing 1.6 GiB of repository-local Cargo build output allowed a
+clean rerun to pass. All-target Clippy passed with the same nine existing
+warnings and no new findings. Rust formatting, `git diff --check`, and
+all-target `cargo check` passed with low-debug settings. The remaining Unicode
+search limitation is full canonical normalization and locale-specific case
+folding.
 
 ## A2 Unicode print-history search
 
@@ -90,8 +95,8 @@ all-target check and Clippy passed with `CARGO_PROFILE_DEV_DEBUG=0`,
 `CARGO_INCREMENTAL=0`, and two build jobs. Clippy reported the same nine
 existing warnings. Rust formatting passed. Next, convert the portability
 asset lookup to Unicode lowercase and review the remaining geometry search
-path, with migration and query regressions where needed. The portability
-lookup was completed and tested in the later section above.
+path, with migration and query regressions where needed. The portability and
+geometry lookups were completed and tested in the later sections above.
 
 ## A1 retessellation-aware similarity and synthetic precision sample
 
@@ -747,7 +752,7 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 69-test Rust, all-target check and Clippy results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 71-test Rust, all-target check and Clippy results are recorded at the top. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
 4. A2: archive cache replacement is complete. Continue offline/UNC/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format/sidecar gaps.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.

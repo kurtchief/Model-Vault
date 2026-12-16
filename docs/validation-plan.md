@@ -62,6 +62,27 @@ passed on the same source with `CARGO_PROFILE_DEV_DEBUG=0`,
 cache publication and network-read limitations documented above are
 unchanged.
 
+### Unicode analysis and folder matching gate, 2026-12-15
+
+Commit `2e97f7442f147d4505e9ac84b5d6417d8b9ede21` changed geometry-reference
+search and archive-folder prefix matching to the registered Unicode lowercase
+function. Regression cases cover mixed-case accented Latin and Greek queries,
+an unrelated geometry query, and a Unicode path where a sibling directory
+named `Étage2` must not match a prefix for `Étage`.
+
+The complete Windows library suite passed 71 tests, 0 failed, with the original
+manifest. The command was
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`
+with `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs.
+An initial run failed while creating the existing 32 MiB archive fixture
+because only 8 MB was free. Removing 1.6 GiB of generated files under the
+repository's Cargo target directory restored 1.75 GiB, and a clean rerun passed.
+All-target Clippy and `cargo check --locked --manifest-path
+src-tauri/Cargo.toml --all-targets` passed on the same source with
+`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0`, and two build jobs. Clippy
+reported the same nine existing warnings and none from this change. Formatting
+and `git diff --check` passed.
+
 `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 completed after the algorithm-2 geometry increment with nine warnings and exit
 code 0.
