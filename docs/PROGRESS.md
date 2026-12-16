@@ -1136,3 +1136,41 @@ import/export path validation and lifecycle behavior. Add regression coverage
 for the first local gap found, then continue remaining A2 acceptance before
 starting A3. Keep external, runtime and sync gates open until reviewed or
 actually verified.
+
+## A2 portability checkpoint, 2026-12-16
+
+Source commit `937e3ba7fb27f25699e0ae518fc6d5c40d77f2f9`
+(`fix: validate portable metadata paths and writes`) hardens portable
+metadata import/export. Prefix remapping now requires an absolute source and
+destination pair and rejects suffixes with parent, root or prefix components.
+An unmatched source prefix remains unchanged for the existing missing-path
+report. The shared JSON writer retains create-new/no-overwrite behavior and
+cleans a partial output if writing or syncing fails. Portable metadata export
+and the general metadata export both use it.
+
+The full locked Windows Rust library suite passed 105 tests. A clean, low-debug
+test-profile all-target `cargo check`, all-target Clippy, Rust formatting, and
+`git diff --check` passed. Clippy reported eight existing warnings. Cargo
+outputs were cleaned afterward, leaving about 1.65 GiB free on C:. The added
+path tests exercise the remapping helper and the export helper. They do not
+exercise a full preview/apply database import, transfer companion/version
+relationships, or simulate process termination or disk exhaustion.
+
+Node v26.15.0/npm 11.21.3, Rust 1.100.1/Cargo 1.100.1, rustup 1.29.3, Git
+2.56.1.windows.2, Visual Studio 2022 Build Tools and Windows SDK 10.0.26100.0
+remain directly available in PowerShell. No toolchain installation or PATH
+adjustment was needed. The earlier full frontend and Studio checks remain
+current because this increment changed Rust-only files.
+
+At this source checkpoint, the branch is `codex/meshory-development`; the
+validated source commit is `937e3ba`. The cached remote still has three
+remote-only commits. The local source branch contains 149 commits beyond the
+recorded common ancestor across 144 changed repository paths. A documentation
+checkpoint is pending. No remote write was attempted because the earlier
+Auto-review denial for the implementation-audit blob remains uncleared.
+
+Next add database-level integration tests for portable metadata preview/apply
+and companion/model-version retention across backup/restore. Verify whether
+these relationships belong in portable JSON or should remain documented as
+catalog-backup-only. Then continue other A2 gaps, especially semantic index
+rebuild/cancellation and format/sidecar acceptance, before proceeding to A3.

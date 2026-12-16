@@ -3,8 +3,9 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-codex/meshory-development. The latest implementation/test commit is
-`d337359` (`test: cover print accounting and slicer launch`), following
+codex/meshory-development. The latest source commit is
+`937e3ba` (`fix: validate portable metadata paths and writes`), following
+`d337359` (`test: cover print accounting and slicer launch`),
 `010fd75` (`test: cover schedule retry reset`), `3ea98c9`
 (`test: cover offline library reconnect`), and `3ecfb25`
 (`fix: retry failed scheduled scans`). The prior docs checkpoint is `68e02a0`.
@@ -12,9 +13,9 @@ The locally cached remote-tracking
 branch is at `beb21ca0ded1e99951225e97080851b2c167c492`. They diverged after
 common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`. The source commit
 range begins at `fb569ba55b059d6bfc9f97ac905bb25521effe9b`. The current local
-branch has 147 commits unavailable on the remote branch, and the remote branch
+branch has 149 commits unavailable on the remote branch, and the remote branch
 has three commits unavailable locally. This documentation checkpoint will
-bring the local-only count to 148. The complete local-side change inventory
+bring the local-only count to 150. The complete local-side change inventory
 from that ancestor contains 144 repository paths.
 A read-only GitHub comparison
 previously confirmed the remote branch head, and a local read-only
@@ -25,9 +26,10 @@ reference and are not a fresh remote status check.
 
 This review snapshot covers retry implementation `3ecfb25`, reconnect test
 `3ea98c9`, schedule-reset test `010fd75`, print accounting and slicer tests
-`d337359`, current validation, this documentation checkpoint, and the
-144-path local change inventory. The local-only range is
-`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160..HEAD`, with 148 commits after this
+`d337359`, portable metadata path/write fix `937e3ba`, current validation,
+this documentation checkpoint, and the 144-path local change inventory. The
+local-only range is
+`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160..HEAD`, with 150 commits after this
 checkpoint is committed. The remote branch has three commits absent locally.
 Both histories must be reconciled without rewriting either side before
 publication can be considered.
@@ -39,7 +41,7 @@ A previous Auto-review denied a GitHub create_blob upload for
 this continuation. The user's repository authorization is recorded, and this
 review respects the existing security decision. The required action is manual
 security review and explicit clearance of the sanitized audit document and
-the complete 148-commit local range by an authorized repository/security
+the complete 150-commit local range by an authorized repository/security
 reviewer or Auto-review. The user's repository authorization does not clear
 the prior denial by itself. After clearance, inspect and integrate the three
 remote-only commits through a non-rewriting history integration before any
@@ -47,7 +49,8 @@ push. Do not use an alternate upload route or retry the denied operation.
 
 A targeted scan of added lines from common ancestor `68d3c6b` through
 implementation commit `3ecfb25`, test commits `3ea98c9`, `010fd75`, and
-`d337359`, and this documentation checkpoint found no matches for
+`d337359`, source commit `937e3ba`, and this documentation checkpoint found no
+matches for
 private-key headers, common GitHub, AWS or model API token formats, bearer
 tokens, private IPv4 ranges, Windows or Unix user home paths, email addresses,
 or credential-like assignments. The existing implementation audit was also checked for these

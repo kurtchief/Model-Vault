@@ -472,6 +472,23 @@ compileall passed. Node 22 CI, actual Windows slicer process startup, slicer
 compatibility, printer behavior, installer packaging, and WebView2 runtime
 remain open.
 
+### A2 portable metadata path and export failure safety, 2026-12-16
+
+Portable metadata import now requires absolute source/destination prefixes as
+a pair and rejects parent, root, or prefix components in a remapped suffix.
+Records outside the chosen source prefix retain their original path and are
+handled by the existing missing-path count. Shared JSON export writing keeps
+create-new semantics, synchronizes successful output, and removes partial
+files after write or sync errors. Tests cover successful remapping, path
+escape, relative/unpaired prefix rejection, injected partial-write cleanup,
+and preservation of an existing output. The full locked Windows Rust library
+suite passed 105 tests. A fresh low-debug test-profile all-target `cargo check`,
+all-target Clippy, formatting, and `git diff --check` passed. Clippy reported
+the same eight existing warnings. Generated Cargo output was cleaned after
+verification. Full portable import/apply integration, companion/version
+relationship transfer, process-termination injection and disk-full behavior
+remain untested.
+
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.
 - Review npm and cargo audit results; resolve high/critical issues or document exceptions.
