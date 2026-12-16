@@ -758,6 +758,80 @@ mod tests {
         c
     }
 
+    #[test]
+    #[ignore = "manual synthetic benchmark; makes no provider requests"]
+    fn benchmark_cached_semantic_index_scan_sizes() {
+        use std::time::Instant;
+
+        let profile = "benchmark|http://127.0.0.1:8000|8000|synthetic-v1";
+        for target in [10_000_i64, 100_000, 500_000] {
+            let c = rusqlite::Connection::open_in_memory().unwrap();
+            c.execute_batch(
+                "CREATE TABLE assets(
+                     id INTEGER PRIMARY KEY,
+                     display_name TEXT NOT NULL,
+                     description TEXT NOT NULL DEFAULT '',
+                     notes TEXT NOT NULL DEFAULT ''
+                 );
+                 CREATE TABLE tags(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+                 CREATE TABLE asset_tags(asset_id INTEGER NOT NULL, tag_id INTEGER NOT NULL);
+                 CREATE TABLE semantic_embeddings(
+                     asset_id INTEGER PRIMARY KEY,
+                     profile TEXT NOT NULL,
+                     fingerprint TEXT NOT NULL,
+                     vector TEXT NOT NULL
+                 );",
+            )
+            .unwrap();
+
+            let tx = c.unchecked_transaction().unwrap();
+            {
+                let mut insert_asset = tx
+                    .prepare("INSERT INTO assets(id,display_name) VALUES(?1,'Synthetic model')")
+                    .unwrap();
+                for id in 1..=target {
+                    insert_asset.execute([id]).unwrap();
+                }
+            }
+            let synthetic_fingerprint = fingerprint(&metadata_for(&tx, 1));
+            {
+                let mut insert_embedding = tx
+                    .prepare("INSERT INTO semantic_embeddings VALUES(?1,?2,?3,'[0.5,0.5]')")
+                    .unwrap();
+                for id in 1..=target {
+                    insert_embedding
+                        .execute(rusqlite::params![id, profile, synthetic_fingerprint])
+                        .unwrap();
+                }
+            }
+            tx.commit().unwrap();
+
+            let started = Instant::now();
+            let mut cursor = 0_i64;
+            let mut processed = 0_usize;
+            let mut skipped = 0_usize;
+            loop {
+                let rows = read_semantic_index_batch(&c, cursor).unwrap();
+                if rows.is_empty() {
+                    break;
+                }
+                cursor = rows.last().unwrap().0;
+                let count = rows.len();
+                let (work, cached) = partition_semantic_index_rows(rows, profile);
+                assert!(work.is_empty(), "synthetic cache should be fully valid");
+                processed += count;
+                skipped += cached;
+            }
+            let elapsed = started.elapsed().as_secs_f64();
+            assert_eq!(processed, target as usize);
+            assert_eq!(skipped, target as usize);
+            println!(
+                "semantic-cache rows={target} elapsed_seconds={elapsed:.3} rows_per_second={:.0}",
+                target as f64 / elapsed
+            );
+        }
+    }
+
     fn metadata_for(c: &rusqlite::Connection, id: i64) -> String {
         c.query_row(
             &format!("SELECT {META} FROM assets a WHERE a.id=?1"),
