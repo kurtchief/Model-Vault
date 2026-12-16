@@ -1017,4 +1017,108 @@ mod tests {
             1
         );
     }
+
+    #[test]
+    fn offline_source_scan_preserves_locations_and_reconnect_reuses_identity() {
+        let workspace = std::env::temp_dir().join(format!(
+            "modelvault-offline-source-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        let root = workspace.join("library");
+        let offline_root = workspace.join("library-offline");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("part.stl"), b"stable model bytes").unwrap();
+
+        let c = super::super::initialize_db(&workspace.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+                [],
+            )
+            .unwrap();
+        scan(&db, 1, 1, root.clone(), true).unwrap();
+        let (asset_id, first_seen_job): (i64, i64) = db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT asset_id,seen_job FROM file_locations WHERE path=?1",
+                [root.join("part.stl").to_string_lossy().as_ref()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+
+        fs::rename(&root, &offline_root).unwrap();
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",
+                [],
+            )
+            .unwrap();
+        scan(&db, 1, 2, root.clone(), true).unwrap();
+        {
+            let c = db.lock().unwrap();
+            let (status, errors): (String, i64) = c
+                .query_row(
+                    "SELECT status,errors FROM scan_jobs WHERE id=2",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(status, "partial");
+            assert_eq!(errors, 1);
+            let (available, seen_job, current_asset_id): (i64, i64, i64) = c
+                .query_row(
+                    "SELECT available,seen_job,asset_id FROM file_locations WHERE path=?1",
+                    [root.join("part.stl").to_string_lossy().as_ref()],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )
+                .unwrap();
+            assert_eq!(available, 1);
+            assert_eq!(seen_job, first_seen_job);
+            assert_eq!(current_asset_id, asset_id);
+        }
+
+        fs::rename(&offline_root, &root).unwrap();
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(3,1,'running')",
+                [],
+            )
+            .unwrap();
+        scan(&db, 1, 3, root.clone(), true).unwrap();
+        {
+            let c = db.lock().unwrap();
+            let (status, available, seen_job, current_asset_id): (String, i64, i64, i64) = c
+                .query_row(
+                    "SELECT j.status,f.available,f.seen_job,f.asset_id FROM scan_jobs j JOIN file_locations f ON f.seen_job=j.id WHERE j.id=3",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .unwrap();
+            assert_eq!(status, "completed");
+            assert_eq!(available, 1);
+            assert_eq!(seen_job, 3);
+            assert_eq!(current_asset_id, asset_id);
+            assert_eq!(
+                c.query_row("SELECT count(*) FROM assets", [], |row| row
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
+        }
+
+        drop(db);
+        fs::remove_dir_all(workspace).unwrap();
+    }
 }
