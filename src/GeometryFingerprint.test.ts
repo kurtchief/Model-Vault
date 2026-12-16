@@ -1,13 +1,14 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
-import {fingerprintGeometry,geometryAlgorithm} from './GeometryFingerprint';
+import {fingerprintGeometry,geometryAlgorithm,geometrySimilarityScore} from './GeometryFingerprint';
 import {parseModel} from './Formats';
 import {zipSync} from 'fflate';
 import {validate3mfArchive} from './Safe3mf';
 
 function overlap(a:number[],b:number[]){
- const sumA=a.reduce((sum,value)=>sum+value,0),sumB=b.reduce((sum,value)=>sum+value,0);
- return a.reduce((sum,value,index)=>sum+Math.min(value/sumA,b[index]/sumB),0);
+ const edgesA=a.slice(0,32),edgesB=b.slice(0,32);
+ const sumA=edgesA.reduce((sum,value)=>sum+value,0),sumB=edgesB.reduce((sum,value)=>sum+value,0);
+ return edgesA.reduce((sum,value,index)=>sum+Math.min(value/sumA,edgesB[index]/sumB),0);
 }
 function buffer(text:string):ArrayBuffer{
  const bytes=new TextEncoder().encode(text);
@@ -21,6 +22,7 @@ describe('geometry candidate fingerprint',()=>{
  const x=await fingerprintGeometry(a),y=await fingerprintGeometry(b);
  expect(x.algorithm).toBe(geometryAlgorithm);expect(y.algorithm).toBe(geometryAlgorithm);
  expect(x.fingerprint).toBe(y.fingerprint);expect(x.triangleCount).toBe(12);
+  expect(geometrySimilarityScore(x.descriptor,y.descriptor)).toBeCloseTo(1,12);
  });
  it('can share an approximate signature with a mirrored model',async()=>{
   const original=new THREE.Mesh(new THREE.BoxGeometry(2,3,4));
@@ -28,13 +30,15 @@ describe('geometry candidate fingerprint',()=>{
   const a=await fingerprintGeometry(original),b=await fingerprintGeometry(mirrored);
   // Edge lengths are reflection-invariant. Exact file hashes are handled separately.
   expect(b.fingerprint).toBe(a.fingerprint);
+  expect(geometrySimilarityScore(a.descriptor,b.descriptor)).toBeCloseTo(1,12);
  });
  it('distinguishes different box proportions',async()=>{
  const a=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
  const b=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,8)));
  expect(a.fingerprint).not.toBe(b.fingerprint);
-  // 80% is the UI's default minimum overlap; this known negative must stay below it.
+  // 80% is the UI's default minimum similarity score; this known negative stays below it.
   expect(overlap(a.descriptor,b.descriptor)).toBeLessThan(0.8);
+  expect(geometrySimilarityScore(a.descriptor,b.descriptor)).toBeLessThan(0.8);
  });
  it('measures known unrelated shapes below the default candidate threshold',async()=>{
   const reference=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
@@ -60,7 +64,7 @@ describe('geometry candidate fingerprint',()=>{
   const falseCandidates:string[]=[];
   for(const [name,geometry] of unrelated){
    const candidate=await fingerprintGeometry(new THREE.Mesh(geometry));
-   const score=overlap(reference.descriptor,candidate.descriptor);
+   const score=geometrySimilarityScore(reference.descriptor,candidate.descriptor)!;
    if(score>=0.8)falseCandidates.push(`${name}: ${score.toFixed(3)}`);
   }
   expect(falseCandidates).toEqual([]);
@@ -73,7 +77,17 @@ describe('geometry candidate fingerprint',()=>{
    expect(subdivided.triangleCount).toBe(12*segments*segments);
    expect(coarse.fingerprint).not.toBe(subdivided.fingerprint);
    expect(overlap(coarse.descriptor,subdivided.descriptor)).toBeCloseTo(1,10);
+   expect(geometrySimilarityScore(coarse.descriptor,subdivided.descriptor)).toBeCloseTo(1,10);
   }
+ });
+ it('keeps anisotropic subdivisions above the manual review threshold',async()=>{
+  const coarse=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
+  const retessellated=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4,2,3,5)));
+  expect(retessellated.triangleCount).toBe(4*(2*3+2*5+3*5));
+  expect(retessellated.fingerprint).not.toBe(coarse.fingerprint);
+  const score=geometrySimilarityScore(coarse.descriptor,retessellated.descriptor)!;
+  expect(score).toBeCloseTo(.8+.2*overlap(coarse.descriptor,retessellated.descriptor),10);
+  expect(score).toBeGreaterThanOrEqual(.8);
  });
  it('rejects geometry made only of degenerate triangles',async()=>{
   const geometry=new THREE.BufferGeometry();

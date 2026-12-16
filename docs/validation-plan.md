@@ -11,14 +11,17 @@ output and commit in [progress](PROGRESS.md).
 ### Current local gate result, 2026-12-15
 
 On branch `codex/meshory-development`, Node 26.15.0/npm 11.21.3 passed
-`npm test -- --reporter=dot` (54 tests across 18 files), `npm run build`,
+`npm test -- --reporter=dot` (55 tests across 18 files), `npm run build`,
 `npm run check:ipc`, and `git diff --check`. The production build emitted
 existing Vite warnings for externalized Node `path`/`crypto` imports in the
 OpenCascade package and chunks larger than 500 kB. Static IPC checks found 166
 registered commands, 137 literal frontend commands and seven dynamic calls
 requiring manual review.
+The in-memory geometry fingerprint path processed synthetic 120,000- and
+480,000-triangle boxes in 236 ms and 912 ms under Node 26.15.0. This omits
+source I/O, parser cost, Web Worker transfer and broader memory measurement.
 
-The Windows Rust suite passed 67 tests at `4ad5ae5` with
+The Windows Rust suite passed 67 tests after the algorithm-2 increment with
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`.
 The wrapper temporarily set the package crate type to `rlib` and disabled
 debug output and incremental compilation to fit available disk. It restored
@@ -27,7 +30,8 @@ src-tauri/Cargo.toml --all-targets`, `cargo fmt --manifest-path
 src-tauri/Cargo.toml -- --check` and `git diff --check` passed with the
 original manifest. `cargo clippy --locked --manifest-path
 src-tauri/Cargo.toml --all-targets` exited 0 with nine existing warnings,
-which are enumerated below. Tests include deterministic cancellation between
+which are enumerated below. The algorithm-2 increment introduced no new
+warning. Tests include deterministic cancellation between
 streamed hash chunks, external archive-process termination, and
 accented/Cyrillic archive-member search. The junction fixture was skipped
 because this isolated environment denied creating it. A clean Rust rebuild
@@ -36,8 +40,8 @@ library. Full default static-library linking and installer packaging remain
 open.
 
 `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
-completed on source commit `f05b947` and documentation commit `139d5f0` with
-nine warnings and exit code 0.
+completed after the algorithm-2 geometry increment with nine warnings and exit
+code 0.
 Six are style findings in `duplicates.rs`, `local_ai.rs`, `archives.rs`,
 `background.rs`, `monitor.rs` and `print_details.rs`. Three report argument
 counts in existing geometry and Studio functions. The archive cancellation

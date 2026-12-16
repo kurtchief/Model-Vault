@@ -1,10 +1,11 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. **Latest implementation commit**
-`4ad5ae5`. The 66-test archive-cancellation suite ran at `f05b947`, followed
-by 67 Rust tests at `4ad5ae5`. The warning-free all-target Rust check ran at
-`20fbbf2`. Clippy completed on `f05b947` with exit code 0 and nine pre-existing
-warnings. Six are style
+`68bfba5`. The 66-test archive-cancellation suite ran at `f05b947`, followed
+by 67 Rust tests at `4ad5ae5`. The expanded 16-shape A1 fixture passed within
+the 54-test frontend suite at `68bfba5`. The warning-free all-target Rust
+check ran at `4ad5ae5`. Clippy completed at `4ad5ae5` with exit code 0 and
+nine pre-existing warnings. Six are style
 findings in duplicate, local AI, archive, background, monitor and print-detail
 code. Three concern argument counts in geometry and Studio functions. The
 archive-cancellation changes introduced no Clippy warnings. Review these
@@ -41,24 +42,39 @@ replacement index is committed. Throughput still needs real network
 measurement. Archive-member search now uses the catalog's Unicode-lowercase
 SQLite function. The 67-test Windows suite passed with accented and Cyrillic
 search regressions. Background thumbnail sidecars remain a documented gap.
-Next, address A1 false-match evidence, close A3 external acceptance where
-possible, and continue A4. Do not expand Stage B until the Stage A regression
-order permits it.
+Next, make OBJ thumbnails reflect MTL and texture content safely. Define a
+companion-identity method that detects same-size/same-timestamp changes
+without requiring a full network read for each thumbnail, then test MTL and
+texture invalidation plus rejected paths. If no sound incremental identity is
+available, retain geometry-only generated thumbnails and make that limit
+visible in the UI. Continue A3 network/reparse-point acceptance and A4.
 
-## A1 synthetic false-candidate sample
+## A1 retessellation-aware similarity and synthetic precision sample
 
-The geometry candidate regression now compares the box reference against 16
-unrelated synthetic meshes, including multiple box proportions, two sphere
+The anisotropic fixture exposed an A1 false negative. The same box with 2-by-3-
+by-5 face subdivisions received only 17.6% edge-histogram overlap. Algorithm 2
+adds three normalized eigenvalues from area-weighted surface covariance and
+combines 20% edge-histogram overlap with 80% exponential log-ratio moment
+similarity. The unevenly subdivided box now stays at or above the UI's 80%
+manual-review threshold. The algorithm version bump excludes version-1 cache
+records from active candidate and similarity queries so they are reanalyzed.
+
+The local synthetic negative sample compares the 2-by-3-by-4 box reference
+with 16 unrelated meshes, including multiple box proportions, two sphere
 resolutions, cylinder variants, cone, torus, torus knot, four polyhedra, a
-plane, capsule and lathe geometry. None reached the UI's 80% histogram-overlap
-threshold. `npm test -- --reporter=dot` passed all 54 tests across 18 files.
+plane, capsule and lathe geometry. No candidate exceeded 80%. The frontend
+suite passed 55 tests across 18 files and the Rust suite passed 67 tests. The
+in-memory fingerprint path processed synthetic 120,000 and 480,000 triangle
+boxes in 236 ms and 912 ms on Node 26.15.0. Those timings omit source reads,
+model parsing and worker transfer. Neither the local shapes nor the six
+unrelated Windows CI fixtures estimate library-wide precision. Similarity
+remains review-only.
+
 The production frontend build and static IPC/CSP checks passed. Vite reported
-its existing OpenCascade Node `path`/`crypto` externalization warnings and
-chunks larger than 500 kB. This fixture result supplements the six unrelated
-shapes in Windows CI but does not establish a representative-library
-precision rate. Similarity remains review-only. Next, pursue the documented
-background-thumbnail sidecar gap and A3 network/reparse-point acceptance,
-then continue A4.
+existing OpenCascade Node `path`/`crypto` externalization warnings and chunks
+larger than 500 kB. Next, measure precision against a representative licensed
+geometry corpus and continue A2 sidecar and A3 network/reparse-point
+acceptance, then proceed through A4.
 
 ## Local checkpoint selection
 

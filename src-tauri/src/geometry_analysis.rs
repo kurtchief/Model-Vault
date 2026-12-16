@@ -3,7 +3,7 @@ use rusqlite::params;
 use serde::Serialize;
 use tauri::State;
 // Keep this version in sync with geometryAlgorithm in src/GeometryFingerprint.ts.
-const GEOMETRY_ALGORITHM: i64 = 1;
+const GEOMETRY_ALGORITHM: i64 = 2;
 #[derive(Serialize)]
 pub struct Candidate {
     location_id: i64,
@@ -149,10 +149,12 @@ pub async fn save_geometry(
         || source_sha256.len() != 64
         || source_sha256 != source_sha256.to_ascii_lowercase()
         || !source_sha256.bytes().all(|b| b.is_ascii_hexdigit())
-        || descriptor.len() != 32
+        || descriptor.len() != 35
         || descriptor
             .iter()
             .any(|v| !v.is_finite() || *v < 0.0 || *v > 1.0)
+        || descriptor[..32].iter().sum::<f64>() <= 0.0
+        || descriptor[32..].iter().any(|value| *value <= 0.0)
     {
         return Err("Invalid geometry fingerprint".into());
     }
@@ -198,23 +200,35 @@ pub fn geometry_matches(db: State<'_, Database>) -> Result<Vec<Match>, String> {
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
 }
 
-fn histogram_score(a: &[f64], b: &[f64]) -> Option<f64> {
-    if a.len() != 32 || b.len() != 32 || a.iter().chain(b).any(|v| !v.is_finite() || *v < 0.0) {
+fn similarity_score(a: &[f64], b: &[f64]) -> Option<f64> {
+    if a.len() != 35 || b.len() != 35 || a.iter().chain(b).any(|v| !v.is_finite() || *v < 0.0) {
         return None;
     }
-    let sa: f64 = a.iter().sum();
-    let sb: f64 = b.iter().sum();
+    let sa: f64 = a[..32].iter().sum();
+    let sb: f64 = b[..32].iter().sum();
     if sa <= 0.0 || sb <= 0.0 {
         return None;
     }
-    // Normalized histogram intersection. A heuristic, not probability or geometric identity.
-    Some(
-        a.iter()
-            .zip(b)
-            .map(|(x, y)| (x / sa).min(y / sb))
-            .sum::<f64>()
-            .clamp(0.0, 1.0),
-    )
+    let edge_score = a[..32]
+        .iter()
+        .zip(&b[..32])
+        .map(|(x, y)| (x / sa).min(y / sb))
+        .sum::<f64>();
+    let moments_a = &a[32..35];
+    let moments_b = &b[32..35];
+    if moments_a.iter().chain(moments_b).any(|value| *value <= 0.0) {
+        return None;
+    }
+    let log_distance = moments_a
+        .iter()
+        .zip(moments_b)
+        .map(|(x, y)| (x / y).ln().powi(2))
+        .sum::<f64>();
+    let log_distance = (log_distance / 3.0).sqrt();
+    let moment_score = (-3.0 * log_distance).exp();
+    // Edge histogram and area-weighted surface moments form a manual-review
+    // heuristic. The score is not a probability or proof of identity.
+    Some((0.2 * edge_score + 0.8 * moment_score).clamp(0.0, 1.0))
 }
 #[derive(Serialize)]
 pub struct Similar {
@@ -252,7 +266,7 @@ pub async fn geometry_similar(
  let examined=rows.len().min(500);let next_after=if rows.len()>500{Some(rows[499].0.location_id)}else{None};
  let mut matches=Vec::new();
  for (model,descriptor,hash) in rows.into_iter().take(500){
- if let Ok(d)=serde_json::from_str::<Vec<f64>>(&descriptor){if let Some(score)=histogram_score(&reference,&d){if score>=minimum{matches.push(Similar{model,score,same_signature:hash==signature})}}}
+ if let Ok(d)=serde_json::from_str::<Vec<f64>>(&descriptor){if let Some(score)=similarity_score(&reference,&d){if score>=minimum{matches.push(Similar{model,score,same_signature:hash==signature})}}}
  }
  matches.sort_by(|a,b|b.score.total_cmp(&a.score).then(a.model.location_id.cmp(&b.model.location_id)));
  Ok(SimilarPage{matches,examined,next_after})
@@ -285,16 +299,25 @@ pub fn geometry_references(
 mod similarity_tests {
     use super::*;
     #[test]
-    fn histogram_bounds() {
-        let mut a = vec![0.0; 32];
+    fn combined_similarity_bounds() {
+        let mut a = vec![0.0; 35];
         a[0] = 1.0;
-        let mut b = vec![0.0; 32];
+        a[32..].copy_from_slice(&[0.6, 0.3, 0.1]);
+        let mut b = a.clone();
+        b[0] = 0.0;
         b[1] = 1.0;
-        assert_eq!(histogram_score(&a, &a), Some(1.0));
-        assert_eq!(histogram_score(&a, &b), Some(0.0));
-        b[0] = 1.0;
-        assert_eq!(histogram_score(&a, &b), Some(0.5));
-        assert_eq!(histogram_score(&a, &[]), None);
+        assert_eq!(similarity_score(&a, &a), Some(1.0));
+        assert!((similarity_score(&a, &b).unwrap() - 0.8).abs() < 1e-12);
+        let mut different_shape = a.clone();
+        different_shape[32..].copy_from_slice(&[1.0 / 3.0; 3]);
+        assert!(similarity_score(&a, &different_shape).unwrap() < 0.8);
+        assert_eq!(similarity_score(&a, &[]), None);
+        let mut invalid_moments = a.clone();
+        invalid_moments[32] = 0.0;
+        assert_eq!(similarity_score(&a, &invalid_moments), None);
+        let mut invalid_edges = a.clone();
+        invalid_edges[..32].fill(0.0);
+        assert_eq!(similarity_score(&a, &invalid_edges), None);
     }
 }
 
