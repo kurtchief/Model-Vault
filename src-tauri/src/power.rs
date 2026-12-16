@@ -128,16 +128,36 @@ pub fn link_version(
     label: String,
     db: State<'_, Database>,
 ) -> Result<(), String> {
+    let connection = db.0.lock().map_err(db_err)?;
+    link_version_inner(&connection, id, related, &label)
+}
+
+fn link_version_inner(
+    connection: &rusqlite::Connection,
+    id: i64,
+    related: i64,
+    label: &str,
+) -> Result<(), String> {
     if label.len() > 200 || id == related {
         return Err("Invalid version link".into());
     }
-    db.0.lock().map_err(db_err)?.execute("INSERT INTO model_versions VALUES(?1,?2,?3) ON CONFLICT(asset_id,related_id) DO UPDATE SET label=excluded.label",params![id,related,label]).map_err(db_err)?;
+    connection
+        .execute("INSERT INTO model_versions VALUES(?1,?2,?3) ON CONFLICT(asset_id,related_id) DO UPDATE SET label=excluded.label",params![id,related,label])
+        .map_err(db_err)?;
     Ok(())
 }
 #[tauri::command]
 pub fn unlink_version(id: i64, related: i64, db: State<'_, Database>) -> Result<(), String> {
-    db.0.lock()
-        .map_err(db_err)?
+    let connection = db.0.lock().map_err(db_err)?;
+    unlink_version_inner(&connection, id, related)
+}
+
+fn unlink_version_inner(
+    connection: &rusqlite::Connection,
+    id: i64,
+    related: i64,
+) -> Result<(), String> {
+    connection
         .execute(
             "DELETE FROM model_versions WHERE asset_id=?1 AND related_id=?2",
             params![id, related],
@@ -330,5 +350,76 @@ mod companion_relationship_tests {
             })
             .unwrap();
         assert_eq!(label, "Assembly guide");
+    }
+}
+
+#[cfg(test)]
+mod version_relationship_tests {
+    use super::{link_version_inner, unlink_version_inner};
+    use rusqlite::Connection;
+
+    fn catalog() -> Connection {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "PRAGMA foreign_keys=ON;
+                 CREATE TABLE assets(id INTEGER PRIMARY KEY, display_name TEXT NOT NULL);
+                 INSERT INTO assets VALUES(1,'Model A'),(2,'Model B'),(3,'Model C');
+                 CREATE TABLE model_versions(
+                    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+                    related_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+                    label TEXT NOT NULL,
+                    PRIMARY KEY(asset_id,related_id),
+                    CHECK(asset_id<>related_id)
+                 );",
+            )
+            .unwrap();
+        connection
+    }
+
+    #[test]
+    fn version_links_reject_self_and_oversized_labels_and_update_labels() {
+        let connection = catalog();
+        assert!(link_version_inner(&connection, 1, 1, "Self").is_err());
+        assert!(link_version_inner(&connection, 1, 2, &"x".repeat(201)).is_err());
+        assert!(link_version_inner(&connection, 99, 2, "Missing asset").is_err());
+
+        link_version_inner(&connection, 1, 2, "Revision").unwrap();
+        link_version_inner(&connection, 1, 2, "Updated revision").unwrap();
+        let (count, label): (i64, String) = connection
+            .query_row(
+                "SELECT count(*),max(label) FROM model_versions WHERE asset_id=1 AND related_id=2",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(label, "Updated revision");
+    }
+
+    #[test]
+    fn unlink_removes_only_the_selected_direction_and_asset_delete_cascades() {
+        let connection = catalog();
+        link_version_inner(&connection, 1, 2, "A to B").unwrap();
+        link_version_inner(&connection, 2, 1, "B to A").unwrap();
+        link_version_inner(&connection, 1, 3, "A to C").unwrap();
+
+        unlink_version_inner(&connection, 1, 2).unwrap();
+        let remaining: Vec<(i64, i64)> = connection
+            .prepare("SELECT asset_id,related_id FROM model_versions ORDER BY asset_id,related_id")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(remaining, vec![(1, 3), (2, 1)]);
+
+        connection
+            .execute("DELETE FROM assets WHERE id=1", [])
+            .unwrap();
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM model_versions", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
     }
 }
