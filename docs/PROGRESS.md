@@ -1670,3 +1670,22 @@ texture decode behavior, persistent companion-aware thumbnail caching and
 repeated-open performance remain unverified. The source changes are committed
 as `ef57427`. The following documentation checkpoint records the expanded
 local range and updated outgoing file inventory in `docs/SYNC-REVIEW.md`.
+
+## A3 durable interrupted-copy journal recovery, 2026-12-16
+
+The existing interrupted-output regression now closes the SQLite catalog and
+reopens it before asking the copy journal to recover. It confirms that the
+`copying` state and partial destination survive the database reopen, that the
+output is first classified for explicit review, and that verification can
+complete the journal before undo removes only the copied file. The original
+source remains intact. This exercises durable catalog recovery in addition to
+the mapped-share recovery test and the injected network/disk-full error cases.
+
+The focused journal test passed. The full locked offline Windows Cargo suite
+passed 116 tests with 0 failures and 4 ignored diagnostics. All-target Cargo
+check, all-target Clippy, rustfmt and `git diff --check` passed. Clippy
+reported the same seven existing warnings and no warning from this regression.
+No production code behavior changed in this increment. Continue A3 with
+whole-share loss and real permission/disk-full validation where safely
+simulatable, then continue A4 release gates while 7-Zip and installer tools
+remain unavailable.

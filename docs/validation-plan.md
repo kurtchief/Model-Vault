@@ -831,3 +831,17 @@ loaded one mesh.
 generated because NSIS and WiX tools are unavailable. WebView2 visual review,
 image texture decode behavior, persistent companion-aware caching and repeat
 open profiling remain manual or implementation gates.
+
+### A3 durable copy-journal recovery after catalog reopen, 2026-12-16
+
+`file_operations::copy::tests::interrupted_output_requires_explicit_verified_review`
+now creates a destination file and persists the journal item as `copying`,
+closes the original SQLite connection, and reopens the catalog before running
+recovery. Retrying first classifies the existing output as requiring review.
+Explicit hash verification completes the copy record, and undo removes only
+that verified destination while retaining the original source. The focused
+test passed, and it also passed in the full locked offline Windows library
+suite. The latest full suite passed 116 tests with 0 failures and 4 ignored
+diagnostics. All-target Cargo check, all-target Clippy, rustfmt and
+`git diff --check` passed. Clippy reported seven existing warnings and no new
+warning from this test.

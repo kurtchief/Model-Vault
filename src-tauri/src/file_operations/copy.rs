@@ -606,6 +606,12 @@ mod tests {
         )
         .unwrap()
     }
+    fn reopen_catalog(f: &mut Fixture) {
+        let previous =
+            std::mem::replace(&mut f.db, Mutex::new(Connection::open_in_memory().unwrap()));
+        drop(previous);
+        f.db = Mutex::new(crate::initialize_db(&f.root.join("catalog.db")).unwrap());
+    }
     #[test]
     #[ignore = "requires MODELVAULT_TEST_NETWORK_ROOT to point at an authorized disposable share"]
     fn network_share_copy_journal_recovers_interrupted_operations_and_undoes_safely() {
@@ -792,10 +798,11 @@ mod tests {
     #[test]
     fn interrupted_output_requires_explicit_verified_review() {
         let _guard = TEST_LOCK.lock().unwrap();
-        let f = fixture();
+        let mut f = fixture();
         let journal = prepare_fixture(&f);
         fs::write(f.dest.join("model.stl"), b"original").unwrap();
         set_item(&f.db, journal.id, 1, "copying", None).unwrap();
+        reopen_catalog(&mut f);
         assert_eq!(
             execute(&f.db, journal.id).unwrap().items[0].status,
             "review"
