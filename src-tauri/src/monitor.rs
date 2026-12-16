@@ -28,7 +28,7 @@ pub fn set_folder_monitoring(value: bool, db: State<'_, Database>) -> Result<(),
     db.0.lock().map_err(db_err)?.execute("INSERT INTO app_settings(key,value) VALUES('folder_monitoring',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[if value{"true"}else{"false"}]).map_err(db_err)?;
     Ok(())
 }
-type Dirty = Arc<Mutex<HashMap<i64, Instant>>>;
+type Dirty = Arc<Mutex<HashMap<i64, DirtyWindow>>>;
 struct Watched {
     path: PathBuf,
     recursive: bool,
@@ -37,11 +37,60 @@ struct Watched {
 fn relevant(kind: &EventKind) -> bool {
     !matches!(kind, EventKind::Access(_))
 }
+const QUIET_PERIOD: Duration = Duration::from_secs(15);
+const MAX_DEFER: Duration = Duration::from_secs(300);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct DirtyWindow {
+    first_event: Instant,
+    latest_event: Instant,
+}
+
+fn mark_dirty(dirty: &mut HashMap<i64, DirtyWindow>, id: i64, at: Instant) {
+    dirty
+        .entry(id)
+        .and_modify(|window| window.latest_event = at)
+        .or_insert(DirtyWindow {
+            first_event: at,
+            latest_event: at,
+        });
+}
+
+fn due_at(window: DirtyWindow) -> Instant {
+    (window.latest_event + QUIET_PERIOD).min(window.first_event + MAX_DEFER)
+}
+
+fn dirty_due(
+    dirty: &HashMap<i64, DirtyWindow>,
+    now: Instant,
+    is_watched: impl Fn(i64) -> bool,
+) -> Option<(i64, DirtyWindow)> {
+    dirty
+        .iter()
+        .filter(|(id, _)| is_watched(**id))
+        .filter(|(_, window)| due_at(**window) <= now)
+        .min_by_key(|(_, window)| due_at(**window))
+        .map(|(id, window)| (*id, *window))
+}
+
+fn mark_scan_started(
+    dirty: &mut HashMap<i64, DirtyWindow>,
+    id: i64,
+    started: DirtyWindow,
+    now: Instant,
+) {
+    if dirty.get(&id) == Some(&started) {
+        dirty.remove(&id);
+    } else if let Some(current) = dirty.get_mut(&id) {
+        current.first_event = now;
+    }
+}
+
 fn attach(id: i64, path: PathBuf, recursive: bool, dirty: Dirty) -> Result<Watched, String> {
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         if event.as_ref().map(|e| relevant(&e.kind)).unwrap_or(true) {
             if let Ok(mut d) = dirty.lock() {
-                d.insert(id, Instant::now());
+                mark_dirty(&mut d, id, Instant::now());
             }
         }
     })
@@ -114,7 +163,7 @@ pub fn start(app: AppHandle) {
                         watches.insert(id, w);
                         retry.remove(&id);
                         if let Ok(mut d) = dirty.lock() {
-                            d.insert(id, Instant::now());
+                            mark_dirty(&mut d, id, Instant::now());
                         }
                     }
                     Err(e) => {
@@ -130,22 +179,16 @@ pub fn start(app: AppHandle) {
             if super::background::paused(&db).unwrap_or(true) {
                 continue;
             }
-            let next = dirty.lock().ok().and_then(|d| {
-                d.iter()
-                    .filter(|(id, t)| {
-                        watches.contains_key(id) && t.elapsed() >= Duration::from_secs(15)
-                    })
-                    .min_by_key(|(_, t)| **t)
-                    .map(|(id, t)| (*id, *t))
-            });
-            if let Some((id, stamp)) = next {
+            let next = dirty
+                .lock()
+                .ok()
+                .and_then(|d| dirty_due(&d, Instant::now(), |id| watches.contains_key(&id)));
+            if let Some((id, window)) = next {
                 if let Ok(job) =
                     super::scanner::start_scan(id, app.clone(), app.state::<Database>())
                 {
                     if let Ok(mut d) = dirty.lock() {
-                        if d.get(&id) == Some(&stamp) {
-                            d.remove(&id);
-                        }
+                        mark_scan_started(&mut d, id, window, Instant::now());
                     }
                     super::scheduler::log(
                         &db,
@@ -173,5 +216,68 @@ mod tests {
             notify::event::AccessKind::Any
         )));
         assert!(relevant(&EventKind::Any));
+    }
+
+    #[test]
+    fn quiet_period_debounces_bursts_of_file_events() {
+        let start = Instant::now();
+        let mut dirty = HashMap::new();
+        mark_dirty(&mut dirty, 1, start);
+        mark_dirty(&mut dirty, 1, start + Duration::from_secs(14));
+
+        assert_eq!(
+            dirty_due(&dirty, start + Duration::from_secs(28), |id| id == 1),
+            None
+        );
+        assert!(dirty_due(&dirty, start + Duration::from_secs(29), |id| id == 1).is_some());
+    }
+
+    #[test]
+    fn sustained_file_changes_cannot_defer_monitor_scan_indefinitely() {
+        let start = Instant::now();
+        let mut dirty = HashMap::new();
+        mark_dirty(&mut dirty, 1, start);
+        mark_dirty(&mut dirty, 1, start + Duration::from_secs(299));
+
+        assert_eq!(
+            dirty_due(&dirty, start + Duration::from_secs(299), |id| id == 1),
+            None
+        );
+        assert!(dirty_due(&dirty, start + Duration::from_secs(300), |id| id == 1).is_some());
+    }
+
+    #[test]
+    fn another_source_can_run_while_first_source_is_still_debouncing() {
+        let start = Instant::now();
+        let mut dirty = HashMap::new();
+        mark_dirty(&mut dirty, 1, start);
+        mark_dirty(&mut dirty, 1, start + Duration::from_secs(14));
+        mark_dirty(&mut dirty, 2, start);
+        assert_eq!(
+            dirty_due(&dirty, start + Duration::from_secs(15), |id| matches!(
+                id,
+                1 | 2
+            ))
+            .unwrap()
+            .0,
+            2
+        );
+    }
+
+    #[test]
+    fn scan_start_clears_unchanged_events_and_restarts_limit_for_new_events() {
+        let start = Instant::now();
+        let changed = start + Duration::from_secs(301);
+        let mut dirty = HashMap::new();
+        mark_dirty(&mut dirty, 1, start);
+        let original = *dirty.get(&1).unwrap();
+        mark_dirty(&mut dirty, 1, changed);
+        mark_scan_started(&mut dirty, 1, original, changed + Duration::from_secs(1));
+        let current = *dirty.get(&1).unwrap();
+
+        assert_eq!(current.first_event, changed + Duration::from_secs(1));
+        assert_eq!(current.latest_event, changed);
+        mark_scan_started(&mut dirty, 1, current, changed + Duration::from_secs(2));
+        assert!(!dirty.contains_key(&1));
     }
 }
