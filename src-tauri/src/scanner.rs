@@ -2,9 +2,13 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, LazyLock, Mutex,
+    },
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -43,6 +47,8 @@ pub struct Job {
     paused: bool,
 }
 static PAUSED_SCANS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+static SCAN_CANCELLATION: LazyLock<Mutex<HashMap<i64, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn scan_paused(id: i64) -> bool {
     PAUSED_SCANS
@@ -161,6 +167,9 @@ pub fn cancel_scan(id: i64, db: State<'_, Database>) -> Result<(), String> {
             [id],
         )
         .map_err(db_err)?;
+    if let Some(cancelled) = SCAN_CANCELLATION.lock().map_err(db_err)?.get(&id) {
+        cancelled.store(true, Ordering::SeqCst);
+    }
     Ok(())
 }
 #[tauri::command]
@@ -190,15 +199,24 @@ pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Re
     .map_err(db_err)?;
     let id = c.last_insert_rowid();
     drop(c);
+    let cancelled = Arc::new(AtomicBool::new(false));
+    SCAN_CANCELLATION
+        .lock()
+        .map_err(db_err)?
+        .insert(id, Arc::clone(&cancelled));
     std::thread::spawn(move || {
         let state = app.state::<Database>();
-        let result = scan(
+        let result = scan_cancellable(
             &state.0,
             source_id,
             id,
             PathBuf::from(root),
             include_subfolders,
+            &cancelled,
         );
+        if let Ok(mut active) = SCAN_CANCELLATION.lock() {
+            active.remove(&id);
+        }
         if let Ok(mut ids) = PAUSED_SCANS.lock() {
             ids.retain(|existing| *existing != id);
         }
@@ -447,6 +465,18 @@ fn scan(
     root: PathBuf,
     include_subfolders: bool,
 ) -> Result<(), String> {
+    let cancelled = AtomicBool::new(false);
+    scan_cancellable(db, source, job, root, include_subfolders, &cancelled)
+}
+
+fn scan_cancellable(
+    db: &Mutex<Connection>,
+    source: i64,
+    job: i64,
+    root: PathBuf,
+    include_subfolders: bool,
+    cancelled: &AtomicBool,
+) -> Result<(), String> {
     if let Ok(meta) = fs::symlink_metadata(&root) {
         if !meta.is_dir() || meta.file_type().is_symlink() {
             return Err("Unsafe source root".into());
@@ -518,7 +548,7 @@ fn scan(
                             && (!known || bounded_geometry))
                             || (bounded_geometry && known);
                         let hash = if should_hash {
-                            Some(stable_hash(&path, &meta)?)
+                            Some(stable_hash_cancellable(&path, &meta, cancelled)?)
                         } else {
                             None
                         };
@@ -531,7 +561,12 @@ fn scan(
                                 c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?
                             };
                             if let Some(id) = id {
-                                if let Err(e) = super::archive_catalog::index_if_changed(db, id) {
+                                if let Err(e) = super::archive_catalog::index_if_changed_cancellable(
+                                    db, id, cancelled,
+                                ) {
+                                    if cancelled.load(Ordering::SeqCst) {
+                                        return Err(e);
+                                    }
                                     let c = db.lock().map_err(db_err)?;
                                     c.execute("INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",[format!("Archive inspection: {}: {}",path.display(),e)]).map_err(db_err)?;
                                 }
@@ -542,6 +577,9 @@ fn scan(
                 Ok(())
             })();
             if let Err(e) = result {
+                if cancelled.load(Ordering::SeqCst) {
+                    break;
+                }
                 record_error(
                     &*db.lock().map_err(db_err)?,
                     job,

@@ -185,7 +185,20 @@ pub(crate) fn run_external(args: &[&str], limit: usize) -> Result<Vec<u8>, Strin
         thread::sleep(Duration::from_millis(20));
     }
 }
-fn read_members(path: &str, format: &str) -> Result<Vec<Member>, String> {
+fn check_cancelled(cancelled: Option<&std::sync::atomic::AtomicBool>) -> Result<(), String> {
+    if cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst)) {
+        Err("Archive indexing cancelled".into())
+    } else {
+        Ok(())
+    }
+}
+
+fn read_members_cancellable(
+    path: &str,
+    format: &str,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<Member>, String> {
+    check_cancelled(cancelled)?;
     let members = if format == "zip" {
         let mut z = zip::ZipArchive::new(fs::File::open(path).map_err(db_err)?).map_err(db_err)?;
         if z.len() > 10000 {
@@ -193,6 +206,7 @@ fn read_members(path: &str, format: &str) -> Result<Vec<Member>, String> {
         }
         let mut v = vec![];
         for index in 0..z.len() {
+            check_cancelled(cancelled)?;
             let f = z.by_index(index).map_err(db_err)?;
             if f.is_dir() {
                 continue;
@@ -232,6 +246,14 @@ pub(crate) fn snapshot(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
 ) -> Result<ArchiveSnapshot, String> {
+    snapshot_cancellable(db, id, None)
+}
+
+fn snapshot_cancellable(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<ArchiveSnapshot, String> {
     let (location_id, path, format, size, modified): (
         i64,
         String,
@@ -251,7 +273,11 @@ pub(crate) fn snapshot(
         return Err("Archive changed since scan; rescan source".into());
     }
     // Metadata is a fast rejection check. Only a streamed digest establishes identity.
-    let sha256 = super::scanner::stable_hash(Path::new(&path), &metadata)?;
+    let sha256 = if let Some(cancelled) = cancelled {
+        super::scanner::stable_hash_cancellable(Path::new(&path), &metadata, cancelled)?
+    } else {
+        super::scanner::stable_hash(Path::new(&path), &metadata)?
+    };
     Ok(ArchiveSnapshot {
         location_id,
         path,
@@ -264,7 +290,22 @@ pub(crate) fn snapshot(
 }
 
 pub(crate) fn verify_snapshot(snapshot: &ArchiveSnapshot) -> Result<(), String> {
-    let hash = super::scanner::stable_hash(Path::new(&snapshot.path), &snapshot.metadata)?;
+    verify_snapshot_cancellable(snapshot, None)
+}
+
+fn verify_snapshot_cancellable(
+    snapshot: &ArchiveSnapshot,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(), String> {
+    let hash = if let Some(cancelled) = cancelled {
+        super::scanner::stable_hash_cancellable(
+            Path::new(&snapshot.path),
+            &snapshot.metadata,
+            cancelled,
+        )?
+    } else {
+        super::scanner::stable_hash(Path::new(&snapshot.path), &snapshot.metadata)?
+    };
     if hash != snapshot.sha256 {
         return Err("Archive content changed during processing".into());
     }
@@ -276,8 +317,18 @@ fn index_snapshot(
     id: i64,
     snapshot: &ArchiveSnapshot,
 ) -> Result<Vec<Member>, String> {
-    let mut members = read_members(&snapshot.path, &snapshot.format)?;
-    verify_snapshot(snapshot)?;
+    index_snapshot_cancellable(db, id, snapshot, None)
+}
+
+fn index_snapshot_cancellable(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    snapshot: &ArchiveSnapshot,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<Member>, String> {
+    let mut members = read_members_cancellable(&snapshot.path, &snapshot.format, cancelled)?;
+    verify_snapshot_cancellable(snapshot, cancelled)?;
+    check_cancelled(cancelled)?;
     for member in &mut members {
         member.source_sha256 = Some(snapshot.sha256.clone());
     }
@@ -302,6 +353,7 @@ fn index_snapshot(
     tx.execute("DELETE FROM archive_members WHERE archive_id=?1", [id])
         .map_err(db_err)?;
     for m in &members {
+        check_cancelled(cancelled)?;
         tx.execute(
             "INSERT INTO archive_members VALUES(?1,?2,?3,?4,?5,?6)",
             params![
@@ -471,8 +523,16 @@ pub(crate) fn index_if_changed(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
 ) -> Result<(), String> {
-    let snapshot = snapshot(db, id)?;
-    ensure_snapshot(db, id, &snapshot)
+    index_if_changed_cancellable(db, id, &std::sync::atomic::AtomicBool::new(false))
+}
+
+pub(crate) fn index_if_changed_cancellable(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<(), String> {
+    let snapshot = snapshot_cancellable(db, id, Some(cancelled))?;
+    ensure_snapshot_cancellable(db, id, &snapshot, Some(cancelled))
 }
 
 pub(crate) fn ensure_snapshot(
@@ -480,12 +540,22 @@ pub(crate) fn ensure_snapshot(
     id: i64,
     snapshot: &ArchiveSnapshot,
 ) -> Result<(), String> {
+    ensure_snapshot_cancellable(db, id, snapshot, None)
+}
+
+fn ensure_snapshot_cancellable(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    snapshot: &ArchiveSnapshot,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(), String> {
+    check_cancelled(cancelled)?;
     let fresh: bool = {
         let c = db.lock().map_err(db_err)?;
         c.query_row("SELECT EXISTS(SELECT 1 FROM archive_index_state WHERE asset_id=?1 AND size_bytes IS ?2 AND modified_at IS ?3 AND source_sha256=?4)",params![id,snapshot.size,snapshot.modified,snapshot.sha256],|r|r.get(0)).map_err(db_err)?
     };
     if !fresh {
-        index_snapshot(db, id, snapshot)?;
+        index_snapshot_cancellable(db, id, snapshot, cancelled)?;
     }
     Ok(())
 }
@@ -641,6 +711,19 @@ mod content_tests {
         fs::rename(&f.path, f.root.join("offline.zip")).unwrap();
         assert!(index_if_changed(&f.db, 1).is_err());
         assert_eq!(count(&f, "archive_index_state"), 0);
+    }
+    #[test]
+    fn cancelled_hash_or_member_index_never_publishes_partial_cache() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        let cancelled = std::sync::atomic::AtomicBool::new(true);
+        assert!(index_if_changed_cancellable(&f.db, 1, &cancelled).is_err());
+        assert_eq!(count(&f, "archive_index_state"), 0);
+        assert_eq!(count(&f, "archive_members"), 0);
+
+        let snapshot = snapshot(&f.db, 1).unwrap();
+        assert!(index_snapshot_cancellable(&f.db, 1, &snapshot, Some(&cancelled)).is_err());
+        assert_eq!(count(&f, "archive_index_state"), 0);
+        assert_eq!(count(&f, "archive_members"), 0);
     }
     #[test]
     fn large_archive_is_streamed_and_unchanged_index_is_reused() {

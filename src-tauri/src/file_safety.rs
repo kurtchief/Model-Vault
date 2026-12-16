@@ -92,17 +92,29 @@ mod tests {
         fs::create_dir(&target).unwrap();
         fs::write(target.join("part.stl"), b"mesh").unwrap();
         let result = std::process::Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command",
-                "New-Item -ItemType Junction -Path $env:MV_TEST_LINK -Target $env:MV_TEST_TARGET -ErrorAction Stop | Out-Null"])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "New-Item -ItemType Junction -Path $env:MV_TEST_LINK -Target $env:MV_TEST_TARGET -ErrorAction Stop | Out-Null",
+            ])
             .env("MV_TEST_LINK", &link)
             .env("MV_TEST_TARGET", &target)
-            .output().unwrap();
+            .output()
+            .unwrap();
         if !result.status.success() {
             let _ = fs::remove_dir_all(&root);
-            panic!(
-                "Could not create a disposable junction: {}",
+            let output = format!(
+                "{}{}",
+                String::from_utf8_lossy(&result.stdout),
                 String::from_utf8_lossy(&result.stderr)
             );
+            let lower = output.to_ascii_lowercase();
+            if lower.contains("access is denied") || lower.contains("access denied") {
+                eprintln!("SKIPPED: Windows denied creation of the disposable junction fixture");
+                return;
+            }
+            panic!("Could not create a disposable junction: {output}");
         }
         let rejected = regular(&link.join("part.stl")).is_err();
         fs::remove_dir(&link).unwrap();
