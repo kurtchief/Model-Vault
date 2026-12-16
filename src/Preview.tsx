@@ -2,7 +2,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {thumbnailKey} from './ThumbnailCacheKey';
 export {thumbnailKey} from './ThumbnailCacheKey';
 import {thumbnailDescription} from './ThumbnailDescription';
-import {shouldRenderFilesystemObjWithCompanions} from './ThumbnailRenderPolicy';
+import {shouldRenderFilesystemObjWithCompanions,shouldReuseCachedThumbnail} from './ThumbnailRenderPolicy';
 import {useEffect,useRef,useState} from 'react';
 import {formats,loadModel,packageMetadata,parseModel} from './Formats';
 import {sceneFor} from './ThumbnailScene';
@@ -28,10 +28,10 @@ async function drain(){
    if(!t.clients.some(c=>c.live())){t.clients.forEach(c=>c.reject(Error('Thumbnail cancelled')));continue}
    active=1;current=t;notify();
    try {
-    const companionAware=shouldRenderFilesystemObjWithCompanions(
-     t.model.format,t.model.archiveIndex,t.clients.some(c=>c.live()&&c.visible()),
-    );
-    let url=companionAware?null:cache.get(t.key)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:t.key}).catch(()=>null);
+    const visible=t.clients.some(c=>c.live()&&c.visible());
+    const reuseCache=shouldReuseCachedThumbnail(t.model.format,t.model.archiveIndex,visible);
+    const companionAware=shouldRenderFilesystemObjWithCompanions(t.model.format,t.model.archiveIndex,visible);
+    let url=reuseCache?cache.get(t.key)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:t.key}).catch(()=>null):null;
     if(!url){
      if(!t.clients.some(c=>c.live()&&c.visible())&&!thumbnailWorkerFormats(t.model))throw Error('Deferred: format requires interactive rendering');
      await new Promise(r=>setTimeout(r,16));
@@ -63,8 +63,7 @@ async function drain(){
 }
 export function thumbnail(m:PreviewModel,live:()=>boolean,visible:()=>boolean){
  const key=thumbnailKey(m);
- const companionAware=shouldRenderFilesystemObjWithCompanions(m.format,m.archiveIndex,visible());
- if(!companionAware&&cache.has(key))return Promise.resolve(cache.get(key)!);
+ if(shouldReuseCachedThumbnail(m.format,m.archiveIndex,visible())&&cache.has(key))return Promise.resolve(cache.get(key)!);
  return new Promise<string>((resolve,reject)=>{
   let t=current?.key===key?current:pending.get(key);
   if(!t){t={key,model:m,clients:[]};pending.set(key,t)}
