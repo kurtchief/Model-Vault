@@ -1,20 +1,22 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`34b5bf2d0add0eae9897a952a7da6157c0e99fb9` (`fix: invalidate thumbnails
-after mesh content changes`). The 74-test Windows Rust library suite passed on
-this source with the locked manifest and low-debug test settings. The
-same-size, same-timestamp replacement regression confirms that stale geometry
-fingerprints, geometry failure records, generated thumbnails and thumbnail
-retry failures are removed. Formatting and `git diff --check` passed.
-All-target Clippy exited 0 with nine existing warnings and no new findings.
+`893536878800843d9a4e9c49c1044a90f777133f` (`feat: make archive member
+extraction cancellable`). The 76-test Windows Rust library suite passed on this
+source with the locked manifest and low-debug test settings. It includes
+cancellation through the asset-ID command, bounded ZIP writes, 7-Zip process
+termination, and removal of partially extracted cache files. Rust formatting
+and `git diff --check` passed. All-target Clippy exited 0 with eight existing
+warnings and no findings from this change. The frontend suite passed 57 tests
+across 19 files, the production build passed, and static IPC/CSP checks passed
+with 167 registered commands.
 The read-only archive benchmark supports local and network
 archive paths, compares buffer sizes and emits path-redacted JSON. Its two
 unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
 with 64 KiB reads, 317.11 MiB/s with 1 MiB reads, and 318.62 MiB/s with 4 MiB
 reads. These Python measurements are not application timings and do not
 represent a network share. All-target check passed on `7cb4628`, before the
-latest scanner change.
+latest scanner and archive changes.
 The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
@@ -22,15 +24,36 @@ files, the production build and IPC/CSP checks passed, and STEP/IGES CAD smoke
 tests passed. The Python Studio suite passed 46 tests. A default-profile
 all-target check hit the disk limit before succeeding with generated files
 cleaned, debug symbols off and incremental compilation disabled. The junction
-test reports the environment's documented access-denied skip. The full
-static-library link and installer remain open. See [validation](validation-plan.md)
-for exact commands and limits.
+test reports the environment's documented access-denied skip. The current
+static-library and installer attempt details are recorded below. See
+[validation](validation-plan.md) for exact commands and limits.
 
 The development shell reports Node.js 26.15.0, npm 11.21.3, Rust/Cargo
 1.100.1, Visual Studio 2022 Build Tools, and Windows SDK 10.0.26100.0. These
 tools are accessible here. The repository documents Node.js 22 LTS, so Node
 26 results are useful local evidence and still require the supported Node 22
 CI gate.
+
+## A2 cancellable archive member extraction
+
+Commit `8935368` adds a cancel command keyed by archive asset ID and an
+accessible cancel action in the archive inspector. ZIP member extraction
+checks cancellation between 64 KiB reads and writes. External listing and
+7-Zip extraction receive the same cancellation token, which terminates the
+child process. A cleanup guard removes partial cache output on cancellation,
+size mismatch, or write failure. Regression tests verify cancellation and
+partial-file cleanup. Full Windows Rust tests passed 76/76. The frontend suite,
+production build and IPC/CSP checks passed. All-target Clippy passed with eight
+existing warnings, and Rust formatting passed. A blocked operating-system
+read on an unavailable network path remains uninterruptible until it returns.
+
+The Windows Tauri no-bundle debug build ran the frontend build, then failed
+archiving `modelvault_lib.lib` with OS error 112. C: is the only available
+filesystem volume. The Cargo target was cleaned, returning the volume to 1.71
+GB free. `makensis.exe`, `candle.exe`, `light.exe` and `wix.exe` were not found
+in PATH or checked standard locations. No installer was produced. Next, finish
+remaining A2 and A3 regression gates and revisit Tauri linking when additional
+disk capacity and packaging tools are available.
 
 ## Archive scan cancellation
 
@@ -40,8 +63,9 @@ cache publication. Hashing checks the token between 64 KiB reads. Cancellation
 during a database publication drops the SQLite transaction, so it cannot leave
 a partial index. Cancelled 7-Zip listings terminate their child process. An
 operating-system read blocked on an unavailable network path cannot be
-interrupted until that read returns. User-triggered extraction remains
-uncancellable until completion or its existing process timeout.
+interrupted until that read returns. At the time of this earlier implementation
+increment, user-triggered extraction remained uncancellable. The later
+cancellation increment above adds token checks and child-process termination.
 
 The Windows rlib-only Rust suite passed 66 tests at `f05b947`, including
 deterministic cancellation between hash chunks and external process
@@ -135,8 +159,10 @@ then verifies all four derived caches are cleared after a replacement scan.
 The complete 74-test Windows Rust library suite and Rust formatting passed.
 All-target Clippy passed with nine existing warnings and no new findings.
 The latest all-target `cargo check` predates this scanner change, while Clippy
-compiled all targets after it. Next, add cancellation to user-triggered
-archive extraction and validate cleanup of partial output on cancellation.
+compiled all targets after it. User-triggered extraction cancellation and
+partial-cache cleanup were implemented in the later A2 increment above. Next,
+continue A2 format, restore and offline-root acceptance, then A3 network,
+reparse-point and storage-failure cases.
 
 ## A4 synthetic catalog benchmark repeat
 

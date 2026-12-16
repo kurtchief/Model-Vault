@@ -45,6 +45,36 @@ previously failed with OS error 112 while writing a Windows dependency import
 library. Full default static-library linking and installer packaging remain
 open.
 
+### A2 cancellable archive extraction gate, 2026-12-15
+
+Commit `893536878800843d9a4e9c49c1044a90f777133f` registers
+`cancel_archive_extraction`, keyed by archive asset ID, and exposes a cancel
+control in the archive inspector. ZIP members are copied in 64 KiB chunks
+with cancellation checks and RAII cleanup. External archive listing and
+7-Zip extraction receive the same token so the process can be terminated.
+Tests verify command cancellation state and removal of a partially written
+cache file.
+
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --
+--test-threads=2` passed 76 tests, 0 failed, with
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0` and two build jobs.
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed.
+All-target Clippy exited 0 with eight existing warnings and no warnings from
+this change. `npm.cmd test -- --reporter=dot` passed 57 tests across 19 files.
+`npm.cmd run build` passed with the existing OpenCascade externalization and
+large-chunk warnings. `npm.cmd run check:ipc` passed with 167 registered
+commands, 138 literal frontend commands, and seven dynamic calls still needing
+manual review.
+
+`npm.cmd run tauri -- build --debug --no-bundle` ran the frontend build, then
+failed while creating `modelvault_lib.lib` with OS error 112. The only
+available filesystem volume is C:. The repository-local Cargo target was
+cleaned afterward. `makensis.exe`, `candle.exe`, `light.exe` and `wix.exe` were
+not found in PATH or checked standard installation locations. No installer
+was produced. The build used Node 26.15.0, while the repository's supported
+Node 22 workflow remains the CI target. A blocked operating-system read on an
+unavailable network path remains uninterruptible until it returns.
+
 ### Incremental A2 search gate, 2026-12-15
 
 Commit `0eb701821b0451ad1d19ca2c5c7294e9d654e0f6` changes version lookup in
@@ -197,6 +227,7 @@ was suppressed. The affected Windows dependency paths were checked with
 | Archive member index/hash caches invalidate same-size/same-timestamp replacement | Implemented and locally verified | Migration 023 binds the index, member hashes and archive thumbnails to the full source SHA-256. The 71-test Windows Rust suite passed same-size/same-timestamp replacement, changed-member, stale-hash/thumbnail, cancellation/interruption and unavailable-root coverage at `2e97f74`. UNC throughput and additional malformed-input/runtime checks remain open. |
 | Scheduled backup staging, validation failure cleanup, thumbnail exclusion and retention | Implemented and locally verified | `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2` passed 74 tests on commit `468b25f`. Injected validation failure removes the staged snapshot. Excluding thumbnails preserves settings while removing generated previews and failure records. Retention removes expired snapshots after preserving the newest two and leaves unrelated recovery copies intact. Manual disk-full and interrupted-I/O validation remain open. |
 | Same-size, same-timestamp mesh content replacement invalidates all derived caches | Implemented and locally verified on `34b5bf2` | The full Windows library suite passed 74 tests. The regression verifies stale geometry fingerprints, geometry failure state, asset thumbnails and location retry failures are cleared. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. All-target Clippy passed with nine existing warnings and no new findings. All-target `cargo check` predates this scanner change. |
+| User-triggered archive extraction cancellation and partial-output cleanup | Implemented and locally verified on `8935368` | Full Windows Rust suite passed 76 tests. Cancellation is tested by archive ID and during a chunked member write. The cleanup guard removes the partial cache file. Frontend suite/build/IPC checks passed. All-target Clippy passed with eight existing warnings. Tauri no-bundle build failed with OS error 112 during static library generation. Installer tools are absent. |
 | Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 74-test Windows Rust library suite at `468b25f`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
 | Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
