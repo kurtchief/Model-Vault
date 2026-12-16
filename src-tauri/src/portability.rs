@@ -145,7 +145,7 @@ fn remap_portable_path(
             if !source.is_absolute() || !from.is_absolute() || !to.is_absolute() {
                 return Err("Path remapping requires absolute paths".into());
             }
-            let Ok(suffix) = source.strip_prefix(from) else {
+            let Some(suffix) = matching_path_suffix(source, from) else {
                 return Ok(path.to_owned());
             };
             if suffix.components().any(|component| {
@@ -160,6 +160,64 @@ fn remap_portable_path(
         }
         _ => Err("Both source and destination path prefixes are required".into()),
     }
+}
+
+fn matching_path_suffix(source: &Path, prefix: &Path) -> Option<std::path::PathBuf> {
+    let source_components = source.components().collect::<Vec<_>>();
+    let prefix_components = prefix.components().collect::<Vec<_>>();
+    if prefix_components.len() > source_components.len()
+        || !source_components
+            .iter()
+            .zip(&prefix_components)
+            .all(|(source, prefix)| path_components_match(source, prefix))
+    {
+        return None;
+    }
+
+    let mut suffix = std::path::PathBuf::new();
+    for component in source_components.iter().skip(prefix_components.len()) {
+        suffix.push(component.as_os_str());
+    }
+    Some(suffix)
+}
+
+#[cfg(windows)]
+fn path_components_match(
+    left: &std::path::Component<'_>,
+    right: &std::path::Component<'_>,
+) -> bool {
+    fn simple_lowercase(character: char) -> Option<char> {
+        let mut lowercase = character.to_lowercase();
+        let first = lowercase.next()?;
+        lowercase.next().is_none().then_some(first)
+    }
+
+    let left = left.as_os_str().to_string_lossy();
+    let right = right.as_os_str().to_string_lossy();
+    let mut left = left.chars();
+    let mut right = right.chars();
+    loop {
+        match (left.next(), right.next()) {
+            (None, None) => return true,
+            (Some(left), Some(right)) if left == right => {}
+            (Some(left), Some(right)) => {
+                if simple_lowercase(left) != simple_lowercase(right)
+                    || simple_lowercase(left).is_none()
+                {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn path_components_match(
+    left: &std::path::Component<'_>,
+    right: &std::path::Component<'_>,
+) -> bool {
+    left == right
 }
 
 #[cfg(test)]
@@ -205,6 +263,35 @@ mod path_remapping_tests {
         );
         assert!(remap_portable_path("part.stl", Some("source"), Some("target")).is_err());
         assert!(remap_portable_path("part.stl", Some("source"), None).is_err());
+    }
+
+    #[test]
+    fn does_not_match_a_similarly_named_sibling_folder() {
+        let root = std::env::temp_dir()
+            .join("modelvault-portable-source")
+            .to_string_lossy()
+            .into_owned();
+        let sibling = format!("{root}-archive{}part.stl", std::path::MAIN_SEPARATOR);
+        let target = std::env::temp_dir()
+            .join("modelvault-portable-target")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            remap_portable_path(&sibling, Some(&root), Some(&target)).unwrap(),
+            sibling
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn remaps_windows_drive_and_directory_prefixes_without_case_sensitivity() {
+        let mapped = remap_portable_path(
+            r"C:\MÜVEKS\Projects\Robot\Part.STL",
+            Some(r"c:\müveks\projects"),
+            Some(r"D:\Model Vault"),
+        )
+        .unwrap();
+        assert_eq!(mapped, r"D:\Model Vault\Robot\Part.STL");
     }
 }
 
