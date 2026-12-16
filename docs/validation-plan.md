@@ -21,7 +21,65 @@ mesh through each of the STEP and IGES smoke checks. No frontend source
 changed in this run. Repository CI remains pinned to Node 22, so that
 compatibility gate is still required.
 
-### Current local Rust gate result, 2026-12-16
+### Current local gates, 2026-12-16
+
+On branch `codex/meshory-development` at implementation commit `6ff096b`,
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --
+--test-threads=2` passed 94 tests with no failures. The run used
+`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0` and two build jobs.
+Four monitor regressions cover quiet-period debounce, the maximum delay under
+continuous activity, source due ordering and events arriving during a scan.
+Archive tests cover preverified digest reuse, stale digest fallback, same-size
+and same-timestamp edits, cache invalidation and the 32 MiB streaming fixture.
+
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+passed in 4m29s, and `cargo clippy --locked --manifest-path
+src-tauri/Cargo.toml --all-targets` passed with the same eight existing
+warnings. Both used `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0` and
+two build jobs. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`
+and `git diff --check` passed. Cargo removed only the workspace-local target
+cache before these clean runs because C: had limited space.
+
+The Python 3.12.16 service suite passed 46 tests with
+`studio-service/.venv/Scripts/python.exe -m pytest -q --basetemp=studio-service/.pytest-tmp
+studio-service/tests`. Using pytest's default sandbox temp path caused four
+artifact-upload failures because a checksum destination exceeded the Windows
+path limit, while the temporary upload path still fit. The short-path rerun
+passed without service code changes. The temporary directory was removed.
+
+The current frontend has no source changes from the earlier 2026-12-16 run above.
+Vitest passed 57 tests across 19 files, the build and IPC/CSP checks passed,
+and both STEP/IGES smoke fixtures loaded one mesh. Node 22 CI, the no-bundle
+Tauri link, installer generation, junction-capable Windows validation,
+network-share acceptance and other manual release gates remain open.
+
+### Stage B12 X01 and current frontend gates, 2026-12-16
+
+On implementation commit `beb6669`, `npm.cmd test -- --reporter=dot` passed
+57 tests across 19 files, `npm.cmd run build` exited 0, and
+`npm.cmd run check:ipc` passed with 167 registered commands, 138 literal
+frontend commands, 191 literal payloads and seven dynamic calls left for
+manual review. The build retains the existing OpenCascade `path`/`crypto`
+externalization and chunk-size warnings. No IPC commands were added.
+
+After test follow-up commit `5d25c37`, the complete Python 3.12.16 Studio
+suite passed 47 tests with
+`studio-service/.venv/Scripts/python.exe -m pytest -q
+--basetemp=studio-service/.pytest-tmp studio-service/tests`. Regression
+coverage for X01 checks STL and 3MF generation, closed STL edges, dimensions,
+the size/thickness bounds, rejected inverted relief and preservation of source
+images. `compileall` passed for the changed modules and tests. Ruff is not
+installed in the project environment and is not listed in the project
+dependencies, so no Ruff lint result is claimed. An initial authoring run
+exposed a test-local import and expected-height mistake, both corrected before
+the final full-suite pass.
+
+Rust source was unchanged by `beb6669`. The 94-test, format, all-target check
+and Clippy results above remain those verified on `6ff096b`. Node 22 CI,
+installer, Tauri link, WebView2, junction-permission and network-share gates
+remain open.
+
+### Prior local Rust gate result, 2026-12-16
 
 On `codex/meshory-development` at `91d2288`,
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --

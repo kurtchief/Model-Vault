@@ -7,6 +7,16 @@ request streams the file through SHA-256. Unchanged archives reuse their
 existing index. Changed archives are listed again and verified a second time
 before the replacement index is committed in one transaction.
 
+When a source scan has already produced a stable archive digest, archive
+indexing reuses that digest instead of immediately reading the same large file
+again. The digest is passed only from the scanner's cancellable hash of the
+same indexed path. If that digest still matches the existing size, timestamp,
+and SHA-256 cache identity, indexing performs a fresh hash before reusing the
+cached members. This closes the stale-digest window where content could change
+after the scan hash while preserving cache correctness. A new or changed index
+is still checked against the archive after member enumeration and before its
+transaction commits.
+
 Changing the content invalidates member hashes, generated thumbnails and
 thumbnail failures. Archive thumbnail keys include the source digest and
 member index. A thumbnail rendered against an older index cannot be saved
@@ -26,7 +36,9 @@ the existing process timeout.
 Unavailable sources produce an error and cannot be used to validate a cache.
 Existing catalog data is retained for recovery. Archive reads verify the
 indexed digest before returning content. The first scan of a large archive
-reads it twice, and an unchanged scan reads it once. Network libraries incur
+reads it twice, and an unchanged scan reads it once. Reusing a scan digest
+avoids a redundant pre-index read when the scanner already hashed that file.
+Network libraries incur
 the corresponding sequential I/O. This is a deliberate correctness tradeoff
 for detecting changes with unchanged timestamps and sizes. Benchmark actual
 network throughput before selecting a scan schedule.

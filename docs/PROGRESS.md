@@ -1,33 +1,59 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`91d2288c47137ef28f9bf53243c6be60a6d5bde0` (`test: verify background pause
-persistence`). The 86-test Windows Rust library suite, all-target Cargo
-check, all-target Clippy, Rust formatting and `git diff --check` passed on
-this source with locked dependencies and low-debug settings. Clippy reported
-the same eight existing warnings. The new
-destination-junction regression is included in the suite, but its focused run
-reported that Windows denied creation of the temporary junction, so the
-path-redirection assertion remains unverified here. The new reconnect test
-confirms an unavailable archive retains its last verified cache and a
-same-size, same-timestamp replacement invalidates changed members, hashes,
-thumbnails and retry failures on reconnection. The prior 78-test suite on
-`8068bbc` additionally verifies cancellation through the asset-ID command,
-bounded ZIP writes, 7-Zip process termination, cleanup of partial or
-unverified extracted cache files, and rejection of malformed or truncated ZIP
-inputs without publishing archive, member, hash, or thumbnail cache data. The
-frontend suite passed 57 tests
-across 19 files, the production build passed, and static IPC/CSP checks passed
-with 167 registered commands. The build retained the known OpenCascade
-externalization and large-chunk warnings. The focused junction test explicitly
-reported a skip because junction creation was denied.
+`beb6669` (`feat: add custom photo magnet template`). The current locked
+Windows Rust library suite passed 94 tests with `CARGO_PROFILE_TEST_DEBUG=0`,
+`CARGO_INCREMENTAL=0`, and two build jobs. The archive regressions cover digest
+reuse, stale digest fallback, same-size/same-timestamp content replacement,
+cache invalidation, interruption, unavailable sources, and the 32 MiB archive
+fixture. Four new monitor tests cover ordinary event debounce, the five-minute
+maximum delay during continuous changes, source due ordering, and events that
+arrive during a scan. `cargo fmt --manifest-path src-tauri/Cargo.toml --
+--check`, `git diff --check`, all-target `cargo check --locked`, and all-target
+Clippy passed on this source with debug symbols and incremental compilation
+disabled. Clippy reports the same eight existing warnings. The test build and
+the all-target check were run after a verified repository-local Cargo target
+cleanup because C: had limited free space.
+
+Commit `beb6669` adds executable template X01 to the print gallery. It converts
+a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
+that a glue-on magnet or adhesive magnetic sheet is supplied separately. The
+service validates a 150 mm maximum width, a 1–10 mm base and up to 5 mm relief.
+Regression tests check both exports, closed mesh edges, dimensions and rejected
+out-of-range or non-relief requests.
+
+Commit `468af9c` reuses the source scanner's stable archive digest during
+indexing to avoid a second immediate hash pass. When that digest matches the
+existing cache identity, the indexer performs a fresh content read before
+cache reuse, closing the stale-digest race. New or changed indexes are still
+verified after archive member enumeration and before transactional
+publication. The tests ensure changed bytes with identical size and timestamp
+are indexed, and that stale scan digests do not preserve obsolete members.
+
+Commit `6ff096b` bounds folder-monitor debouncing. Events still coalesce until
+15 seconds of quiet, and continuous activity can no longer defer a scan beyond
+five minutes from the first event. The first-event window resets when a scan is
+accepted if newer events arrived during that scan. Event state remains in
+memory, and no database migration was required.
+
+The destination-junction regression remains unverified because Windows denied
+creation of its temporary junction. The 2026-12-16 frontend rerun passed 57
+tests across 19 files, production build, IPC/CSP checks, and STEP/IGES CAD
+smoke tests; it emitted known OpenCascade externalization and large-chunk
+warnings. The Studio service suite passed 47 tests when pytest used the short
+repository-local `studio-service/.pytest-tmp` directory. The default sandbox
+temporary path is too long for Windows to rename some content-addressed
+artifacts. Node 22 CI validation remains outstanding. The no-bundle Tauri build
+previously stopped at static-library generation with OS error 112. NSIS and
+WiX were unavailable, so no installer was produced. See [validation](validation-plan.md)
+for exact commands and the open release gates.
 The read-only archive benchmark supports local and network
 archive paths, compares buffer sizes and emits path-redacted JSON. Its two
 unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
 with 64 KiB reads, 317.11 MiB/s with 1 MiB reads, and 318.62 MiB/s with 4 MiB
 reads. These Python measurements are not application timings and do not
-represent a network share. All-target check passed on `7cb4628`, before the
-latest scanner and archive changes.
+represent a network share. The latest all-target check and Clippy run passed
+on `6ff096b` with debug symbols and incremental compilation disabled.
 The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
@@ -959,11 +985,11 @@ The `glib` advisory concerns `VariantStrIter` and the tree trace shows it on the
 
 These attempts record the isolated shell state during the initial audit. They are superseded by the PowerShell toolchain validation and local frontend, service and Rust runs recorded at the top of this document. Packaging, installer and runtime gates remain open.
 
-## Outstanding requirements
+## Historical outstanding requirements, superseded by the current checkpoint below
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The current frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service last passed 46 tests. The current Rust library suite passed 82 tests with formatting, all-target Cargo check and all-target Clippy under low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service passed 46 tests before the X01 template increment. The Rust library suite passed 94 tests with formatting, all-target Cargo check and all-target Clippy under low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
 4. A2 archive content verification, malformed/truncated ZIP handling, extraction cancellation, cache cleanup and local offline/reconnect revalidation are covered. The 32 MiB local archive benchmark measured 351.25 MiB/s with 64 KiB reads; no UNC measurement is available. Continue actual network-root throughput and offline/reconnect validation, worker-recovery audits, large-catalog validation, format gaps, and manual disk-full/interrupted-backup testing. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
 5. A3 plans, verified copy, journaling, recovery and confirmed undo are implemented. A post-review destination-junction regression is present, but the local Windows fixture was skipped because junction creation was denied. Run it on a junction-capable Windows runner and finish real network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
@@ -972,6 +998,50 @@ These attempts record the isolated shell state during the initial audit. They ar
 9. Complete B0 engine/code/model/output license investigation and hardware compatibility before selecting providers; validate each Tesla T4 independently. Do not deploy to Proxmox or publish production releases without authorization.
 10. Completed in `31289cb97efe799d3fa39baca1b0f68bf7c515ee` with regression follow-up in `147cebf1da69017101db64ec6a0b01270a42c2de`. Migration 023 uses source-content SHA-256, and the Windows suite now passes the archive invalidation, interruption, outage and large-fixture tests. Network and external archive-tool acceptance remain open.
 
-## Resume instructions
+## Historical resume instructions, superseded by the current checkpoint below
 
-Resume at the repository root on `codex/meshory-development`. Latest source commit `91d2288c47137ef28f9bf53243c6be60a6d5bde0` adds persisted pause/resume and schedule interval boundary coverage. Five mapped network drives are present, but none is identified as a disposable fixture. No mapped share contents were read or changed. Continue local offline and large-catalog checks and A2 worker-runtime checks. Use a reachable share only for a disposable test fixture with appropriate authorization. Then continue A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
+Resume text is retained as the original-session record. Use the latest
+checkpoint for the active commit, validation results, synchronization boundary
+and next task.
+
+## Current continuation checkpoint, 2026-12-16
+
+Latest source commit `5d25c37b10ec43a5781a60ae33af5d46448af7fc` on
+`codex/meshory-development` is the regression follow-up to the X01 workflow.
+Feature commit `beb6669ad1178886c268943f3ef89f140446beef` adds the custom photo
+magnet gallery flow. It produces a
+bounded flat-backed image relief in STL or 3MF and requires the user to attach
+a separate adhesive magnet. It does not create a magnet insert or compose text
+and logos onto photos.
+
+Validation at this source passed `npm.cmd test -- --reporter=dot` (57 tests in
+19 files), `npm.cmd run build`, `npm.cmd run check:ipc` (167 registered
+commands, 138 literal frontend commands, 191 literal payloads and seven
+dynamic calls left for manual review), and the Studio suite (47 tests) using
+the short local pytest base directory. The build retains known OpenCascade
+externalization and large-chunk warnings. Python compileall passed. Ruff is not
+installed and is not declared by `studio-service/pyproject.toml`. The complete
+47-test service suite passed again after the source-preservation assertion
+commit `5d25c37`, and that focused X01 test passed independently as well.
+
+Rust validation is unchanged from `6ff096b`: 94 library tests, formatting,
+all-target check and Clippy passed with low-debug settings. Clippy reports
+eight existing warnings. A Tauri static-library link exceeded available disk,
+and NSIS/WiX are unavailable. The junction test's Windows fixture was denied.
+No live network share, Node 22 CI, installer or WebView2 acceptance was run.
+
+The latest cached remote branch is `beb21ca0ded1e99951225e97080851b2c167c492`.
+The common ancestor is `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`. The local
+branch contains 141 commits unavailable remotely after this documentation
+checkpoint, while the cached remote contains three commits unavailable
+locally, across 143 changed paths. The
+previous Auto-review denial for the audit blob remains in force. No sync
+operation was attempted. Review details and the complete file inventory are
+in [SYNC-REVIEW.md](SYNC-REVIEW.md).
+
+Next continue remaining Stage A acceptance and implementation gaps, beginning
+with local offline/source recovery and background retry audits, then proceed
+through A3/A4 and the remaining verified B12 templates. Keep network, junction,
+installer, Node 22 and hardware gates open until tested. Do not synchronize
+without a manual security review clearing the prior denial and the outgoing
+branch range.
