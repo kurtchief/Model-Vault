@@ -1290,6 +1290,63 @@ mod tests {
     }
 
     #[test]
+    fn cancelled_scan_preserves_unvisited_source_locations() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-cancelled-scan-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("new.stl"), b"not reached by cancelled scan").unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute_batch(
+            "INSERT INTO assets(id,display_name) VALUES(1,'previous model');
+             INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'completed');
+             INSERT INTO file_locations(asset_id,source_id,path,available,seen_job)
+                 VALUES(1,1,'previous-model.stl',1,2);
+             INSERT INTO scan_jobs(id,source_id,status) VALUES(3,1,'cancelling');",
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+
+        scan(&db, 1, 3, root.clone(), true).unwrap();
+
+        let c = db.lock().unwrap();
+        let status: String = c
+            .query_row("SELECT status FROM scan_jobs WHERE id=3", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(status, "cancelled");
+        assert_eq!(
+            c.query_row(
+                "SELECT available FROM file_locations WHERE asset_id=1",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM file_locations WHERE path=?1",
+                [root.join("new.stl").to_string_lossy().as_ref()],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+        drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn offline_source_scan_preserves_locations_and_reconnect_reuses_identity() {
         let workspace = std::env::temp_dir().join(format!(
             "modelvault-offline-source-{}-{}",
