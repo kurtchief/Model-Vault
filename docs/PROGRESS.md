@@ -1,15 +1,24 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`393114eb1a816685284a2384aa20dc6328bf21d1` (`fix: remove unverified archive
-cache entries`). The 77-test Windows Rust library suite passed on this source
-with the locked manifest and low-debug test settings. It includes cancellation
-through the asset-ID command, bounded ZIP writes, 7-Zip process termination,
-and cleanup of partial or unverified extracted cache files. Rust formatting
-and `git diff --check` passed. All-target Clippy exited 0 with eight existing
-warnings and no findings from the archive changes. The frontend suite passed 57 tests
+`413cfdb423bcc75adc4aeca4a00e55766d06296c` (`test: guard copy destinations
+against junction swaps`). The
+79-test Windows Rust library suite passed on this source with the locked
+manifest and low-debug test settings. All-target Clippy and all-target Cargo
+check also passed with low-debug settings. Clippy reported the same eight
+existing warnings. Rust formatting and `git diff --check` passed. The new
+destination-junction regression is included in the suite, but its focused run
+reported that Windows denied creation of the temporary junction, so the
+path-redirection assertion remains unverified here. The prior 78-test suite
+on `8068bbc` additionally verifies cancellation through the asset-ID command,
+bounded ZIP writes, 7-Zip process termination, cleanup of partial or
+unverified extracted cache files, and rejection of malformed or truncated ZIP
+inputs without publishing archive, member, hash, or thumbnail cache data. The
+frontend suite passed 57 tests
 across 19 files, the production build passed, and static IPC/CSP checks passed
-with 167 registered commands.
+with 167 registered commands. The build retained the known OpenCascade
+externalization and large-chunk warnings. The focused junction test explicitly
+reported a skip because junction creation was denied.
 The read-only archive benchmark supports local and network
 archive paths, compares buffer sizes and emits path-redacted JSON. Its two
 unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
@@ -55,8 +64,31 @@ All-target Clippy still reports eight existing warnings and no warning from
 the cleanup fix. The no-bundle Tauri build was attempted on `8935368`, before
 this follow-up, and failed at static-library archive creation with OS error
 112 due to the sole C: volume. NSIS and WiX remain unavailable. Next, audit A2
-offline-source and malformed-archive recovery behavior, then extend A3
-reparse-point and permission fault injection where the environment permits.
+offline-source and reconnect behavior, then extend A3 reparse-point and
+permission fault injection where the environment permits.
+
+Follow-up commit `8068bbc` adds malformed and truncated ZIP coverage. Both
+cases leave no archive index, member rows, member hashes, or archive thumbnail
+cache entries. The full 78-test Windows Rust library suite passed, along with
+formatting and all-target Clippy. This closes the local malformed-parse cache
+publication regression. External archive-tool, decompression-resource, and
+network-root performance acceptance remain open. Next, finish A2 offline-root
+and reconnect coverage, then add A3 reparse-point and permission fault
+injection where the environment supports the fixtures.
+
+## A3 destination reparse-point race regression
+
+Commit `413cfdb` adds a Windows test that changes the reviewed destination
+directory into a junction before copying. The copy path resolves and checks
+the destination root again before writing. The full 79-test locked Windows
+Rust suite passed. The focused test reported an access-denied skip while
+creating the junction, so the assertion still needs a Windows runner with
+permission to create disposable junctions. Existing injected disk-full,
+permission-denied, unavailable-destination, interruption, collision and undo
+tests passed in the same suite. All-target Clippy and all-target `cargo check`
+passed with the low-debug profile. Next, audit A2 offline-source/reconnect and
+worker recovery, then continue A3 real network, reparse, permissions and
+disk-full checks on disposable libraries.
 
 The Windows Tauri no-bundle debug build on `8935368` ran the frontend build, then failed
 archiving `modelvault_lib.lib` with OS error 112. C: is the only available
@@ -859,9 +891,9 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 74-test Rust and Clippy results are recorded at the top. All-target check passed at `7cb4628` before the latest test-only addition. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
-4. A2: archive content identity and scheduled-backup cleanup, exclusion and retention tests are implemented. Run the archive hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, worker recovery, large-catalog validation and format gaps. Manual disk-full and interrupted backup I/O validation remain open. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
-5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The current frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service last passed 46 tests. The current Rust library suite passed 79 tests, formatting, all-target Clippy and all-target `cargo check` with low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
+4. A2 archive content verification, malformed/truncated ZIP handling, extraction cancellation and cache cleanup are covered locally. The 32 MiB local archive benchmark measured 351.25 MiB/s with 64 KiB reads; no UNC measurement is available. Continue offline-root/reconnect and worker-recovery audits, network throughput, large-catalog validation, format gaps, and manual disk-full/interrupted-backup testing. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
+5. A3 plans, verified copy, journaling, recovery and confirmed undo are implemented. A post-review destination-junction regression is present, but the local Windows fixture was skipped because junction creation was denied. Run it on a junction-capable Windows runner and finish real network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
 7. Assess a compatible `chrono` migration and check Tauri plugin upgrades for Linux GTK/D-Bus warnings. Both npm and Cargo lockfiles are now tracked and local checks use locked resolution.
 8. Complete the remaining feasible Stage A milestones before adding further Stage B scope. Previously committed Stage B work stays provisional behind local availability controls until A5 permits the transition.
@@ -870,4 +902,4 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 ## Resume instructions
 
-Start at the repository root. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, and this file. Run `git status --short --branch`, `git log -5 --oneline --decorate`, and inspect `git diff` before editing. Continue on `codex/meshory-development`; do not reset/rebase/force-push. The audit-document write was blocked by automated review; do not retry that write or use another upload path to evade the decision. Continue local A1/A2 work and keep release gates open. Record exact commits and test evidence after each increment.
+Resume at the repository root on `codex/meshory-development`. Source commit `413cfdb423bcc75adc4aeca4a00e55766d06296c` contains the latest A3 regression. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, `docs/FEATURE-INVENTORY.md`, `docs/validation-plan.md` and this file, then inspect status and the latest history. The precise next implementation task is the remaining A2 offline-source/reconnect and background-worker recovery audit, followed by A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
