@@ -1,19 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`. The latest implementation checkpoint
-is recorded at the end of this file. The previous locked Windows Rust library
-suite passed 94 tests with `CARGO_PROFILE_TEST_DEBUG=0`,
-`CARGO_INCREMENTAL=0`, and two build jobs. The archive regressions cover digest
-reuse, stale digest fallback, same-size/same-timestamp content replacement,
-cache invalidation, interruption, unavailable sources, and the 32 MiB archive
-fixture. Four new monitor tests cover ordinary event debounce, the five-minute
-maximum delay during continuous changes, source due ordering, and events that
-arrive during a scan. `cargo fmt --manifest-path src-tauri/Cargo.toml --
---check`, `git diff --check`, all-target `cargo check --locked`, and all-target
-Clippy passed on this source with debug symbols and incremental compilation
-disabled. Clippy reports the same eight existing warnings. The test build and
-the all-target check were run after a verified repository-local Cargo target
-cleanup because C: had limited free space.
+**Branch** `codex/meshory-development`, local HEAD `48fa5806355022dbe35c34905ce32703ba7f90f4`. The latest A2 increment scopes companion viewing, unlink and label editing to their owning model. Its frontend, IPC, Rust test/check/format/lint and no-bundle Windows build results are recorded at the end of this file. The prior full Rust suite passed 94 tests at an earlier checkpoint. Latest suite results are 122 passed and five opt-in diagnostics ignored. Installer packaging, runtime acceptance, some network-share checks and the wider A2/A3/A4 gates remain open.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -1841,3 +1828,14 @@ Commit 9ec72d8 changes portable metadata path remapping to compare path componen
 The locked offline all-target Windows Cargo suite passed 119 tests with 0 failures and 5 opt-in diagnostics ignored. All-target Cargo check, Clippy, rustfmt, and git diff --check passed. Clippy retained seven existing warnings. npm.cmd run tauri -- build --no-bundle completed successfully after the source change and invoked the TypeScript and Vite production build. Version 1.2.0 modelvault.exe is 24,281,600 bytes, SHA-256 5df9f586101d50e64b2df28be0e4bc8552ae2e03edb515bc3fff8db92a956c44, and unsigned. NSIS/WiX, installer, runtime, and upgrade gates remain open.
 
 The case-insensitive source-prefix behavior is implemented and locally verified. Exact database lookup still uses the remapped path string, so catalogs whose stored suffix casing differs from the imported suffix need further review. Continue the remaining A2 runtime and metadata lifecycle gates, then finish A3/A4 and reassess A5. GitHub synchronization remains paused under the prior Auto-review decision.
+
+
+## A2 companion relationship access, 2026-12-16
+
+The companion viewer, unlink command and label editor now require the owning asset ID alongside the companion ID. This prevents a stale or mismatched UI action from reading or changing another model's linked record. Unlink removes only the catalog relationship and leaves the underlying document or image untouched. Regression tests cover owner-scoped read, edit and unlink, valid operations and the label byte limit.
+
+The source increment is committed locally as `48fa5806355022dbe35c34905ce32703ba7f90f4` on `codex/meshory-development`. Frontend tests passed 79 tests across 26 files. `npm.cmd run build` and `npm.cmd run check:ipc` passed. IPC validation reported 170 registered commands, 142 literal frontend calls and 195 checked payloads, with five closed-union helper calls still requiring manual review. Locked offline all-target Rust tests passed 122 tests with five opt-in diagnostics ignored. All-target Cargo check, `cargo fmt --check`, Clippy and `git diff --check` passed. Clippy reported the same seven existing warnings. `npm.cmd run tauri -- build --no-bundle` passed and produced version 1.2.0 `modelvault.exe`, 24,323,072 bytes, SHA-256 `ee857b17d7554455533c309ad954023e0fcddb253d26447f69dd64886f11ba07`, Authenticode `NotSigned`. Existing Vite OpenCascade externalization and large-chunk warnings remain. No installer was generated.
+
+The dedicated network fixture location could not be accessed by this execution environment during the prior extended competing-writer test, before a fixture was created. No existing library files were read or changed. The mapped-share ACL and archive checks recorded in prior checkpoints are separate earlier evidence and do not validate this new race extension. This blocker is recorded without the private share path.
+
+Continue A2 with exact stored-path case reconciliation and companion/sidecar lifecycle coverage, then address the remaining A2 acceptance and A3/A4 gates. Do not claim the provisional v1.x baseline or installer/runtime readiness. Stage B remains provisional under the roadmap's A5 ordering.

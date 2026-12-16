@@ -942,3 +942,22 @@ gates remain open.
 Commit 9ec72d8 updates portable metadata remapping to compare Windows drive and directory components without case sensitivity. The mapped suffix retains the casing supplied in the portable record. The focused command cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib portability::path_remapping_tests -- --test-threads=1 --nocapture passed four tests covering drive/directory case differences, Unicode case, sibling path boundaries, parent escapes, and invalid prefix pairs.
 
 The complete command cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2 passed 119 tests with five opt-in diagnostics ignored and zero failures. All-target cargo check, Clippy, cargo fmt --check, and git diff --check passed. Clippy retained seven existing warnings. npm.cmd run tauri -- build --no-bundle passed and ran the TypeScript check and production frontend build. It produced a version 1.2.0 Windows executable, 24,281,600 bytes, SHA-256 5df9f586101d50e64b2df28be0e4bc8552ae2e03edb515bc3fff8db92a956c44. Authenticode reports NotSigned. Installer and GUI runtime validation remain open.
+
+
+### A2 companion relationship access, 2026-12-16
+
+At source commit `48fa580`, companion view, unlink and label-edit IPC now include the owning asset ID. Rust helper tests confirm a companion ID associated with one asset cannot be read, unlinked or renamed through another asset. Valid owner-scoped operations pass, and rename enforces the existing 200-byte label bound. Unlink only deletes the catalog link and never deletes the associated source file.
+
+Executed on Windows with Node.js 26.15.0 and Rust/Cargo 1.100.1:
+
+- `npm.cmd test` passed, 79 tests across 26 files.
+- `npm.cmd run build` passed. Vite emitted the existing OpenCascade `path`/`crypto` externalization messages and a large-chunk warning.
+- `npm.cmd run check:ipc` passed. It reported 170 registered commands, 142 literal frontend commands, 195 checked payloads and five dynamic helper call groups for manual review.
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2` passed 122 tests with 0 failures and five opt-in tests ignored.
+- `cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets` passed.
+- `cargo fmt --check --manifest-path src-tauri/Cargo.toml` passed.
+- `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets` passed with seven existing warnings.
+- `git diff --check` passed.
+- `npm.cmd run tauri -- build --no-bundle` passed and produced `src-tauri/target/release/modelvault.exe`, 24,323,072 bytes, version 1.2.0, SHA-256 `ee857b17d7554455533c309ad954023e0fcddb253d26447f69dd64886f11ba07`. Authenticode reports `NotSigned`. No NSIS/WiX installer was produced.
+
+The five ignored Rust tests are opt-in diagnostics. The prior mapped-share race extension could not start because the test environment denied network-folder creation before writing any fixture. No network test result is claimed for this source increment.
