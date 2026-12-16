@@ -1220,6 +1220,76 @@ mod tests {
     }
 
     #[test]
+    fn malformed_archive_is_reported_without_hiding_valid_library_models() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-malformed-library-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("part.stl"), b"synthetic model bytes").unwrap();
+        fs::write(root.join("broken.zip"), b"truncated zip header").unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+
+        scan(&db, 1, 1, root.clone(), true).unwrap();
+
+        let c = db.lock().unwrap();
+        let status: String = c
+            .query_row("SELECT status FROM scan_jobs WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(status, "completed");
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM file_locations WHERE path=?1 AND available=1",
+                [root.join("part.stl").to_string_lossy().as_ref()],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM file_locations WHERE path=?1 AND format='zip'",
+                [root.join("broken.zip").to_string_lossy().as_ref()],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM archive_index_state", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM diagnostic_events WHERE level='warning' AND message LIKE 'Archive inspection:%'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            1
+        );
+        drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn offline_source_scan_preserves_locations_and_reconnect_reuses_identity() {
         let workspace = std::env::temp_dir().join(format!(
             "modelvault-offline-source-{}-{}",
