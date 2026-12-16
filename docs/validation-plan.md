@@ -126,6 +126,18 @@ tests, 0 failed, with low-debug test settings. This local fixture does not
 represent a live UNC/network share. Live network throughput and outage
 validation remain open.
 
+### A2 scheduled scan restart recovery, 2026-12-16
+
+Commit `b27e86974576ce5e0ce16427e9d5b25499920163` adds a startup recovery
+regression for cataloged scan jobs left `running` or `cancelling`. Reopening
+the catalog marks them `interrupted`, sets their schedules due immediately,
+removes the active-scan lockout, and preserves the previously indexed file
+location for an unavailable source. The focused test and full locked Windows
+Rust library suite passed, with 81 tests and 0 failures. All-target Clippy
+passed with eight existing warnings. This test exercises database reopen and
+recovery logic, not abrupt process termination or native Windows background
+runtime behavior. Those remain manual gates.
+
 ### Incremental A2 search gate, 2026-12-15
 
 Commit `0eb701821b0451ad1d19ca2c5c7294e9d654e0f6` changes version lookup in
@@ -283,6 +295,7 @@ was suppressed. The affected Windows dependency paths were checked with
 | Malformed/truncated ZIP cannot publish archive-derived caches | Implemented and locally verified on `8068bbc` | Full locked Windows Rust library suite passed 78 tests. Plain malformed bytes and a truncated ZIP leave archive index, member, member-hash and thumbnail tables empty. Formatting and all-target Clippy passed with eight existing warnings. |
 | Destination junction swap after review | Implemented, test fixture present, behavior not locally verified | The full locked Windows Rust suite passed 79 tests. The focused test reported an access-denied skip before it could create the junction. All-target Clippy, formatting and all-target `cargo check` passed on `413cfdb`. A junction-capable Windows runtime check remains open. |
 | Offline archive reconnect revalidates same-size/same-time changes | Implemented and locally verified on `6d7aeea` | The 80-test locked Windows Rust library suite passed. The local fixture preserves cache while unavailable, then reconnects with different members but identical size and timestamp and verifies member/hash/thumbnail invalidation. Live UNC validation remains open. |
+| Startup recovers abandoned scans and requeues scheduled sources | Implemented and locally verified on `b27e869` | The 81-test locked Windows Rust library suite passed. Reopening a database marks stale running/cancelling scans interrupted, makes affected schedules due, releases the active-scan guard, and preserves prior locations. Abrupt process termination and Windows background runtime remain manual gates. |
 | Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 74-test Windows Rust library suite at `468b25f`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
 | Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
