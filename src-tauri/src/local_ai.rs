@@ -13,6 +13,8 @@ pub struct AiConfig {
     endpoint: String,
     #[serde(default)]
     token: String,
+    #[serde(default)]
+    remote_consent: bool,
 }
 static REQUEST_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 struct RequestGuard;
@@ -70,11 +72,17 @@ fn validate_request(config: &AiConfig, route: &str, body: &Value) -> Result<Stri
     {
         return Err("Invalid AI endpoint".into());
     }
-    if url.scheme() == "http"
-        && !matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
-        && !config.token.is_empty()
-    {
-        return Err("Remote credentials require HTTPS".into());
+    let host = url.host_str().unwrap_or_default();
+    let normalized_host = host.trim_matches(|character| character == '[' || character == ']');
+    let loopback = normalized_host.eq_ignore_ascii_case("localhost")
+        || normalized_host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|address| address.is_loopback());
+    if !loopback && url.scheme() != "https" {
+        return Err("Remote AI endpoints must use HTTPS".into());
+    }
+    if !loopback && !config.remote_consent {
+        return Err("Remote AI requests require explicit user confirmation".into());
     }
     Ok(format!("{base}{route}"))
 }
@@ -758,6 +766,53 @@ mod tests {
         c
     }
 
+    fn ai_config(endpoint: &str, remote_consent: bool) -> AiConfig {
+        AiConfig {
+            port: 11434,
+            model: "chat-test".into(),
+            embedding_model: "embed-test".into(),
+            provider: "openai".into(),
+            endpoint: endpoint.into(),
+            token: String::new(),
+            remote_consent,
+        }
+    }
+
+    #[test]
+    fn remote_ai_endpoints_require_https_and_per_request_consent() {
+        let remote = ai_config("https://ai.example.org", false);
+        assert!(validate_request(&remote, "/v1/embeddings", &json!({}))
+            .unwrap_err()
+            .contains("explicit user confirmation"));
+
+        let authorized = ai_config("https://ai.example.org", true);
+        assert_eq!(
+            validate_request(&authorized, "/v1/embeddings", &json!({})).unwrap(),
+            "https://ai.example.org/v1/embeddings"
+        );
+
+        let insecure = ai_config("http://ai.example.org", true);
+        assert!(validate_request(&insecure, "/v1/embeddings", &json!({}))
+            .unwrap_err()
+            .contains("must use HTTPS"));
+    }
+
+    #[test]
+    fn loopback_ai_endpoints_do_not_need_remote_consent() {
+        for endpoint in [
+            "",
+            "http://localhost:11434",
+            "http://127.0.0.22:11434",
+            "http://[::1]:11434",
+        ] {
+            let config = ai_config(endpoint, false);
+            assert!(
+                validate_request(&config, "/api/embed", &json!({})).is_ok(),
+                "{endpoint}"
+            );
+        }
+    }
+
     #[test]
     #[ignore = "manual synthetic benchmark; makes no provider requests"]
     fn benchmark_cached_semantic_index_scan_sizes() {
@@ -1039,6 +1094,7 @@ mod tests {
             provider: "openai".into(),
             endpoint: String::new(),
             token: String::new(),
+            remote_consent: false,
         };
         let (port, thread) = response(
             "200 OK",
@@ -1123,6 +1179,7 @@ mod tests {
             provider: "openai".into(),
             endpoint: String::new(),
             token: String::new(),
+            remote_consent: false,
         };
         let started = Instant::now();
         let result = tauri::async_runtime::block_on(request_for_index(
