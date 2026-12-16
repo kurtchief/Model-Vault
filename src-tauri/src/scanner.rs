@@ -458,6 +458,7 @@ fn index_file(
     .map_err(db_err)?;
     tx.commit().map_err(db_err)
 }
+#[cfg(test)]
 fn scan(
     db: &Mutex<Connection>,
     source: i64,
