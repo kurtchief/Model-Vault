@@ -1449,3 +1449,45 @@ attempted. The previous Auto-review denial still requires authorized review of
 the sanitized audit and full local range before synchronization. Continue A2
 with endpoint-consent review and outstanding format, sidecar, network and
 large-library acceptance. Then complete A3, A4 and A5 before Stage B.
+## A2 remote AI consent and transport checkpoint, 2026-12-16
+
+Source commit `e7a8fd2` adds per-request authorization for non-loopback AI
+endpoints. The UI now describes AI as session-enabled rather than local-only,
+identifies the data sent by metadata suggestions, indexing and search, shows
+the endpoint host, and requests confirmation before each remote operation.
+Remote endpoints require HTTPS, including requests without a token. Rust
+request validation independently rejects non-loopback HTTP endpoints and
+remote requests without the transient `remote_consent` flag. Loopback Ollama
+and OpenAI-compatible endpoints continue to support HTTP. Consent and API
+tokens are omitted from local storage. Cloud cost notices are shown before a
+remote request. This does not provide provider billing telemetry or validate
+live user-configured provider behavior.
+
+Frontend consent helpers have six tests for default/local loopback, remote
+classification, HTTPS requirements, explicit grant, decline and local-index
+confirmation. `npm.cmd test -- --reporter=dot` passed 67 tests across 22 files.
+After correcting a missing TypeScript field in the transient config type,
+`npm.cmd run build` passed with existing OpenCascade externalization notices
+and the large-chunk warning. `npm.cmd run check:ipc` passed with 168 registered
+commands, 139 literal frontend commands, 192 literal payloads and seven
+dynamic calls requiring review. CAD STEP/IGES smoke checks passed. Rust
+formatting passed.
+
+`cargo test --manifest-path src-tauri/Cargo.toml --locked --offline --lib
+-- --test-threads=1` passed 114 tests with one ignored benchmark under a
+temporary test-only rlib crate type. The original `Cargo.toml` was restored
+and checked byte-for-byte. Normal-manifest `cargo clippy --manifest-path
+src-tauri/Cargo.toml --locked --offline --all-targets --tests` passed with
+seven existing warnings and no warning from this consent increment. The
+standard static-library test link remains constrained by the C: volume and
+previously failed while producing `modelvault_lib.lib` with OS error 112. This
+run did not generate a production static library or installer. The temporary
+build profile is not committed.
+
+The latest source commit is `e7a8fd2`. The local branch contains 166 commits
+beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160` across 149
+paths. This documentation checkpoint adds one local commit. The cached remote
+ref remains three commits ahead. No remote write was attempted because the
+prior Auto-review denial has not been cleared. Continue A2 with broader format
+and sidecar acceptance, live network/offline validation and restore failure
+testing. Then complete A3, A4 and A5 before starting gated Stage B work.

@@ -4,12 +4,12 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source commit is
-`579dae1` (`test: benchmark semantic cache scans at catalog scale`). This documentation checkpoint records that source state.
-The local branch has 164 commits beyond common ancestor
+`e7a8fd2` (`fix: require HTTPS consent for remote AI requests`). This documentation checkpoint records that source state.
+The local branch has 166 commits beyond common ancestor
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
-remote-tracking branch absent locally. The net change inventory contains 147
+remote-tracking branch absent locally. The net change inventory contains 149
 repository paths. This documentation checkpoint brings the local-side count
-to 165 commits while the changed-path inventory remains 147.
+to 167 commits while the changed-path inventory remains 149.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -25,7 +25,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range is the 165 local commits beyond
+outstanding review range is the 167 local commits beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
@@ -117,6 +117,8 @@ replace human review of the complete outgoing range.
 - src-tauri/src/thumbnail_jobs.rs
 - src-tauri/src/updates.rs
 - src/Advanced.tsx
+- src/AiConsent.test.ts
+- src/AiConsent.ts
 - src/AmfLoader.test.ts
 - src/ArchivePreview.tsx
 - src/BackgroundThumbnails.tsx

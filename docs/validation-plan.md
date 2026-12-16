@@ -669,3 +669,19 @@ only test configuration, and the original `Cargo.toml` was restored. The
 normal-manifest all-target test check, frontend tests and build, IPC/CSP, CAD
 smoke checks and Studio service tests passed. Static-library linking and
 installer validation remain open.
+### A2 remote AI endpoint consent regression, 2026-12-16
+
+The AI UI now asks before every non-loopback metadata suggestion, indexing or
+search operation, names the destination host and describes the data sent.
+Remote endpoints must use HTTPS. The request body includes an explicit
+per-operation consent flag, which the Rust endpoint validator requires for
+non-loopback hosts. Loopback endpoints remain available over HTTP. Consent and
+API tokens are not persisted in local storage.
+
+Validation passed with six frontend consent helper tests, 67 Vitest tests
+across 22 files, production build, IPC/CSP checks, CAD STEP/IGES smoke checks,
+114 locked Rust tests and all-target Clippy with seven existing warnings.
+Cargo unit tests used a temporary rlib-only crate type because the standard
+static-library test link exceeded available C: disk space. The original
+manifest was restored. Real provider billing, TLS service interoperability
+and runtime consent usability remain manual gates.
