@@ -300,6 +300,44 @@ pub fn export_metadata(path: String, db: State<'_, Database>) -> Result<(), Stri
 mod companion_relationship_tests {
     use super::{rename_companion, unlink_companion};
     use rusqlite::Connection;
+    use std::{
+        fs,
+        io::Write,
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    struct CompanionFixture(PathBuf);
+
+    impl CompanionFixture {
+        fn create() -> Self {
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let path = std::env::temp_dir().join(format!(
+                "modelvault-companion-fixture-{}-{stamp}.txt",
+                std::process::id()
+            ));
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .unwrap();
+            file.write_all(b"disposable companion bytes").unwrap();
+            Self(path)
+        }
+
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    impl Drop for CompanionFixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
 
     fn catalog() -> Connection {
         let connection = Connection::open_in_memory().unwrap();
@@ -335,6 +373,33 @@ mod companion_relationship_tests {
             .query_row("SELECT count(*) FROM companions", [], |row| row.get(0))
             .unwrap();
         assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn companion_unlink_preserves_the_underlying_file() {
+        let connection = catalog();
+        let fixture = CompanionFixture::create();
+        let path = fixture.path().to_string_lossy().into_owned();
+        connection
+            .execute("INSERT INTO companions VALUES(12,1,?1,'Fixture')", [&path])
+            .unwrap();
+
+        assert!(unlink_companion(&connection, 2, 12).is_err());
+        assert_eq!(
+            fs::read(fixture.path()).unwrap(),
+            b"disposable companion bytes"
+        );
+        unlink_companion(&connection, 1, 12).unwrap();
+        assert_eq!(
+            fs::read(fixture.path()).unwrap(),
+            b"disposable companion bytes"
+        );
+        let remaining: i64 = connection
+            .query_row("SELECT count(*) FROM companions WHERE id=12", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(remaining, 0);
     }
 
     #[test]
