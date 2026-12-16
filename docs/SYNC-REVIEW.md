@@ -3,14 +3,16 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-`codex/meshory-development`. The latest source commit is
-`39db613` (`fix: describe archived OBJ thumbnails accurately`). This
-documentation checkpoint records source commits `320e9a2` and `39db613` plus
-the sanitized validation and audit updates. The local branch has 169 commits
-beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three
-commits on the cached remote-tracking branch absent locally. The net change
-inventory contains 152 repository paths. This documentation checkpoint adds
-one local commit after source commit `39db613`.
+`codex/meshory-development`. The latest source and test commit is
+`5dfc76d` (`test: validate network copy recovery`). The local branch has 172
+commits beyond common ancestor
+`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, with three commits on the cached
+remote-tracking branch absent locally. The net change inventory contains 152
+repository paths. This increment touched six paths already included in that
+inventory. The commit's added documentation lines were reviewed and contain no
+private test-share path, credentials, or unrelated environment information.
+The current documentation checkpoint follows `5dfc76d` and records the
+expanded local commit range through `HEAD`.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -26,8 +28,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range is the 170 local commits after this documentation
-checkpoint beyond
+outstanding review range is the 172 local commits through `HEAD` beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,

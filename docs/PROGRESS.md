@@ -1549,8 +1549,11 @@ is available, then continue A2 reconnect and companion-cache validation.
 
 ## A3 network copy journal and recovery validation, 2026-12-16
 
-The current source branch is `codex/meshory-development`, continuing from local
-HEAD `06c2624`. A new ignored opt-in Rust regression exercises the existing
+The current source branch is `codex/meshory-development`. This increment
+started from local HEAD `06c2624` and the source/test changes were committed as
+`5dfc76d`. The current progress and synchronization checkpoint follows that
+commit and records the full branch state through `HEAD`. A new ignored opt-in
+Rust regression exercises the existing
 copy-only physical organization flow on the explicitly authorized synthetic
 network test location. The test creates a uniquely named fixture folder, writes
 a 16 MiB synthetic model, prepares a reviewed plan, simulates an unavailable
