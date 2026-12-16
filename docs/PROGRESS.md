@@ -1712,3 +1712,26 @@ check and Clippy, Rust formatting, and `git diff --check` passed. Clippy
 reported seven existing warnings and no new warning. No production behavior
 changed. Next, continue A3 permission and interruption acceptance plus the
 open A4 gates.
+
+## A3 permission probe and A4 dependency checks, 2026-12-16
+
+A local Windows ACL probe used a uniquely named directory beneath the Rust
+target folder. Adding an `icacls` deny-write rule did not block a write in this
+execution environment, so the probe was invalid as real permission-denial
+acceptance. Its folder was removed. No ACL rule was left behind and no
+permission-handling test is claimed from this attempt. Actual permission
+denial remains an open A3 validation gate.
+
+`npm.cmd audit --offline --audit-level=high` returned `found 0
+vulnerabilities` on the tracked frontend lockfile using npm's local advisory
+cache. `cargo audit --file src-tauri/Cargo.lock` could not run because the
+`cargo audit` subcommand is unavailable. The previous CI report still lists
+six Rust advisories that require review against the development lockfile.
+Do not treat the offline npm result as a current online advisory refresh.
+
+The implementation checkpoint is `e1c0a0b`, followed by documentation
+checkpoint `535622c`. The source/test commit and documentation remain local.
+GitHub synchronization is still paused under the prior Auto-review denial.
+Next, continue A3 failure-case validation where the environment can provide
+reliable evidence, then close feasible A4 gates and reconcile dependency
+advisories before A5 assessment.
