@@ -23,9 +23,9 @@ compatibility gate is still required.
 
 ### Current local Rust gate result, 2026-12-16
 
-On `codex/meshory-development` at `a5c9625`,
+On `codex/meshory-development` at `91d2288`,
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --
---test-threads=2` passed 84 tests with no failures on Windows. The run used
+--test-threads=2` passed 86 tests with no failures on Windows. The run used
 `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_INCREMENTAL=0` and two build jobs. The
 new thumbnail-job regression covers the persisted three-attempt limit,
 retry eligibility, attempt reset after a cache-key change, stale worker
@@ -36,6 +36,10 @@ exclusion, deferral during running or cancelling scans, and advancement by
 the configured interval. Both tests use an in-memory database and exercise
 the selector/update helpers used by the scheduler loop.
 
+The accepted schedule endpoints of 15 and 10,080 minutes and both adjacent
+rejections are covered. The background pause setting was paused, persisted
+through catalog close and reopen, then resumed successfully.
+
 `cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 and `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 both exited 0 with `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0` and two
@@ -44,7 +48,7 @@ from the new code. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`
 and `git diff --check` passed. The check and Clippy rebuild followed a
 workspace-local Cargo target cleanup because only 0.19 GiB remained free.
 Frontend source was unchanged, and the current Node 26 frontend rerun is
-recorded above. The 84-test result does not verify WebView2 worker
+recorded above. The 86-test result does not verify WebView2 worker
 execution or actual scheduled runtime.
 
 ### Current local gate result, 2026-12-15

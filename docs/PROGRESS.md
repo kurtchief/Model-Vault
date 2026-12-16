@@ -1,8 +1,8 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`a5c96251c139bbfae9d9bd38a9b83f2017a3dbcf` (`test: cover scheduled scan
-selection`). The 84-test Windows Rust library suite, all-target Cargo
+`91d2288c47137ef28f9bf53243c6be60a6d5bde0` (`test: verify background pause
+persistence`). The 86-test Windows Rust library suite, all-target Cargo
 check, all-target Clippy, Rust formatting and `git diff --check` passed on
 this source with locked dependencies and low-debug settings. Clippy reported
 the same eight existing warnings. The new
@@ -147,9 +147,12 @@ into small database functions used by the background scheduler. Regressions
 verify earliest-due ordering, disabled-source exclusion, deferral while a scan
 is running or cancelling, selection of the next due source, and advancement
 by the configured interval. The full locked Windows Rust library suite
-passed 84 tests. All-target Cargo check, all-target Clippy, formatting and
-whitespace checks passed. Clippy reported the same eight existing warnings.
-These deterministic tests cover scheduler decisions, while tray startup,
+passed 84 tests. Commit `91d2288` adds persisted pause/resume coverage across
+a catalog reopen and validates the accepted schedule interval endpoints and
+neighboring rejections. The full locked Windows Rust suite passed 86 tests.
+All-target Cargo check, all-target Clippy, formatting and whitespace checks
+passed. Clippy reported the same eight existing warnings. These deterministic
+tests cover scheduler decisions and pause persistence, while tray startup,
 pause/resume timing, real scan launch and abrupt process termination remain
 runtime gates. Next inspect reachable mapped-share availability without
 accessing user library data, continue offline and large-catalog checks, and
@@ -971,4 +974,4 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 ## Resume instructions
 
-Resume at the repository root on `codex/meshory-development`. Latest source commit `a5c96251c139bbfae9d9bd38a9b83f2017a3dbcf` adds deterministic scheduler selection and interval tests. Five mapped network drives are present, but none is identified as a disposable fixture. No mapped share contents were read or changed. Continue local offline and large-catalog checks and A2 worker-runtime checks. Use a reachable share only for a disposable test fixture with appropriate authorization. Then continue A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
+Resume at the repository root on `codex/meshory-development`. Latest source commit `91d2288c47137ef28f9bf53243c6be60a6d5bde0` adds persisted pause/resume and schedule interval boundary coverage. Five mapped network drives are present, but none is identified as a disposable fixture. No mapped share contents were read or changed. Continue local offline and large-catalog checks and A2 worker-runtime checks. Use a reachable share only for a disposable test fixture with appropriate authorization. Then continue A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
