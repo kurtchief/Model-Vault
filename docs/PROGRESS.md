@@ -1,16 +1,20 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`468b25f13d20e4d78616e47a5d794665cf539a95` (`test: cover scheduled backup
-retention`). The read-only archive benchmark supports local and network
+`34b5bf2d0add0eae9897a952a7da6157c0e99fb9` (`fix: invalidate thumbnails
+after mesh content changes`). The 74-test Windows Rust library suite passed on
+this source with the locked manifest and low-debug test settings. The
+same-size, same-timestamp replacement regression confirms that stale geometry
+fingerprints, geometry failure records, generated thumbnails and thumbnail
+retry failures are removed. Formatting and `git diff --check` passed.
+All-target Clippy exited 0 with nine existing warnings and no new findings.
+The read-only archive benchmark supports local and network
 archive paths, compares buffer sizes and emits path-redacted JSON. Its two
 unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
 with 64 KiB reads, 317.11 MiB/s with 1 MiB reads, and 318.62 MiB/s with 4 MiB
 reads. These Python measurements are not application timings and do not
-represent a network share. The 74-test Rust suite and formatting pass on
-`468b25f`. Clippy also passed on that source with the same nine existing
-warnings and no new findings. All-target check passed on `7cb4628`, before the
-latest test-only addition.
+represent a network share. All-target check passed on `7cb4628`, before the
+latest scanner change.
 The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
@@ -120,6 +124,19 @@ disk-full, backup I/O interruption, restore corruption and
 installer rollback gates remain open. The first test build attempt was
 stopped before exhausting C: when free space reached 103 MB. Cleaning only the
 verified Cargo target restored space, and the clean retry passed.
+
+## A1 derived-cache invalidation
+
+Commit `34b5bf2` extends same-size, same-timestamp source-content verification
+to remove asset thumbnails and location-specific thumbnail retry failures
+when the source hash changes. The regression seeds stale geometry results,
+geometry failure state, a generated thumbnail and a thumbnail failure record,
+then verifies all four derived caches are cleared after a replacement scan.
+The complete 74-test Windows Rust library suite and Rust formatting passed.
+All-target Clippy passed with nine existing warnings and no new findings.
+The latest all-target `cargo check` predates this scanner change, while Clippy
+compiled all targets after it. Next, add cancellation to user-triggered
+archive extraction and validate cleanup of partial output on cancellation.
 
 ## A4 synthetic catalog benchmark repeat
 
