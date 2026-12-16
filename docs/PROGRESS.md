@@ -1050,26 +1050,28 @@ branch range.
 
 Branch `codex/meshory-development`, implementation commit `3ecfb25`
 (`fix: retry failed scheduled scans`) and test commit `3ea98c9`
-(`test: cover offline library reconnect`). Migration 026 persists bounded retry
-state for scheduled scans and records which active scan jobs were created by
-the scheduler. Failed, partial, and interrupted scheduled scans retry after
+(`test: cover offline library reconnect`) and schedule-reset follow-up
+`010fd75` (`test: cover schedule retry reset`). Migration 026 persists bounded
+retry state for scheduled scans and records which active scan jobs were created
+by the scheduler. Failed, partial, and interrupted scheduled scans retry after
 30, 60, and 120 seconds, up to three retries, then return to the configured
 interval. Successful or cancelled scheduled scans clear the retry count.
 Manual scan failures and interruptions do not affect the schedule. Scan
 creation, schedule advancement, startup recovery, completion status, retry
-updates, and marker cleanup use transactions. Startup recovery preserves
-existing indexed locations. The reconnect regression takes an indexed local
-library offline, verifies the partial scan preserves the location and asset
-identity, then reconnects the root and verifies a completed scan reuses the
-asset without duplication. This is a local filesystem simulation, not a live
-network-share test.
+updates, and marker cleanup use transactions. Changing or removing a schedule
+clears stale retry state, and invalid intervals leave it untouched. Startup
+recovery preserves existing indexed locations. The reconnect regression takes
+an indexed local library offline, verifies the partial scan preserves the
+location and asset identity, then reconnects the root and verifies a completed
+scan reuses the asset without duplication. This is a local filesystem
+simulation, not a live network-share test.
 
 The final source passed
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --profile test --lib`
-with 97 passed and 0 failed, using `CARGO_PROFILE_TEST_DEBUG=0`,
+with 98 passed and 0 failed, using `CARGO_PROFILE_TEST_DEBUG=0`,
 `CARGO_INCREMENTAL=0`, and two build jobs. The migration matrix, interrupted
 scheduled and manual scan recovery, three-retry backoff, success/cancellation
-reset, local source outage/reconnect, and prior archive content invalidation
+reset, schedule reconfiguration, local source outage/reconnect, and prior archive content invalidation
 regressions all passed.
 `cargo check --locked --manifest-path src-tauri/Cargo.toml --profile test
 --all-targets` passed. `cargo clippy --locked --manifest-path
@@ -1088,7 +1090,49 @@ NSIS/WiX are absent. No upload or push was attempted. The prior GitHub
 Auto-review denial remains in force. See [SYNC-REVIEW.md](SYNC-REVIEW.md) for
 the outgoing range and required review.
 
-Next resume with the remaining A2 background/recovery requirements and local
-offline source behavior, then complete the A3/A4/A5 gates before expanding
-Stage B. Keep each external runtime or security gate open until evidence is
-collected.
+Next audit A2 print profiles, spool reconciliation, history, and slicer launch
+against source, UI, and existing tests. Add local validation for gaps that can
+be exercised without a printer, and retain slicer/printer runtime checks as
+open gates. Then continue the remaining A2 work before A3/A4/A5 and Stage B.
+
+## Current validation checkpoint, 2026-12-16
+
+The latest validated source commit is `d3373592f93c0add2685ae7cc409e040216c5932`
+on `codex/meshory-development`, after scheduled retry and offline/reconnect
+work. Direct PowerShell checks resolve Git 2.56.1.windows.2, Node v26.15.0,
+npm 11.21.3, rustup 1.29.3, rustc 1.100.1 and Cargo 1.100.1. Visual Studio
+2022 Build Tools and Windows SDK 10.0.26100.0 are detected. The installed
+stable MSVC Rust toolchain builds in this execution environment. No system
+toolchain reinstall or PATH change was needed. The repository Windows workflow
+uses Node 22, while the current Node 26 toolchain passed the local frontend
+gates. Node 22 CI remains open.
+
+This increment adds accounting correction tests and isolates slicer command
+construction for testing. The locked Rust library suite passed 101 tests,
+including two multi-spool regressions for historical-rate corrections and
+atomic rollback, plus a focused slicer test for executable/model validation
+and a single model-path argument containing spaces and `&`. A fresh low-debug
+test-profile all-target `cargo check`, all-target Clippy and `cargo fmt --check`
+passed. Clippy reports eight existing warnings and no new findings. The
+frontend passed 57 Vitest tests in 19 files, `npm.cmd run build`, CAD
+STEP/IGES smoke checks and IPC/CSP validation. Build warnings remain for
+OpenCascade browser externalization and large bundles. The Python Studio suite
+passed 47 tests and `compileall` passed. Cargo-generated target files were
+cleaned after validation, restoring about 1.65 GiB on C:.
+
+The slicer unit test inspects the constructed `Command` and does not start a
+slicer process. Printer hardware/accounting UI, representative slicers, Node
+22 CI, WebView2 runtime and installer packaging remain unverified. The earlier
+Tauri no-bundle build stopped at static-library generation with OS error 112,
+and NSIS/WiX were unavailable. Live UNC/network throughput and the junction
+fixture remain unavailable. GitHub writes remain paused due to the previous
+Auto-review denial for the implementation-audit blob. The cached remote is
+still three commits ahead. Before this documentation checkpoint, the local
+branch contained 147 commits beyond the recorded common ancestor and 144
+changed repository paths. No synchronization was attempted.
+
+Next audit A2 companion-file and model-version relationships plus metadata
+import/export path validation and lifecycle behavior. Add regression coverage
+for the first local gap found, then continue remaining A2 acceptance before
+starting A3. Keep external, runtime and sync gates open until reviewed or
+actually verified.

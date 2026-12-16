@@ -441,6 +441,37 @@ including this regression. Formatting and `git diff --check` passed. This
 simulation does not exercise a live UNC share or a blocked operating-system
 network read. Live network throughput and outage behavior remain open.
 
+### A2 schedule reconfiguration and retry reset, 2026-12-16
+
+Schedule edits use a shared validation path that resets prior retry state and
+sets the next due time from the newly selected interval. Invalid intervals
+leave the existing schedule unchanged, and removing a schedule deletes the
+retry state. The full locked Windows Rust library suite passed 98 tests,
+including these cases. On this source, the low-debug test-profile all-target
+`cargo check` and Clippy passed. Clippy reported eight existing warnings and no
+new findings. Formatting and `git diff --check` passed. Generated Cargo
+outputs were cleaned after verification.
+
+### A2 print accounting and slicer argument validation, 2026-12-16
+
+Two Rust regressions cover multi-spool history correction and transactional
+inventory behavior. Correction restores the original amounts, applies the new
+amounts, preserves the historical cost rate for each spool, and requires an
+audited reason. When a later spool has insufficient stock, earlier balance
+changes and all history rows roll back. A slicer command-construction test
+checks absolute `.exe` validation, missing-model rejection, and passes a model
+path containing spaces and `&` as one process argument. It inspects the
+constructed command and does not start an external slicer. The full locked
+Windows Rust library suite passed 101 tests. A fresh low-debug test-profile
+all-target `cargo check`, all-target Clippy, and formatting check passed.
+Clippy reported the same eight existing warnings. The Node 26.15.0/npm 11.21.3
+frontend gate passed 57 Vitest tests, the production build, CAD STEP/IGES
+smoke checks, and IPC/CSP checks. The build retains OpenCascade externalization
+and large-chunk warnings. The Studio service suite passed 47 tests and Python
+compileall passed. Node 22 CI, actual Windows slicer process startup, slicer
+compatibility, printer behavior, installer packaging, and WebView2 runtime
+remain open.
+
 ## Build gates
 - Install dependencies, TypeScript build, Vitest, cargo test, Tauri Windows installer build.
 - Review npm and cargo audit results; resolve high/critical issues or document exceptions.
