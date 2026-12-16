@@ -284,6 +284,15 @@ pub(crate) fn snapshot_cancellable(
     id: i64,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<ArchiveSnapshot, String> {
+    snapshot_cancellable_with_hash(db, id, cancelled, None)
+}
+
+fn snapshot_cancellable_with_hash(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+    verified_sha256: Option<&str>,
+) -> Result<ArchiveSnapshot, String> {
     let (location_id, path, format, size, modified): (
         i64,
         String,
@@ -303,11 +312,21 @@ pub(crate) fn snapshot_cancellable(
         return Err("Archive changed since scan; rescan source".into());
     }
     // Metadata is a fast rejection check. Only a streamed digest establishes identity.
-    let sha256 = if let Some(cancelled) = cancelled {
-        super::scanner::stable_hash_cancellable(Path::new(&path), &metadata, cancelled)?
+    // If a preverified scan digest still matches the cache key, re-read the archive so
+    // a same-metadata edit after that scan cannot make a stale cache look current.
+    let cached_digest_match = if let Some(hash) = verified_sha256 {
+        if !valid_sha256(hash) {
+            return Err("Invalid preverified archive digest".into());
+        }
+        let c = db.lock().map_err(db_err)?;
+        c.query_row("SELECT EXISTS(SELECT 1 FROM archive_index_state WHERE asset_id=?1 AND size_bytes IS ?2 AND modified_at IS ?3 AND source_sha256=?4)",params![id,size,modified,hash],|r|r.get(0)).map_err(db_err)?
     } else {
-        super::scanner::stable_hash(Path::new(&path), &metadata)?
+        false
     };
+    let digest_to_reuse = (!cached_digest_match).then_some(verified_sha256).flatten();
+    let sha256 = archive_digest(digest_to_reuse, || {
+        hash_archive(Path::new(&path), &metadata, cancelled)
+    })?;
     Ok(ArchiveSnapshot {
         location_id,
         path,
@@ -317,6 +336,36 @@ pub(crate) fn snapshot_cancellable(
         sha256,
         metadata,
     })
+}
+
+fn valid_sha256(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn archive_digest(
+    verified_sha256: Option<&str>,
+    compute: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    match verified_sha256 {
+        Some(hash) if valid_sha256(hash) => Ok(hash.to_owned()),
+        Some(_) => Err("Invalid preverified archive digest".into()),
+        None => compute(),
+    }
+}
+
+fn hash_archive(
+    path: &Path,
+    metadata: &fs::Metadata,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<String, String> {
+    if let Some(cancelled) = cancelled {
+        super::scanner::stable_hash_cancellable(path, metadata, cancelled)
+    } else {
+        super::scanner::stable_hash(path, metadata)
+    }
 }
 
 pub(crate) fn verify_snapshot(snapshot: &ArchiveSnapshot) -> Result<(), String> {
@@ -561,7 +610,16 @@ pub(crate) fn index_if_changed_cancellable(
     id: i64,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<(), String> {
-    let snapshot = snapshot_cancellable(db, id, Some(cancelled))?;
+    index_if_changed_with_hash_cancellable(db, id, cancelled, None)
+}
+
+pub(crate) fn index_if_changed_with_hash_cancellable(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    cancelled: &std::sync::atomic::AtomicBool,
+    verified_sha256: Option<&str>,
+) -> Result<(), String> {
+    let snapshot = snapshot_cancellable_with_hash(db, id, Some(cancelled), verified_sha256)?;
     ensure_snapshot_cancellable(db, id, &snapshot, Some(cancelled))
 }
 
@@ -698,6 +756,84 @@ mod content_tests {
             before.modified().unwrap()
         );
     }
+
+    #[test]
+    fn verified_scanner_digest_avoids_a_second_archive_hash() {
+        let digest = "a".repeat(64);
+        let mut computed = false;
+        let actual = archive_digest(Some(&digest), || {
+            computed = true;
+            Err("unexpected second archive read".into())
+        })
+        .unwrap();
+        assert_eq!(actual, digest);
+        assert!(!computed);
+    }
+
+    #[test]
+    fn scanner_digest_reindexes_same_metadata_archive_content() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        index_if_changed(&f.db, 1).unwrap();
+        let old = snapshot(&f.db, 1).unwrap().sha256;
+        replace_preserving_time(&f, &zip_bytes("two.stl", b"BBBB"));
+
+        let metadata = fs::metadata(&f.path).unwrap();
+        let verified = super::super::scanner::stable_hash(&f.path, &metadata).unwrap();
+        assert_ne!(verified, old);
+        index_if_changed_with_hash_cancellable(
+            &f.db,
+            1,
+            &std::sync::atomic::AtomicBool::new(false),
+            Some(&verified),
+        )
+        .unwrap();
+
+        let name: String =
+            f.db.lock()
+                .unwrap()
+                .query_row("SELECT name FROM archive_members", [], |row| row.get(0))
+                .unwrap();
+        assert_eq!(name, "two.stl");
+        assert_eq!(snapshot(&f.db, 1).unwrap().sha256, verified);
+    }
+
+    #[test]
+    fn cached_scanner_digest_is_rechecked_before_reusing_same_metadata_index() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        index_if_changed(&f.db, 1).unwrap();
+        let cached = snapshot(&f.db, 1).unwrap().sha256;
+        replace_preserving_time(&f, &zip_bytes("two.stl", b"BBBB"));
+
+        index_if_changed_with_hash_cancellable(
+            &f.db,
+            1,
+            &std::sync::atomic::AtomicBool::new(false),
+            Some(&cached),
+        )
+        .unwrap();
+
+        let name: String =
+            f.db.lock()
+                .unwrap()
+                .query_row("SELECT name FROM archive_members", [], |row| row.get(0))
+                .unwrap();
+        assert_eq!(name, "two.stl");
+    }
+
+    #[test]
+    fn malformed_scanner_digest_is_rejected_before_cache_publication() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        assert!(index_if_changed_with_hash_cancellable(
+            &f.db,
+            1,
+            &std::sync::atomic::AtomicBool::new(false),
+            Some("invalid"),
+        )
+        .is_err());
+        assert_eq!(count(&f, "archive_index_state"), 0);
+        assert_eq!(count(&f, "archive_members"), 0);
+    }
+
     #[test]
     fn same_size_and_timestamp_invalidates_members_hashes_and_thumbnails() {
         let f = fixture(&zip_bytes("one.stl", b"AAAA"));

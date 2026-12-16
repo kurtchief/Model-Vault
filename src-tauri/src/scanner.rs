@@ -580,9 +580,14 @@ fn scan_cancellable(
                                 c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?
                             };
                             if let Some(id) = id {
-                                if let Err(e) = super::archive_catalog::index_if_changed_cancellable(
-                                    db, id, cancelled,
-                                ) {
+                                if let Err(e) =
+                                    super::archive_catalog::index_if_changed_with_hash_cancellable(
+                                        db,
+                                        id,
+                                        cancelled,
+                                        hash.as_deref(),
+                                    )
+                                {
                                     if cancelled.load(Ordering::SeqCst) {
                                         return Err(e);
                                     }
