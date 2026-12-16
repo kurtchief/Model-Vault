@@ -479,6 +479,42 @@ def test_lithophane_template_requires_inverted_relief(tmp_path):
         assert min(heights) == 0 and max(heights) == pytest.approx(5)
 
 
+def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
+    import io
+    from PIL import Image
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        image = io.BytesIO()
+        Image.new("L", (2, 2), 128).save(image, format="PNG")
+        source = upload(client, image.getvalue())
+        recipe = {"operation":"relief", "template_id":"X01", "width_mm":60,
+                  "base_mm":2, "relief_mm":1.5, "resolution":8, "invert":False}
+        for output_format in ("stl", "3mf"):
+            response = client.post("/v1/images/process?format=" + output_format,
+                                   headers=AUTH, json={"sha256":source,"recipe":recipe})
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["template"] == "X01"
+            assert job["result"]["format"] == output_format
+            if output_format == "stl":
+                check = client.post("/v1/jobs", headers=AUTH,
+                                    json={"operation":"inspect_print","sha256":job["result"]["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"]
+                assert report["dimensions_mm"] == pytest.approx([60, 60, 2 + 1.5 * 128 / 255])
+
+        for invalid in (
+            {**recipe, "invert":True},
+            {**recipe, "width_mm":151},
+            {**recipe, "base_mm":0.9},
+            {**recipe, "relief_mm":5.1},
+            {**recipe, "operation":"resize"},
+        ):
+            assert client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":invalid}).status_code == 422
+
+
 def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         square = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
@@ -654,7 +690,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X02","X03","X10","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X10","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
 

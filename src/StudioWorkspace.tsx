@@ -64,7 +64,7 @@ export function StudioWorkspace(){
  const [editSeed,setEditSeed]=useState(0);
  const [editSteps,setEditSteps]=useState(20);
  const [styleStrength,setStyleStrength]=useState(0.65);
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'remove_background'|'upscale'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'magnet'|'remove_background'|'upscale'>('resize');
  const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
@@ -302,6 +302,7 @@ export function StudioWorkspace(){
  function openPrintTemplate(template:PrintTemplate){
   switch(template.editor){
    case 'image':setImageOperation('lithophane');setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true);setSection('Image Studio');return;
+   case 'magnet':setImageOperation('magnet');setReliefWidth(60);setBaseMm(2);setReliefMm(1.5);setGrid(96);setInvert(false);setSection('Image Studio');return;
    case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
    case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
@@ -346,14 +347,18 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ const validMagnet=imageOperation!=='magnet'||(Number.isFinite(reliefWidth)&&reliefWidth>=1&&reliefWidth<=150&&
+  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.1&&reliefMm<=5);
  async function processImage(){
   if(!connected||!imagePath)return;
+  if(!validMagnet){setError('Custom magnet limits are 150 mm wide, a 1–10 mm base, and up to 5 mm relief.');return}
   if(!confirm('Send a copy of the selected image to the local worker?'))return;
-  const recipe={operation:imageOperation==='lithophane'?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
-   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert:imageOperation==='lithophane'||invert,
-   normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':null};
+  const printRelief=imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet';
+  const recipe={operation:printRelief?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
+   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,invert:imageOperation==='lithophane'||(imageOperation==='relief'&&invert),
+   normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':null};
   setBusy(true);setError('');try{
-   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:(imageOperation==='relief'||imageOperation==='lithophane')?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:printRelief?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function inpaint(){
@@ -418,11 +423,11 @@ export function StudioWorkspace(){
    {health?.text_image_available&&<label>Local checkpoint<select value={checkpoint} onChange={e=>setCheckpoint(e.target.value)}>{(health.text_image_checkpoints||[]).map(name=><option key={name} value={name}>{name}</option>)}</select></label>}
    <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
    <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
-   <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='relief'){setInvert(false)}}}>
+   <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='magnet'){setReliefWidth(Math.min(150,Math.max(1,reliefWidth)));setBaseMm(2);setReliefMm(1.5);setInvert(false)}else if(op==='relief'){setInvert(false)}}}>
      <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option>
      <option value="upscale">Upscale image</option>
      <option value="remove_background" disabled={!health?.background_removal_available}>Remove background with U²-Net</option>
-     <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="texture">PBR texture package</option>
+     <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="magnet">Custom photo magnet · X01</option><option value="texture">PBR texture package</option>
    </select></label>
     {!health?.background_removal_available&&<p>Semantic background removal requires the optional local rembg provider.</p>}
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
@@ -435,11 +440,11 @@ export function StudioWorkspace(){
    {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
    {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
     <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
-   {(imageOperation==='relief'||imageOperation==='lithophane')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
-    {([['Width (mm)',reliefWidth,setReliefWidth,1,500],['Base (mm)',baseMm,setBaseMm,0.1,50],['Relief (mm)',reliefMm,setReliefMm,0.1,50],['Grid width',grid,setGrid,2,96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed, flat-backed image relief up to 150 mm wide. Attach a separate adhesive magnetic sheet or glue-on magnet. No magnetic insert is included.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
+    {([['Width (mm)',reliefWidth,setReliefWidth,1,imageOperation==='magnet'?150:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='magnet'?1:0.1,imageOperation==='magnet'?10:50],['Relief (mm)',reliefMm,setReliefMm,0.1,imageOperation==='magnet'?5:50],['Grid width',grid,setGrid,2,96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
-   {(imageOperation==='relief'||imageOperation==='lithophane')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
-   <button disabled={!connected||!imagePath||busy} onClick={()=>void processImage()}>Process image copy</button>
+   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
+   <button disabled={!connected||!imagePath||busy||!validMagnet} onClick={()=>void processImage()}>Process image copy</button>
    <h3>Local masked image editing</h3>{health?.text_image_available?<>
     <p>Select matching-size images. White areas in the mask are regenerated and gray areas are blended. Black areas preserve the original pixels.</p>
     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Mask image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setMaskPath(v)}).catch(e=>setError(String(e)))}>Choose mask</button>

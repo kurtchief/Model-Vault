@@ -31,7 +31,7 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11"] | None = None
+    template_id: Literal["P11", "X01"] | None = None
 
     @model_validator(mode="after")
     def texture_size(self):
@@ -39,6 +39,17 @@ class ImageRecipe(BaseModel):
             raise ValueError("Texture size must be between 16 and 1024 pixels")
         if self.template_id == "P11" and (self.operation != "relief" or not self.invert):
             raise ValueError("Lithophane requires an inverted relief")
+        if self.template_id == "X01" and (
+            self.operation != "relief"
+            or self.invert
+            or self.width_mm > 150
+            or not 1 <= self.base_mm <= 10
+            or self.relief_mm > 5
+        ):
+            raise ValueError(
+                "Custom magnet requires a non-inverted relief up to 150 mm wide, "
+                "with a 1–10 mm base and no more than 5 mm relief"
+            )
         return self
 
 
