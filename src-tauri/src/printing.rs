@@ -322,7 +322,14 @@ pub fn launch_slicer(
         let path=c.query_row("SELECT path FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('stl','obj','3mf','amf','step','stp') LIMIT 1",[asset_id],|r|r.get(0)).map_err(db_err)?;
         (exe, path)
     };
-    let executable = std::path::Path::new(&exe);
+    let mut command = slicer_command(std::path::Path::new(&exe), std::path::Path::new(&path))?;
+    command.spawn().map_err(db_err)?;
+    Ok(())
+}
+fn slicer_command(
+    executable: &std::path::Path,
+    model: &std::path::Path,
+) -> Result<std::process::Command, String> {
     if !executable.is_absolute()
         || !executable.is_file()
         || !executable
@@ -332,14 +339,12 @@ pub fn launch_slicer(
     {
         return Err("Configure an absolute slicer executable path".into());
     }
-    if !std::path::Path::new(&path).is_file() {
+    if !model.is_file() {
         return Err("Model file unavailable".into());
     }
-    std::process::Command::new(executable)
-        .arg(path)
-        .spawn()
-        .map_err(db_err)?;
-    Ok(())
+    let mut command = std::process::Command::new(executable);
+    command.arg(model);
+    Ok(command)
 }
 #[derive(Serialize, Deserialize)]
 pub struct PrintSettings {
@@ -396,5 +401,32 @@ mod tests {
                 .unwrap(),
             75.0
         );
+    }
+
+    #[test]
+    fn slicer_launch_passes_model_path_as_one_argument() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!("model-vault slicer test {unique}"));
+        std::fs::create_dir_all(&directory).unwrap();
+        let executable = directory.join("Configured slicer & helper.exe");
+        let model = directory.join("Part & calibration test.stl");
+        std::fs::write(&executable, b"test executable placeholder").unwrap();
+        std::fs::write(&model, b"test model placeholder").unwrap();
+
+        let command = slicer_command(&executable, &model).unwrap();
+        assert_eq!(command.get_program(), executable.as_os_str());
+        let arguments = command.get_args().collect::<Vec<_>>();
+        assert_eq!(arguments, vec![model.as_os_str()]);
+
+        let invalid_executable = directory.join("not-a-slicer.txt");
+        std::fs::write(&invalid_executable, b"placeholder").unwrap();
+        assert!(slicer_command(&invalid_executable, &model).is_err());
+        assert!(slicer_command(&executable, &directory.join("missing.stl")).is_err());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 }

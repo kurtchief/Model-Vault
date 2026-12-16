@@ -105,6 +105,162 @@ mod search_tests {
     }
 }
 
+#[cfg(test)]
+mod reconciliation_tests {
+    use super::{reconcile, Usage};
+    use rusqlite::Connection;
+
+    fn database() -> (Connection, i64) {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(include_str!("../migrations/001_initial.sql"))
+            .unwrap();
+        connection
+            .execute_batch(include_str!("../migrations/005_printing.sql"))
+            .unwrap();
+        connection
+            .execute_batch(include_str!("../migrations/006_print_details.sql"))
+            .unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO filament(id,name,material,color,remaining,cost_per_kg) VALUES
+                    (1,'PLA red','PLA','red',100,10),
+                    (2,'PETG blue','PETG','blue',100,40);
+                 INSERT INTO print_history(model_name,printer_name,status)
+                    VALUES('Part','Printer','planned');",
+            )
+            .unwrap();
+        (connection, 1)
+    }
+
+    #[test]
+    fn correction_restores_and_reapplies_inventory_at_historical_rates() {
+        let (mut connection, id) = database();
+        reconcile(
+            &mut connection,
+            id,
+            "completed",
+            60.0,
+            vec![
+                Usage {
+                    spool_id: 1,
+                    grams: 30.0,
+                },
+                Usage {
+                    spool_id: 2,
+                    grams: 20.0,
+                },
+            ],
+            "",
+        )
+        .unwrap();
+
+        connection
+            .execute("UPDATE filament SET cost_per_kg=99 WHERE id IN (1,2)", [])
+            .unwrap();
+        reconcile(
+            &mut connection,
+            id,
+            "completed",
+            55.0,
+            vec![
+                Usage {
+                    spool_id: 1,
+                    grams: 35.0,
+                },
+                Usage {
+                    spool_id: 2,
+                    grams: 15.0,
+                },
+            ],
+            "Corrected slicer usage",
+        )
+        .unwrap();
+
+        let balances: (f64, f64) = connection
+            .query_row(
+                "SELECT (SELECT remaining FROM filament WHERE id=1),
+                        (SELECT remaining FROM filament WHERE id=2)",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(balances, (65.0, 85.0));
+        let totals: (f64, f64, String) = connection
+            .query_row(
+                "SELECT grams,cost,filament_name FROM print_history WHERE id=?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(totals, (50.0, 0.95, "PLA red, PETG blue".into()));
+        let rates: Vec<(i64, f64)> = connection
+            .prepare("SELECT spool_id,rate FROM print_materials WHERE job_id=?1 ORDER BY spool_id")
+            .unwrap()
+            .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(rates, vec![(1, 10.0), (2, 40.0)]);
+        let corrections: (i64, String) = connection
+            .query_row(
+                "SELECT count(*),max(reason) FROM print_corrections WHERE job_id=?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(corrections, (1, "Corrected slicer usage".into()));
+    }
+
+    #[test]
+    fn insufficient_later_spool_rolls_back_all_reconciliation_changes() {
+        let (mut connection, id) = database();
+        connection
+            .execute("UPDATE filament SET remaining=5 WHERE id=2", [])
+            .unwrap();
+
+        let result = reconcile(
+            &mut connection,
+            id,
+            "completed",
+            30.0,
+            vec![
+                Usage {
+                    spool_id: 1,
+                    grams: 10.0,
+                },
+                Usage {
+                    spool_id: 2,
+                    grams: 6.0,
+                },
+            ],
+            "",
+        );
+
+        assert!(result.is_err());
+        let state: (f64, f64, String, i64, i64) = connection
+            .query_row(
+                "SELECT (SELECT remaining FROM filament WHERE id=1),
+                        (SELECT remaining FROM filament WHERE id=2),
+                        (SELECT status FROM print_history WHERE id=?1),
+                        (SELECT count(*) FROM print_materials WHERE job_id=?1),
+                        (SELECT count(*) FROM print_corrections WHERE job_id=?1)",
+                [id],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(state, (100.0, 5.0, "planned".into(), 0, 0));
+    }
+}
+
 fn valid(n: f64) -> bool {
     n.is_finite() && n >= 0.0 && n <= 1000000.0
 }
