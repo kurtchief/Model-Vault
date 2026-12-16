@@ -142,6 +142,17 @@ The database is temporary and contains synthetic records only.
 | 100,000 | 4.545s | 24.4 MiB | 0.006s | <0.001s | 0.006s | 0.022s | 0.096s |
 | 500,000 | 25.350s | 124.4 MiB | 0.029s | <0.001s | 0.025s | 0.107s | 0.467s |
 
+The Python repeat on 2026-12-15 used Python 3.12.16 and SQLite 3.55.0 on
+Windows x64 with an Intel Xeon Gold 6248R and six visible logical processors.
+The restricted environment denied CIM access, so physical memory was not
+captured for this repeat.
+
+| Models | Insert | Size | Count | First page | Last page | Substring | Quick check |
+|---|---|---|---|---|---|---|---|
+| 10,000 | 0.341s | 2.6 MiB | 0.001s | 0.001s | 0.001s | 0.003s | 0.010s |
+| 100,000 | 4.974s | 24.4 MiB | 0.007s | 0.001s | 0.006s | 0.026s | 0.099s |
+| 500,000 | 28.653s | 124.4 MiB | 0.032s | 0.001s | 0.025s | 0.133s | 0.494s |
+
 These measurements cover SQLite queries only. Application startup, rendering,
 network scanning, memory use and installation remain separate runtime gates.
 `npm run check:ipc` checks literal command registration, argument names and
@@ -184,8 +195,8 @@ was suppressed. The affected Windows dependency paths were checked with
 | Archive extraction and preview reads verify the indexed archive snapshot | Local commit `1065a8e`; local environment | ZIP and external archive paths check indexed size/timestamp and regular-file metadata before/after reading; failed ZIP extraction removes its partial cache file. `git diff --check` passed. `cargo test` and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` could not start because Cargo is unavailable. Run archive mutation, reparse-point, interruption and output-limit fixtures in Windows CI. |
 | Archive extraction and exports remove partial files on failure | Local commit `0bd11b4`; local environment | Existing RAII cleanup guard now covers ZIP/external extraction and model export writes. `git diff --check` passed. Rust tests and formatting were not run because Cargo is unavailable; exercise interrupted writes in Windows CI. |
 | Archive member index/hash caches invalidate same-size/same-timestamp replacement | Implemented and locally verified | Migration 023 binds the index, member hashes and archive thumbnails to the full source SHA-256. The 71-test Windows Rust suite passed same-size/same-timestamp replacement, changed-member, stale-hash/thumbnail, cancellation/interruption and unavailable-root coverage at `2e97f74`. UNC throughput and additional malformed-input/runtime checks remain open. |
-| Scheduled backup staging validation failure cleanup and thumbnail exclusion | Implemented and locally verified | `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2` passed 73 tests on the development branch. Injected validation failure removes the staged snapshot. Excluding thumbnails preserves settings while removing generated previews and failure records. Manual disk-full and interrupted-I/O validation remain open. |
-| Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 73-test Windows Rust library suite at `7cb4628`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
+| Scheduled backup staging, validation failure cleanup, thumbnail exclusion and retention | Implemented and locally verified | `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2` passed 74 tests on commit `468b25f`. Injected validation failure removes the staged snapshot. Excluding thumbnails preserves settings while removing generated previews and failure records. Retention removes expired snapshots after preserving the newest two and leaves unrelated recovery copies intact. Manual disk-full and interrupted-I/O validation remain open. |
+| Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 74-test Windows Rust library suite at `468b25f`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
 | Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
 ## Build gates

@@ -1,15 +1,16 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`7cb462886546d4bac4823ab1f0706fb7350adf6c` (`test: verify scheduled backup
-failure cleanup`). The read-only archive benchmark supports local and network
+`468b25f13d20e4d78616e47a5d794665cf539a95` (`test: cover scheduled backup
+retention`). The read-only archive benchmark supports local and network
 archive paths, compares buffer sizes and emits path-redacted JSON. Its two
 unit tests passed. A generated 32 MiB local ZIP measured a median 351.25 MiB/s
 with 64 KiB reads, 317.11 MiB/s with 1 MiB reads, and 318.62 MiB/s with 4 MiB
 reads. These Python measurements are not application timings and do not
-represent a network share. The 73-test Rust suite and formatting pass on
-`7cb4628`. All-target check and Clippy passed on preceding Rust source
-`2e97f74`, where Clippy reported nine existing warnings and no new findings.
+represent a network share. The 74-test Rust suite and formatting pass on
+`468b25f`. Clippy also passed on that source with the same nine existing
+warnings and no new findings. All-target check passed on `7cb4628`, before the
+latest test-only addition.
 The latest frontend code
 increment at `8a96d0f` adds an accessible disclosure that OBJ thumbnail cards
 omit MTL materials and textures. The frontend suite passed 57 tests across 19
@@ -111,12 +112,29 @@ Scheduled backup snapshot creation now uses a focused helper with the same
 RAII cleanup guard as production. A validation-failure injection test confirms
 that a failed staged snapshot is removed. A successful snapshot test confirms
 that excluding thumbnails removes generated images and retry records while
-preserving catalog settings. The complete Windows Rust library suite passed
-73 tests, including these cases, using the locked manifest and low-debug test
-profile. Full disk-full, backup I/O interruption, restore corruption and
+preserving catalog settings. A retention regression confirms that expired
+snapshots beyond the newest two are removed and unrelated recovery copies are
+preserved. The complete Windows Rust library suite passed 74 tests, including
+these cases, using the locked manifest and low-debug test profile. Full
+disk-full, backup I/O interruption, restore corruption and
 installer rollback gates remain open. The first test build attempt was
 stopped before exhausting C: when free space reached 103 MB. Cleaning only the
 verified Cargo target restored space, and the clean retry passed.
+
+## A4 synthetic catalog benchmark repeat
+
+`scripts/benchmark_catalog.py` completed at 10,000, 100,000 and 500,000
+synthetic models on Windows x64 with Python 3.12.16, SQLite 3.55.0 and an
+Intel Xeon Gold 6248R with six visible logical processors. The 10k run inserted
+records in 0.341s into a 2.6 MiB database. Count, first page, last page,
+substring and quick-check queries took 0.001s, 0.001s, 0.001s, 0.003s and
+0.010s. The 100k run inserted in 4.974s into 24.4 MiB, with query times of
+0.007s, 0.001s, 0.006s, 0.026s and 0.099s. The 500k run inserted in 28.653s
+into 124.4 MiB, with query times of 0.032s, 0.001s, 0.025s, 0.133s and
+0.494s. These synthetic SQLite timings do not cover application startup,
+search indexing, rendering, model-file I/O, network shares or memory peaks.
+The restricted environment denied CIM access, so RAM size was not captured
+for this repeat.
 
 ## A2 Unicode print-history search
 
@@ -787,8 +805,8 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting and 73-test Rust results are recorded at the top. All-target check and Clippy results are from `2e97f74`. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
-4. A2: archive content identity is implemented. Run the new hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, backup/restore injection, worker recovery, large-catalog validation and format gaps. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. Current frontend, service, IPC/CSP, formatting, 74-test Rust and Clippy results are recorded at the top. All-target check passed at `7cb4628` before the latest test-only addition. The normal Windows static-library build exhausts available disk. Python benchmarks and packaging/runtime checks remain.
+4. A2: archive content identity and scheduled-backup cleanup, exclusion and retention tests are implemented. Run the archive hash benchmark against a reachable UNC archive root, then continue offline/malformed archive checks, worker recovery, large-catalog validation and format gaps. Manual disk-full and interrupted backup I/O validation remain open. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
 5. A3: plans, verified copy, journaling, recovery and confirmed undo are implemented. Finish reparse-point, network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
 7. Assess a compatible `chrono` migration and check Tauri plugin upgrades for Linux GTK/D-Bus warnings. Both npm and Cargo lockfiles are now tracked and local checks use locked resolution.
