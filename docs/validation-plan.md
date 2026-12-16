@@ -653,3 +653,19 @@ cleanup. After replacing it with explicit Three.js object type guards,
 externalization notices and the over-500-kB chunk warning remain. `git diff
 --check` passed. AMF is one verified format fixture; the broader format and
 sidecar/runtime matrix remains open.
+### A2 semantic cache large-catalog diagnostic
+
+The ignored Rust test `local_ai::tests::benchmark_cached_semantic_index_scan_sizes`
+uses the production batch-read and cache-validation functions on synthetic,
+fully cached in-memory SQLite data. On 2026-12-16 it processed 10,000 rows in
+0.181 seconds, 100,000 in 1.855 seconds and 500,000 in 9.135 seconds. The
+single run excludes fixture insertion, cold storage, full application runtime,
+uncached embeddings and provider latency. It is not an endpoint or disk-backed
+catalog acceptance result.
+
+The normal static-library Cargo test build was blocked by OS error 112 on the
+C: volume. The library suite and diagnostic were run with a temporary `rlib`
+only test configuration, and the original `Cargo.toml` was restored. The
+normal-manifest all-target test check, frontend tests and build, IPC/CSP, CAD
+smoke checks and Studio service tests passed. Static-library linking and
+installer validation remain open.

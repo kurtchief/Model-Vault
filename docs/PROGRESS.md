@@ -1408,3 +1408,44 @@ prior Auto-review denial remains uncleared. Continue A2 format/sidecar
 acceptance and semantic-index large-catalog/consent review, then finish A2
 before A3, A4 and A5. Stage B remains gated by applicable Stage A regression
 gates.
+## A2 semantic-index scale benchmark, 2026-12-16
+
+Source commit `579dae1` adds an ignored, provider-free benchmark that exercises
+the production semantic-index batch reader and cached-vector validation. It
+creates an in-memory SQLite fixture with all vectors already valid, then
+measures the page reads, metadata fingerprinting and vector decoding. One run
+processed 10,000 rows in 0.181 seconds (55,223 rows/second), 100,000 in 1.855
+seconds (53,905 rows/second), and 500,000 in 9.135 seconds (54,737
+rows/second). Fixture insertion is excluded. This single warm in-memory run is
+a diagnostic and does not establish disk-backed catalog behavior, uncached
+embedding throughput, provider latency or endpoint consent.
+
+`cargo check --manifest-path src-tauri/Cargo.toml --locked --offline
+--all-targets --tests` passed with the original manifest and all test targets.
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. A standard
+locked offline Cargo test attempt failed while creating `modelvault_lib.lib`
+with OS error 112 because the C: volume had about 240 MiB free. Removing only
+the generated Cargo target restored space. The 112-test library suite and the
+ignored scale benchmark then passed with an ephemeral test-only `rlib` crate
+type. The original three-type `Cargo.toml` was restored and verified byte for
+byte afterward. This workaround exercises the same Rust library and tests but
+does not validate static-library packaging. Clippy was not rerun after this
+test-only addition. The previous Clippy result remains historical evidence.
+
+`npm.cmd test -- --reporter=dot` passed 61 tests across 21 files.
+`npm.cmd run build`, `npm.cmd run check:ipc`, and `npm.cmd run test:cad` passed.
+The build retains the existing OpenCascade externalization and large-chunk
+warnings. The Studio service suite passed 47 tests using its repository-local
+Python 3.12 environment, and the archive hash diagnostic tests passed two
+cases. Rust generated output was cleaned after test execution. No dependency,
+production behavior, frontend source or Studio service source changed in this
+increment.
+
+The latest source commit is `579dae1`. The local branch now contains 164
+commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`
+across 147 changed paths. This documentation checkpoint adds one local commit.
+The cached remote ref remains three commits ahead and no remote operation was
+attempted. The previous Auto-review denial still requires authorized review of
+the sanitized audit and full local range before synchronization. Continue A2
+with endpoint-consent review and outstanding format, sidecar, network and
+large-library acceptance. Then complete A3, A4 and A5 before Stage B.
