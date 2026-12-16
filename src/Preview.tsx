@@ -6,7 +6,7 @@ import {shouldRenderFilesystemObjWithCompanions,shouldReuseCachedThumbnail} from
 import {useEffect,useRef,useState} from 'react';
 import {formats,loadModel,packageMetadata,parseModel} from './Formats';
 import {sceneFor} from './ThumbnailScene';
-import {workerFormats,workerGeometry,workerRender} from './ThumbnailGeometry';
+import {backgroundThumbnailSupported,workerGeometry,workerRender} from './ThumbnailGeometry';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 export type PreviewModel={id:number;name:string;format:string;available:boolean;size_bytes:number|null;modified_at:string|null;archiveIndex?:number;archiveSourceHash?:string|null};
@@ -16,7 +16,7 @@ function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh
 const cache=new Map<string,string>();let sharedRenderer:THREE.WebGLRenderer|undefined;
 type Task={key:string;model:PreviewModel;clients:{live:()=>boolean;visible:()=>boolean;resolve:(s:string)=>void;reject:(e:unknown)=>void}[]};
 const pending=new Map<string,Task>();let current:Task|undefined;let running=false;let paused=false;let active=0;let idleSince=Date.now();const listeners=new Set<()=>void>();
-function thumbnailWorkerFormats(model:PreviewModel){return workerFormats.includes(model.format)&&!(model.archiveIndex!==undefined&&model.format==='obj')}
+function thumbnailWorkerFormats(model:PreviewModel){return backgroundThumbnailSupported(model.format)}
 function notify(){if(pending.size+active>0)idleSince=Date.now();for(const fn of listeners)fn()}
 function schedule(){if(running||paused)return;running=true;setTimeout(()=>void drain(),16)}
 async function drain(){

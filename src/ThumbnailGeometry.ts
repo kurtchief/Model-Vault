@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import {invoke} from '@tauri-apps/api/core';
 import type {PreviewModel} from './Preview';
 type Mesh={kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number};
-export const workerFormats=['stl','obj','ply','off'];
+export const workerFormats=['stl','ply','off'];
+export function backgroundThumbnailSupported(format:string){
+ return workerFormats.includes(format.toLowerCase());
+}
 export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
  const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
  const worker=new Worker(new URL('./Thumbnail.worker.ts',import.meta.url),{type:'module'});
