@@ -968,3 +968,18 @@ The five ignored Rust tests are opt-in diagnostics. The prior mapped-share race 
 At source commit `4b5dd20`, import preserves the indexed exact-path fast path. If an exact lookup misses on Windows, it streams file-location paths once and resolves the unresolved absolute paths using component-wise simple lowercase keys. This supports case differences throughout stored catalog paths and normalizes Windows separators through path components. Multiple distinct asset IDs with the same case-insensitive path cause the import to fail before changing metadata. Duplicate import records that differ only by case are also rejected. Other platforms retain exact path matching.
 
 The focused `portability::portable_import_tests` command passed five tests. The full command `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2` passed 125 tests with 0 failures and five opt-in diagnostics ignored. All-target Cargo check, Clippy, `cargo fmt --check` and `git diff --check` passed. Clippy retained the same seven warnings in unrelated code. `npm.cmd test -- --reporter=dot` passed 79 tests across 26 files. IPC/CSP validation passed with 170 registered commands, 142 literal frontend commands, 195 checked payloads and five helper-call groups left for manual review. The Tauri no-bundle build passed and produced version 1.2.0 `modelvault.exe`, 24,433,152 bytes, SHA-256 `bb24804e983c62030940a2efc4ccc5ff57b4cd1d7b62917d83225a9f556bd598`; Authenticode reports `NotSigned`. The build includes the TypeScript/Vite production build, which retains OpenCascade externalization and large-chunk warnings. No installer was generated.
+
+
+### A2 relocation metadata merge and undo, 2026-12-16
+
+At source commit `aee71dd`, relocation metadata copying calls the same snapshot-and-merge helper used by duplicate review and records each operation in the existing durable history table. The relocation UI exposes the shared history and asks for confirmation before undo. Undo restores the before snapshot only if the current target still equals the recorded after snapshot and there is no newer un-undone operation for that target. Source metadata remains untouched. The tests pass for history roundtrip and preservation of later target edits.
+
+Executed on Windows with Node.js 26.15.0 and Rust/Cargo 1.100.1:
+
+- Focused `duplicate_review::integration_tests` passed three tests.
+- The full locked offline all-target Cargo suite passed 127 tests with 0 failures and five opt-in diagnostics ignored.
+- All-target Cargo check, Clippy, `cargo fmt --check`, and `git diff --check` passed. Clippy reported seven existing warnings.
+- `npm.cmd test -- --reporter=dot` passed 79 tests across 26 files.
+- `npm.cmd run build` passed. Vite retained OpenCascade `path`/`crypto` externalization and large-chunk warnings.
+- `npm.cmd run check:ipc` passed with 170 registered commands, 142 literal frontend commands, 197 checked payloads and five helper-call groups left for manual review.
+- `npm.cmd run tauri -- build --no-bundle` passed and produced `src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,414,720 bytes, SHA-256 `8f3e81ee3f3e342bd34cfbc938ea17d79112f611cdcd7733f3b313ff7d9c98ef`. Authenticode reports `NotSigned`. Installer packaging was not run.
