@@ -877,6 +877,68 @@ mod hardening_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
+    fn startup_interruption_releases_scans_and_requeues_schedules() {
+        let dir = std::env::temp_dir().join(format!(
+            "modelvault-scan-recovery-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("catalog.db");
+        {
+            let c = initialize_db(&path).unwrap();
+            c.execute_batch(
+                "INSERT INTO sources(id,path) VALUES(1,'offline-source-a'),(2,'offline-source-b');
+                 INSERT INTO assets(id,display_name) VALUES(1,'Previously indexed model');
+                 INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,available)
+                   VALUES(1,1,'offline-source-a/model.stl',4,'unchanged','stl',1);
+                 INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running'),(2,2,'cancelling');
+                 INSERT INTO scan_schedules(source_id,interval_minutes,next_at)
+                   VALUES(1,15,unixepoch()+3600),(2,30,unixepoch()+3600);",
+            )
+            .unwrap();
+        }
+
+        let c = initialize_db(&path).unwrap();
+        let statuses: Vec<(String, Option<String>)> = c
+            .prepare("SELECT status,finished_at FROM scan_jobs ORDER BY id")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(statuses.len(), 2);
+        assert!(statuses
+            .iter()
+            .all(|(status, finished)| status == "interrupted" && finished.is_some()));
+        let due_schedules: i64 = c
+            .query_row(
+                "SELECT count(*) FROM scan_schedules WHERE next_at<=unixepoch()",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(due_schedules, 2);
+        let active_scans: i64 = c
+            .query_row(
+                "SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(active_scans, 0);
+        let preserved_locations: i64 = c
+            .query_row(
+                "SELECT count(*) FROM file_locations WHERE asset_id=1 AND available=1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(preserved_locations, 1);
+        drop(c);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn rejects_future_schema() {
         let dir = std::env::temp_dir().join(format!(
             "modelvault-future-{}-{}",
