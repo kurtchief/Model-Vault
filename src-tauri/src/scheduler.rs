@@ -217,7 +217,7 @@ pub fn background_activity(db: State<'_, Database>) -> Result<Activity, String> 
         .map_err(db_err)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_err)?;
-    let thumbnail_failures=c.query_row("SELECT count(*) FROM thumbnail_failures j JOIN file_locations f ON f.id=j.location_id WHERE j.cache_key=json_array('v2',f.asset_id,f.format,f.modified_at,f.size_bytes,NULL) AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=f.asset_id AND g.cache_key=j.cache_key)",[],|r|r.get(0)).map_err(db_err)?;
+    let thumbnail_failures=c.query_row("SELECT count(*) FROM thumbnail_failures j JOIN file_locations f ON f.id=j.location_id JOIN assets a ON a.id=f.asset_id WHERE (j.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) OR (f.format IN ('zip','7z','rar') AND j.cache_key=json_array('v2',a.id,f.format,f.modified_at,f.size_bytes,NULL))) AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=j.cache_key)",[],|r|r.get(0)).map_err(db_err)?;
     let last_backup = c
         .query_row(
             "SELECT value FROM app_settings WHERE key='auto_backup_last'",
