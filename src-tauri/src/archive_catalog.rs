@@ -742,6 +742,23 @@ mod content_tests {
         assert!(index_if_changed(&f.db, 1).is_err());
         assert_eq!(count(&f, "archive_index_state"), 0);
     }
+
+    #[test]
+    fn malformed_or_truncated_archive_never_publishes_cache() {
+        let complete = zip_bytes("model.stl", b"mesh payload");
+        let malformed = vec![0x4d, 0x5a, 0x00, 0xff, 0x61];
+        let truncated = complete[..complete.len() / 2].to_vec();
+
+        for bytes in [malformed, truncated] {
+            let f = fixture(&bytes);
+            assert!(index_if_changed(&f.db, 1).is_err());
+            assert_eq!(count(&f, "archive_index_state"), 0);
+            assert_eq!(count(&f, "archive_members"), 0);
+            assert_eq!(count(&f, "archive_member_hashes"), 0);
+            assert_eq!(count(&f, "generated_thumbnails"), 0);
+        }
+    }
+
     #[test]
     fn archive_member_search_matches_accented_and_cyrillic_case() {
         let f = fixture(&zip_bytes("placeholder.stl", b"mesh"));
