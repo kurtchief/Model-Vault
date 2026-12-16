@@ -11,6 +11,14 @@ export type ArchivePreviewSource = {
   modified_at: string | null;
 };
 
+const archiveThumbnailFormats = new Set([
+  'stl', 'obj', '3mf', 'ply', 'amf', 'off', 'glb', 'gltf', 'fbx',
+]);
+
+export function archiveThumbnailPreviewFormat(format: string) {
+  return archiveThumbnailFormats.has(format.toLowerCase());
+}
+
 export function archiveMemberPreviewModel(
   source: ArchivePreviewSource,
   entry: ArchivePreviewEntry,

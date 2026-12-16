@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archiveMemberPreviewModel } from './ArchivePreviewModel';
+import { archiveMemberPreviewModel, archiveThumbnailPreviewFormat } from './ArchivePreviewModel';
 import { thumbnailKey } from './ThumbnailCacheKey';
 
 describe('archive member preview identity', () => {
@@ -30,5 +30,16 @@ describe('archive member preview identity', () => {
     const after = archiveMemberPreviewModel(source, { ...entry, source_sha256: 'b'.repeat(64) });
 
     expect(thumbnailKey(after)).not.toBe(thumbnailKey(before));
+  });
+
+  it('includes sidecar-aware glTF and FBX members in archive thumbnail previews', () => {
+    expect(archiveThumbnailPreviewFormat('gltf')).toBe(true);
+    expect(archiveThumbnailPreviewFormat('fbx')).toBe(true);
+    expect(archiveThumbnailPreviewFormat('GLTF')).toBe(true);
+  });
+
+  it('keeps CAD formats out of automatic archive thumbnails', () => {
+    expect(archiveThumbnailPreviewFormat('step')).toBe(false);
+    expect(archiveThumbnailPreviewFormat('iges')).toBe(false);
   });
 });
