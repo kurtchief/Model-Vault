@@ -486,7 +486,8 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         image = io.BytesIO()
         Image.new("L", (2, 2), 128).save(image, format="PNG")
-        source = upload(client, image.getvalue())
+        source_bytes = image.getvalue()
+        source = upload(client, source_bytes)
         recipe = {"operation":"relief", "template_id":"X01", "width_mm":60,
                   "base_mm":2, "relief_mm":1.5, "resolution":8, "invert":False}
         for output_format in ("stl", "3mf"):
@@ -503,6 +504,7 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
                 report = wait_for(client, check.json()["id"])["result"]
                 assert report["closed_consistent_edges"]
                 assert report["dimensions_mm"] == pytest.approx([60, 60, 2 + 1.5 * 128 / 255])
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
 
         for invalid in (
             {**recipe, "invert":True},
