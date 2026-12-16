@@ -1,16 +1,19 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. Latest implementation commit
-`413cfdb423bcc75adc4aeca4a00e55766d06296c` (`test: guard copy destinations
-against junction swaps`). The
-79-test Windows Rust library suite passed on this source with the locked
-manifest and low-debug test settings. All-target Clippy and all-target Cargo
-check also passed with low-debug settings. Clippy reported the same eight
-existing warnings. Rust formatting and `git diff --check` passed. The new
+`6d7aeeade16205f539588f745c8e9dcd7b5bf19c` (`test: cover archive cache
+invalidation after reconnect`). The 80-test Windows Rust library suite passed
+on this source with the locked manifest and low-debug test settings.
+All-target Clippy passed with low-debug settings and the same eight existing
+warnings. All-target Cargo check passed on `413cfdb` before this test-only
+addition. Rust formatting and `git diff --check` passed. The new
 destination-junction regression is included in the suite, but its focused run
 reported that Windows denied creation of the temporary junction, so the
-path-redirection assertion remains unverified here. The prior 78-test suite
-on `8068bbc` additionally verifies cancellation through the asset-ID command,
+path-redirection assertion remains unverified here. The new reconnect test
+confirms an unavailable archive retains its last verified cache and a
+same-size, same-timestamp replacement invalidates changed members, hashes,
+thumbnails and retry failures on reconnection. The prior 78-test suite on
+`8068bbc` additionally verifies cancellation through the asset-ID command,
 bounded ZIP writes, 7-Zip process termination, cleanup of partial or
 unverified extracted cache files, and rejection of malformed or truncated ZIP
 inputs without publishing archive, member, hash, or thumbnail cache data. The
@@ -89,6 +92,19 @@ tests passed in the same suite. All-target Clippy and all-target `cargo check`
 passed with the low-debug profile. Next, audit A2 offline-source/reconnect and
 worker recovery, then continue A3 real network, reparse, permissions and
 disk-full checks on disposable libraries.
+
+## A2 archive cache recovery after reconnect
+
+Commit `6d7aeea` adds an offline/reconnect regression around an already
+indexed archive. While the file is unavailable, the last verified index and
+derived cache rows remain unchanged. After a replacement archive reconnects
+with identical size and modification time but different member content, the
+full SHA-256 check detects the change, reindexes the member, and clears stale
+member hashes, thumbnails and thumbnail retry failures. The full 80-test
+locked Windows Rust suite passed. This is a local path-availability fixture,
+not a live UNC/network-share test. Next, measure hashing and validate actual
+offline/reconnect behavior on a reachable network library, then continue A2
+worker recovery and A3 external failure cases.
 
 The Windows Tauri no-bundle debug build on `8935368` ran the frontend build, then failed
 archiving `modelvault_lib.lib` with OS error 112. C: is the only available
@@ -891,8 +907,8 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 1. Finish A1 acceptance: run the pending OBJ/PLY/3MF, source-content invalidation, migration, and worker lifecycle tests in CI when permitted; add broader retessellation and measured candidate false-match fixtures; keep similarity review-only.
 2. Continue reconciling original phases 1–10 and subsequent v1.x plans against full git history and source; v1.2 milestones 1–10 are now individually mapped in the implementation audit.
-3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The current frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service last passed 46 tests. The current Rust library suite passed 79 tests, formatting, all-target Clippy and all-target `cargo check` with low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
-4. A2 archive content verification, malformed/truncated ZIP handling, extraction cancellation and cache cleanup are covered locally. The 32 MiB local archive benchmark measured 351.25 MiB/s with 64 KiB reads; no UNC measurement is available. Continue offline-root/reconnect and worker-recovery audits, network throughput, large-catalog validation, format gaps, and manual disk-full/interrupted-backup testing. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
+3. Windows npm, Cargo, Rust and MSVC tools are installed and usable. The current frontend passed 57 Vitest tests, production build and IPC/CSP checks; the Studio service last passed 46 tests. The current Rust library suite passed 80 tests with formatting and all-target Clippy under low-debug settings. Clippy reports eight existing warnings. Default-profile Clippy exhausted C: and failed with PDB error 1318 and OS error 112, then passed after cleaning the verified project target and retrying with low-debug settings. Full static-library packaging still exceeds available disk.
+4. A2 archive content verification, malformed/truncated ZIP handling, extraction cancellation, cache cleanup and local offline/reconnect revalidation are covered. The 32 MiB local archive benchmark measured 351.25 MiB/s with 64 KiB reads; no UNC measurement is available. Continue actual network-root throughput and offline/reconnect validation, worker-recovery audits, large-catalog validation, format gaps, and manual disk-full/interrupted-backup testing. Background thumbnails omit OBJ sidecars and disclose this, so sidecar cache identity is deferred until thumbnails consume those resources.
 5. A3 plans, verified copy, journaling, recovery and confirmed undo are implemented. A post-review destination-junction regression is present, but the local Windows fixture was skipped because junction creation was denied. Run it on a junction-capable Windows runner and finish real network-loss, permission and disk-full validation on disposable libraries.
 6. A4/A5: execute `docs/validation-plan.md`, benchmarks and Windows installer/update gates. Keep release status at implementation candidate until evidence exists.
 7. Assess a compatible `chrono` migration and check Tauri plugin upgrades for Linux GTK/D-Bus warnings. Both npm and Cargo lockfiles are now tracked and local checks use locked resolution.
@@ -902,4 +918,4 @@ These attempts record the isolated shell state during the initial audit. They ar
 
 ## Resume instructions
 
-Resume at the repository root on `codex/meshory-development`. Source commit `413cfdb423bcc75adc4aeca4a00e55766d06296c` contains the latest A3 regression. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, `docs/FEATURE-INVENTORY.md`, `docs/validation-plan.md` and this file, then inspect status and the latest history. The precise next implementation task is the remaining A2 offline-source/reconnect and background-worker recovery audit, followed by A3 network, permission and reparse-point validation. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
+Resume at the repository root on `codex/meshory-development`. Source commit `6d7aeeade16205f539588f745c8e9dcd7b5bf19c` contains the latest A2 offline/reconnect regression. Read `AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/IMPLEMENTATION-AUDIT.md`, `docs/FEATURE-INVENTORY.md`, `docs/validation-plan.md` and this file, then inspect status and the latest history. The precise next task is to measure archive hashing on an authorized reachable network library and verify live offline/reconnect behavior, then audit A2 worker recovery. Continue through A3 network, permission and reparse-point validation after that. Keep A1/A2/A3 and A4/A5 gates open until verified. The prior audit-document blob write was denied by automated review. Do not retry publication or use an alternate route. Local commits are preserved. Record exact commits and evidence after each increment.
