@@ -40,11 +40,22 @@ describe('geometry candidate fingerprint',()=>{
   const reference=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
   const unrelated:Array<[string,THREE.BufferGeometry]>=[
    ['elongated box',new THREE.BoxGeometry(2,3,8)],
+   ['cube',new THREE.BoxGeometry(2,2,2)],
+   ['thin box',new THREE.BoxGeometry(2,3,.5)],
    ['sphere',new THREE.SphereGeometry(1,8,6)],
+   ['high resolution sphere',new THREE.SphereGeometry(1,24,16)],
    ['cylinder',new THREE.CylinderGeometry(0.8,1.1,3,12)],
+   ['wide cylinder',new THREE.CylinderGeometry(2,2,1,24)],
    ['cone',new THREE.ConeGeometry(1,2,16)],
    ['torus',new THREE.TorusGeometry(1,0.25,8,16)],
+   ['torus knot',new THREE.TorusKnotGeometry(.9,.22,64,8)],
    ['octahedron',new THREE.OctahedronGeometry(1)],
+   ['tetrahedron',new THREE.TetrahedronGeometry(1)],
+   ['icosahedron',new THREE.IcosahedronGeometry(1,1)],
+   ['dodecahedron',new THREE.DodecahedronGeometry(1,1)],
+   ['plane',new THREE.PlaneGeometry(4,5,2,3)],
+   ['capsule',new THREE.CapsuleGeometry(.8,2,4,12)],
+   ['lathe',new THREE.LatheGeometry([new THREE.Vector2(.2,-1),new THREE.Vector2(1,0),new THREE.Vector2(.4,1)],20)],
   ];
   const falseCandidates:string[]=[];
   for(const [name,geometry] of unrelated){

@@ -1,9 +1,10 @@
 # Development progress
 
 **Branch** `codex/meshory-development`. **Latest implementation commit**
-`f05b947`. The 66-test archive-cancellation suite ran at `f05b947`. The
-warning-free all-target Rust check ran at `20fbbf2`. Clippy completed on
-`f05b947` with exit code 0 and nine pre-existing warnings. Six are style
+`4ad5ae5`. The 66-test archive-cancellation suite ran at `f05b947`, followed
+by 67 Rust tests at `4ad5ae5`. The warning-free all-target Rust check ran at
+`20fbbf2`. Clippy completed on `f05b947` with exit code 0 and nine pre-existing
+warnings. Six are style
 findings in duplicate, local AI, archive, background, monitor and print-detail
 code. Three concern argument counts in geometry and Studio functions. The
 archive-cancellation changes introduced no Clippy warnings. Review these
@@ -43,6 +44,21 @@ search regressions. Background thumbnail sidecars remain a documented gap.
 Next, address A1 false-match evidence, close A3 external acceptance where
 possible, and continue A4. Do not expand Stage B until the Stage A regression
 order permits it.
+
+## A1 synthetic false-candidate sample
+
+The geometry candidate regression now compares the box reference against 16
+unrelated synthetic meshes, including multiple box proportions, two sphere
+resolutions, cylinder variants, cone, torus, torus knot, four polyhedra, a
+plane, capsule and lathe geometry. None reached the UI's 80% histogram-overlap
+threshold. `npm test -- --reporter=dot` passed all 54 tests across 18 files.
+The production frontend build and static IPC/CSP checks passed. Vite reported
+its existing OpenCascade Node `path`/`crypto` externalization warnings and
+chunks larger than 500 kB. This fixture result supplements the six unrelated
+shapes in Windows CI but does not establish a representative-library
+precision rate. Similarity remains review-only. Next, pursue the documented
+background-thumbnail sidecar gap and A3 network/reparse-point acceptance,
+then continue A4.
 
 ## Local checkpoint selection
 

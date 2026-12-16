@@ -11,22 +11,29 @@ output and commit in [progress](PROGRESS.md).
 ### Current local gate result, 2026-12-15
 
 On branch `codex/meshory-development`, Node 26.15.0/npm 11.21.3 passed
-`npm run build`, `npm test` (54 tests) and `npm run check:ipc` at the preceding
-frontend commit. On `f05b947`, the Windows Rust suite passed 66 tests. The
-archive-search increment then passed all 67 Rust tests with
+`npm test -- --reporter=dot` (54 tests across 18 files), `npm run build`,
+`npm run check:ipc`, and `git diff --check`. The production build emitted
+existing Vite warnings for externalized Node `path`/`crypto` imports in the
+OpenCascade package and chunks larger than 500 kB. Static IPC checks found 166
+registered commands, 137 literal frontend commands and seven dynamic calls
+requiring manual review.
+
+The Windows Rust suite passed 67 tests at `4ad5ae5` with
 `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`.
-For both runs, the wrapper temporarily set the package crate type to `rlib`
-and disabled debug output and incremental compilation to fit available disk.
-It restored `Cargo.toml` byte-for-byte. The suite includes deterministic
-cancellation between streamed hash chunks, external archive-process
-termination, and accented/Cyrillic archive-member search. On `20fbbf2`,
-`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`,
-`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and
-`git diff --check` passed. The suite's junction fixture returned early because
-the isolated environment denied creation. A focused `--nocapture` run records
-that skip explicitly. An initial clean Rust rebuild failed with OS error 112
-while writing a Windows dependency import library. Full default static-library
-linking and installer packaging remain open.
+The wrapper temporarily set the package crate type to `rlib` and disabled
+debug output and incremental compilation to fit available disk. It restored
+`Cargo.toml` byte-for-byte. `cargo check --locked --manifest-path
+src-tauri/Cargo.toml --all-targets`, `cargo fmt --manifest-path
+src-tauri/Cargo.toml -- --check` and `git diff --check` passed with the
+original manifest. `cargo clippy --locked --manifest-path
+src-tauri/Cargo.toml --all-targets` exited 0 with nine existing warnings,
+which are enumerated below. Tests include deterministic cancellation between
+streamed hash chunks, external archive-process termination, and
+accented/Cyrillic archive-member search. The junction fixture was skipped
+because this isolated environment denied creating it. A clean Rust rebuild
+previously failed with OS error 112 while writing a Windows dependency import
+library. Full default static-library linking and installer packaging remain
+open.
 
 `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
 completed on source commit `f05b947` and documentation commit `139d5f0` with
