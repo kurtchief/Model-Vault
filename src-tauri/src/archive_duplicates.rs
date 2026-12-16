@@ -248,31 +248,35 @@ pub struct FolderReport {
     matching: usize,
     identical_indexed_models: bool,
 }
+
+const FOLDER_HASH_QUERY: &str = "SELECT f.sha256 FROM file_locations f JOIN sources src ON src.id=f.source_id WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off','3mf','amf','step','stp','iges','igs','glb','gltf','fbx') AND substr(unicode_lower(replace(f.path,char(92),'/')),1,length(?1))=?1 LIMIT 100001";
+
+fn normalize_folder(s: &str) -> String {
+    format!(
+        "{}/",
+        s.trim()
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_lowercase()
+    )
+}
+
 #[tauri::command]
 pub fn compare_model_folders(
     left: String,
     right: String,
     db: State<'_, Database>,
 ) -> Result<FolderReport, String> {
-    let normalize = |s: String| -> String {
-        format!(
-            "{}/",
-            s.trim()
-                .replace('\\', "/")
-                .trim_end_matches('/')
-                .to_lowercase()
-        )
-    };
     if left.trim().is_empty() || right.trim().is_empty() {
         return Err("Enter two indexed folder paths".into());
     }
-    let (left, right) = (normalize(left), normalize(right));
+    let (left, right) = (normalize_folder(&left), normalize_folder(&right));
     if left == right || left.starts_with(&right) || right.starts_with(&left) {
         return Err("Choose distinct non-overlapping folders".into());
     }
     let c = db.0.lock().map_err(db_err)?;
     let read = |prefix: &str| -> Result<(usize, usize, BTreeMap<String, usize>), String> {
-        let mut s=c.prepare("SELECT f.sha256 FROM file_locations f JOIN sources src ON src.id=f.source_id WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off','3mf','amf','step','stp','iges','igs','glb','gltf','fbx') AND substr(lower(replace(f.path,char(92),'/')),1,length(?1))=?1 LIMIT 100001").map_err(db_err)?;
+        let mut s = c.prepare(FOLDER_HASH_QUERY).map_err(db_err)?;
         let mut total = 0;
         let mut hashed = 0;
         let mut counts = BTreeMap::new();
@@ -305,4 +309,33 @@ pub fn compare_model_folders(
         matching,
         identical_indexed_models: lt > 0 && lt == rt && lh == lt && rh == rt && matching == lt,
     })
+}
+
+#[cfg(test)]
+mod folder_path_tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn folder_lookup_matches_unicode_case_and_respects_component_boundaries() {
+        let connection = Connection::open_in_memory().unwrap();
+        crate::organization::register_search_functions(&connection).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE sources(id INTEGER,enabled INTEGER);
+                 CREATE TABLE file_locations(source_id INTEGER,path TEXT,format TEXT,available INTEGER,sha256 TEXT);
+                 INSERT INTO sources VALUES(1,1);
+                 INSERT INTO file_locations VALUES(1,'C:\\LIB\\Δεδομένα\\Étage\\part.stl','stl',1,'inside');
+                 INSERT INTO file_locations VALUES(1,'C:\\LIB\\Δεδομένα\\Étage2\\part.stl','stl',1,'sibling');",
+            )
+            .unwrap();
+        let prefix = normalize_folder("C:/lib/ΔΕΔΟΜΈΝΑ/ÉTAGE");
+        let mut statement = connection.prepare(FOLDER_HASH_QUERY).unwrap();
+        let hashes = statement
+            .query_map([prefix], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(hashes, vec!["inside"]);
+    }
 }

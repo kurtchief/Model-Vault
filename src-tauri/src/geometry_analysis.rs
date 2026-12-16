@@ -14,6 +14,7 @@ pub struct Candidate {
     size_bytes: i64,
     modified_at: String,
 }
+const GEOMETRY_REFERENCE_SEARCH_SQL: &str = "SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=?1 AND g.source_sha256<>'' AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format AND f.id>?2 AND (instr(unicode_lower(a.display_name),unicode_lower(?3))>0 OR instr(unicode_lower(f.path),unicode_lower(?3))>0 OR ?3='') ORDER BY f.id LIMIT 101";
 fn geometry_candidates_for_version(
     c: &rusqlite::Connection,
     after: i64,
@@ -279,7 +280,7 @@ pub fn geometry_references(
     db: State<'_, Database>,
 ) -> Result<Vec<Candidate>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT f.id,a.id,a.display_name,f.path,f.format,f.size_bytes,f.modified_at FROM geometry_fingerprints g JOIN file_locations f ON f.id=g.location_id JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE g.algorithm=?1 AND g.source_sha256<>'' AND f.available=1 AND src.enabled=1 AND g.size_bytes=f.size_bytes AND g.modified_at=f.modified_at AND g.format=f.format AND f.id>?2 AND (instr(lower(a.display_name),lower(?3))>0 OR instr(lower(f.path),lower(?3))>0 OR ?3='') ORDER BY f.id LIMIT 101").map_err(db_err)?;
+    let mut s = c.prepare(GEOMETRY_REFERENCE_SEARCH_SQL).map_err(db_err)?;
     let rows = s
         .query_map(params![GEOMETRY_ALGORITHM, after, query], |r| {
             Ok(Candidate {
@@ -295,6 +296,44 @@ pub fn geometry_references(
         .map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
 }
+
+#[cfg(test)]
+mod reference_search_tests {
+    use super::*;
+
+    #[test]
+    fn reference_search_matches_unicode_case_in_names_and_paths() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::organization::register_search_functions(&connection).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE geometry_fingerprints(location_id INTEGER,algorithm INTEGER,source_sha256 TEXT,size_bytes INTEGER,modified_at TEXT,format TEXT);
+                 CREATE TABLE file_locations(id INTEGER,asset_id INTEGER,source_id INTEGER,path TEXT,format TEXT,size_bytes INTEGER,modified_at TEXT,available INTEGER);
+                 CREATE TABLE assets(id INTEGER,display_name TEXT);
+                 CREATE TABLE sources(id INTEGER,enabled INTEGER);
+                 INSERT INTO sources VALUES(1,1);
+                 INSERT INTO assets VALUES(1,'Crème Brûlée Δοκιμή');
+                 INSERT INTO file_locations VALUES(7,1,1,'C:\\Models\\Étage\\sample.stl','stl',12,'2026-01-01T00:00:00Z',1);
+                 INSERT INTO geometry_fingerprints VALUES(7,2,'source-hash',12,'2026-01-01T00:00:00Z','stl');",
+            )
+            .unwrap();
+        let ids_for = |query: &str| {
+            let mut statement = connection
+                .prepare(&format!("SELECT id FROM ({GEOMETRY_REFERENCE_SEARCH_SQL})"))
+                .unwrap();
+            statement
+                .query_map(params![2, 0, query], |row| row.get::<_, i64>(0))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        for query in ["crÈME BRÛLÉE", "ΔΟΚΙΜΉ", "ÉTAGE"] {
+            assert_eq!(ids_for(query), vec![7], "{query}");
+        }
+        assert_eq!(ids_for("unrelated"), Vec::<i64>::new());
+    }
+}
+
 #[cfg(test)]
 mod similarity_tests {
     use super::*;
