@@ -1,5 +1,5 @@
 use super::{db_err, Database};
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -486,10 +486,8 @@ pub struct Hit {
     name: String,
     size: i64,
 }
-#[tauri::command]
-pub fn search_archive_members(query: String, db: State<'_, Database>) -> Result<Vec<Hit>, String> {
-    let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT DISTINCT m.archive_id,a.display_name,m.name,m.size_bytes FROM archive_members m JOIN assets a ON a.id=m.archive_id JOIN file_locations f ON f.asset_id=a.id WHERE f.available=1 AND f.source_id IS NOT NULL AND m.model=1 AND instr(lower(m.name),lower(?1))>0 ORDER BY m.name LIMIT 500").map_err(db_err)?;
+fn search_archive_members_query(c: &Connection, query: &str) -> Result<Vec<Hit>, String> {
+    let mut s=c.prepare("SELECT DISTINCT m.archive_id,a.display_name,m.name,m.size_bytes FROM archive_members m JOIN assets a ON a.id=m.archive_id JOIN file_locations f ON f.asset_id=a.id WHERE f.available=1 AND f.source_id IS NOT NULL AND m.model=1 AND instr(unicode_lower(m.name),unicode_lower(?1))>0 ORDER BY m.name LIMIT 500").map_err(db_err)?;
     let rows = s
         .query_map([query], |r| {
             Ok(Hit {
@@ -501,6 +499,11 @@ pub fn search_archive_members(query: String, db: State<'_, Database>) -> Result<
         })
         .map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+}
+#[tauri::command]
+pub fn search_archive_members(query: String, db: State<'_, Database>) -> Result<Vec<Hit>, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    search_archive_members_query(&c, &query)
 }
 #[tauri::command]
 pub async fn clear_extracted(app: AppHandle) -> Result<u64, String> {
@@ -741,6 +744,29 @@ mod content_tests {
         fs::rename(&f.path, f.root.join("offline.zip")).unwrap();
         assert!(index_if_changed(&f.db, 1).is_err());
         assert_eq!(count(&f, "archive_index_state"), 0);
+    }
+    #[test]
+    fn archive_member_search_matches_accented_and_cyrillic_case() {
+        let f = fixture(&zip_bytes("placeholder.stl", b"mesh"));
+        {
+            let c = f.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO archive_members VALUES(1,0,'ÄPFEL.stl',4,1,1)",
+                [],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO archive_members VALUES(1,1,'МОДЕЛЬ.stl',4,1,1)",
+                [],
+            )
+            .unwrap();
+            let accented = search_archive_members_query(&c, "äpfel").unwrap();
+            let cyrillic = search_archive_members_query(&c, "модель").unwrap();
+            assert_eq!(accented.len(), 1);
+            assert_eq!(accented[0].name, "ÄPFEL.stl");
+            assert_eq!(cyrillic.len(), 1);
+            assert_eq!(cyrillic[0].name, "МОДЕЛЬ.stl");
+        }
     }
     #[test]
     fn cancelled_hash_or_member_index_never_publishes_partial_cache() {

@@ -2,7 +2,12 @@
 
 **Branch** `codex/meshory-development`. **Latest implementation commit**
 `f05b947`. The 66-test archive-cancellation suite ran at `f05b947`. The
-warning-free all-target Rust check ran at `20fbbf2`.
+warning-free all-target Rust check ran at `20fbbf2`. Clippy completed on
+`f05b947` with exit code 0 and nine pre-existing warnings. Six are style
+findings in duplicate, local AI, archive, background, monitor and print-detail
+code. Three concern argument counts in geometry and Studio functions. The
+archive-cancellation changes introduced no Clippy warnings. Review these
+findings during A4 cleanup without adding suppressions.
 
 ## Archive scan cancellation
 
@@ -27,11 +32,17 @@ without warnings. An initial rebuild exhausted disk space, so Cargo-generated
 artifacts were removed before retrying. The default static-library link and
 installer checks remain unverified in this increment.
 
-The archive content identity work is complete. Network throughput, 7-Zip
-runtime behavior, malformed archive coverage and availability recovery remain
-open. Next, audit A2 archive and sidecar behavior, then close A1/A3 acceptance
-and continue A4. Do not expand Stage B until the Stage A regression order
-permits it.
+The A2 archive audit confirmed that a cache lookup streams the full archive
+through SHA-256 to detect same-size, same-timestamp replacements. This is
+correct but costs one full sequential read on each lookup, including network
+roots. Changed archives are hashed again after member listing before their
+replacement index is committed. Throughput still needs real network
+measurement. Archive-member search now uses the catalog's Unicode-lowercase
+SQLite function. The 67-test Windows suite passed with accented and Cyrillic
+search regressions. Background thumbnail sidecars remain a documented gap.
+Next, address A1 false-match evidence, close A3 external acceptance where
+possible, and continue A4. Do not expand Stage B until the Stage A regression
+order permits it.
 
 ## Local checkpoint selection
 

@@ -12,13 +12,14 @@ output and commit in [progress](PROGRESS.md).
 
 On branch `codex/meshory-development`, Node 26.15.0/npm 11.21.3 passed
 `npm run build`, `npm test` (54 tests) and `npm run check:ipc` at the preceding
-frontend commit. At implementation commit `f05b947`, the Windows Rust suite
-passed 66 tests with `cargo test --locked --manifest-path src-tauri/Cargo.toml
---lib -- --test-threads=2` after temporarily setting the package crate type to
-`rlib` and reducing debug output to fit available disk. `Cargo.toml` was
-restored byte-for-byte by the test wrapper. The suite includes deterministic
-cancellation between streamed hash chunks and termination of an external
-archive process. On `20fbbf2`,
+frontend commit. On `f05b947`, the Windows Rust suite passed 66 tests. The
+archive-search increment then passed all 67 Rust tests with
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=2`.
+For both runs, the wrapper temporarily set the package crate type to `rlib`
+and disabled debug output and incremental compilation to fit available disk.
+It restored `Cargo.toml` byte-for-byte. The suite includes deterministic
+cancellation between streamed hash chunks, external archive-process
+termination, and accented/Cyrillic archive-member search. On `20fbbf2`,
 `cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`,
 `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and
 `git diff --check` passed. The suite's junction fixture returned early because
@@ -26,6 +27,15 @@ the isolated environment denied creation. A focused `--nocapture` run records
 that skip explicitly. An initial clean Rust rebuild failed with OS error 112
 while writing a Windows dependency import library. Full default static-library
 linking and installer packaging remain open.
+
+`cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+completed on source commit `f05b947` and documentation commit `139d5f0` with
+nine warnings and exit code 0.
+Six are style findings in `duplicates.rs`, `local_ai.rs`, `archives.rs`,
+`background.rs`, `monitor.rs` and `print_details.rs`. Three report argument
+counts in existing geometry and Studio functions. The archive cancellation
+changes produced no Clippy warning. These findings remain unsuppressed and
+should be reviewed during the A4 cleanup pass.
 
 The locked Studio service suite passed 46 tests with the project-local Python
 3.12 toolchain using `uv run --locked --extra mcp pytest -q`. Synthetic ComfyUI
