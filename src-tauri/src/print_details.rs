@@ -2,6 +2,7 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::State;
+const HISTORY_SEARCH: &str = "(?1='' OR instr(unicode_lower(coalesce(model_name,'')||' '||coalesce(printer_name,'')||' '||coalesce(notes,'')),unicode_lower(?1))>0)";
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Usage {
     spool_id: i64,
@@ -30,7 +31,8 @@ pub fn print_history_page(
     db: State<'_, Database>,
 ) -> Result<Vec<Detail>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT id,model_name,printer_name,status,grams,minutes,cost,estimated_grams,estimated_minutes,notes FROM print_history WHERE (?1='' OR instr(lower(model_name||' '||printer_name||' '||notes),lower(?1))>0) AND (?2='' OR status=?2) ORDER BY id DESC LIMIT 50 OFFSET ?3").map_err(db_err)?;
+    let sql=format!("SELECT id,model_name,printer_name,status,grams,minutes,cost,estimated_grams,estimated_minutes,notes FROM print_history WHERE {HISTORY_SEARCH} AND (?2='' OR status=?2) ORDER BY id DESC LIMIT 50 OFFSET ?3");
+    let mut s = c.prepare(&sql).map_err(db_err)?;
     let rows = s
         .query_map(params![query, status, offset], |r| {
             Ok(Detail {
@@ -73,6 +75,36 @@ pub fn print_history_page(
     }
     Ok(result)
 }
+
+#[cfg(test)]
+mod search_tests {
+    use super::HISTORY_SEARCH;
+    use rusqlite::Connection;
+
+    #[test]
+    fn print_history_search_matches_unicode_case() {
+        let connection = Connection::open_in_memory().unwrap();
+        crate::organization::register_search_functions(&connection).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE print_history(model_name TEXT,printer_name TEXT,notes TEXT);
+                 INSERT INTO print_history VALUES('Étagère','Принтер','Δοκιμή');",
+            )
+            .unwrap();
+        let sql = format!("SELECT count(*) FROM print_history WHERE {HISTORY_SEARCH}");
+        for query in ["étagère", "ПРИНТЕР", "δοκιμή", ""] {
+            let count: i64 = connection
+                .query_row(&sql, [query], |row| row.get(0))
+                .unwrap();
+            assert_eq!(count, 1, "{query}");
+        }
+        let count: i64 = connection
+            .query_row(&sql, ["unrelated"], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+}
+
 fn valid(n: f64) -> bool {
     n.is_finite() && n >= 0.0 && n <= 1000000.0
 }
