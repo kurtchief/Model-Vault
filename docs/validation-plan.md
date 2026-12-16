@@ -1020,6 +1020,26 @@ ignored diagnostics include network-share tests that could not be run in this
 isolated environment. No new network result is claimed.
 
 
+### A2 model-version relationship lifecycle, 2026-12-16
+
+Commit `8dcb37079ac45cba15fbc0e80778f7c284468df4` factors model-version
+linking and unlinking through database helpers and tests the relationship
+lifecycle. The two focused regressions cover self-link, missing-model and
+oversized-label rejection, label upsert without duplicate rows, directional
+unlink, and cascading cleanup when an asset is deleted.
+
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib
+power::version_relationship_tests -- --test-threads=1` passed two tests. The
+full locked offline all-target Rust suite passed 133 tests with five opt-in
+diagnostics ignored. All-target Cargo check, Clippy, `cargo fmt --check` and
+`git diff --check` passed. Clippy retained seven existing warnings. The
+82-test frontend suite and 47-test Studio service suite were not rerun because
+this increment changes Rust database handlers only. The Tauri no-bundle build
+reran the TypeScript/Vite production build and produced the unsigned v1.2.0
+Windows executable, 24,422,400 bytes, SHA-256
+`432721ec5995a906243d415ae9bfa56e7080c51e2ec079b5337d63fb558121a2`.
+
+
 ### A2 OBJ background job eligibility, 2026-12-16
 
 Commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b` excludes filesystem OBJ

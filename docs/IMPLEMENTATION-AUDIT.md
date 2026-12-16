@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b`. The latest local regression suite passed 82 frontend tests, 131 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and some network-share gates remain open.
+- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source commit `8dcb37079ac45cba15fbc0e80778f7c284468df4`. The latest local regression suite passed 82 frontend tests, 133 Rust tests with five opt-in diagnostics ignored, and 47 Studio service tests. The current no-bundle Windows build is unsigned. Installer generation, runtime, hardware and some network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -110,7 +110,7 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 
 ## Risk and issue register
 
-1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, 47 Studio service tests, and 131 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,414,720-byte version 1.2.0 executable with SHA-256 `996af382b8b2752da071e673e686a5f306468d6199fe76fc3822569cad999303`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
+1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 82 tests across 27 files, 47 Studio service tests, and 133 Rust tests passed in the latest locked offline all-target Windows run. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with seven existing warnings and no new findings. The latest no-bundle Tauri build produced a 24,422,400-byte version 1.2.0 executable with SHA-256 `432721ec5995a906243d415ae9bfa56e7080c51e2ec079b5337d63fb558121a2`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
 4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
@@ -148,6 +148,18 @@ checks, Cargo check, formatting, Clippy and Tauri no-bundle build passed.
 Clippy retains seven existing warnings. The current executable details are in
 [validation-plan.md](validation-plan.md). New source and documentation lines
 were screened for sensitive information before publication consideration.
+
+## A2 model-version relationship lifecycle, 2026-12-16
+
+Two Rust regressions cover the version relationship lifecycle. They reject
+self-links, missing model references and labels over 200 bytes, verify that an
+existing relationship updates its label without adding a duplicate, ensure
+directional unlink leaves other links intact, and verify foreign-key cascade
+cleanup when an asset is deleted. The two focused tests and full 133-test
+locked offline Rust suite passed. All-target Cargo check, Clippy, rustfmt,
+`git diff --check` and the no-bundle Tauri build passed. Clippy retains seven
+existing warnings. The current unsigned executable details are in
+[validation-plan.md](validation-plan.md).
 
 ## Resume order
 

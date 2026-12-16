@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source commit `0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b`. The latest A2 increments formalize and test the OBJ cache-reuse policy, and skip filesystem or archive OBJ background work whose geometry-only results cannot replace the sidecar-aware on-demand previews. The current Windows run passed 82 frontend tests, 131 Rust tests with five opt-in diagnostics ignored, 47 Studio service tests, the production build, IPC/CSP and CAD smoke checks, all-target Cargo check, formatting, and Tauri no-bundle build. Clippy passed with seven existing warnings. Installer packaging, runtime acceptance, network-share checks and the wider A2/A3/A4 gates remain open. Exact validation details and the current executable checksum are recorded at the end of this file and in [validation-plan.md](validation-plan.md).
+**Branch** `codex/meshory-development`, latest source commit `8dcb37079ac45cba15fbc0e80778f7c284468df4`. The latest A2 increments formalize and test OBJ thumbnail cache eligibility, skip sidecarless background OBJ work, and cover model-version relationship validation, update, unlink and cascade behavior. The current locked offline Windows Rust suite passed 133 tests with five opt-in diagnostics ignored. The 82-test frontend suite, 47-test Studio service suite, production frontend build, IPC/CSP and CAD checks also passed in the recent increments. Cargo check, rustfmt, Clippy and the no-bundle Tauri build passed. Clippy retains seven existing warnings. Installer packaging, runtime acceptance, network-share checks and the wider A2/A3/A4 gates remain open. Exact validation details and the current executable checksum are recorded at the end of this file and in [validation-plan.md](validation-plan.md).
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -1924,3 +1924,25 @@ the preceding A2 cache-policy increment and was not rerun because this change
 does not touch the service. The precise next task is A2 validation of offline
 roots, malformed inputs, sidecar lifecycle and large catalogs, followed by
 remaining feasible A3/A4 acceptance. A5 remains provisional.
+
+
+## A2 model-version relationship lifecycle, 2026-12-16
+
+Commit `8dcb37079ac45cba15fbc0e80778f7c284468df4` factors version-link
+operations through tested database helpers. Two regressions verify self-link,
+missing-model and over-200-byte label rejection, upserted label changes without
+duplicate rows, directional unlink, and cascade cleanup when a linked asset is
+deleted.
+
+The focused `power::version_relationship_tests` passed two tests. The full
+locked offline all-target Rust suite passed 133 tests, with five opt-in
+diagnostics ignored. All-target Cargo check, Clippy, `cargo fmt --check`, and
+`git diff --check` passed. Clippy retains seven existing warnings. The 82-test
+frontend suite and 47-test Studio service suite were not rerun for this
+Rust-only increment. `npm.cmd run tauri -- build --no-bundle` reran the
+TypeScript/Vite production build and produced the version 1.2.0 executable,
+24,422,400 bytes, SHA-256
+`432721ec5995a906243d415ae9bfa56e7080c51e2ec079b5337d63fb558121a2`.
+Authenticode reports `NotSigned`. Continue A2 offline-root, malformed-input,
+sidecar lifecycle and large-catalog validation. Keep A3/A4 release gates open,
+and do not advance A5 or Stage B.

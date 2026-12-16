@@ -4,11 +4,11 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`0e5a33ab164715c7f8f3716ee0dafb040b8f2c7b` (`perf: skip sidecarless OBJ background thumbnails`). The local branch has
-203 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 204 commits,
+`8dcb37079ac45cba15fbc0e80778f7c284468df4` (`test: cover model version relationship lifecycle`). The local branch has
+205 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 206 commits,
 with three commits on the cached remote-tracking branch absent locally. The
-net change inventory contains 159
+net change inventory contains 160
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
@@ -17,10 +17,11 @@ The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
 The A3 writer-race and A2 portability source commits change already inventoried paths. The relocation-review source increment added `src/RelocationReview.tsx` to the outgoing path inventory.
 The thumbnail cache-policy source increment changes three paths already in the
 outgoing inventory. The OBJ background-job increment adds
-`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. Added lines
-in the source increments and this documentation update were screened and
-contain no private test-share path, credentials, or unrelated environment
-information.
+`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. The model
+version lifecycle increment changes the already inventoried `src-tauri/src/power.rs`.
+Added lines in the source increments and this documentation update were
+screened and contain no private test-share path, credentials, or unrelated
+environment information.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -36,7 +37,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 204 local commits through this documentation
+outstanding review range will be 206 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
