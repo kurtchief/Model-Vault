@@ -45,6 +45,9 @@ def test_authentication_and_validation(tmp_path):
         health = client.get("/v1/health", headers=AUTH).json()
         assert health["worker_ready"] and not health["generation_available"]
         assert health["artifact_capacity"]["max_bytes"] == 10 * 1024 * 1024 * 1024
+        assert health["history_retention"]["retention_days"] == 90
+        assert health["history_retention"]["max_terminal_jobs"] == 10_000
+        assert health["history_retention"]["max_events_per_job"] == 100
         assert client.put("/v1/artifacts/" + "0" * 64, content=b"wrong", headers=AUTH).status_code == 422
         assert client.get("/v1/artifacts/invalid", headers=AUTH).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": "0" * 64}).status_code == 404

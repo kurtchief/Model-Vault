@@ -223,7 +223,8 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "text_image_checkpoints": list(text_provider.checkpoint_names) if text_provider else [],
                 "generation_devices": generator.devices if generator else [],
                 "queue_capacity": queue.capacity(),
-                "artifact_capacity": queue.artifact_store.capacity()}
+                "artifact_capacity": queue.artifact_store.capacity(),
+                "history_retention": queue.history_status()}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):

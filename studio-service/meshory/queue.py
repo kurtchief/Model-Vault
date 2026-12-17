@@ -53,9 +53,13 @@ class ServiceLock:
 class Queue:
     MAX_ACTIVE_JOBS = 100
     MAX_BATCH_JOBS = 32
+    MAX_EVENTS_PER_JOB = 100
+    DEFAULT_JOB_RETENTION_DAYS = 90
+    DEFAULT_MAX_JOB_HISTORY = 10_000
 
     def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None,
-                 artifact_quota_bytes: int | None = None):
+                 artifact_quota_bytes: int | None = None, job_retention_days: int | None = None,
+                 max_job_history: int | None = None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
@@ -69,6 +73,10 @@ class Queue:
                 except ValueError:
                     raise ValueError("MESHORY_ARTIFACT_QUOTA_BYTES must be a positive integer") from None
         self.artifact_store = ArtifactStore(self.artifacts, artifact_quota_bytes)
+        self.job_retention_days = self.positive_setting(
+            job_retention_days, "MESHORY_JOB_RETENTION_DAYS", self.DEFAULT_JOB_RETENTION_DAYS)
+        self.max_job_history = self.positive_setting(
+            max_job_history, "MESHORY_MAX_JOB_HISTORY", self.DEFAULT_MAX_JOB_HISTORY)
         self.database = root / "jobs.sqlite3"
         self.generator = generator
         self.background_remover = background_remover
@@ -77,6 +85,22 @@ class Queue:
         self.wake = threading.Event()
         self.lock = None
         self.worker = None
+        self.last_history_maintenance = 0
+        self.history_cleanup_result = {"deleted_jobs": 0, "pruned_events": 0, "retained_parents": 0,
+                                       "last_run": None, "error": None}
+
+    @staticmethod
+    def positive_setting(value, name, default):
+        raw = os.environ.get(name) if value is None else value
+        if raw is None:
+            return default
+        try:
+            parsed = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"{name} must be a positive integer") from None
+        if parsed <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+        return parsed
 
     @contextmanager
     def connect(self):
@@ -123,8 +147,12 @@ class Queue:
                     db.execute("ALTER TABLE jobs ADD COLUMN schedule_id TEXT")
                 db.execute("CREATE INDEX IF NOT EXISTS jobs_batch ON jobs(batch_id)")
                 db.execute("CREATE INDEX IF NOT EXISTS jobs_schedule ON jobs(schedule_id,status)")
+                db.execute("CREATE INDEX IF NOT EXISTS jobs_history ON jobs(status,updated,id)")
+                db.execute("CREATE INDEX IF NOT EXISTS events_job ON events(job_id,id)")
                 db.execute("UPDATE jobs SET status='interrupted', updated=? WHERE status='running'", (time.time(),))
                 db.execute("UPDATE jobs SET status='cancelled', updated=? WHERE status='cancel_requested'", (time.time(),))
+            self.history_cleanup_result = self.prune_history()
+            self.last_history_maintenance = time.time()
             self.stop_event.clear()
             self.worker = threading.Thread(target=self.run, daemon=True, name="meshory-cpu")
             self.worker.start()
@@ -143,6 +171,56 @@ class Queue:
     @staticmethod
     def event(db, job_id, message):
         db.execute("INSERT INTO events(job_id,message,at) VALUES(?,?,?)", (job_id, message, time.time()))
+        db.execute("DELETE FROM events WHERE id IN (SELECT id FROM events WHERE job_id=? "
+                   "ORDER BY id DESC LIMIT -1 OFFSET ?)", (job_id, Queue.MAX_EVENTS_PER_JOB))
+
+    def prune_history(self, now=None):
+        """Trim expired terminal records while retaining retry parents."""
+        now = time.time() if now is None else now
+        cutoff = now - self.job_retention_days * 86400
+        deleted_jobs = pruned_events = 0
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TEMP TABLE IF NOT EXISTS retention_candidates (id TEXT PRIMARY KEY)")
+            db.execute("DELETE FROM retention_candidates")
+            cursor = db.execute("""DELETE FROM events WHERE id IN (
+                SELECT id FROM (
+                    SELECT id, ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY id DESC) AS position
+                    FROM events
+                ) WHERE position > ?
+            )""", (self.MAX_EVENTS_PER_JOB,))
+            pruned_events += max(cursor.rowcount, 0)
+            db.execute("""INSERT OR IGNORE INTO retention_candidates(id)
+                          SELECT id FROM jobs
+                          WHERE status IN ('completed','failed','cancelled') AND updated<?""", (cutoff,))
+            db.execute("""INSERT OR IGNORE INTO retention_candidates(id)
+                          SELECT id FROM jobs
+                          WHERE status IN ('completed','failed','cancelled')
+                          ORDER BY updated DESC,id DESC LIMIT -1 OFFSET ?""", (self.max_job_history,))
+            while True:
+                rows = db.execute("""SELECT candidate.id FROM retention_candidates candidate
+                                     WHERE NOT EXISTS(SELECT 1 FROM jobs child WHERE child.parent=candidate.id)
+                                     ORDER BY candidate.id LIMIT 1000""").fetchall()
+                if not rows:
+                    break
+                identifiers = [row[0] for row in rows]
+                for identifier in identifiers:
+                    cursor = db.execute("DELETE FROM events WHERE job_id=?", (identifier,))
+                    pruned_events += max(cursor.rowcount, 0)
+                db.executemany("DELETE FROM jobs WHERE id=?", ((identifier,) for identifier in identifiers))
+                db.executemany("DELETE FROM retention_candidates WHERE id=?", ((identifier,) for identifier in identifiers))
+                deleted_jobs += len(identifiers)
+            retained_parents = db.execute("SELECT COUNT(*) FROM retention_candidates").fetchone()[0]
+        return {"deleted_jobs": deleted_jobs, "pruned_events": pruned_events,
+                "retained_parents": retained_parents, "last_run": now, "error": None}
+
+    def history_status(self):
+        return {
+            "retention_days": self.job_retention_days,
+            "max_terminal_jobs": self.max_job_history,
+            "max_events_per_job": self.MAX_EVENTS_PER_JOB,
+            **self.history_cleanup_result,
+        }
 
     def create(self, request: dict, parent=None, batch_id=None, schedule_id=None):
         job_id, now = uuid.uuid4().hex, time.time()
@@ -330,7 +408,17 @@ class Queue:
 
     def run(self):
         while not self.stop_event.is_set():
-            self.enqueue_due(time.time())
+            now = time.time()
+            if now - self.last_history_maintenance >= 3600:
+                try:
+                    self.history_cleanup_result = self.prune_history(now)
+                except sqlite3.Error:
+                    self.history_cleanup_result = {
+                        "deleted_jobs": 0, "pruned_events": 0, "retained_parents": 0,
+                        "last_run": now, "error": "Job history maintenance failed",
+                    }
+                self.last_history_maintenance = now
+            self.enqueue_due(now)
             with self.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT id,request FROM jobs WHERE status='queued' ORDER BY created,id LIMIT 1").fetchone()
