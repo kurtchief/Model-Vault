@@ -1023,6 +1023,30 @@ mod tests {
         assert_eq!(fs::read(&f.source).unwrap(), b"original");
     }
     #[test]
+    fn interrupted_partial_output_survives_catalog_reopen_and_requires_retry() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let mut f = fixture();
+        let journal = prepare_fixture(&f);
+        let partial = b"ori";
+        let output = f.dest.join("model.stl");
+        fs::write(&output, partial).unwrap();
+        set_item(&f.db, journal.id, 1, "copying", None).unwrap();
+        reopen_catalog(&mut f);
+
+        let recovered = execute(&f.db, journal.id).unwrap();
+        assert_eq!(recovered.items[0].status, "review");
+        assert_eq!(fs::read(&output).unwrap(), partial);
+        assert!(review(&f.db, journal.id, 1).is_err());
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+
+        fs::remove_file(&output).unwrap();
+        assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
+        assert_eq!(fs::read(&output).unwrap(), b"original");
+        assert_eq!(undo(&f.db, journal.id, 1).unwrap().status, "undone");
+        assert!(f.source.exists());
+        assert!(!output.exists());
+    }
+    #[test]
     fn undo_preserves_changed_output_and_missing_original() {
         let _guard = TEST_LOCK.lock().unwrap();
         let f = fixture();
