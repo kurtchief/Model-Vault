@@ -2496,3 +2496,54 @@ Commands run in the Windows development environment:
     npm.cmd run tauri -- build --no-bundle
 
 The focused regression passed. It creates 21 newer completed plans after an older interrupted undo and verifies the unresolved journal remains discoverable and resumable. The full all-target suite passed 182 unit tests, with eight ignored diagnostics, zero main-binary tests and one MockRuntime event test. Formatting and all-target check passed. Clippy passed with six existing warnings. The no-bundle release build completed. It produced unsigned version 1.2.0 modelvault.exe, 24,474,624 bytes, SHA-256 F97B82AE4AA4560C22296627D0F92C44D8B4BABEEA04AC10A2DB3C09CC4328E6.
+
+## A3 destination review and undo pinning, 2026-12-17
+
+Source commit `34cb1632ec2adaf3c869677cf0cb26b8ca6a4054` holds Windows destination ancestor handles through
+copy review and durable undo. This prevents ancestor rename/replacement during
+path verification, journal completion, undo quarantine and removal. Recovery
+also refuses a persisted undo path whose parent differs from the reviewed
+destination folder.
+
+Commands run:
+
+```powershell
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests:: -- --nocapture --test-threads=1
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib junction -- --nocapture --test-threads=1
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+npm.cmd test -- --run
+npm.cmd run tauri -- build --no-bundle
+```
+
+The all-target suite passed 187 unit tests, with eight ignored diagnostics,
+zero main-binary tests and one MockRuntime event test. The focused copy suite
+passed 21 tests, with two network-share diagnostics ignored. The junction
+command reported four test functions successful, but all three disposable
+junction fixture cases self-skipped because Windows denied fixture creation.
+Those reparse-point safety assertions remain unverified. Formatting and
+all-target check passed. Clippy passed with six existing warnings. Vitest
+passed 139 tests across 40 files. The Tauri build passed and produced
+unsigned v1.2.0 `modelvault.exe`, 24,566,272 bytes, SHA-256
+`AD4385F7A0374B0FA32CAF78793F243C01F53EA68966EAA534AB999F536F99BF`.
+Authenticode reports `NotSigned`. Existing OpenCascade browser-externalization
+and large-chunk notices remain.
+
+The ignored synthetic 500k duplicate-candidate benchmark passed. It inserted
+500,000 rows in 1.071 seconds, created the size snapshot in 366 ms, counted
+candidates in 144 ms, and paged 425,000 candidates in 771 ms across 1,661
+pages. The fixture is local in-memory SQLite and does not measure network
+storage or cold-disk performance. The approved mapped test folder is not
+visible in this environment, and no network fixture was accessed. MSI
+generation remains blocked by the prior WiX download DNS failure. No GitHub
+operation was attempted under the previous Auto-review denial.
+
+After the parent source passed the full suite, source/test commit
+`5e2c404ffa8e01fcbf479d6ec1947804fffda33d` added
+`undo_can_retry_after_destination_folder_returns`. Its focused locked offline
+Rust test passed. It moves only the synthetic fixture's destination folder,
+confirms failed undo leaves source and copied output intact, restores the
+folder, and confirms an explicit retry completes. This test-only follow-up did
+not rerun the full suite or native release build.

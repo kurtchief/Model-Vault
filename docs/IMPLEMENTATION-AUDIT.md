@@ -159,7 +159,7 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 1. **Installers and runtime gates remain open:** npm, Rust/Cargo and MSVC are available. The latest locked offline all-target Windows run passed 160 unit tests, with eight opt-in diagnostics ignored, plus one integration test. Formatting, all-target Cargo check and Clippy passed with six existing warnings. The latest frontend run passed 97 tests across 30 files on source commit 7273d49, and the Studio service suite last passed 47 tests with the project Python 3.12.16 runtime. The current-source no-bundle Tauri build produced a 24,304,128-byte version 1.2.0 executable with SHA-256 `ED169E503055D611D4144A6B0ADCB612866F08BC9C0203CB74785F5E15708FE1`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
-4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. New local tests detect source changes after approval despite identical size and timestamp, and preserve/reject a partial destination after persistent journal reopen before safe retry and undo. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
+4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. A prior synthetic share-to-local cross-volume copy/recovery test passed. Interrupted-output recovery also passed after reopening the persistent catalog. Local race regressions preserve competing-writer bytes and detect source changes despite identical size and timestamp. Durable undo journals a same-folder recovery path and preserves changed bytes for manual review. The current checkpoint pins destination ancestors through review and undo and rejects recovery paths outside the reviewed folder. The latest focused junction-swap tests self-skipped because Windows denied disposable junction creation, so those assertions remain unverified. The approved network test folder is unavailable in this shell. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
 5. **Release gates open:** the validation plan is partially executed; signing, updater manifest, installer upgrades/rollback, network measurements and several runtime gates remain unverified.
 6. **Meshory remains partial:** local ComfyUI and TripoSR adapters are opt-in and synthetic-protocol tested. Real inference, GPU compatibility, licenses and reference-template end-to-end acceptance remain open.
 
@@ -638,6 +638,20 @@ Source/test commit `ff18ee4` validates both discovered and selected ComfyUI chec
 
 Test commit `6ee3269` adds a source-directory junction replacement regression to the Windows copy journal. The test and the existing destination-junction test both self-reported skips because the managed runner denied creation of the disposable junction. Their safety assertions did not execute. The full Rust suite passed 177 test functions, with eight opt-in tests ignored and one MockRuntime event test passing. The copy module reported 12 successful test functions and two ignored share tests, while its two junction tests self-skipped. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings after one test-module dereference warning was corrected. Reparse-point validation remains open. No alternate fixture-creation method was used.
 
+
+## A3 review and undo destination pinning, 2026-12-17
+
+Source commit `34cb1632ec2adaf3c869677cf0cb26b8ca6a4054` holds destination ancestor handles while verified copy
+review and durable undo perform path-based operations. This prevents Windows
+directory replacement during hash verification, journal completion,
+quarantine and deletion. Recovery journals are rejected if their recovery
+path has moved outside the reviewed destination folder. Two Windows handle
+tests and a cross-platform recovery-path tampering test pass. The locked
+all-target Rust suite passed 187 unit tests with eight ignored diagnostics,
+plus one MockRuntime event test. Formatting and all-target checking pass, and
+Clippy passes with six existing warnings. Junction tests were run with output
+enabled and self-skipped because Windows denied creation of the disposable
+fixtures. Network-share acceptance remains unavailable in this shell.
 
 ## A3 persistent journal discoverability, 2026-12-17
 

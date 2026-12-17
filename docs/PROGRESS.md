@@ -1,5 +1,206 @@
 # Development progress
 
+## Current A3 recovery checkpoint, 2026-12-17
+
+Branch `codex/meshory-development` has latest source/test commit
+`5e2c404ffa8e01fcbf479d6ec1947804fffda33d`. The preceding source change pins
+destination ancestor directories during copy review and undo and rejects
+journal recovery paths outside the reviewed destination folder. The latest
+commit adds a local regression showing that undo remains retryable when the
+destination folder is temporarily unavailable. The source and copied file
+remain unchanged until the folder returns and the explicit retry succeeds.
+
+At parent source commit `34cb1632ec2adaf3c869677cf0cb26b8ca6a4054`, the full
+locked all-target suite passed 187 unit tests, with eight opt-in diagnostics
+ignored, plus the MockRuntime event test. At the current source commit, the
+new destination-outage retry regression passed in isolation. The preceding
+focused copy suite passed 21 tests with two network tests ignored, and the
+recovery-path tampering regression passed. Four junction fixture tests were
+separately run with output enabled and self-skipped because Windows denied
+disposable junction creation. Formatting, all-target Cargo check and Clippy
+passed on the parent source. Clippy reports six existing warnings.
+
+`npm.cmd test -- --run` passed 139 tests across 40 files. The Windows Tauri
+no-bundle build passed and produced unsigned v1.2.0 `modelvault.exe`,
+24,566,272 bytes, SHA-256
+`AD4385F7A0374B0FA32CAF78793F243C01F53EA68966EAA534AB999F536F99BF`.
+Authenticode reports `NotSigned`. The frontend build retains existing
+OpenCascade externalization and large-chunk warnings. The 500k synthetic
+duplicate-candidate benchmark passed with 1.071 seconds insertion, 366 ms
+size-snapshot creation, 144 ms candidate count, and 771 ms paging across
+425,000 candidates in 1,661 pages. This is a local SQLite fixture, not a
+network or disk-backed catalog benchmark.
+
+The authorized network test folder is not mounted in this shell, so no network
+fixture was accessed. The prior Auto-review denial for GitHub `create_blob`
+remains unresolved. No remote read, write, push, or alternate publication
+attempt was made. The current source commit is 356 commits beyond `main` and
+352 ahead of cached `origin/codex/meshory-development`; three commits in the
+cached ref are remote-only. The outgoing tree contains 194 paths. This
+documentation checkpoint adds one local commit and no new paths, bringing the
+expected local counts to 357 beyond `main` and 353 ahead of the cached ref.
+Preserve the branch locally.
+The fresh public-safe scan checked all 194 outgoing paths, including 192
+text-like files and both binary icons, and found zero tracked sensitive-data
+pattern matches. The sync inventory matched all 194 paths exactly.
+
+Next, continue Stage A with bounded restore/rollback failure-injection tests,
+then close the remaining A1/A2 implementation gaps and execute their
+regression gates. After feasible Model-Vault milestones meet A5, transition
+through the remaining Stage B milestones in order. Keep junction, network,
+installer, signing, WebView2, Node 22 CI and production-scale runtime gates
+open until supported evidence exists.
+
+## Master assignment status, 2026-12-17
+
+### Stage A
+
+| Milestone | Status | Evidence and remaining scope |
+|---|---|---|
+| A0 | Partial | Original phases 1–10 and v1.x plans have been reconciled against code and history. Baseline, upstream CI and external runtime/release gates remain open. |
+| A1 | Partial | Exact hashes, versioned geometry fingerprints, transform invariants, retessellation-aware similarity, cross-format candidates, cancellation, progress and cache invalidation are implemented. Corpus-level false-match measurement, supported-runtime validation and review UX remain. |
+| A2 | Partial | Library indexing, archive content identity, background work, monitoring/schedules, metadata, backup/restore and print-management features exist. Whole-library, live network-root, remaining format/sidecar, tray/startup and external runtime acceptance remain. |
+| A3 | Partial | Read-only plans, reviewed copy, checksum verification, durable journaling, recovery, outage retry and undo are implemented. Junction assertions, live share loss, blocked reads, real disk-full and broad disposable-library acceptance remain. |
+| A4 | Partial | Frontend/Rust suites, IPC checks, dependency checks, performance diagnostics and an unsigned Windows executable pass locally. Installer generation, install/upgrade/rollback, Node 22 CI, WebView2, signing and release security gates remain. |
+| A5 | Provisional | Recorded local regression gates pass at their stated commits. This is not a stable or production-ready baseline while A1–A4 implementation and external gates remain open. |
+
+### Stage B
+
+| Milestone | Status | Current scope |
+|---|---|---|
+| B0 | Partial | Public reference research and 77 catalog rows exist. Per-template engine, license, hardware and end-to-end acceptance evidence remains incomplete. |
+| B1 | Partial | Optional integrated workspace and source/derived links exist. Several studios, accessibility, provenance breadth and availability workflows remain. |
+| B2 | Partial | Authenticated durable Python service, bounded queue/storage/history, diagnostics, local provider inventory and maintenance exist. GPU scheduling, model installation, license verification, remote deployment and complete operational scripts remain. |
+| B3 | Partial | Optional TripoSR and ComfyUI text-image-to-3D chains exist. Real inference, multi-view, sketch, refinement, other providers and hardware checks remain. |
+| B4 | Partial | Validated workflow/gallery primitives and selected executable print presets exist. Most catalog templates and complete rerun/history workflows remain. |
+| B5 | Partial | STL validation/transforms, smoothing, hole fill, segmentation and clustering exist. Broad format conversion, retopology and repair remain. |
+| B6 | Partial | STL/3MF primitives, relief, SVG extrusion and print checks exist. Lettering, thickness analysis, multicolor geometry and representative slicers remain. |
+| B7 | Partial | Bounded image operations, optional rembg and local ComfyUI image generation/editing exist. Real inference, pose and consistent multi-view tools remain. |
+| B8 | Partial | Derived color/normal/roughness map packages exist. UV, painting and full material-preview/export workflows remain. |
+| B9 | Planned | The 35 reference printing templates are not implemented as a complete executable catalog. |
+| B10 | Planned | The 32 gaming templates, including audio and voice, are not implemented as a complete executable catalog. |
+| B11 | Planned | Product and branding reference templates are not implemented as a complete executable catalog. |
+| B12 | Partial | Executable portions exist for X01–X03, X05–X06, X10, X12, X14 and X15. Other templates and acceptance checks remain. |
+| B13 | Partial | Visual workflow editing, conditions, batches and schedules exist. Broader typed nodes, durable restart recovery and style profiles remain. |
+| B14 | Planned | Rigging, animation, audio/TTS, video, splats, live sculpting and AR engines are not implemented. |
+| B15 | Partial | Local REST, catalog import and optional authenticated MCP exist. Remote registry, cost controls and broader integration documentation remain. |
+| B16 | Planned | Full tool/template acceptance, representative outputs, provider matrix, installer and final security/release validation remain. |
+
+Estimated completion is 68% for Stage A, 25% for Stage B and 38% overall.
+These are planning estimates based on implemented acceptance breadth. They
+discount unverified tests, external gates and unfinished executable templates.
+The overall estimate weights the extensive Stage B surface, including 77
+reference templates and 15 additions, rather than averaging two stage scores.
+
+### Implemented functionality since the assignment began
+
+- A1 exact content hashing, persistent versioned geometry fingerprints,
+  translation/rotation/uniform-scale invariance, transformed and retessellated
+  comparison, cross-format candidates, review-only similarity, cancellation,
+  progress and source-content-bound cache invalidation.
+- A2 archive SHA-256 identity, same-size/same-time invalidation, safe bounded
+  indexing/extraction, cache and thumbnail invalidation, offline/reconnect
+  handling, companion/sidecar reads, background work, schedules, scan recovery,
+  metadata and batch operations, semantic metadata search, backups/restore,
+  print histories, collections/tags and version/companion relationships.
+- A3 read-only organization plans, collision review, copy-only execution,
+  streamed checksum verification, explicit recovery review, durable operation
+  journals, interrupted-copy retry, durable undo quarantine, undo recovery,
+  unresolved-journal discoverability and Windows destination-directory
+  pinning.
+- B1 an optional AI Studio workspace and local service connection that leave
+  the Model Library usable offline.
+- B2 an authenticated FastAPI service with durable jobs, progress/events,
+  cancellation/retry/resume, bounded queue and artifact storage, history
+  retention, diagnostics, a read-only provider inventory and offline database
+  maintenance. No live deployment or GPU inference has been verified.
+- Selected B3 generation paths, B4 validated templates and workflow editing,
+  B5 mesh transforms/smoothing/hole filling/segmentation, B6 printable STL and
+  3MF primitives/reliefs/SVG extrusion, B7 image transforms/removal/inpainting,
+  B8 derived texture-map packages, partial B12 templates, B13 visual workflows
+  and schedules, and B15 local REST/MCP integration.
+- Automated frontend, Rust, Python-service, IPC/CSP, CAD fixture, archive,
+  geometry, file-recovery, benchmark and security regressions. The full
+  inventory and limits remain in the milestone and template documents.
+
+### Environment, verification and blockers
+
+The assignment started from upstream baseline
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The branch currently contains 356
+commits beyond `main`, 352 commits ahead of the cached development remote and
+three cached remote-only commits. The latest known cached remote commit is
+`beb21ca0ded1e99951225e97080851b2c167c492` from 2026-12-14. No fresh remote
+query was made. The current app version is 1.2.0.
+
+Node v26.15.0 and npm 11.21.3 are accessible. Rust and Cargo 1.100.1 and
+rustup 1.29.3 are accessible. Visual Studio 2022 Build Tools and Windows SDK
+10.0.26100.0 are installed. `cl.exe` is absent from the default shell PATH,
+but the supported Visual Studio setup and Tauri build successfully compiled
+the Windows app. The Tauri no-bundle executable was produced. No MSI or NSIS
+installer has been generated. Node 22 remains the CI target and has not been
+run locally.
+
+At parent source commit `34cb1632ec2adaf3c869677cf0cb26b8ca6a4054`, the full
+locked Rust suite passed 187 unit tests, with eight ignored diagnostics, plus
+one MockRuntime event test. At current source commit
+`5e2c404ffa8e01fcbf479d6ec1947804fffda33d`, the destination-outage undo retry
+regression passed in isolation. The Vitest suite passed 139 tests across 40
+files, and the Windows Tauri no-bundle build passed before this test-only
+follow-up. Cargo formatting, check and Clippy passed at the parent source.
+Clippy reports six existing warnings. Offline npm audit previously reported
+zero known vulnerabilities from its local cache. The 500k synthetic catalog
+diagnostic passed but does not measure cold-disk or network throughput.
+
+No critical failing automated core test is known. Important unresolved
+acceptance risks include unexecuted junction assertions, unavailable live
+network-share tests, representative-corpus similarity precision, and
+incomplete A4 installer/runtime validation. These are test and release gaps,
+not reproduced application regressions. Noncritical improvements include six
+existing Clippy warnings, existing frontend externalization/chunk-size
+warnings, and the Node 22 local validation gap.
+
+GitHub synchronization remains blocked by the prior Auto-review denial for a
+`create_blob` publication. The latest local source range is
+`beb21ca0ded1e99951225e97080851b2c167c492..5e2c404ffa8e01fcbf479d6ec1947804fffda33d`,
+352 commits ahead of the cached remote. The outgoing inventory is 194 paths
+and is listed in `docs/SYNC-REVIEW.md`. A fresh scan found no tracked
+sensitive-data pattern matches. Manual security review or explicit clearance
+of the prior denial is needed before synchronization. Reconcile the three
+cached remote-only commits before any push. No GitHub operation was attempted.
+
+User involvement is not needed for ordinary local work. The approved network
+test folder must be visible to this execution environment for live share
+acceptance. Junction fixture creation requires a permitted Windows test
+context. A manual security reviewer must clear the publication denial.
+Production signing, real T4 hardware, slicer and WebView2 checks require their
+respective external environments.
+
+Recent A3 work consumed disproportionate time in repeated path, junction and
+undo-race audits. These checks protect destructive file operations, but the
+runner repeatedly denies the same junction fixture capability. Further
+fixture attempts here are stopped. Remaining validation will be batched with
+functional work, and denied external cases will stay documented as blockers.
+
+The next five major tasks are:
+
+1. Finish A3/A4 recovery validation with bounded restore rollback and outage
+   regressions, then execute the remaining required local validation plan.
+2. Close high-impact A1/A2 implementation gaps and run archive, geometry and
+   large-library regression gates.
+3. Establish the A5 provisional baseline with supported Node 22 CI and clearly
+   separated installer, WebView2, network-share and signing gates.
+4. Complete B0 engine/license mapping and B1/B2 provider, deployment and
+   artifact acceptance before adding generation modes.
+5. Implement and test the remaining B3–B16 engines and verified template
+   entries while keeping per-entry status truthful.
+
+Estimated remaining effort is about 2–4 engineer-weeks for feasible Stage A
+implementation and automated validation, followed by roughly 4–8 engineer-
+months for Stage B at one experienced developer, excluding external wait time.
+This broad range assumes reuse of current primitives and licensed providers.
+GPU, licensing, remote deployment and manual installer/runtime acceptance may
+extend calendar time substantially.
+
 ## A4 bounded 3MF XML validation, 2026-12-17
 
 Source/test commit `1a6d10c94af84f39f7cffbc6a8db695e54020f89` validates 3MF model XML and package/model relationship XML before invoking ThreeMFLoader's DOM parser. XML parts are size-bounded at 64 MiB per model and 1 MiB per relationship part, and `DOCTYPE` declarations are rejected. Metadata inspection retains its tighter 8 MiB canonical-model limit and uses the same validator. Regressions cover declarations in the canonical model, root relationships and model relationships, alongside the A2 malformed-part, canonical-selection and size cases. Focused 3MF suites passed 12/12; full Vitest passed 125 tests across 36 files. The production build and Windows no-bundle Tauri build passed. The unsigned executable is 24,414,720 bytes with SHA-256 `F7D45AAE0E5FD7DFB798809ABF3EF111E327F5DB3C2AA4CF6B521FBD7AE907CA`, Authenticode `NotSigned`. Locked offline Cargo tests on this branch passed 174 tests with eight opt-in diagnostics ignored, plus one MockRuntime event test. `cargo fmt --check`, all-target Cargo check and Clippy correctness checks passed; six existing non-correctness warnings remain. The approved network fixture path is not mapped in this shell, and no private fixture data was accessed. The exact next task is continue auditing A2 archive/sidecar caches, then tackle remaining core requirements.
