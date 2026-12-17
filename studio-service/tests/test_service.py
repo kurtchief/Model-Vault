@@ -665,6 +665,21 @@ def test_coaster_template_has_bounded_rim_and_closed_mesh(tmp_path):
                            json={**recipe,"height":8,"rim_height":3}).status_code == 422
 
 
+def test_coaster_accepts_minimum_diameter_with_maximum_rim_width(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"coaster", "diameter":50, "height":4,
+                  "rim_height":1, "rim_width":12}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X05"
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"]
+        assert report["dimensions_mm"] == pytest.approx([50,50,5])
+
+
 def test_decorative_insert_respects_opening_and_pattern(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"decorative_insert","opening_width":40,"opening_depth":30,

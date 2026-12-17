@@ -71,7 +71,7 @@ class Coaster(BaseModel):
 
     @model_validator(mode="after")
     def rim_fits(self):
-        if self.height + self.rim_height > 10 or self.rim_width * 2 >= self.diameter:
+        if self.height + self.rim_height > 10:
             raise ValueError("Coaster rim and total height exceed the supported bounds")
         return self
 
