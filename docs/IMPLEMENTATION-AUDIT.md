@@ -387,3 +387,14 @@ frontend unmount test cover request scoping and cleanup. Full frontend and Rust
 validation passed, with details in [the validation plan](validation-plan.md).
 This verifies cooperative cancellation at application checkpoints. A blocked
 operating-system network read remains uninterruptible until it returns.
+
+## A2 bounded on-demand archive indexing, 2026-12-16
+
+Source commit `93a1dc1aebcd8c5420f8297bc2af65fae19962f4` gives direct archive
+index and cached-member commands a shared two-slot semaphore. Requests waiting
+for a slot periodically check cancellation while retaining the same semaphore
+acquisition future and its queue position. Regressions verify the limit and
+that cancelling a queued request releases its registration without taking a
+slot. The change does not configure a global worker count for unrelated scan
+or file-operation workers. The complete Rust suite, all-target check, Clippy,
+formatting and Windows no-bundle build passed.

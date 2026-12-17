@@ -1733,9 +1733,40 @@ large-chunk warnings. Authenticode reports `NotSigned`. NSIS and WiX compiler
 tools are unavailable.
 
 The approved disposable network fixture share is not mapped in this execution
-environment. No files outside the repository were accessed. Therefore live
-network indexing, outage and throughput cases were not rerun. Eight opt-in
+environment. No access to the approved network share was possible. Therefore
+live network indexing, outage and throughput cases were not rerun. Eight opt-in
 Rust diagnostics remain ignored, including network-share, ACL and synthetic
-performance checks. Live WebView2 behavior, Node 22 CI, installer packaging,
+performance checks. No files in the approved share or other user libraries
+were accessed. Live WebView2 behavior, Node 22 CI, installer packaging,
 clean install/upgrade/rollback, signing, and external hardware/provider gates
 remain open.
+
+### A2 bounded on-demand archive indexing, 2026-12-16
+
+Source commit `93a1dc1aebcd8c5420f8297bc2af65fae19962f4` adds a shared
+two-slot semaphore for direct archive-index and cached-member Tauri commands.
+The queue wait checks cancellation every 50 ms while keeping one pinned
+semaphore acquisition future, preserving its queue position.
+
+Commands and results:
+
+    cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+    cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+    cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness
+    npm.cmd run tauri -- build --no-bundle
+
+Four focused archive request tests passed. The complete Rust suite passed 165
+tests with eight opt-in diagnostics ignored and one Tauri MockRuntime
+integration test. Formatting and all-target Cargo check passed. Clippy passed
+with six pre-existing warnings and no correctness findings. The Tauri build
+reran the frontend TypeScript/Vite build and passed optimized Windows Rust
+compilation. It produced an unsigned 24,430,592-byte v1.2.0 executable with
+SHA-256 `ED1A459767512180EB841C2AF3AEAC5F61113E284CC6633359E792371B47A061`.
+OpenCascade browser externalization and large-chunk warnings remain. Vitest,
+IPC/CSP, CAD and npm audit were not rerun because frontend sources did not
+change. Those gates passed at the preceding source checkpoint with 98 Vitest
+tests and 171 registered IPC commands. The share-based diagnostics remained
+ignored because the approved fixture location was not mounted. No installer
+was generated. Node 22 CI, WebView2 runtime, installer, upgrade/rollback and
+signing checks remain open.

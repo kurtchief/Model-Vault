@@ -1,6 +1,6 @@
 # Development progress
 
-**Current checkpoint, 2026-12-16.** Branch `codex/meshory-development`, latest source/test commit `21fc438f7288775c06f3268449952731d94cc4d8`. All 98 Vitest tests across 31 files passed, as did the TypeScript/Vite production build, IPC/CSP and argument checks, CAD smoke test, and offline npm audit with zero reported vulnerabilities. The locked offline all-target Rust suite passed with 163 tests passed and eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test. Cargo formatting and all-target check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows no-bundle Tauri build passed and produced unsigned v1.2.0 `modelvault.exe`, 24,414,720 bytes, SHA-256 `886A5D77F1EDEA6DA202E279D9A499254840A66ED6073580659D66B36196E699`. Request-scoped archive indexing now cancels abandoned preview and background requests and preserves the prior transactional index when cancellation occurs. Existing OpenCascade externalization and large-chunk warnings remain. The authorized disposable network fixture share is not mounted in this shell. Network-root acceptance, live WebView2 progress/cancellation, Node 22 CI, installer generation/signing and remaining A2/A3/A4 gates remain open. GitHub synchronization remains blocked by the earlier Auto-review denial. All work remains local. See `validation-plan.md` for exact commands and results.
+**Current checkpoint, 2026-12-16.** Branch `codex/meshory-development`, latest source/test commit `93a1dc1aebcd8c5420f8297bc2af65fae19962f4`. All 98 Vitest tests across 31 files passed at the preceding source commit, and the Tauri build reran the TypeScript/Vite production build. IPC/CSP and argument checks, CAD smoke test, and offline npm audit passed at the same preceding checkpoint. The locked offline all-target Rust suite now passes 165 tests with eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test. Cargo formatting and all-target check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows no-bundle Tauri build passed and produced unsigned v1.2.0 `modelvault.exe`, 24,430,592 bytes, SHA-256 `ED1A459767512180EB841C2AF3AEAC5F61113E284CC6633359E792371B47A061`. Request-scoped archive indexing is cancellation-aware and interactive archive-index requests share a two-slot worker limit. Existing OpenCascade externalization and large-chunk warnings remain. The authorized disposable network fixture share is not mounted in this shell. Network-root acceptance, live WebView2 progress/cancellation, Node 22 CI, installer generation/signing and remaining A2/A3/A4 gates remain open. GitHub synchronization remains blocked by the earlier Auto-review denial. All work remains local. See `validation-plan.md` for exact commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2475,6 +2475,34 @@ unsigned 1.2.0 executable of 24,414,720 bytes with SHA-256
 OpenCascade browser externalization and large-chunk warnings remain. Installer
 tools `makensis.exe`, `candle.exe` and `wix.exe` were not found, so no
 installer was generated. The authorized network test share is not mounted in
-this shell. Next implement the first outstanding A2 requirement after archive
-index cancellation, then continue A2/A3/A4 and retain external runtime and
-network acceptance as open gates.
+this shell. Next, make the archive inspector reuse a content-verified member
+index instead of rebuilding the index and invalidating thumbnails on every
+open. Then continue A2/A3/A4 and retain external runtime and network acceptance
+as open gates.
+
+## A2 bounded on-demand archive indexing, 2026-12-16
+
+Source commit `93a1dc1aebcd8c5420f8297bc2af65fae19962f4` places a shared
+two-slot semaphore around the direct archive-index and cached-member commands.
+Queued requests retain their acquisition future while checking cancellation,
+so a cancelled waiter releases its slot registration without repeatedly
+re-entering the semaphore queue. Focused tests verified the two-worker bound
+and queued cancellation.
+
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. The full
+locked offline all-target Rust suite passed 165 tests, with eight opt-in
+diagnostics ignored, plus one Tauri MockRuntime integration test. All-target
+Cargo check passed. Clippy passed with the same six pre-existing warnings and
+no correctness findings. `npm.cmd run tauri -- build --no-bundle` passed the
+TypeScript/Vite production build and optimized Windows Rust build. It produced
+an unsigned v1.2.0 executable of 24,430,592 bytes with SHA-256
+`ED1A459767512180EB841C2AF3AEAC5F61113E284CC6633359E792371B47A061`.
+OpenCascade externalization and large-chunk warnings remain. Frontend source
+did not change in this increment, so Vitest, IPC, CAD and npm audit were not
+rerun. The previous source checkpoint passed all 98 frontend tests and those
+gates. The authorized network share is unavailable in this shell.
+
+Next, change `index_archive` to reuse an already content-verified member index
+when it is current. The current direct inspector command rebuilds the rows and
+clears generated archive thumbnails on every open. Continue remaining A2
+requirements after this cache-reuse correction.
