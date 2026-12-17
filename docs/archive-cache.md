@@ -91,10 +91,13 @@ larger buffers were slower, so the cancellable application hash buffer stays
 at 64 KiB. This is a short synthetic sample, not a cold-server throughput
 claim.
 
-The same-date 32 MiB network archive replacement regression passed again on
-2026-12-17, including changed members, cache invalidation, source unavailability
-and interrupted publication. Its then-current timer started before the
-replacement ZIP was constructed and written, so the reported 7.629 seconds
-includes setup as well as reindexing. It is not a pure indexing measurement.
-The test timer boundary is being corrected before treating this value as
-application performance evidence.
+The same-metadata 32 MiB network archive replacement regression passed again
+on 2026-12-17, including changed members, cache invalidation, source
+unavailability and interrupted publication. Test-only timing was corrected in
+source commit `f53c550` so ZIP construction is outside the timers and the write,
+changed-content reindex, and unchanged-content cache reuse are separate. In
+the optimized release test profile they took 0.570 seconds, 1.691 seconds and
+0.228 seconds respectively. The unchanged-cache pass still hashes all archive
+bytes, preserving detection of same-size/same-timestamp edits. The debug test
+profile took 0.533 seconds, 6.829 seconds and 3.124 seconds. These are synthetic
+Windows test timings rather than a broad cold-server benchmark.

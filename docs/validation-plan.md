@@ -2244,3 +2244,20 @@ The user-approved synthetic network test root was reachable. These ignored Windo
 - `cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_copy_journal_recovers_interrupted_operations_and_undoes_safely -- --ignored --nocapture --test-threads=1` passed a 16 MiB copy with unavailable-source handling, interrupted partial output, verified retry, source preservation and undo. Copy and verification took 5.065 seconds.
 
 A separate disposable 33,554,552-byte ZIP was read three times at each SHA-256 buffer size. Warm medians were 359.31 MiB/s at 64 KiB, 361.06 MiB/s at 256 KiB, 311.28 MiB/s at 1 MiB and 317.04 MiB/s at 4 MiB. The first 64 KiB read took 0.556 seconds and the next two were about 0.09 seconds. This supports retaining the 64 KiB buffer but does not characterize cold server performance. A4 still needs current-source full Rust validation, cold/warm release-profile timing and genuine server-disconnect behavior.
+
+## A2 archive-cache timing correction, 2026-12-17
+
+Test-only commit `f53c550` separates synthetic archive creation from replacement writing and cache processing. The network test rerun used only a new fixture folder under the user-authorized test root. No existing library files were accessed.
+
+~~~powershell
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+$env:MODELVAULT_TEST_NETWORK_ROOT='<authorized disposable test root>'
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_archive_index_rechecks_content_and_recovers_from_unavailable_paths -- --ignored --nocapture --test-threads=1
+cargo.exe test --release --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_archive_index_rechecks_content_and_recovers_from_unavailable_paths -- --ignored --nocapture --test-threads=1
+cargo.exe test --release --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_destination_permission_denial_is_journaled_and_retryable -- --ignored --nocapture --test-threads=1
+~~~
+
+Rust formatting passed. The complete locked offline all-target suite passed 174 tests, with eight ignored diagnostics, plus one Tauri MockRuntime event test. In the debug test profile, the 32 MiB replacement write took 0.533 seconds, changed-content reindex took 6.829 seconds, and unchanged-content verification/cache reuse took 3.124 seconds. In the optimized release test profile, the same steps took 0.570 seconds, 1.691 seconds and 0.228 seconds. The release-profile archive regression preserved same-size/same-timestamp replacement, changed-member detection, stale cache invalidation, unavailable-path recovery and cancellation checks. The network destination permission-denial test passed and restored permissions on its own synthetic folder before cleanup.
+
+The repeat-buffer SHA-256 sample did not support raising the 64 KiB buffer: the 64 KiB and 256 KiB warm medians were effectively tied, while 1 MiB and 4 MiB were slower. The first 64 KiB pass was a 0.556-second cold-ish read, followed by warm passes near 0.09 seconds. These timings came from synthetic network fixtures and optimized unit-test code. They do not characterize cold physical-server latency or a blocked operating-system read. No hash algorithm or application read buffer was changed.
