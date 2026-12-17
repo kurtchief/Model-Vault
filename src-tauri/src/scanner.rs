@@ -574,6 +574,29 @@ fn scan_cancellable(
     include_subfolders: bool,
     cancelled: &AtomicBool,
 ) -> Result<(), String> {
+    scan_cancellable_with_reader(
+        db,
+        source,
+        job,
+        root,
+        include_subfolders,
+        cancelled,
+        |path| fs::read_dir(path),
+    )
+}
+
+fn scan_cancellable_with_reader<F>(
+    db: &Mutex<Connection>,
+    source: i64,
+    job: i64,
+    root: PathBuf,
+    include_subfolders: bool,
+    cancelled: &AtomicBool,
+    mut read_directory: F,
+) -> Result<(), String>
+where
+    F: FnMut(&Path) -> std::io::Result<fs::ReadDir>,
+{
     if let Ok(meta) = fs::symlink_metadata(&root) {
         if !meta.is_dir() || meta.file_type().is_symlink() {
             return Err("Unsafe source root".into());
@@ -592,7 +615,7 @@ fn scan_cancellable(
         if !scan_can_continue(db, job)? {
             break;
         }
-        let entries = match fs::read_dir(&dir) {
+        let entries = match read_directory(&dir) {
             Ok(e) => e,
             Err(e) => {
                 record_error(
@@ -951,6 +974,96 @@ mod tests {
             super::super::thumbnail_jobs::thumbnail_candidates_query(&c, 0)
                 .unwrap()
                 .len(),
+            1
+        );
+        drop(c);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn injected_unreadable_nested_directory_keeps_prior_models_available() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-unreadable-source-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        let nested = root.join("nested");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("model.stl"), b"model-bytes").unwrap();
+        let c = super::super::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path,include_subfolders) VALUES(1,?1,1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running')",
+            [],
+        )
+        .unwrap();
+        let db = Mutex::new(c);
+        scan(&db, 1, 1, root.clone(), true).unwrap();
+        assert_eq!(
+            db.lock()
+                .unwrap()
+                .query_row(
+                    "SELECT count(*) FROM file_locations WHERE available=1",
+                    [],
+                    |row| row.get::<_, i64>(0)
+                )
+                .unwrap(),
+            1
+        );
+        db.lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",
+                [],
+            )
+            .unwrap();
+
+        let denied = nested.clone();
+        scan_cancellable_with_reader(
+            &db,
+            1,
+            2,
+            root.clone(),
+            true,
+            &AtomicBool::new(false),
+            |directory| {
+                if directory == denied {
+                    Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+                } else {
+                    fs::read_dir(directory)
+                }
+            },
+        )
+        .unwrap();
+        let c = db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                .get::<_, String>(
+                0
+            ))
+            .unwrap(),
+            "partial"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT available FROM file_locations WHERE path=?1",
+                [nested.join("model.stl").to_string_lossy().as_ref()],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_errors WHERE job_id=2",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
             1
         );
         drop(c);
