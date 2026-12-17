@@ -451,3 +451,27 @@ OpenCascade externalization and large-chunk warnings remain. The mapped
 network fixture was unavailable, so live UNC cancellation and performance were
 not validated. Installer generation, live WebView2, Node 22 CI and signing
 remain open.
+
+## A2 bounded archive duplicate hashing and interrupted-work recovery, 2026-12-17
+
+Source commit `3e55350` places archive duplicate hashing behind a separate
+two-slot semaphore. Queued work checks cancellation while retaining one pinned
+acquisition future, matching the cancellation-aware queue behavior used for
+archive indexing. Source commit `f93960d` adds a ZIP-level cancellation hook
+for deterministic testing. The test cancels after the first of two real ZIP
+members has been hashed, then confirms the previous hash row remains and no
+partial row for the interrupted work is present. A separate transaction test
+cancels after staging and verifies rollback preserves the original hash rows.
+The worker also passes cancellation through stable archive hashing, member
+index verification and external 7-Zip listing/extraction.
+
+Seven focused Rust cancellation tests passed. The complete locked offline
+all-target Windows suite passed 173 tests with eight opt-in diagnostics
+ignored, plus one Tauri MockRuntime integration test. Formatting, all-target
+Cargo check and Clippy passed. Clippy retained six pre-existing warnings and
+no correctness findings. The current no-bundle Tauri build passed and produced
+an unsigned 24,342,016-byte v1.2.0 executable with SHA-256
+`542219A56D549507B0F98644B165E36FDCA7419734E9741F1ABA437111270D73`.
+The frontend suite passed 99 tests at the preceding UI checkpoint, and the
+current Tauri build reran the production frontend build. Live network-share,
+WebView2, installer and signing validation remain open.

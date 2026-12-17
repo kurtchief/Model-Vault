@@ -1833,3 +1833,29 @@ executable of 24,479,232 bytes with SHA-256
 OpenCascade externalization and large-chunk warnings remain. The approved
 network fixture share was unavailable in this shell. The Tauri no-bundle build
 does not generate an installer. Authenticode reports `NotSigned`.
+
+### A2 bounded duplicate-hash work and interrupted ZIP processing, 2026-12-17
+
+Source commits `3e55350` and `f93960d` bound archive duplicate work to two
+concurrent jobs and exercise cancellation between ZIP members plus rollback
+at the database publication boundary. Validation commands were:
+
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --lib archive_duplicates::archive_duplicate_cancellation_tests -- --test-threads=2
+    cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+    cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+    cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness
+    npm.cmd run tauri -- build --no-bundle
+
+All seven focused archive cancellation tests passed. The full Rust suite passed
+173 tests, with eight opt-in diagnostics ignored, and one Tauri MockRuntime
+integration test. Formatting, all-target Cargo check and Clippy passed.
+Clippy retained six pre-existing warnings and no correctness findings. The
+Tauri build reran TypeScript/Vite and produced an unsigned v1.2.0 executable of
+24,342,016 bytes with SHA-256
+`542219A56D549507B0F98644B165E36FDCA7419734E9741F1ABA437111270D73`.
+OpenCascade externalization and large-chunk warnings remain. Vitest, IPC/CSP,
+CAD and npm audit were not rerun because this was a Rust-only increment. The
+previous frontend checkpoint passed 99 tests across 32 files and all those
+gates. The network fixture share remains unavailable. No installer was
+generated; Authenticode reports `NotSigned`.
