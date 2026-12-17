@@ -1547,6 +1547,32 @@ mod tests {
         assert!(!output.exists());
     }
     #[test]
+    fn undo_can_retry_after_destination_folder_returns() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let offline = f.root.join("destination-temporarily-unavailable");
+        fs::rename(&f.dest, &offline).unwrap();
+
+        assert!(undo(&f.db, journal.id, 1).is_err());
+        assert_eq!(fs::read(offline.join("model.stl")).unwrap(), b"original");
+        assert_eq!(
+            read_journal(&f.db.lock().unwrap(), journal.id)
+                .unwrap()
+                .items[0]
+                .status,
+            "complete"
+        );
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+
+        fs::rename(&offline, &f.dest).unwrap();
+        let undone = undo(&f.db, journal.id, 1).unwrap();
+        assert_eq!(undone.status, "undone");
+        assert!(!f.dest.join("model.stl").exists());
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+    }
+    #[test]
     fn undo_preserves_changed_output_and_missing_original() {
         let _guard = TEST_LOCK.lock().unwrap();
         let f = fixture();
