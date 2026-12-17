@@ -11,7 +11,7 @@ from meshory.api import create_app
 from meshory.mesh import Cancelled
 from meshory.multicolor_sign import MulticolorSign, create_multicolor_sign
 
-TOKEN = "multicolor-sign-test-token-" + "x" * 24
+TOKEN = "synthetic-test-" + "x" * 24
 AUTH = {"Authorization": "Bearer " + TOKEN}
 NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
 

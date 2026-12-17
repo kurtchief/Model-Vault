@@ -5,13 +5,14 @@
 ### At a glance
 
 - Branch `codex/meshory-development`, package version 1.2.0. Latest tested
-  implementation commit `36058d5ca38a83c3073b46c09e78e8961f340d06` adds
-  bounded Studio resource lanes. At that checkpoint the branch has 367 commits
-  beyond `main` and 363 commits ahead of cached
-  `origin/codex/meshory-development`; three cached remote-only commits remain.
-  The 210-path outgoing inventory has 208 UTF-8 text files and two binary
-  files. A recovery ref preserves this checkpoint. Publication is on hold
-  under the previous Auto-review denial, with no alternate route used.
+  source commit `36058d5ca38a83c3073b46c09e78e8961f340d06` adds bounded Studio
+  resource lanes. This status checkpoint has 369 commits beyond `main`, 365
+  local-only commits beyond cached `origin/codex/meshory-development`, and
+  three remote-only commits. The 210-path inventory has 208 UTF-8 text files
+  and two icon assets. A local recovery ref preserves the current history.
+  Publication remains blocked by the earlier Auto-review denial. The owner
+  re-authorized publication, but no supported clearance endpoint is available
+  in this session and no GitHub write has been attempted.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -47,10 +48,13 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- User involvement is needed for supported review clearance before GitHub
-  publication, manual preview and external acceptance, and WiX or Windows
-  optional-feature setup if MSI packaging is required. Local implementation
-  and tests can continue without those gates.
+- The GitHub connector confirms the draft PR remains open at cached remote head
+  `beb21ca0ded1e99951225e97080851b2c167c492`; its latest Dependency audit and
+  Windows validation runs passed. User involvement is needed to obtain
+  platform/security-admin clearance for the earlier create_blob denial. The
+  user reports no visible clearance option. Manual preview and external
+  acceptance, plus WiX/VBScript setup if MSI packaging is required, also need
+  external participation. Local implementation and tests continue meanwhile.
 
 ### Repository and synchronization
 
