@@ -115,6 +115,7 @@ struct HashProgress {
     hashed: usize,
     failed: usize,
     cancelled: bool,
+    complete: bool,
 }
 
 fn emit_hash_progress(app: &AppHandle, progress: &HashProgress) {
@@ -161,6 +162,7 @@ pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
             hashed: 0,
             failed: 0,
             cancelled: false,
+            complete: false,
         };
         let mut last_progress = std::time::Instant::now();
         emit_hash_progress(&app, &progress);
@@ -229,6 +231,7 @@ pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
             }
         }
         progress.cancelled = report.cancelled;
+        progress.complete = true;
         emit_hash_progress(&app, &progress);
         Ok(report)
     })
@@ -336,6 +339,30 @@ mod tests {
         assert!(!ids.contains(&4));
         assert!(!ids.contains(&521));
         drop_duplicate_size_snapshot(&db).unwrap();
+    }
+
+    #[test]
+    fn duplicate_hash_progress_payload_matches_frontend_contract() {
+        let payload = serde_json::to_value(HashProgress {
+            processed: 3,
+            total: 10,
+            hashed: 2,
+            failed: 1,
+            cancelled: true,
+            complete: true,
+        })
+        .unwrap();
+        assert_eq!(
+            payload,
+            serde_json::json!({
+                "processed": 3,
+                "total": 10,
+                "hashed": 2,
+                "failed": 1,
+                "cancelled": true,
+                "complete": true
+            })
+        );
     }
 
     #[test]

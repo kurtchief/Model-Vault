@@ -4,10 +4,12 @@ export type DuplicateHashProgress = {
   hashed: number;
   failed: number;
   cancelled: boolean;
+  complete: boolean;
 };
 
 export function duplicateHashProgressLabel(progress: DuplicateHashProgress): string {
-  return `Processed ${progress.processed.toLocaleString()} of ${progress.total.toLocaleString()} candidates · ${progress.hashed.toLocaleString()} hashes saved · ${progress.failed.toLocaleString()} skipped${progress.cancelled ? ' · cancelled' : ''}`;
+  const endState = progress.complete ? (progress.cancelled ? ' · cancelled' : ' · complete') : '';
+  return `Processed ${progress.processed.toLocaleString()} of ${progress.total.toLocaleString()} candidates counted at start · ${progress.hashed.toLocaleString()} hashes saved · ${progress.failed.toLocaleString()} skipped${endState}`;
 }
 
 export function DuplicateHashProgressView({ progress }: { progress: DuplicateHashProgress }) {

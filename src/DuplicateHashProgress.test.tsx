@@ -13,10 +13,11 @@ describe('exact duplicate hashing progress', () => {
     hashed: 2,
     failed: 1,
     cancelled: false,
+    complete: false,
   };
 
   it('reports candidate, saved-hash, and skipped counts', () => {
-    expect(duplicateHashProgressLabel(progress)).toContain('Processed 3 of 10 candidates');
+    expect(duplicateHashProgressLabel(progress)).toContain('Processed 3 of 10 candidates counted at start');
     expect(duplicateHashProgressLabel(progress)).toContain('2 hashes saved');
     expect(duplicateHashProgressLabel(progress)).toContain('1 skipped');
   });
@@ -29,7 +30,8 @@ describe('exact duplicate hashing progress', () => {
   });
 
   it('marks cancellation and clamps progress to the candidate total', () => {
-    expect(duplicateHashProgressLabel({ ...progress, cancelled: true })).toContain('cancelled');
+    expect(duplicateHashProgressLabel({ ...progress, cancelled: true, complete: true })).toContain('cancelled');
+    expect(duplicateHashProgressLabel({ ...progress, complete: true })).toContain('complete');
     const html = renderToStaticMarkup(
       <DuplicateHashProgressView progress={{ ...progress, processed: 14 }} />,
     );
