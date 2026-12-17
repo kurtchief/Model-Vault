@@ -20,6 +20,7 @@ import {gltfDocument,gltfResourceUris} from './GltfResources';
 import {fbxTextures} from './FbxResources';
 import {readArchiveCompanions,type ArchiveModelReference} from './ArchiveCompanions';
 import {prepareAmfData} from './SafeAmf';
+import {validate3mfArchive} from './Safe3mf';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -55,7 +56,7 @@ export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:Arc
   : new OBJLoader(manager()).parse(text());
  case 'ply':{const g=new PLYLoader().parse(raw);if(!g.index){return new THREE.Points(g,new THREE.PointsMaterial({size:0.02,vertexColors:!!g.getAttribute('color'),color:0x86a8ed}))}return mesh(g)}
  case 'off':return mesh(parseOff(text()));
- case '3mf':return new ThreeMFLoader(manager()).parse(raw);
+ case '3mf':validate3mfArchive(raw);return new ThreeMFLoader(manager()).parse(raw);
  case 'amf':return new AMFLoader(manager()).parse(prepareAmfData(raw));
  case 'glb':case 'gltf':return loadGltf(raw,format,archive,archive?undefined:companion);
  case 'fbx':return archive?loadFbxArchive(archive,raw):id?loadFbx(raw,companion):new FBXLoader(manager()).parse(raw,'');

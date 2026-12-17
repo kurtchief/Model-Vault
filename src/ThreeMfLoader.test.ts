@@ -5,6 +5,12 @@ import { parseModel } from './Formats';
 import { fingerprintGeometry } from './GeometryFingerprint';
 
 describe('3MF preview', () => {
+  it('rejects packages that omit required model or relationship parts before loader parsing', async () => {
+    const packed = zipSync({ '3D/3dmodel.model': new TextEncoder().encode('<model/>') });
+    const raw = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength) as ArrayBuffer;
+    await expect(parseModel(raw, '3mf')).rejects.toThrow('3MF archive is missing its model or relationship part');
+  });
+
   it('loads the same triangle as an OFF file', async () => {
     const encode = (value: string) => new TextEncoder().encode(value);
     const model = '<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
