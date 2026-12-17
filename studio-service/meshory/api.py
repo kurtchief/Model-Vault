@@ -213,8 +213,8 @@ def create_app(root: Path | None = None, token: str | None = None,
 
     @app.get("/v1/health")
     def health():
-        return {"api_version": 1, "service_version": "0.1.0", "worker_ready": bool(queue.worker and queue.worker.is_alive()),
-                "devices": [{"id": "cpu", "kind": "cpu", "concurrency": 1}] +
+        return {"api_version": 1, "service_version": "0.1.0", "worker_ready": queue.worker_ready(),
+                "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
                            ([d for d in generator.devices if d["id"] != "cpu"] if generator else []),
                 "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "image_edit", "image_relief"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
@@ -224,6 +224,7 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "text_image_checkpoints": list(text_provider.checkpoint_names) if text_provider else [],
                 "generation_devices": generator.devices if generator else [],
                 "queue_capacity": queue.capacity(),
+                "worker_capacity": queue.worker_capacity(),
                 "artifact_capacity": queue.artifact_store.capacity(),
                 "history_retention": queue.history_status()}
 

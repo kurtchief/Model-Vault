@@ -44,6 +44,10 @@ def test_authentication_and_validation(tmp_path):
         assert client.get("/v1/health").status_code == 401
         health = client.get("/v1/health", headers=AUTH).json()
         assert health["worker_ready"] and not health["generation_available"]
+        assert health["worker_capacity"] == {
+            "cpu": {"limit": 1, "running": 0},
+            "provider": {"limit": 1, "running": 0},
+        }
         assert health["artifact_capacity"]["max_bytes"] == 10 * 1024 * 1024 * 1024
         assert health["history_retention"]["retention_days"] == 90
         assert health["history_retention"]["max_terminal_jobs"] == 10_000

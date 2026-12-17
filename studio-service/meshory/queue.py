@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import queue as thread_queue
 import sqlite3
 import threading
 import time
@@ -54,12 +55,16 @@ class Queue:
     MAX_ACTIVE_JOBS = 100
     MAX_BATCH_JOBS = 32
     MAX_EVENTS_PER_JOB = 100
+    MAX_CPU_WORKERS = 4
+    PROVIDER_OPERATIONS = {
+        "image_to_3d", "text_to_image", "text_to_3d", "image_inpaint", "image_transform",
+    }
     DEFAULT_JOB_RETENTION_DAYS = 90
     DEFAULT_MAX_JOB_HISTORY = 10_000
 
     def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None,
                  artifact_quota_bytes: int | None = None, job_retention_days: int | None = None,
-                 max_job_history: int | None = None):
+                 max_job_history: int | None = None, cpu_workers: int | None = None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
@@ -77,6 +82,7 @@ class Queue:
             job_retention_days, "MESHORY_JOB_RETENTION_DAYS", self.DEFAULT_JOB_RETENTION_DAYS)
         self.max_job_history = self.positive_setting(
             max_job_history, "MESHORY_MAX_JOB_HISTORY", self.DEFAULT_MAX_JOB_HISTORY)
+        self.cpu_workers = self.cpu_worker_setting(cpu_workers)
         self.database = root / "jobs.sqlite3"
         self.generator = generator
         self.background_remover = background_remover
@@ -85,6 +91,10 @@ class Queue:
         self.wake = threading.Event()
         self.lock = None
         self.worker = None
+        self.processing_workers = []
+        self.processing_queues = {}
+        self.active_resources = {"cpu": 0, "provider": 0}
+        self.resource_lock = threading.Lock()
         self.last_history_maintenance = 0
         self.history_cleanup_result = {"deleted_jobs": 0, "pruned_events": 0, "retained_parents": 0,
                                        "last_run": None, "error": None}
@@ -100,6 +110,19 @@ class Queue:
             raise ValueError(f"{name} must be a positive integer") from None
         if parsed <= 0:
             raise ValueError(f"{name} must be a positive integer")
+        return parsed
+
+    @classmethod
+    def cpu_worker_setting(cls, value=None):
+        raw = os.environ.get("MESHORY_CPU_WORKERS") if value is None else value
+        if raw is None:
+            return 1
+        try:
+            parsed = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError("MESHORY_CPU_WORKERS must be an integer from 1 to 4") from None
+        if not 1 <= parsed <= cls.MAX_CPU_WORKERS:
+            raise ValueError("MESHORY_CPU_WORKERS must be an integer from 1 to 4")
         return parsed
 
     @contextmanager
@@ -154,6 +177,23 @@ class Queue:
             self.history_cleanup_result = self.prune_history()
             self.last_history_maintenance = time.time()
             self.stop_event.clear()
+            self.wake.clear()
+            self.processing_queues = {
+                "cpu": thread_queue.Queue(),
+                "provider": thread_queue.Queue(),
+            }
+            self.active_resources = {"cpu": 0, "provider": 0}
+            self.processing_workers = [
+                threading.Thread(target=self.process_jobs, args=("cpu",), daemon=True,
+                                 name=f"meshory-cpu-{index + 1}")
+                for index in range(self.cpu_workers)
+            ]
+            self.processing_workers.append(
+                threading.Thread(target=self.process_jobs, args=("provider",), daemon=True,
+                                 name="meshory-provider")
+            )
+            for worker in self.processing_workers:
+                worker.start()
             self.worker = threading.Thread(target=self.run, daemon=True, name="meshory-cpu")
             self.worker.start()
         except BaseException:
@@ -165,6 +205,14 @@ class Queue:
         self.wake.set()
         if self.worker:
             self.worker.join()
+        if self.processing_workers:
+            for resource, work_queue in self.processing_queues.items():
+                count = self.cpu_workers if resource == "cpu" else 1
+                for _ in range(count):
+                    work_queue.put(None)
+            for worker in self.processing_workers:
+                worker.join()
+            self.processing_workers = []
         if self.lock:
             self.lock.close()
 
@@ -231,14 +279,61 @@ class Queue:
             oldest_running = db.execute(
                 "SELECT MIN(updated) FROM jobs WHERE status IN ('running','cancel_requested')").fetchone()[0]
         return {
-            "worker_alive": bool(self.worker and self.worker.is_alive()),
+            "worker_alive": self.worker_ready(),
             "jobs_by_status": counts,
             "oldest_queued_seconds": max(0.0, now - oldest_queued) if oldest_queued is not None else 0.0,
             "oldest_running_idle_seconds": max(0.0, now - oldest_running) if oldest_running is not None else 0.0,
             "queue_capacity": self.capacity(),
+            "worker_capacity": self.worker_capacity(),
             "artifact_capacity": self.artifact_store.capacity(),
             "history_retention": self.history_status(),
         }
+
+    def worker_ready(self):
+        return bool(self.worker and self.worker.is_alive()
+                    and len(self.processing_workers) == self.cpu_workers + 1
+                    and all(worker.is_alive() for worker in self.processing_workers))
+
+    @classmethod
+    def resource_group(cls, request):
+        operation = request.get("operation")
+        if operation in cls.PROVIDER_OPERATIONS:
+            return "provider"
+        if operation in ("image_edit", "image_relief") and request.get("recipe", {}).get("operation") == "remove_background":
+            return "provider"
+        return "cpu"
+
+    def worker_capacity(self):
+        with self.resource_lock:
+            active = dict(self.active_resources)
+        return {
+            "cpu": {"limit": self.cpu_workers, "running": active["cpu"]},
+            "provider": {"limit": 1, "running": active["provider"]},
+        }
+
+    def resource_available(self, resource):
+        limit = self.cpu_workers if resource == "cpu" else 1
+        with self.resource_lock:
+            return self.active_resources[resource] < limit
+
+    def change_active_resource(self, resource, delta):
+        with self.resource_lock:
+            self.active_resources[resource] += delta
+
+    def process_jobs(self, resource):
+        work_queue = self.processing_queues[resource]
+        while True:
+            task = work_queue.get()
+            if task is None:
+                work_queue.task_done()
+                return
+            job_id, request = task
+            try:
+                self.execute(job_id, request)
+            finally:
+                self.change_active_resource(resource, -1)
+                work_queue.task_done()
+                self.wake.set()
 
     def create(self, request: dict, parent=None, batch_id=None, schedule_id=None):
         job_id, now = uuid.uuid4().hex, time.time()
@@ -437,17 +532,36 @@ class Queue:
                     }
                 self.last_history_maintenance = now
             self.enqueue_due(now)
-            with self.connect() as db:
-                db.execute("BEGIN IMMEDIATE")
-                row = db.execute("SELECT id,request FROM jobs WHERE status='queued' ORDER BY created,id LIMIT 1").fetchone()
-                if row:
-                    db.execute("UPDATE jobs SET status='running', updated=? WHERE id=?", (time.time(), row[0]))
-                    self.event(db, row[0], "running")
-            if not row:
+            dispatched = False
+            while not self.stop_event.is_set() and self.dispatch_next():
+                dispatched = True
+            if not dispatched:
                 self.wake.wait(0.5)
                 self.wake.clear()
-                continue
-            self.execute(row[0], json.loads(row[1]))
+
+    def dispatch_next(self):
+        selected = None
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute("SELECT id,request FROM jobs WHERE status='queued' ORDER BY created,id LIMIT ?",
+                              (self.MAX_ACTIVE_JOBS,)).fetchall()
+            for row in rows:
+                request = json.loads(row[1])
+                resource = self.resource_group(request)
+                if not self.resource_available(resource):
+                    continue
+                changed = db.execute("UPDATE jobs SET status='running',updated=? WHERE id=? AND status='queued'",
+                                     (time.time(), row[0])).rowcount
+                if changed:
+                    self.event(db, row[0], "running")
+                    selected = (resource, row[0], request)
+                    break
+        if selected is None:
+            return False
+        resource, job_id, request = selected
+        self.change_active_resource(resource, 1)
+        self.processing_queues[resource].put((job_id, request))
+        return True
 
     def execute(self, job_id, request):
         temp = self.artifacts / (uuid.uuid4().hex + ".partial")

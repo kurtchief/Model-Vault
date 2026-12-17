@@ -32,6 +32,15 @@ the public-safe outgoing inventory, obtain supported clearance for the earlier
 GitHub blob-write denial, and review the three cached remote-only commits. No
 alternate publication path is allowed while that denial is unresolved.
 
+Implementation work favors shared engines and processing capabilities that
+unlock multiple workflows, while preserving all verified reference templates,
+the 15 additional templates, and planned integrations. Track each template's
+catalog, implementation, local test, external validation, and blocker states
+separately. Report implementation and acceptance evidence separately, including
+synthetic provider tests, real inference, manual application checks, external
+acceptance, and production release readiness. Placeholder cards and simulated
+results do not count as executable functionality.
+
 ## Development preview
 
 The no-bundle preview is built with the separate Tauri identifier

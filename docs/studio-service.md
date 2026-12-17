@@ -116,6 +116,15 @@ can also be saved and imported with their image checksum and generation settings
 
 ## Local development
 
+The job queue supports a bounded CPU worker lane and a separate serialized
+provider lane. CPU jobs default to one worker. Set `MESHORY_CPU_WORKERS` to an
+integer from 1 through 4 to change the CPU limit. Image or text generation,
+inpainting, and background removal are serialized through the provider lane.
+CPU processing can run at the same time as one provider job. `/v1/health` and
+authenticated diagnostics report configured limits and active counts. This is
+not per-GPU scheduling. Multi-device assignment and GPU-memory reservation
+remain open work.
+
 Install Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/)
 using your approved package manager. From the repository root, run the following
 in PowerShell. The token stays in the current shell environment.
