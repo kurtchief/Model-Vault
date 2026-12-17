@@ -641,6 +641,9 @@ Test commit `6ee3269` adds a source-directory junction replacement regression to
 
 ## B12 X07 layered filament relief, 2026-12-17
 
+Source/test commit `663c8df4afea9c445f645bb744685dcb73231910` adds the local
+X07 workflow.
+
 The local X07 workflow accepts bounded PNG/JPEG recipes, maps brightness to a
 base plus up to four discrete Z layers, and writes a closed mesh with actual
 3MF facet material assignments. The service limits the working grid to 64 by

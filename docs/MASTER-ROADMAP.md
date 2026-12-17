@@ -5,12 +5,14 @@ Studio has an opt-in local workspace, a durable service, STL workflows and print
 checks, and a TripoSR adapter awaiting real inference validation. See
 [Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
 
-Live implementation checkpoint `ebcd457c7e664f3fc3e5894014e1fb4bb197269b`
-on `codex/meshory-development` closes a failed first-install catalog restore
-case. The locked all-target Rust suite passes 192 tests with eight optional
-diagnostics ignored and one MockRuntime event test. The isolated Windows
-preview build passes with SHA-256
-`ABE34C34F22ECB987FEABF14CB340EF99DB6397679DF43EB6BC5F7BD5E9D2BB4`.
+Live implementation checkpoint `663c8df4afea9c445f645bb744685dcb73231910`
+on `codex/meshory-development` adds X07 layered filament relief with a bounded,
+closed 3MF mesh, actual facet material assignments, cancellation and
+no-overwrite publication. The full Studio suite passes 86 tests, the full
+frontend suite passes 139 tests, and the locked all-target Rust suite passes
+194 tests with eight opt-in diagnostics ignored plus one MockRuntime event
+test. The isolated Windows preview build passes with SHA-256
+`A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
 Current branch, synchronization, estimates, full validation results, and
 remaining work are kept in [progress](PROGRESS.md).
 
@@ -45,7 +47,7 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 ### Stage A validation gates
 
-The latest local gate results are summarized in [PROGRESS.md](PROGRESS.md). Vitest passed 139 tests across 40 files, the Studio service suite passed 79 tests, and the locked Windows Cargo suite passed 192 tests with eight optional diagnostics ignored plus one MockRuntime event test. The current preview build also passed TypeScript, Vite and Windows release compilation. IPC/CSP and argument checks, CAD fixture smoke tests, Cargo formatting/check and the cached offline npm audit passed at their recorded checkpoints. Clippy completed with six existing warnings. No installer was generated from the current source. Cold-server outage, abrupt restore interruption, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
+The latest local gate results are summarized in [PROGRESS.md](PROGRESS.md). Vitest passed 139 tests across 40 files, the Studio service suite passed 86 tests, and the locked Windows Cargo suite passed 194 tests with eight optional diagnostics ignored plus one MockRuntime event test. The current preview build also passed TypeScript, Vite and Windows release compilation. IPC/CSP and argument checks, CAD fixture smoke tests, Cargo formatting/check and the cached offline npm audit passed at their recorded checkpoints. Clippy completed with six existing warnings. No installer was generated from the current source. Cold-server outage, abrupt restore interruption, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
 
 ## Stage B — integrated Meshory AI Studio
 

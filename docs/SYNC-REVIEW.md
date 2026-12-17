@@ -1,30 +1,63 @@
 # GitHub synchronization review
 
-## Branch state
+## Current branch and remote
 
-The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest implementation/test checkpoint is `5e2c404ffa8e01fcbf479d6ec1947804fffda33d`. It is 356 commits beyond `main` and 352 commits ahead of cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The source range is `beb21ca0ded1e99951225e97080851b2c167c492..5e2c404ffa8e01fcbf479d6ec1947804fffda33d`. This documentation checkpoint adds one local commit, bringing the branch to 357 commits beyond `main` and 353 ahead of the cached ref. The net path inventory relative to `main` is 194 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
+The intended repository is https://github.com/kurtchief/Model-Vault on branch
+codex/meshory-development. The latest source checkpoint is
+663c8df4afea9c445f645bb744685dcb73231910, based on
+18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c. At that source commit the branch
+has 363 commits beyond main and 359 local commits beyond cached
+origin/codex/meshory-development. This progress and sync-review checkpoint
+adds one local documentation commit, bringing the branch to 364 commits
+beyond main and 360 ahead of the cached development branch. Three remote-only
+commits are still absent locally. The outgoing path inventory has 204 entries.
 
-The latest source work keeps unresolved copy plans visible and hardens Windows destination review/undo path handling. The all-target Rust suite last passed 187 unit tests, with eight ignored diagnostics, plus one MockRuntime event test. A focused regression for retrying undo after the destination folder returns passed at the current source commit. Formatting, all-target check and Clippy passed at its parent source. A no-bundle Windows build at that parent produced an unsigned version 1.2.0 executable of 24,566,272 bytes, SHA-256 `AD4385F7A0374B0FA32CAF78793F243C01F53EA68966EAA534AB999F536F99BF`. The prior MSI attempt could not resolve GitHub to download WiX. Junction assertions and mapped-share acceptance remain unverified in this environment.
-## Publication status
+A read-only GitHub connector lookup of open draft PR #1 confirmed the remote
+development branch head is beb21ca0ded1e99951225e97080851b2c167c492. The direct
+git ls-remote call from this shell could not resolve github.com. Refresh the
+cached remote and reconcile its three remote-only commits after supported
+review clearance. Do not rewrite the local branch.
 
-A previous Auto-review denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. The user has authorized normal development commits and public-safe project publication, but that authorization does not clear the prior security decision. No retry or alternate upload path was used. Before synchronization, an authorized repository/security reviewer or Auto-review must explicitly clear the denial for the sanitized audit and the complete outgoing branch range.
+Local recovery refs codex/meshory-recovery-2026-12-17 and
+codex/meshory-recovery-b2-capabilities preserve earlier source checkpoints.
 
-The implementation range is `origin/codex/meshory-development..794f74d79960206deec0f69900da29b88d6460c8`, 348 commits ahead of the cached ref. This documentation checkpoint adds one local commit, bringing the local branch to 349 commits ahead. A fresh remote query was not attempted.
-## Sensitive-data screening
+## Publication hold
 
-Fresh screening after the documentation update covered all 194 outgoing paths, including 192 text-like files and both binary icon assets. The scan found zero matches for tracked credential, token, private-key, private-address, email, user-profile-path and approved-fixture-path patterns. The listed inventory matched all 194 outgoing paths exactly. The previous Auto-review denial for GitHub `create_blob` publication remains unresolved. No remote query, write, push, or alternate publication route was attempted. Manual security review or explicit clearance of that denial is required before synchronization. The three cached remote-only commits also need review and reconciliation before any push.
+A previous Auto-review denied a GitHub create_blob operation for
+docs/IMPLEMENTATION-AUDIT.md. The user authorized public-safe project work,
+but that authorization does not clear the existing security decision. Do not
+retry that upload or use another publication mechanism. Required next steps
+are supported manual security review or explicit clearance of the denial,
+then fetch and review the current remote branch, reconcile its three
+remote-only commits without rewriting history, and revalidate this inventory
+before any authorized synchronization.
 
-## Outgoing file inventory relative to main at `18679a9d`
+## Public-safe scan
+
+A fresh pattern scan covered all 202 outgoing UTF-8 text files and found no
+matches for home-directory paths, private IPv4 addresses, email addresses,
+private-key headers, likely credential assignments, or the approved test
+share path. The outgoing tree contains two non-text assets. This scan does
+not substitute for supported human review of the sanitized implementation
+audit and complete outgoing range. Private test locations, credentials,
+personal information, unrelated environment details, and private local file
+paths are excluded from repository documentation.
+
+## Outgoing file inventory relative to main
 
 - .github/workflows/dependency-review.yml
 - .github/workflows/publish-candidate.yml
 - .github/workflows/windows-validation.yml
 - .gitignore
+- AGENTS.md
 - docs/AI-STUDIO-ARCHITECTURE.md
 - docs/AI-STUDIO-REQUIREMENTS.md
+- docs/DEVELOPMENT-HISTORY.md
+- docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md
 - docs/FEATURE-INVENTORY.md
 - docs/IMPLEMENTATION-AUDIT.md
 - docs/MASTER-ROADMAP.md
+- docs/PREVIEW-GUIDE.md
 - docs/PROGRESS.md
 - docs/RELEASE-CHECKLIST.md
 - docs/SYNC-REVIEW.md
@@ -40,6 +73,7 @@ Fresh screening after the documentation update covered all 194 outgoing paths, i
 - docs/validation-plan.md
 - package-lock.json
 - package.json
+- scripts/Build-Preview.ps1
 - scripts/Build-Windows.ps1
 - scripts/New-Icon.ps1
 - scripts/Studio-Service.ps1
@@ -93,6 +127,7 @@ Fresh screening after the documentation update covered all 194 outgoing paths, i
 - src-tauri/src/studio.rs
 - src-tauri/src/thumbnail_jobs.rs
 - src-tauri/src/updates.rs
+- src-tauri/tauri.preview.conf.json
 - src-tauri/tests/common-controls-v6.manifest
 - src-tauri/tests/event_bus_harness.rs
 - src/Advanced.tsx
@@ -182,11 +217,13 @@ Fresh screening after the documentation update covered all 194 outgoing paths, i
 - studio-service/meshory/decorative_insert.py
 - studio-service/meshory/generation.py
 - studio-service/meshory/image_tools.py
+- studio-service/meshory/layered_relief.py
 - studio-service/meshory/maintenance.py
 - studio-service/meshory/mcp_bridge.py
 - studio-service/meshory/mesh.py
 - studio-service/meshory/mesh_edit.py
 - studio-service/meshory/models.py
+- studio-service/meshory/multicolor_sign.py
 - studio-service/meshory/nameplate.py
 - studio-service/meshory/phone_stand.py
 - studio-service/meshory/print_3mf.py
@@ -206,71 +243,9 @@ Fresh screening after the documentation update covered all 194 outgoing paths, i
 - studio-service/tests/test_maintenance.py
 - studio-service/tests/test_mcp_bridge.py
 - studio-service/tests/test_model_registry.py
+- studio-service/tests/test_multicolor_sign.py
 - studio-service/tests/test_queue_history.py
+- studio-service/tests/test_layered_relief.py
 - studio-service/tests/test_service.py
 - studio-service/uv.lock
 - vite.config.ts
-This complete list was regenerated from the current committed tree with `git diff --name-only main...HEAD`. It excludes ignored build artifacts. A screening pass over the current implementation and public-safe documentation found no credentials, private fixture path, personal information, machine-local path or unrelated environment data.
-## Current local checkpoint, 2026-12-17
-
-The X06 source/test commit is `c0158e2` on `codex/meshory-development`. Before this documentation checkpoint, the branch was 315 commits beyond `main` and 311 commits ahead of the cached `origin/codex/meshory-development`; the cached ref contained three commits absent locally. The net outgoing path inventory remains 181 paths. This checkpoint changes only existing, inventoried documentation paths and is expected to produce 316 commits beyond `main` and 312 ahead of the cached development ref, still with three remote-only commits and 181 paths.
-
-The X06 implementation and sanitized validation notes were screened. They contain no credentials, private fixture path, local user path, personal data or unrelated environment content. The previously denied GitHub `create_blob` operation remains unresolved. No synchronization or alternate publication was attempted. All local commits are preserved pending a separate security review and reconciliation of the three remote-only commits.
-
-## Archive timing checkpoint, 2026-12-17
-
-The latest local source/test commit is `f53c550`, following X06 commit `c0158e2`. Before this documentation checkpoint, the branch was 317 commits beyond `main` and 313 ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The net outgoing path inventory remains 181 paths. This checkpoint updates existing documentation paths only and is expected to bring the counts to 318 and 314, respectively, with the same 181 paths.
-
-The timing-test and sanitized results were screened. They contain no fixture address, user path, credentials, personal information or unrelated environment details. The previous Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote operation or alternate publication path was attempted. All branch commits remain local.
-
-## A2 thumbnail race documentation checkpoint, 2026-12-17
-
-The latest source/test commit is `949a98e` on `codex/meshory-development`. Before this documentation checkpoint, the branch was 319 commits beyond `main` and 315 ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The net outgoing path inventory is 182 paths. This checkpoint changes existing documentation paths only and is expected to produce 320 commits beyond `main` and 316 ahead of the cached development ref, with three remote-only commits and 182 paths.
-
-The updated progress, audit, roadmap and validation notes were screened. They omit the private fixture address, credentials, local user paths, personal information and unrelated environment details. The prior Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote operation or alternate publication route was attempted. All local commits remain preserved.
-
-## A2 geometry-only OBJ checkpoint, 2026-12-17
-
-The source/test commit is `d412ba6` on `codex/meshory-development`. Before this documentation commit, the branch is 321 commits beyond `main` and 317 commits ahead of the cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 183 paths. This documentation increment changes existing paths only and is expected to produce 322 commits beyond `main` and 318 commits ahead of the cached development ref, retaining three remote-only commits and 183 paths.
-
-The implementation and documentation changes were screened for credentials, the private fixture address, local user paths, personal information and unrelated environment content. The prior Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote synchronization or alternate publication route was attempted. All commits remain local.
-
-## OBJ deferral retry-path regression, 2026-12-17
-
-The latest source/test commit is `951804b`. Before this documentation commit, the branch is 323 commits beyond `main` and 319 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 184 paths. This documentation checkpoint changes existing paths only and is expected to produce 324 commits beyond `main` and 320 commits ahead of the cached development ref, retaining three remote-only commits and 184 paths.
-
-The two paths added since the previous full inventory are `src/ObjWorker.test.ts` and `src/BackgroundObjDeferral.test.tsx`. All other outgoing paths remain in the prior inventory above.
-
-The test and sanitized documentation changes were screened for credentials, private network paths, local user paths, personal information and unrelated environment content. The prior Auto-review denial remains unresolved. No remote operation or alternative publication route was attempted. All commits remain local.
-
-## Current local validation checkpoint, 2026-12-17
-
-The validation source commit is `45e82b3` on `codex/meshory-development`. Before this documentation update, the branch is 324 commits beyond `main` and 320 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 184 paths. This checkpoint changes existing documentation only and is expected to produce 325 commits beyond `main` and 321 commits ahead of the cached development ref, with three remote-only commits and 184 paths.
-
-The sanitized validation record adds no machine-local paths, private fixture paths, credentials, personal information or unrelated environment data. The prior Auto-review denial remains unresolved. No synchronization attempt was made. All commits remain local.
-
-## Activity-center current checkpoint, 2026-12-17
-
-The latest source/test commit is `c22762434fd679438fde89024a74332fa98cd876` on `codex/meshory-development`. Before this documentation commit, the branch is 326 commits beyond `main` and 322 commits ahead of the cached development ref, with three cached remote-only commits and 186 outgoing paths. This documentation increment changes existing paths only and is expected to produce 327 commits beyond `main` and 323 commits ahead of the cached development ref, retaining the three remote-only commits and 186 paths.
-
-The activity-center source, tests, artifact record and inventory were screened for credentials, private network locations, local user paths, personal information and unrelated environment content. The earlier Auto-review denial for a GitHub `create_blob` operation remains unresolved. No synchronization or alternate publication route was attempted. All commits remain local.
-
-## Current local synchronization checkpoint, 2026-12-17
-
-Source/test commit `5e2c404ffa8e01fcbf479d6ec1947804fffda33d` is on
-`codex/meshory-development`. The current source range is
-`beb21ca0ded1e99951225e97080851b2c167c492..5e2c404ffa8e01fcbf479d6ec1947804fffda33d`
-and contains 352 commits ahead of the cached development ref. Three cached
-remote-only commits remain. The local branch is 356 commits beyond `main`. The outgoing
-file inventory remains 194 paths. This documentation checkpoint is expected
-to add one local commit, reaching 353 ahead of the cached ref and no new paths.
-
-After this documentation update, screening covered the outgoing file tree for
-provider keys, bearer tokens, private-key headers, credential assignments,
-private IP ranges, emails, local user-profile paths and the approved fixture
-path. The result and exact inventory match are recorded after the scan.
-Previous Auto-review denial for GitHub `create_blob` remains unresolved.
-Synchronization is stopped pending manual security review or explicit
-clearance of that denial. Do not retry the operation or use another route. No
-remote read or write has been attempted in this checkpoint. Review and
-reconcile the three cached remote-only commits before any later push.

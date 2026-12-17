@@ -2,6 +2,9 @@
 
 ## B12 X07 layered filament relief, 2026-12-17
 
+Source/test commit `663c8df4afea9c445f645bb744685dcb73231910` adds the X07
+editor and authenticated service route.
+
 The X07 editor and authenticated service route create a deterministic, bounded
 3MF from a PNG or JPEG. Brightness maps to a zero-to-four-layer height field.
 The exported mesh is closed and consistently wound, with actual 3MF facet
