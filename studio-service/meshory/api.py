@@ -4,7 +4,6 @@ import hashlib
 import hmac
 import json
 import os
-import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
@@ -14,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import MAX_BYTES
+from .artifact_store import ArtifactDigestError, ArtifactQuotaError, ArtifactSizeError
 from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue, QueueCapacityError
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
@@ -162,7 +162,8 @@ class CutterRequest(BaseModel):
         return self
 
 
-def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
+def create_app(root: Path | None = None, token: str | None = None,
+               artifact_quota_bytes: int | None = None) -> FastAPI:
     root = root or Path(os.environ.get("MESHORY_DATA_DIR", ".data"))
     token = token or os.environ.get("MESHORY_API_TOKEN", "")
     if len(token) < 32:
@@ -170,7 +171,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     generator = TripoAdapter.from_environment()
     background_remover = BackgroundRemover.from_environment()
     text_provider = ComfyImageProvider.from_environment()
-    queue = Queue(root, generator=generator, background_remover=background_remover, text_provider=text_provider)
+    queue = Queue(root, generator=generator, background_remover=background_remover, text_provider=text_provider,
+                  artifact_quota_bytes=artifact_quota_bytes)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -191,6 +193,10 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     @app.exception_handler(QueueCapacityError)
     def queue_capacity_error(_request, error):
         return JSONResponse(status_code=429, content={"detail": str(error)})
+
+    @app.exception_handler(ArtifactQuotaError)
+    def artifact_quota_error(_request, error):
+        return JSONResponse(status_code=507, content={"detail": str(error)})
 
     def require_artifact(sha256):
         path = queue.artifacts / sha256
@@ -216,7 +222,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
                 "text_image_checkpoint": text_provider.checkpoint if text_provider else None,
                 "text_image_checkpoints": list(text_provider.checkpoint_names) if text_provider else [],
                 "generation_devices": generator.devices if generator else [],
-                "queue_capacity": queue.capacity()}
+                "queue_capacity": queue.capacity(),
+                "artifact_capacity": queue.artifact_store.capacity()}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):
@@ -227,22 +234,15 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
                     raise HTTPException(413, "Artifact exceeds size limit")
             except ValueError:
                 raise HTTPException(400, "Invalid content length") from None
-        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
-        digest, size = hashlib.sha256(), 0
         try:
-            with temporary.open("xb") as output:
-                async for chunk in request.stream():
-                    size += len(chunk)
-                    if size > MAX_BYTES:
-                        raise HTTPException(413, "Artifact exceeds size limit")
-                    digest.update(chunk)
-                    output.write(chunk)
-            if not hmac.compare_digest(digest.hexdigest(), sha256):
-                raise HTTPException(422, "Artifact checksum mismatch")
-            os.replace(temporary, queue.artifacts / sha256)
-            return {"sha256": sha256, "bytes": size}
-        finally:
-            temporary.unlink(missing_ok=True)
+            size = await queue.artifact_store.upload(sha256, request.stream(), MAX_BYTES)
+        except ArtifactQuotaError as exc:
+            raise HTTPException(507, str(exc)) from None
+        except ArtifactSizeError as exc:
+            raise HTTPException(413, str(exc)) from None
+        except ArtifactDigestError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return {"sha256": sha256, "bytes": size}
 
     @app.get("/v1/artifacts/{sha256}")
     def download(sha256: Digest):
@@ -352,12 +352,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         recipe = {**body.model_dump(mode="json"), "checkpoint":checkpoint}
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()
-        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
-        try:
-            temporary.write_bytes(encoded)
-            os.replace(temporary, queue.artifacts / checksum)
-        finally:
-            temporary.unlink(missing_ok=True)
+        queue.artifact_store.put_bytes(encoded)
         return queue.create({"operation":"text_to_image","sha256":checksum,"recipe":recipe})
 
     @app.post("/v1/generation/text-mesh", status_code=201)
@@ -372,12 +367,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         recipe = {**body.model_dump(mode="json"), "checkpoint":checkpoint}
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()
-        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
-        try:
-            temporary.write_bytes(encoded)
-            os.replace(temporary, queue.artifacts / checksum)
-        finally:
-            temporary.unlink(missing_ok=True)
+        queue.artifact_store.put_bytes(encoded)
         return queue.create({"operation":"text_to_3d","sha256":checksum,"recipe":recipe})
 
     @app.post("/v1/images/inpaint", status_code=201)
@@ -408,12 +398,7 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         recipe = body.model_dump(mode="json")
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()
-        temporary = queue.artifacts / (uuid.uuid4().hex + ".partial")
-        try:
-            temporary.write_bytes(encoded)
-            os.replace(temporary, queue.artifacts / checksum)
-        finally:
-            temporary.unlink(missing_ok=True)
+        queue.artifact_store.put_bytes(encoded)
         return queue.create({"operation": "create_print", "sha256": checksum, "recipe": recipe, "output_format":output_format})
 
     @app.post("/v1/images/process", status_code=201)

@@ -131,13 +131,18 @@ def test_text_mesh_chains_local_providers_and_preserves_intermediate(tmp_path, m
     class FakeMesh:
         devices = [{"id": "cpu", "kind": "cpu"}]
 
-        def generate(self, root, request, progress, cancelled):
+        def generate(self, root, request, progress, cancelled, publish=None):
             image = (root / request["sha256"]).read_bytes()
             assert image.startswith(b"\x89PNG")
             assert hashlib.sha256(image).hexdigest() == request["sha256"]
             data = b"glTF synthetic protocol fixture"
             digest = hashlib.sha256(data).hexdigest()
-            (root / digest).write_bytes(data)
+            temporary = root / "synthetic-output.partial"
+            temporary.write_bytes(data)
+            if publish:
+                publish(temporary, digest)
+            else:
+                temporary.replace(root / digest)
             progress(1)
             return {"sha256": digest, "format": "glb", "engine": "triposr"}
 

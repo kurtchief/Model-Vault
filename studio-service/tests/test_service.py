@@ -44,6 +44,7 @@ def test_authentication_and_validation(tmp_path):
         assert client.get("/v1/health").status_code == 401
         health = client.get("/v1/health", headers=AUTH).json()
         assert health["worker_ready"] and not health["generation_available"]
+        assert health["artifact_capacity"]["max_bytes"] == 10 * 1024 * 1024 * 1024
         assert client.put("/v1/artifacts/" + "0" * 64, content=b"wrong", headers=AUTH).status_code == 422
         assert client.get("/v1/artifacts/invalid", headers=AUTH).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": "0" * 64}).status_code == 404
@@ -51,6 +52,28 @@ def test_authentication_and_validation(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest, "scale": 2}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "scale": -1}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "extra": True}).status_code == 422
+
+
+def test_artifact_quota_rejects_growth_and_retains_failed_job_provenance(tmp_path):
+    source = b"full quota fixture"
+    digest = hashlib.sha256(source).hexdigest()
+    with TestClient(create_app(tmp_path, TOKEN, artifact_quota_bytes=len(source))) as client:
+        first = client.put("/v1/artifacts/" + digest, content=source, headers=AUTH)
+        duplicate = client.put("/v1/artifacts/" + digest, content=source, headers=AUTH)
+        rejected = client.put("/v1/artifacts/" + hashlib.sha256(b"different").hexdigest(),
+                              content=b"different", headers=AUTH)
+        assert first.status_code == duplicate.status_code == 201
+        assert rejected.status_code == 507
+        capacity = client.get("/v1/health", headers=AUTH).json()["artifact_capacity"]
+        assert capacity == {"used_bytes": len(source), "reserved_bytes": 0,
+                            "max_bytes": len(source), "available_bytes": 0}
+
+        submitted = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation": "transform_stl", "sha256": digest})
+        job = wait_for(client, submitted.json()["id"])
+        assert job["status"] == "failed" and "quota" in job["error"].lower()
+        assert job["request"]["sha256"] == digest
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
 
 
 def test_transform_artifacts_and_provenance(tmp_path):
@@ -69,6 +92,10 @@ def test_transform_artifacts_and_provenance(tmp_path):
         result = client.get("/v1/artifacts/" + output_hash, headers=AUTH)
         assert hashlib.sha256(result.content).hexdigest() == output_hash
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        capacity = client.get("/v1/health", headers=AUTH).json()["artifact_capacity"]
+        assert capacity["used_bytes"] == sum(
+            path.stat().st_size for path in (tmp_path / "artifacts").iterdir() if path.is_file())
+        assert capacity["reserved_bytes"] == 0
         assert client.post("/v1/jobs/" + job["id"] + "/cancel", headers=AUTH).status_code == 409
         assert client.get("/v1/jobs?limit=1", headers=AUTH).json()["jobs"][0]["id"] == job["id"]
         assert client.get("/v1/jobs?limit=101", headers=AUTH).status_code == 422

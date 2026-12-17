@@ -96,7 +96,7 @@ def template_workflow(name: str, parameters: TemplateParameters) -> Workflow:
 
 
 def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
-                 cancelled: Callable[[], bool]) -> dict:
+                 cancelled: Callable[[], bool], publish=None) -> dict:
     workflow = Workflow.model_validate({"sha256": request["sha256"], "steps": request["steps"]})
     meshes = {"$source": workflow.sha256}
     results = []
@@ -125,7 +125,10 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                             raise Cancelled()
                         digest.update(chunk)
                 checksum = digest.hexdigest()
-                os.replace(temporary, root / checksum)
+                if publish:
+                    publish(temporary, checksum)
+                else:
+                    os.replace(temporary, root / checksum)
                 meshes[step.id] = checksum
                 result["sha256"] = checksum
             results.append({"id": step.id, "operation": step.operation, "result": result})

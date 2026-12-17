@@ -48,7 +48,7 @@ class TripoAdapter:
         env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONNOUSERSITE="1")
         return env
 
-    def generate(self, root: Path, request: dict, progress, cancelled):
+    def generate(self, root: Path, request: dict, progress, cancelled, publish=None):
         device = request["device"]
         if device not in {d["id"] for d in self.devices}:
             raise ValueError("Requested generation device is unavailable")
@@ -67,6 +67,11 @@ class TripoAdapter:
                     raise Cancelled()
                 if time.monotonic() >= deadline:
                     raise ValueError("Generation exceeded the 30 minute limit")
+                try:
+                    if temporary.stat().st_size > MAX_BYTES:
+                        raise ValueError("Generated GLB exceeds the artifact size limit")
+                except FileNotFoundError:
+                    pass
                 time.sleep(0.2)
             if process.returncode == 42:
                 raise ValueError("Generation ran out of GPU memory. Retry on another device or CPU")
@@ -100,7 +105,10 @@ class TripoAdapter:
                         raise Cancelled()
                     digest.update(chunk)
             checksum = digest.hexdigest()
-            os.replace(temporary, root / checksum)
+            if publish:
+                publish(temporary, checksum)
+            else:
+                os.replace(temporary, root / checksum)
             progress(1.0)
             return {"sha256": checksum, "format": "glb", "bytes": size, "engine": "triposr"}
         finally:

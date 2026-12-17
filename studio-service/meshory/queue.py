@@ -10,7 +10,12 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from .mesh import Cancelled, process_stl
+from .artifact_store import (
+    DEFAULT_ARTIFACT_QUOTA_BYTES,
+    ArtifactQuotaError,
+    ArtifactStore,
+)
+from .mesh import MAX_BYTES, Cancelled, process_stl
 from .workflows import run_workflow
 from .print_checks import inspect_print
 from .mesh_edit import edit_stl
@@ -49,10 +54,21 @@ class Queue:
     MAX_ACTIVE_JOBS = 100
     MAX_BATCH_JOBS = 32
 
-    def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None):
+    def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None,
+                 artifact_quota_bytes: int | None = None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
+        if artifact_quota_bytes is None:
+            configured_quota = os.environ.get("MESHORY_ARTIFACT_QUOTA_BYTES")
+            if configured_quota is None:
+                artifact_quota_bytes = DEFAULT_ARTIFACT_QUOTA_BYTES
+            else:
+                try:
+                    artifact_quota_bytes = int(configured_quota)
+                except ValueError:
+                    raise ValueError("MESHORY_ARTIFACT_QUOTA_BYTES must be a positive integer") from None
+        self.artifact_store = ArtifactStore(self.artifacts, artifact_quota_bytes)
         self.database = root / "jobs.sqlite3"
         self.generator = generator
         self.background_remover = background_remover
@@ -75,6 +91,7 @@ class Queue:
     def start(self):
         self.lock = ServiceLock(self.root / "service.lock")
         try:
+            self.artifact_store.reconcile()
             with self.connect() as db:
                 db.executescript("""
                     PRAGMA journal_mode=WAL;
@@ -170,6 +187,18 @@ class Queue:
         with self.connect() as db:
             active = self.active_job_count(db)
         return {"active": active, "max_active": self.MAX_ACTIVE_JOBS}
+
+    @staticmethod
+    def output_reservation(request):
+        operation = request["operation"]
+        if operation == "workflow":
+            transforms = sum(step["operation"] == "transform_stl" for step in request["steps"])
+            return transforms * MAX_BYTES
+        if operation in ("analyze_stl", "inspect_print"):
+            return 0
+        if operation == "text_to_3d" or request.get("output_format") == "3mf":
+            return 2 * MAX_BYTES
+        return MAX_BYTES
 
     def get(self, job_id):
         with self.connect() as db:
@@ -317,6 +346,7 @@ class Queue:
     def execute(self, job_id, request):
         temp = self.artifacts / (uuid.uuid4().hex + ".partial")
         converted = self.artifacts / (uuid.uuid4().hex + ".partial")
+        lease = None
         last_progress = -1
 
         def cancelled():
@@ -340,6 +370,9 @@ class Queue:
 
         status, result, error = "failed", None, None
         try:
+            reservation = self.output_reservation(request)
+            if reservation:
+                lease = self.artifact_store.reserve(reservation)
             source = self.artifacts / request["sha256"]
             digest = hashlib.sha256()
             with source.open("rb") as stream:
@@ -352,7 +385,9 @@ class Queue:
             if request["operation"] == "image_to_3d":
                 if self.generator is None:
                     raise ValueError("Generation provider is unavailable")
-                result = self.generator.generate(self.artifacts, request, progress, cancelled)
+                result = self.generator.generate(
+                    self.artifacts, request, progress, cancelled,
+                    publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
             elif request["operation"] == "text_to_image":
                 if self.text_provider is None:
                     raise ValueError("The configured text-to-image checkpoint is unavailable")
@@ -373,9 +408,11 @@ class Queue:
                             raise Cancelled()
                         digest.update(chunk)
                 image_hash = digest.hexdigest()
-                os.replace(temp, self.artifacts / image_hash)
-                result = self.generator.generate(self.artifacts, {**recipe, "sha256":image_hash},
-                                                 lambda p: report(0.4 + p * 0.6), cancelled)
+                self.artifact_store.publish_existing(temp, image_hash, lease)
+                result = self.generator.generate(
+                    self.artifacts, {**recipe, "sha256":image_hash},
+                    lambda p: report(0.4 + p * 0.6), cancelled,
+                    publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
                 result["intermediate_image_sha256"] = image_hash
             elif request["operation"] == "image_inpaint":
                 if self.text_provider is None:
@@ -400,7 +437,9 @@ class Queue:
             elif request["operation"] == "inspect_print":
                 result = inspect_print(source, request["scale"], progress, cancelled)
             elif request["operation"] == "workflow":
-                result = run_workflow(self.artifacts, request, progress, cancelled)
+                result = run_workflow(
+                    self.artifacts, request, progress, cancelled,
+                    publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
             elif request["operation"] == "split_stl":
                 result = split_stl(source, temp, progress, cancelled)
             elif request["operation"] in ("smooth_stl", "fill_triangle_holes", "cluster_stl"):
@@ -436,7 +475,7 @@ class Queue:
                             raise Cancelled()
                         digest.update(chunk)
                 checksum = digest.hexdigest()
-                os.replace(temp, self.artifacts / checksum)
+                self.artifact_store.publish_existing(temp, checksum, lease)
                 result["sha256"] = checksum
                 result.setdefault("format", "stl")
             report(1)
@@ -444,6 +483,8 @@ class Queue:
         except Cancelled:
             status = "interrupted" if self.stop_event.is_set() else "cancelled"
         except ValueError as exc:
+            error = str(exc)
+        except ArtifactQuotaError as exc:
             error = str(exc)
         except OSError:
             error = "Artifact storage is unavailable"
@@ -455,6 +496,8 @@ class Queue:
                 converted.unlink(missing_ok=True)
             except OSError:
                 error = "Temporary artifact cleanup failed"
+            if lease:
+                lease.release()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             current = db.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()[0]
