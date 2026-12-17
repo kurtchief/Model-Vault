@@ -65,3 +65,8 @@ Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREME
 4. Execute A4 and establish the provisional/stable boundary for A5.
 5. Continue B0 and isolated B1/B2 design while external gates remain blocked; implement only behind explicit availability and feature controls.
 6. Work through B3–B16 with real engines, per-entry acceptance evidence and honest blocked states. Do not claim gallery cards as implementations.
+
+
+## A2 current format checkpoint
+
+The background thumbnail format matrix now includes self-contained GLB geometry. Files with external resource URIs or BasisU transcoding needs are deferred to visible previews, preserving sidecar loading and renderer requirements. The source/test increment passed the full frontend suite and production build. This closes one identified background format gap. The broader A2 format, sidecar, network and runtime acceptance work remains partial.

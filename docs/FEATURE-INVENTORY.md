@@ -49,3 +49,8 @@ Source/test commit 36483598c5462b2f11d044498307552129d025b4 adds an area-weighte
 ## A1 Rust score consistency and AMF geometry eligibility
 
 Source/test commit `e41af461b41be582dd0525a2b353a3ec1f867df0` updates the Rust similarity scorer to validate the 36-value algorithm 3 descriptor and consume all four moments using the same sensitivity and normalization as TypeScript. A regression changes only the fourth radial moment and verifies that it affects the result. AMF is now accepted by geometry candidate selection, byte reads, source validation, failure identity and progress eligibility. The candidate-version fixture proves AMF rows are queued, and a jsdom regression confirms equivalent AMF/OFF triangles have the same geometric signature. The latest full frontend suite passed 103 tests across 32 files. The Rust suite passed 174 tests, with eight ignored diagnostics, plus one Tauri MockRuntime event test. The network fixture directory was unavailable to this shell. Similarity remains a manual review signal.
+
+
+## A2 background GLB worker coverage
+
+At source/test commit `5b9103000941da67fcdfb4472a8109c0134e5d45`, background thumbnail workers accept self-contained GLB geometry. The background path checks the bounded GLB JSON first and defers external resources and BasisU texture transcoding to a visible preview. A bounded in-memory set prevents repeat dispatch for known deferred cache identities. The identities incorporate the filesystem thumbnail revision or verified archive digest. Regression fixtures verify worker parsing of an embedded triangle and classification of external and BasisU resources. The feature is implemented in source and locally verified. WebView2 behavior, network-source reads and memory profiling remain open.

@@ -2140,3 +2140,21 @@ npm.cmd run tauri -- build --no-bundle
 The focused AMF and thumbnail test set passed 9/9. The full frontend suite passed 108 tests across 33 files. The frontend production build, IPC/CSP and argument checks, STEP/IGES smoke tests, and offline npm audit passed. IPC still leaves five dynamic helper groups for manual mapping review. The no-bundle build produced unsigned v1.2.0 `modelvault.exe`, 24,373,760 bytes, SHA-256 `6E6EBC914755B611B8AD1564959986F13BD615E6A64A73FC99DF98AAC28903EE`; Authenticode is `NotSigned`. Build warnings include the existing OpenCascade externalization and oversized chunks. No installer was generated. Rust source was unchanged and its latest full tests, formatting, check and Clippy gates passed at `e41af46`.
 
 The AMF ZIP preparer bounds input size, entry count and aggregate expanded content, accepts exactly one model member and rejects document-type declarations. Network share tests were not run because the authorized fixture root does not resolve in this shell. The registry DNS failure prevented installing an XML ponyfill, so background AMF thumbnail generation remains explicitly deferred.
+
+
+## A2 self-contained GLB background thumbnail verification, 2026-12-17
+
+Source/test commit `5b9103000941da67fcdfb4472a8109c0134e5d45` enables worker-backed thumbnail generation for standalone GLB containers. The background path inspects GLB JSON and defers external buffer/image URIs and `KHR_texture_basisu` containers to visible rendering. Malformed containers continue to the regular parser and failure path. The deferral cache is capped at 512 entries. Preloaded archive bytes retain the indexed source digest, and worker transfers clone only preloaded data needed for fallback.
+
+Commands and results were as follows.
+
+~~~powershell
+npm.cmd test -- src/GltfResources.test.ts src/GltfLoader.test.ts src/ThumbnailGeometry.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=moderate
+~~~
+
+The focused suite passed 8 tests across 3 files. The full frontend suite passed 127 tests across 36 files. The production build passed with the existing OpenCascade browser externalization and oversized-chunk warnings. IPC/CSP and payload checks passed with 172 registered commands, 145 literal frontend commands, 201 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. STEP and IGES smoke tests each loaded one mesh. Offline npm audit found zero vulnerabilities using cached advisory data. The approved synthetic network folder was unavailable in this shell, so live share reads and WebView2 behavior were not tested. Rust code was unchanged. Its latest full gate at `1a6d10c` passed 174 tests, with eight ignored diagnostics and one MockRuntime event test. Formatting, all-target check and Clippy correctness checks passed there, with six pre-existing non-correctness warnings.

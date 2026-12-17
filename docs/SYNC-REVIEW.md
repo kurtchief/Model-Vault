@@ -3,8 +3,7 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-`codex/meshory-development`. At frontend implementation/test commit `1a6d10c94af84f39f7cffbc6a8db695e54020f89`, bounded 3MF model and relationship XML validation rejects DTD declarations before preview parsing. The prior `a64ba2d` tests cover same-length filesystem sidecar updates. The Windows Tauri artifact was rebuilt at `1a6d10c`. The branch is 306 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and 302 commits ahead of cached `origin/codex/meshory-development`, currently at `beb21ca0ded1e99951225e97080851b2c167c492`. That cached ref contains three commits absent locally. This documentation checkpoint will make the branch 307 commits beyond `main` and 303 commits ahead of the cached ref, with the same three remote-only commits. The net change inventory contains 181 repository
-paths. The IPC checker update modifies an inventoried path and adds no new path.
+`codex/meshory-development`. At application source/test commit `5b9103000941da67fcdfb4472a8109c0134e5d45`, background thumbnail workers support self-contained GLB geometry and defer external-resource or BasisU cases. The full frontend suite passed 127 tests across 36 files and the Windows-independent production build passed with the existing warnings. The new GLB tests use synthetic JSON and vertex bytes. The branch is 308 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and 304 commits ahead of cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits exist on the cached ref that are absent locally. This documentation update will make the branch 309 commits beyond `main` and 305 commits ahead of the cached ref. The net change inventory contains 181 repository paths. The IPC checker update modifies an inventoried path and adds no new path.
 The AMF/3MF worker parser commit `836a19b` changes six paths in the previous inventory, including four new bounded parser and test files plus two existing workers. It parses AMF/3MF geometry without DOMParser, and worker thumbnails omit embedded material and texture colors.
 The 3MF source/test commit `6387b8f` changes four paths already present in the inventory. The local implementation and documentation changes were reviewed for credentials, personal paths, private network details and unrelated environment data. No network fixture path or contents are included. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
@@ -39,9 +38,7 @@ and public-safe publication, but that authorization does not clear the prior
 security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
-sanitized audit document and complete outgoing local range. The exact pending local range against the cached development ref is
-`origin/codex/meshory-development..HEAD`, 303 commits after this documentation
-checkpoint. It has a 180-path net inventory against `main`. The cached ref has
+sanitized audit document and complete outgoing local range. The source checkpoint range is `origin/codex/meshory-development..HEAD`, 304 commits ahead of the cached ref and 181 paths in the net inventory against `main`. This documentation checkpoint will add one local commit, bringing the range to 305 commits ahead and retaining the same 181 paths. The cached ref has
 three commits not in the local branch, so any future synchronization requires
 review and reconciliation without history rewriting. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
