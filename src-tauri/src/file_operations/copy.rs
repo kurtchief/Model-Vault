@@ -913,7 +913,7 @@ mod tests {
     #[test]
     fn storage_exhaustion_during_copy_preserves_partial_output_for_review_and_retry() {
         let _guard = TEST_LOCK.lock().unwrap();
-        let f = fixture();
+        let mut f = fixture();
         let journal = prepare_fixture(&f);
         let result = execute_with(&f.db, journal.id, |_, _, item| {
             copy_one_with_writer(
@@ -933,6 +933,13 @@ mod tests {
         })
         .unwrap();
         assert_eq!(result.items[0].status, "review");
+        reopen_catalog(&mut f);
+        let recovered = read_journal(&*f.db.lock().unwrap(), journal.id).unwrap();
+        assert_eq!(recovered.items[0].status, "review");
+        assert!(recovered.items[0]
+            .error
+            .as_deref()
+            .is_some_and(|message| message.contains("storage exhaustion")));
         assert_eq!(fs::read(&f.source).unwrap(), b"original");
         assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), b"ori");
         assert!(review(&f.db, journal.id, 1).is_err());
