@@ -2734,3 +2734,13 @@ The focused GLB/glTF/resource/thumbnail tests passed 11 tests across three files
 The approved synthetic network folder remains unavailable to this shell. No network test fixtures or model-library data were accessed. WebView2 behavior, network-source timing and worker memory usage remain unverified. GitHub synchronization remains paused under the previous Auto-review denial, and no remote operation was attempted. The development branch and commits remain local.
 
 Next task is to continue the source-backed audit of A2 sidecar and background-format support, then fix the next validated gap. Preserve the provisional A5 boundary and proceed through outstanding A3/A4 gates before Studio transition unless only external validation remains.
+
+## A2 worker-safe FBX thumbnail coverage, 2026-12-17
+
+Application source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c` adds worker thumbnails for FBX files without external texture references. The worker inspects bounded FBX video nodes before loading. Files that depend on external images return a typed deferral outcome and do not accumulate failed-job retries. Embedded image content remains eligible because it travels with the primary file and its existing revision/hash cache identity. Visible archive previews continue to use the archive companion reader. The settings panel now describes the actual format boundary.
+
+The focused FBX, geometry-worker and format suite passed 12 tests across three files. The complete frontend suite passed 132 tests across 36 files. The production build passed with existing OpenCascade externalization and oversized-chunk warnings. IPC/CSP and argument checks passed with 172 registered commands, 145 literal frontend commands, 200 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. The complete frontend validation used Node.js 26.15.0/npm 11.21.3. Rust was unchanged. Its latest full validation at `1a6d10c` passed 174 tests, with eight opt-in diagnostics ignored and one MockRuntime event test. Rust formatting, all-target check and Clippy correctness checks passed there, with six existing non-correctness warnings.
+
+The approved synthetic network folder is unavailable in this execution shell, so live share and WebView2 tests remain open. No network fixture or model-library data was accessed. GitHub synchronization remains blocked by the previous Auto-review decision. No remote write was attempted. All commits remain local.
+
+Next task is to continue the A2 sidecar and background-format audit, then implement the next source-confirmed gap. Continue A3 and A4 validation before moving past the provisional A5 boundary unless the remaining core gates are exclusively external.

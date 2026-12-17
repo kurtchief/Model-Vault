@@ -74,3 +74,7 @@ The background thumbnail format matrix now includes self-contained GLB geometry.
 ## A2 current format checkpoint update
 
 The background thumbnail matrix now covers self-contained GLB and data-embedded glTF geometry. External companion resources and BasisU texture transcoding are identified in the worker and deferred to visible preview. This keeps source inspection off the UI thread while retaining filesystem and archive sidecar behavior. A bounded in-memory set prevents repeated processing of deferred inputs. WebView2, network and memory acceptance remain outstanding.
+
+## A2 FBX format checkpoint
+
+Background thumbnails now include FBX geometry without external image references. External texture cases are deferred by the worker and remain available through visible companion-aware preview. Synthetic geometry and texture-reference tests pass. The A2 format inventory remains partial pending live WebView2 and network validation, plus broader reader and sidecar fixtures.

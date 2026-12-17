@@ -42,7 +42,7 @@
   print-history corrections, and printer/print actions. This does not close
   runtime IPC, sandbox, or broader A4 acceptance.
 
-- Latest application source/test checkpoint: `8f10f7fb21965dca5890c74b6188da870d10ac50` adds conditional worker thumbnails for embedded GLB and glTF geometry and worker-side deferral for external resources and BasisU textures. The full frontend suite passed 130 tests across 36 files, the production build passed with known warnings, and IPC/CSP and payload checks passed with zero unresolved dynamic calls. The latest Studio service source/test checkpoint remains `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`. Rust source is unchanged by the latest UI increment. The last Rust verification at `1a6d10c` passed 174 tests, with eight ignored diagnostics and one MockRuntime event integration test. Remaining runtime, network, install/update, signing and milestone gates are listed in `validation-plan.md` and `PROGRESS.md`.
+- Latest application source/test checkpoint: `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c` adds conditional worker thumbnails for GLB, glTF and FBX geometry, deferring external resource and BasisU cases. The full frontend suite passed 132 tests across 36 files, the production build passed with known warnings, and IPC/CSP and payload checks passed with zero unresolved dynamic calls. The latest Studio service source/test checkpoint remains `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`. Rust source is unchanged by this UI increment. The last Rust verification at `1a6d10c` passed 174 tests, with eight ignored diagnostics and one MockRuntime event integration test. Remaining runtime, network, install/update, signing and milestone gates are listed in `validation-plan.md` and `PROGRESS.md`.
 
 
 - Audited: 2026-12-14 (America/Chicago).
@@ -570,3 +570,7 @@ Source/test commit `5b9103000941da67fcdfb4472a8109c0134e5d45` extends background
 ## Current A2 worker format checkpoint
 
 Source/test commit `8f10f7fb21965dca5890c74b6188da870d10ac50` adds worker thumbnails for embedded GLB and glTF geometry. Resource and BasisU classification now runs in the worker, which returns a typed deferral response for unsupported background inputs. Sidecar-aware visible previews remain unchanged. Focused tests, the full frontend suite, production build and IPC/CSP checks passed. Exact command results and limitations are in `validation-plan.md`.
+
+## Current A2 FBX checkpoint
+
+Source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c` adds worker-backed FBX thumbnail parsing for files without external image dependencies. External texture references are classified in the worker and deferred without a failure retry. The focused suite passed 12 tests, the full frontend suite passed 132 tests, and the production build and IPC checks passed. Exact command output and remaining runtime gates are recorded in `validation-plan.md`.

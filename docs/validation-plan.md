@@ -2171,3 +2171,16 @@ npm.cmd run check:ipc
 ~~~
 
 The focused suite passed 11 tests across three files. The complete frontend suite passed 130 tests across 36 files. The production build passed with existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP checks passed with 172 registered commands, 145 literal frontend commands, 200 literal payloads, 26 typed-helper payloads, and no unresolved dynamic calls. The user-approved network location was unavailable in this execution environment. No network files were accessed. Rust source was unchanged. This validation does not verify live worker behavior in WebView2 or measure network throughput or memory pressure.
+
+## A2 FBX background thumbnail worker verification, 2026-12-17
+
+Source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c` adds worker thumbnail parsing for FBX files with embedded or no image dependencies. The parser scans the bounded FBX input for video references before geometry parsing. External image references produce a typed deferral response and are omitted from failure retry records. Visible filesystem and archive previews retain their selected-location or archive companion handling.
+
+~~~powershell
+npm.cmd test -- src/FbxResources.test.ts src/GltfLoader.test.ts src/ThumbnailGeometry.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+~~~
+
+The focused suite passed 12 tests across three files, including a synthetic FBX triangle, external-image deferral and embedded-content classification. The full frontend suite passed 132 tests across 36 files. The frontend production build passed with existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP checks passed with 172 registered commands, 145 literal frontend commands, 200 literal payloads, 26 typed-helper payloads, and no unresolved dynamic calls. This did not exercise a live WebView2 worker or network source. Rust source was unchanged, and the latest Rust suite remains at commit `1a6d10c`.
