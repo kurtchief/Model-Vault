@@ -372,3 +372,18 @@ The full locked offline all-target Windows suite passed 160 unit tests, with eig
 Source/test commit 7273d499a4971b58dc2ea8275c88bdf19eedd655 separates the batch text editor into its own component and prevents repeated submissions while a backend operation is pending. Backend errors use an accessible alert, while successful completion uses a status region. The existing explicit confirmation remains. Four jsdom component tests pass for empty-input disabling, correct selected-model payload, confirmation, pending-state lockout and error announcement.
 
 All 97 Vitest tests passed across 30 files. The TypeScript/Vite production build, static IPC/CSP and argument checks, CAD smoke test, and offline npm audit passed. The no-bundle Windows Tauri build compiled the frontend and optimized Rust executable. Existing OpenCascade externalization and large-chunk warnings remain. The locked offline all-target Rust suite passed on current commit 7273d49 with 160 passed, eight ignored, and one integration test. Formatting, all-target Cargo check and Clippy passed with six existing warnings.
+
+## A2 request-scoped archive indexing cancellation, 2026-12-16
+
+Source/test commit `21fc438f7288775c06f3268449952731d94cc4d8` registers each
+on-demand archive index operation by a validated request ID. Cancellation is
+checked during stable streaming hashes, member listing, external 7-Zip work,
+member insertion and before cache publication. A dropped request guard removes
+the active registry entry. Preview components cancel on unmount or replacement,
+the library cancels superseded work, and the background thumbnail service
+cancels indexing when paused or stopped. A regression preserves the prior
+archive hash/member index when a request is cancelled. Two registry tests and a
+frontend unmount test cover request scoping and cleanup. Full frontend and Rust
+validation passed, with details in [the validation plan](validation-plan.md).
+This verifies cooperative cancellation at application checkpoints. A blocked
+operating-system network read remains uninterruptible until it returns.

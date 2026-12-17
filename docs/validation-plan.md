@@ -1691,3 +1691,51 @@ The production TypeScript/Vite build, IPC/CSP and argument checks, CAD smoke tes
     npm.cmd audit --offline --audit-level=high
 
 Offline audit reported zero vulnerabilities from its local advisory cache. The Windows no-bundle Tauri build passed at commit 7273d499a4971b58dc2ea8275c88bdf19eedd655. It produced an unsigned v1.2.0 executable of 24,304,128 bytes with SHA-256 ED169E503055D611D4144A6B0ADCB612866F08BC9C0203CB74785F5E15708FE1. OpenCascade externalization and large-chunk warnings remain. The locked offline all-target Rust suite also passed on 7273d49 with 160 tests passed, eight opt-in diagnostics ignored, and one Tauri MockRuntime integration test. Formatting, all-target Cargo check and Clippy passed with six existing warnings. The initial UI integration build found a stale Library import after component extraction. The import was corrected and the full build then passed.
+
+### A2 request-scoped archive indexing cancellation, 2026-12-16
+
+Source/test commit `21fc438f7288775c06f3268449952731d94cc4d8` adds request
+registry state and `cancel_archive_index`. Cancellation checks cover archive
+content hashing, archive member enumeration, external process work and the
+transactional cache publication boundary. UI cleanup cancels abandoned work.
+The frontend regression verifies cancellation when an archive thumbnail
+component unmounts. Rust regressions cover request-ID validation and lifecycle,
+plus preservation of the prior archive index if cancellation is observed.
+
+Environment was Node.js 26.15.0/npm 11.21.3 and Rust/Cargo 1.100.1 with the
+Windows MSVC toolchain. Commands and results were:
+
+    npm.cmd run check:ipc
+    npm.cmd test -- src/ArchivePreview.test.tsx src/BatchText.test.tsx
+    npm.cmd test
+    npm.cmd run build
+    npm.cmd run test:cad
+    npm.cmd audit --offline --audit-level=high
+    cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+    cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+    cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness
+    npm.cmd run tauri -- build --no-bundle
+
+Focused frontend tests passed 5/5. The complete frontend suite passed 98 tests
+across 31 files. TypeScript/Vite build, IPC/CSP and argument checks, STEP/IGES
+CAD smoke tests and the offline npm audit passed. IPC checks reported 171
+registered commands, 143 literal frontend commands and 202 literal payloads;
+five dynamic helper groups remain for manual review. The CAD engine loaded one
+mesh from each smoke fixture. The cached npm advisory database reported zero
+vulnerabilities. Rust passed 163 tests with eight opt-in diagnostics ignored
+and one integration test. Formatting and all-target check passed. Clippy had
+the same six pre-existing warnings and no correctness findings. Tauri no-bundle
+build passed and emitted a 24,414,720-byte unsigned v1.2.0 executable with
+SHA-256 `886A5D77F1EDEA6DA202E279D9A499254840A66ED6073580659D66B36196E699`.
+The build still emits OpenCascade `path`/`crypto` browser externalization and
+large-chunk warnings. Authenticode reports `NotSigned`. NSIS and WiX compiler
+tools are unavailable.
+
+The approved disposable network fixture share is not mapped in this execution
+environment. No files outside the repository were accessed. Therefore live
+network indexing, outage and throughput cases were not rerun. Eight opt-in
+Rust diagnostics remain ignored, including network-share, ACL and synthetic
+performance checks. Live WebView2 behavior, Node 22 CI, installer packaging,
+clean install/upgrade/rollback, signing, and external hardware/provider gates
+remain open.

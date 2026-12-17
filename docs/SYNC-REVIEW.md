@@ -4,11 +4,11 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`7273d49` (`fix: make batch text edits single-flight and accessible`). The local branch has
-258 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 259 commits,
+`21fc438` (`feat: cancel abandoned archive indexing requests`). The local branch has
+260 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 261 commits,
 with three commits on the cached remote-tracking branch absent locally. The
-net change inventory contains 169 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
+net change inventory contains 170 repository paths. The archive-cancellation test adds `src/ArchivePreview.test.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
@@ -42,7 +42,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 259 local commits through this documentation
+outstanding review range will be 261 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
