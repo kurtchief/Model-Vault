@@ -14,13 +14,12 @@ import dracoJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?ur
 import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url';
 import basisJs from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import basisWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
-import {unzipSync,strFromU8} from 'fflate';
 import {parseObjWithMaterials} from './ObjMaterials';
 import {gltfDocument,gltfResourceUris} from './GltfResources';
 import {fbxTextures} from './FbxResources';
 import {readArchiveCompanions,type ArchiveModelReference} from './ArchiveCompanions';
 import {prepareAmfData} from './SafeAmf';
-import {validate3mfArchive} from './Safe3mf';
+import {MAX_3MF_METADATA_XML_BYTES,validate3mfXmlParts} from './Safe3mf';
 import {parseAmfGeometry} from './AmfGeometry';
 import {parseThreeMfGeometry} from './ThreeMfGeometry';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
@@ -63,7 +62,7 @@ export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:Arc
   : new OBJLoader(manager()).parse(text());
  case 'ply':{const g=new PLYLoader().parse(raw);if(!g.index){return new THREE.Points(g,new THREE.PointsMaterial({size:0.02,vertexColors:!!g.getAttribute('color'),color:0x86a8ed}))}return mesh(g)}
  case 'off':return mesh(parseOff(text()));
- case '3mf':validate3mfArchive(raw);return new ThreeMFLoader(manager()).parse(raw);
+ case '3mf':validate3mfXmlParts(raw);return new ThreeMFLoader(manager()).parse(raw);
  case 'amf':return new AMFLoader(manager()).parse(prepareAmfData(raw));
  case 'glb':case 'gltf':return loadGltf(raw,format,archive,archive?undefined:companion);
  case 'fbx':return archive?loadFbxArchive(archive,raw):id?loadFbx(raw,companion):new FBXLoader(manager()).parse(raw,'');
@@ -121,17 +120,9 @@ async function loadFbxArchive(archive:ArchiveModelReference,raw:ArrayBuffer){
 }
 export async function packageMetadata(id:number,locationId:number):Promise<string>{
  const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});
- validate3mfArchive(raw);
- let modelCount=0;
- const files=unzipSync(new Uint8Array(raw),{filter:file=>{
-  if(file.name.toLowerCase()!=='3d/3dmodel.model')return false;
-  if(++modelCount>1)throw Error('Duplicate 3MF model metadata part');
-  if(file.originalSize>8*1024*1024)throw Error('3MF metadata size limit exceeded');
-  return true;
- }});
- const key=Object.keys(files)[0];
- if(!key)return '3MF model metadata unavailable';
- const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');
+ const model=validate3mfXmlParts(raw,MAX_3MF_METADATA_XML_BYTES);
+ if(!model)return '3MF model metadata unavailable';
+ const xml=new DOMParser().parseFromString(new TextDecoder().decode(model),'application/xml');
  if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');
  const root=xml.documentElement;
  const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));
