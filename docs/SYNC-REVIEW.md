@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`417900f` (`fix: stabilize geometry moments under large translations`). The local branch has
-274 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 275 commits,
+`ed4fe3a` (`test: measure repeated-shape geometry false candidates`). The local branch has
+276 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 277 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 172 repository paths. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
@@ -26,7 +26,7 @@ changes five existing paths: `src-tauri/src/scanner.rs`,
 `src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
 `src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
 contains 163 paths, including the new archive preview helper and its regression test. The exact-hash progress increment adds `src/DuplicateHashProgress.tsx` and its regression test, bringing the outgoing inventory to 165 paths. The follow-up completion-state commit changes already inventoried source and test files.
-The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
+The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f`, `ed4fe3a` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
