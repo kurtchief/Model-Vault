@@ -1,8 +1,56 @@
 use super::{db_err, Database};
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, State};
+const HASH_CANDIDATE_BATCH: i64 = 256;
+
+type HashCandidate = (i64, String, Option<i64>, Option<String>);
+
+fn hash_candidate_ceiling(c: &Connection) -> Result<i64, String> {
+    c.query_row(
+        "SELECT COALESCE(max(id),0) FROM file_locations WHERE source_id IS NOT NULL",
+        [],
+        |row| row.get(0),
+    )
+    .map_err(db_err)
+}
+
+fn hash_candidate_batch(
+    c: &Connection,
+    after_id: i64,
+    through_id: i64,
+) -> Result<Vec<HashCandidate>, String> {
+    let mut s = c
+        .prepare("SELECT id,path,size_bytes,modified_at FROM file_locations WHERE id>?1 AND id<=?2 AND available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM file_locations WHERE available=1 AND source_id IS NOT NULL GROUP BY size_bytes HAVING count(*)>1) ORDER BY id LIMIT ?3")
+        .map_err(db_err)?;
+    let rows = s
+        .query_map(params![after_id, through_id, HASH_CANDIDATE_BATCH], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .map_err(db_err)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
+}
+
+fn persist_duplicate_hash(
+    c: &Connection,
+    id: i64,
+    path: &str,
+    size: Option<i64>,
+    modified: Option<&str>,
+    hash: &str,
+) -> Result<(), String> {
+    let updated = c
+        .execute(
+            "UPDATE file_locations SET sha256=?1 WHERE id=?2 AND path=?3 AND size_bytes IS ?4 AND modified_at IS ?5 AND available=1",
+            params![hash, id, path, size, modified],
+        )
+        .map_err(db_err)?;
+    if updated == 0 {
+        return Err("Catalog changed during hashing".into());
+    }
+    Ok(())
+}
 #[derive(Default)]
 pub struct HashState {
     running: AtomicBool,
@@ -27,25 +75,79 @@ impl Drop for Reset<'_> {
 }
 #[tauri::command]
 pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
-    tauri::async_runtime::spawn_blocking(move||{
- let state=app.state::<HashState>();if state.running.swap(true,Ordering::SeqCst){return Err("Hashing already running".into())}let _reset=Reset(&state.running);state.cancel.store(false,Ordering::SeqCst);
- let db=app.state::<Database>();
- let rows={let c=db.0.lock().map_err(db_err)?;let mut s=c.prepare("SELECT id,path,size_bytes,modified_at FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM file_locations WHERE available=1 AND source_id IS NOT NULL GROUP BY size_bytes HAVING count(*)>1)").map_err(db_err)?;let r=s.query_map([],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<i64>>(2)?,r.get::<_,Option<String>>(3)?))).map_err(db_err)?;r.collect::<Result<Vec<_>,_>>().map_err(db_err)?};
- let mut report=HashReport{hashed:0,errors:vec![],cancelled:false};
- for (id,path,size,modified) in rows{
- if state.cancel.load(Ordering::SeqCst){report.cancelled=true;break}
- let result=(||->Result<(),String>{
- let before=super::file_safety::regular(std::path::Path::new(&path))?;
- let stamp=before.modified().ok().map(|t|chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
- if Some(i64::try_from(before.len()).map_err(db_err)?)!=size||stamp!=modified{return Err("File changed; rescan source".into())}
- let hash=hash_file(&path,&state.cancel)?;let after=super::file_safety::regular(std::path::Path::new(&path))?;
- if !super::file_safety::unchanged(&before,&after){return Err("File changed during hashing".into())}
- let c=db.0.lock().map_err(db_err)?;
- let n=c.execute("UPDATE file_locations SET sha256=?1 WHERE id=?2 AND size_bytes IS ?3 AND modified_at IS ?4 AND available=1",params![hash,id,size,modified]).map_err(db_err)?;
- if n==0{return Err("Catalog changed during hashing".into())}Ok(())})();
- match result{Ok(())=>report.hashed+=1,Err(e)=>{if state.cancel.load(Ordering::SeqCst){report.cancelled=true;break;}if report.errors.len()<100{report.errors.push(format!("{path}: {e}"));}}}
- }Ok(report)
- }).await.map_err(db_err)?
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<HashState>();
+        if state.running.swap(true, Ordering::SeqCst) {
+            return Err("Hashing already running".into());
+        }
+        let _reset = Reset(&state.running);
+        state.cancel.store(false, Ordering::SeqCst);
+        let db = app.state::<Database>();
+        let through_id = {
+            let c = db.0.lock().map_err(db_err)?;
+            hash_candidate_ceiling(&c)?
+        };
+        let mut report = HashReport {
+            hashed: 0,
+            errors: vec![],
+            cancelled: false,
+        };
+        let mut after_id = 0;
+        'batches: loop {
+            if state.cancel.load(Ordering::SeqCst) {
+                report.cancelled = true;
+                break;
+            }
+            let rows = {
+                let c = db.0.lock().map_err(db_err)?;
+                hash_candidate_batch(&c, after_id, through_id)?
+            };
+            if rows.is_empty() {
+                break;
+            }
+            for (id, path, size, modified) in rows {
+                after_id = id;
+                if state.cancel.load(Ordering::SeqCst) {
+                    report.cancelled = true;
+                    break 'batches;
+                }
+                let result = (|| -> Result<(), String> {
+                    let before = super::file_safety::regular(std::path::Path::new(&path))?;
+                    let stamp = before
+                        .modified()
+                        .ok()
+                        .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+                    if Some(i64::try_from(before.len()).map_err(db_err)?) != size
+                        || stamp != modified
+                    {
+                        return Err("File changed; rescan source".into());
+                    }
+                    let hash = hash_file(&path, &state.cancel)?;
+                    let after = super::file_safety::regular(std::path::Path::new(&path))?;
+                    if !super::file_safety::unchanged(&before, &after) {
+                        return Err("File changed during hashing".into());
+                    }
+                    let c = db.0.lock().map_err(db_err)?;
+                    persist_duplicate_hash(&c, id, &path, size, modified.as_deref(), &hash)
+                })();
+                match result {
+                    Ok(()) => report.hashed += 1,
+                    Err(error) => {
+                        if state.cancel.load(Ordering::SeqCst) {
+                            report.cancelled = true;
+                            break 'batches;
+                        }
+                        if report.errors.len() < 100 {
+                            report.errors.push(format!("{path}: {error}"));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(report)
+    })
+    .await
+    .map_err(db_err)?
 }
 #[tauri::command]
 pub fn cancel_hash(state: State<'_, HashState>) {
@@ -82,6 +184,100 @@ pub fn duplicate_groups(db: State<'_, Database>) -> Result<Vec<Duplicate>, Strin
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
+
+    fn candidate_database() -> Connection {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE file_locations (
+                id INTEGER PRIMARY KEY,
+                path TEXT NOT NULL,
+                size_bytes INTEGER,
+                modified_at TEXT,
+                available INTEGER NOT NULL,
+                source_id INTEGER,
+                sha256 TEXT
+            )",
+        )
+        .unwrap();
+        db
+    }
+
+    #[test]
+    fn duplicate_hash_candidates_are_paged_with_a_stable_id_ceiling() {
+        let db = candidate_database();
+        for id in 1..=520 {
+            db.execute(
+                "INSERT INTO file_locations(id,path,size_bytes,available,source_id,sha256) VALUES(?1,?2,64,?3,1,?4)",
+                params![
+                    id,
+                    format!("fixture-{id}.stl"),
+                    i64::from(id != 4),
+                    if id == 3 { Some("already-hashed") } else { None },
+                ],
+            )
+            .unwrap();
+        }
+
+        let ceiling = hash_candidate_ceiling(&db).unwrap();
+        db.execute(
+            "INSERT INTO file_locations(id,path,size_bytes,available,source_id) VALUES(521,'later.stl',64,1,1)",
+            [],
+        )
+        .unwrap();
+
+        let first = hash_candidate_batch(&db, 0, ceiling).unwrap();
+        assert_eq!(first.len(), HASH_CANDIDATE_BATCH as usize);
+        let second = hash_candidate_batch(&db, first.last().unwrap().0, ceiling).unwrap();
+        assert_eq!(second.len(), HASH_CANDIDATE_BATCH as usize);
+        let third = hash_candidate_batch(&db, second.last().unwrap().0, ceiling).unwrap();
+        assert_eq!(third.len(), 6);
+        assert!(hash_candidate_batch(&db, third.last().unwrap().0, ceiling)
+            .unwrap()
+            .is_empty());
+
+        let ids = first
+            .iter()
+            .chain(&second)
+            .chain(&third)
+            .map(|candidate| candidate.0)
+            .collect::<Vec<_>>();
+        assert_eq!(ids.len(), 518);
+        assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(ids.iter().all(|id| *id <= ceiling));
+        assert!(!ids.contains(&3));
+        assert!(!ids.contains(&4));
+        assert!(!ids.contains(&521));
+    }
+
+    #[test]
+    fn duplicate_hash_result_is_not_saved_after_catalog_path_changes() {
+        let db = candidate_database();
+        db.execute(
+            "INSERT INTO file_locations(id,path,size_bytes,modified_at,available,source_id) VALUES(1,'before.stl',64,'stamp',1,1)",
+            [],
+        )
+        .unwrap();
+        db.execute("UPDATE file_locations SET path='after.stl' WHERE id=1", [])
+            .unwrap();
+
+        let error = persist_duplicate_hash(
+            &db,
+            1,
+            "before.stl",
+            Some(64),
+            Some("stamp"),
+            "verified-digest",
+        )
+        .unwrap_err();
+        assert_eq!(error, "Catalog changed during hashing");
+        let stored: Option<String> = db
+            .query_row("SELECT sha256 FROM file_locations WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(stored, None);
+    }
+
     #[test]
     fn sha_known() {
         assert_eq!(
