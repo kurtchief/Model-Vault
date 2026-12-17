@@ -40,6 +40,13 @@ workflow, and optional provider operations described in
 `AI-STUDIO-REQUIREMENTS.md`. Presence in the interface does not mean every
 catalog template has an engine or that a real AI model has been run.
 
+The X07 layered filament relief workflow is available through the template
+gallery or Image Studio. It converts a selected PNG/JPEG into a bounded 3MF
+with a base and discrete facet-assigned color layers. It is deterministic and
+does not require AI weights. The user selects the image explicitly, reviews
+the generated job and imports any result explicitly. Validate multicolor
+material handling in the intended slicer before printing.
+
 ## Start the local Studio service
 
 The repository includes a Python 3.12 virtual environment for local tests. Open
@@ -67,9 +74,12 @@ the service process environment. Do not paste it into project files or public
 logs.
 
 For first checks, use deterministic mesh transforms and print primitives.
-The optional generation paths require separately installed model dependencies
-and weights. No live inference on the Tesla T4 hardware has been verified.
-Cloud providers are not silently selected.
+For X07, connect to the service, open the template gallery or Image Studio,
+choose a disposable PNG/JPEG, set the base and relief palette, then create the
+3MF and inspect its completed job in Processing Center. The optional generation
+paths require separately installed model dependencies and weights. No live
+inference on the Tesla T4 hardware has been verified. Cloud providers are not
+silently selected.
 
 ## Known limitations
 
@@ -86,44 +96,79 @@ Cloud providers are not silently selected.
 
 ## Installer build prerequisites
 
-The repository config targets both MSI and NSIS installers. Current Tauri
-Windows packaging uses WiX Toolset v3 for MSI and NSIS for the setup
-executable. Tauri documents VBSCRIPT as a Windows optional feature required
-for MSI creation. WiX v3.14.1 is the current recommended v3 maintenance
-release. NSIS 3.13 is the current official release. The current checkout has
-neither `candle.exe`/`light.exe` nor `makensis.exe` on its PATH or in the
-standard checked installation folders. The previously generated
-`ModelVault_1.2.0_x64_en-US.msi` and `ModelVault_1.2.0_x64-setup.exe` are older,
-unsigned artifacts and have not been rebuilt from this preview revision.
+The repository config targets both MSI and NSIS installers. Tauri uses WiX
+Toolset v3 for MSI and NSIS for the setup executable. MSI creation requires
+the VBSCRIPT Windows optional feature. The current recommended WiX v3
+maintenance release is 3.14. WiX's WinGet package version is 3.14.1.8722.
+The current official NSIS release is 3.13. The configuration uses Tauri's
+default x86 Unicode NSIS installer target for this x64 application. The
+current checkout has neither `candle.exe`/`light.exe` nor `makensis.exe` on
+its PATH or in the standard checked installation folders. Tauri's default
+WebView2 install mode downloads a bootstrapper, so an installer test on a
+clean profile without the WebView2 Runtime needs network access. Tauri's
+prerequisites documentation says WebView2 is already included on supported
+Windows 10 and later versions.
 
-If the build computer needs these tools, install them in PowerShell from the
-configured WinGet source:
+Current official references include the
+[Tauri Windows installer guide](https://v2.tauri.app/distribute/windows-installer/),
+[Tauri Windows prerequisites](https://tauri.app/start/prerequisites/),
+[WiX v3 releases](https://github.com/wixtoolset/wix3/releases), and the
+[NSIS download page](https://nsis.sourceforge.io/Download).
+
+If these tools need to be installed, open an elevated PowerShell with access
+to the configured WinGet source and run:
 
 ```powershell
 winget install --id WiXToolset.WiXToolset --exact --version 3.14.1.8722 --source winget
 winget install --id NSIS.NSIS --exact --version 3.13 --source winget
 ```
 
+After installation, start a new terminal and verify `candle.exe`, `light.exe`,
+and `makensis.exe` resolve. If VBSCRIPT is disabled, enable it in Windows
+Settings under Apps, Optional features, then More Windows features. Tauri's
+default installer builder may also download its NSIS bundle from GitHub if
+`makensis.exe` is not found, so keep that path disabled or provide an
+approved installer toolchain when external downloads are unavailable. No
+package installation was attempted from this execution environment.
+
+The previously generated
+`ModelVault_1.2.0_x64_en-US.msi` and `ModelVault_1.2.0_x64-setup.exe` are older,
+unsigned artifacts and have not been rebuilt from this preview revision.
+
 The build computer needs network access to the configured WinGet source and
 vendor package downloads. The repository's existing Visual Studio 2022 C++
 toolset and Windows SDK satisfy compiler prerequisites after initializing
 `VC\Auxiliary\Build\vcvars64.bat`. At this checkpoint on 2026-12-17, the
-execution environment exposes 7.9 GiB free on its visible C: volume after the
-preview build. This shell does not reveal whether that capacity reflects the
-underlying computer or an execution-environment quota. This repository and
-the documented Tauri installer prerequisites do not define an exact build
-disk minimum, so check available capacity before installing the toolsets or
-building both packages. Do not rerun the blocked automatic download path until
-the package source is reachable.
+execution environment reports 7.96 GiB free on its visible C: volume. Its
+Windows CIM query is denied, so this environment cannot determine whether
+that reflects the physical development computer or a sandbox/quota. The
+repository and the installer documentation define no exact build disk minimum.
+To inspect the value from a normal Windows PowerShell session, run:
+
+```powershell
+Get-PSDrive -Name C | Select-Object Name, Used, Free
+[System.IO.DriveInfo]::new('C:\') | Select-Object Name, TotalSize, AvailableFreeSpace
+```
+
+Check available capacity before installing the packaging tools or building
+both installers. Do not repeat a failed automatic download until the required
+package source is reachable.
 
 ## Remove the preview
 
 Exit the preview and stop the Studio service with Ctrl+C. In PowerShell, remove
-only the preview executable and its isolated data directory:
+only the preview executable and its isolated data directories. Review the
+resolved service-data path before deleting it if it contains anything beyond
+disposable preview jobs:
 
 ```powershell
 Remove-Item -LiteralPath .\artifacts\preview\ModelVault-Preview.exe -Force
 Remove-Item -LiteralPath (Join-Path $env:APPDATA 'app.modelvault.preview') -Recurse -Force
+$previewServiceData = Join-Path $env:LOCALAPPDATA 'Meshory-Preview\service'
+Write-Host "Removing isolated preview service data at $previewServiceData"
+if (Test-Path -LiteralPath $previewServiceData) {
+    Remove-Item -LiteralPath $previewServiceData -Recurse -Force
+}
 ```
 
 The first command leaves the preview folder in place. To remove that empty

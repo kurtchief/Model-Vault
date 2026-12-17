@@ -137,15 +137,81 @@ pub struct ImageRecipe {
     invert: bool,
     normal_strength: f64,
     template_id: Option<String>,
+    #[serde(default = "default_border_mm")]
+    border_mm: f64,
+    #[serde(default = "default_image_base_color")]
+    base_color: String,
+    #[serde(default = "default_image_palette")]
+    palette: Vec<String>,
 }
 
 fn default_scale_factor() -> u8 {
     2
 }
 
+fn default_border_mm() -> f64 {
+    6.0
+}
+
+fn default_image_base_color() -> String {
+    "#303030".into()
+}
+
+fn default_image_palette() -> Vec<String> {
+    vec!["#282828".into(), "#E65B3D".into(), "#F4D35E".into()]
+}
+
 impl ImageRecipe {
     fn valid(&self) -> bool {
         let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+        let color_valid = |color: &str| {
+            color.len() == 7
+                && color.as_bytes()[0] == b'#'
+                && color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+        };
+        let palette_valid = (2..=4).contains(&self.palette.len())
+            && color_valid(&self.base_color)
+            && self.palette.iter().all(|color| color_valid(color))
+            && self.palette.iter().enumerate().all(|(index, color)| {
+                !self.palette[..index]
+                    .iter()
+                    .any(|previous| previous.eq_ignore_ascii_case(color))
+            })
+            && !self
+                .palette
+                .iter()
+                .any(|color| color.eq_ignore_ascii_case(&self.base_color));
+        let template_valid = match self.template_id.as_deref() {
+            None => true,
+            Some("P11") => self.operation == "relief" && self.invert,
+            Some("X01") => {
+                self.operation == "relief"
+                    && !self.invert
+                    && self.width_mm <= 150.0
+                    && range(self.base_mm, 1.0, 10.0)
+                    && self.relief_mm <= 5.0
+            }
+            Some("X06") => {
+                self.operation == "relief"
+                    && self.invert
+                    && range(self.width_mm, 80.0, 300.0)
+                    && range(self.base_mm, 1.0, 10.0)
+                    && range(self.relief_mm, 0.2, 3.0)
+                    && range(self.border_mm, 3.0, 20.0)
+                    && self.width_mm > 2.0 * self.border_mm + 10.0
+                    && self.resolution >= 32
+            }
+            Some("X07") => {
+                self.operation == "relief"
+                    && !self.invert
+                    && range(self.width_mm, 20.0, 200.0)
+                    && range(self.base_mm, 1.0, 10.0)
+                    && range(self.relief_mm, 0.4, 20.0)
+                    && (32..=64).contains(&self.resolution)
+                    && palette_valid
+            }
+            Some(_) => false,
+        };
         matches!(
             self.operation.as_str(),
             "resize"
@@ -159,10 +225,8 @@ impl ImageRecipe {
             && matches!(self.scale_factor, 2 | 4)
             && (self.operation != "texture" || (16..=1024).contains(&self.width))
             && range(self.normal_strength, 0.1, 5.0)
-            && self
-                .template_id
-                .as_deref()
-                .is_none_or(|id| id == "P11" && self.operation == "relief" && self.invert)
+            && template_valid
+            && range(self.border_mm, 3.0, 20.0)
             && [self.brightness, self.contrast, self.saturation]
                 .iter()
                 .all(|v| range(*v, 0.1, 3.0))
@@ -1395,6 +1459,9 @@ pub async fn studio_process_image(
     if format == "3mf" && recipe.operation != "relief" {
         return Err("3MF output requires relief".into());
     }
+    if recipe.template_id.as_deref() == Some("X07") && format != "3mf" {
+        return Err("Layered filament relief requires 3MF output".into());
+    }
     if !recipe.valid() {
         return Err("Invalid image processing settings".into());
     }
@@ -1701,6 +1768,63 @@ mod tests {
             strength: 1.0
         }
         .valid());
+    }
+
+    fn image_recipe(template: &str) -> ImageRecipe {
+        let (width_mm, base_mm, relief_mm, resolution, invert) = match template {
+            "P11" => (100.0, 2.0, 3.0, 64, true),
+            "X01" => (60.0, 2.0, 1.5, 64, false),
+            "X06" => (120.0, 1.2, 1.8, 96, true),
+            _ => (120.0, 2.0, 1.2, 64, false),
+        };
+        serde_json::from_value(json!({
+            "operation":"relief", "width":512, "scale_factor":2,
+            "brightness":1.0, "contrast":1.0, "saturation":1.0,
+            "key_color":"#00FF00", "tolerance":30,
+            "width_mm":width_mm, "base_mm":base_mm, "relief_mm":relief_mm,
+            "resolution":resolution, "invert":invert, "normal_strength":1.0,
+            "template_id":template, "border_mm":6.0,
+            "base_color":"#303030",
+            "palette":["#282828", "#E65B3D", "#F4D35E"]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn validates_lithophane_magnet_lightbox_and_layered_relief_settings() {
+        for template in ["P11", "X01", "X06", "X07"] {
+            assert!(image_recipe(template).valid(), "{template}");
+        }
+
+        let mut invalid = image_recipe("X07");
+        invalid.palette = vec!["#FFFFFF".into(), "#ffffff".into()];
+        assert!(!invalid.valid());
+        invalid = image_recipe("X07");
+        invalid.resolution = 65;
+        assert!(!invalid.valid());
+        invalid = image_recipe("X06");
+        invalid.border_mm = 60.0;
+        assert!(!invalid.valid());
+    }
+
+    #[test]
+    fn image_recipe_defaults_new_studio_fields_for_existing_payloads() {
+        let mut value = json!({
+            "operation":"relief", "width":512, "scale_factor":2,
+            "brightness":1.0, "contrast":1.0, "saturation":1.0,
+            "key_color":"#00FF00", "tolerance":30,
+            "width_mm":100.0, "base_mm":2.0, "relief_mm":3.0,
+            "resolution":64, "invert":true, "normal_strength":1.0,
+            "template_id":"P11"
+        });
+        let object = value.as_object_mut().unwrap();
+        object.remove("border_mm");
+        object.remove("base_color");
+        object.remove("palette");
+        let recipe: ImageRecipe = serde_json::from_value(value).unwrap();
+        assert!(recipe.valid());
+        assert_eq!(recipe.border_mm, 6.0);
+        assert_eq!(recipe.palette.len(), 3);
     }
 
     #[test]

@@ -70,17 +70,20 @@ def create_material_3mf(recipe: dict, destination: Path, progress, cancelled):
     return {"format": "3mf", "units": "mm", "material_layers": 2}
 
 
-def create_material_mesh_3mf(triangles, destination: Path, materials, progress, cancelled):
+def create_material_mesh_3mf(triangles, destination: Path, materials, progress, cancelled,
+                             triangle_count=None):
     """Write a bounded closed mesh with material assignments on its facets."""
     if not materials or len(materials) > 16:
         raise ValueError("3MF mesh requires between one and sixteen materials")
+    if triangle_count is None:
+        triangle_count = len(triangles)
     vertices, indices, faces, edges = [], {}, [], {}
     material_counts = [0] * len(materials)
     for index, (points, material) in enumerate(triangles):
         if index % 512 == 0:
             if cancelled():
                 raise Cancelled()
-            progress(0.5 * index / max(1, len(triangles)))
+            progress(0.5 * index / max(1, triangle_count))
         if material < 0 or material >= len(materials):
             raise ValueError("3MF mesh references an unknown material")
         if len(points) != 3 or not all(math.isfinite(value) for point in points for value in point):
@@ -138,7 +141,7 @@ def create_material_mesh_3mf(triangles, destination: Path, materials, progress, 
                 if index % 1024 == 0:
                     if cancelled():
                         raise Cancelled()
-                    progress(0.5 + 0.5 * index / len(faces))
+                    progress(0.5 + 0.5 * index / max(1, triangle_count))
                 stream.write(
                     f'<triangle v1="{face[0]}" v2="{face[1]}" v3="{face[2]}" pid="1" p1="{material}"/>'.encode()
                 )

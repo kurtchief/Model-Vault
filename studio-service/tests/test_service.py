@@ -992,7 +992,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X10","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X10","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
 

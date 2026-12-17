@@ -1,5 +1,33 @@
 # Post-implementation validation plan
 
+## B12 X07 layered filament relief, 2026-12-17
+
+The X07 editor and authenticated service route create a deterministic, bounded
+3MF from a PNG or JPEG. Brightness maps to a zero-to-four-layer height field.
+The exported mesh is closed and consistently wound, with actual 3MF facet
+material assignments for the base and visible relief colors. Cancellation
+cleans staged output, and publication preserves an existing destination.
+
+Validation commands run from their respective repository directories:
+
+~~~powershell
+npm.cmd test
+npm.cmd run build
+cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets
+.\.venv\Scripts\python.exe -m pytest --basetemp .pytest-tmp-x07-full -q
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+Results were eight focused X07 tests, 86 full Studio service tests, 139 Vitest
+tests across 40 files, 194 Rust unit tests with eight opt-in diagnostics
+ignored, and one MockRuntime event test. Formatting, all-target checking and
+the frontend build passed. Clippy completed with six existing warnings. The
+Windows preview was rebuilt. Slicer material handling and physical printing
+remain external acceptance checks.
+
 ## A4 bounded 3MF XML and DTD validation, 2026-12-17
 
 Source/test commit `1a6d10c94af84f39f7cffbc6a8db695e54020f89` inspects model
@@ -2564,3 +2592,23 @@ devices and validate sanitized compute capability and VRAM metadata. No CUDA
 device, NVIDIA driver, TripoSR model, or real inference was available or
 executed. Frontend, Rust, installer, remote-worker, and production release
 gates were unaffected by this Python-only increment.
+
+## A2 first-install restore failure recovery, 2026-12-17
+
+At source commit `ebcd457c7e664f3fc3e5894014e1fb4bb197269b`, a failed restore
+into a previously absent catalog removes the partial SQLite database and
+sidecars created during that attempt while retaining the validated staged
+backup. Pre-existing orphaned SQLite sidecars cause restore to stop and remain
+untouched. The focused command
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib portability::restore_tests -- --test-threads=1`
+passed 7 tests. The full command
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
+passed 192 unit tests, with eight ignored diagnostics, and one MockRuntime
+event test. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`,
+`cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`,
+and `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets`
+completed. Clippy retained six existing warnings. `scripts/Build-Preview.ps1`
+passed TypeScript, Vite, and Windows release compilation and refreshed the
+isolated executable. No installer was generated, and the preview was not
+launched interactively. Real disk-full and abrupt process termination remain
+unverified.

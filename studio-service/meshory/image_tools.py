@@ -2,6 +2,7 @@
 
 import struct
 import warnings
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 from .textures import make_texture_package
+from .layered_relief import create_layered_relief
 
 MAX_PIXELS = 4_194_304
 
@@ -31,8 +33,12 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11", "X01", "X06"] | None = None
+    template_id: Literal["P11", "X01", "X06", "X07"] | None = None
     border_mm: Annotated[float, Field(ge=3, le=20)] = 6
+    base_color: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")] = "#303030"
+    palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
+        default_factory=lambda: ["#282828", "#E65B3D", "#F4D35E"]
+    )
 
     @model_validator(mode="after")
     def texture_size(self):
@@ -64,6 +70,22 @@ class ImageRecipe(BaseModel):
                 "Lightbox panel requires inverted relief, 80–300 mm width, "
                 "a 1–10 mm base, up to 3 mm relief, and a fitting border"
             )
+        if self.template_id == "X07":
+            colors = [self.base_color, *self.palette]
+            if (
+                self.operation != "relief"
+                or self.invert
+                or not 20 <= self.width_mm <= 200
+                or not 1 <= self.base_mm <= 10
+                or not 0.4 <= self.relief_mm <= 20
+                or not 32 <= self.resolution <= 64
+                or len({color.lower() for color in colors}) != len(colors)
+                or any(not re.fullmatch(r"#[0-9A-Fa-f]{6}", color) for color in colors)
+            ):
+                raise ValueError(
+                    "Layered filament relief requires 20–200 mm width, a 1–10 mm base, "
+                    "0.4–20 mm relief, 32–64 grid cells, and two to four distinct palette colors"
+                )
         return self
 
 
@@ -191,6 +213,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
     if operation == "relief":
         if recipe.get("template_id") == "X06":
             return lightbox_panel(image, destination, recipe, progress, cancelled)
+        if recipe.get("template_id") == "X07":
+            return create_layered_relief(image, destination, recipe, progress, cancelled)
         triangles = list(relief_triangles(image, recipe))
         with destination.open("xb") as output:
             output.write(b"Meshory image relief mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))

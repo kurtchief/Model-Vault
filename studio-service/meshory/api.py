@@ -418,6 +418,8 @@ def create_app(root: Path | None = None, token: str | None = None,
         require_artifact(body.sha256)
         if body.recipe.operation == "remove_background" and background_remover is None:
             raise HTTPException(503, "Background removal provider is unavailable")
+        if body.recipe.template_id == "X07" and output_format != "3mf":
+            raise HTTPException(422, "Layered filament relief requires 3MF output")
         if output_format == "3mf" and body.recipe.operation != "relief":
             raise HTTPException(422, "3MF requires a relief operation")
         operation = "image_relief" if body.recipe.operation == "relief" else "image_edit"

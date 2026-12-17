@@ -639,6 +639,21 @@ Source/test commit `ff18ee4` validates both discovered and selected ComfyUI chec
 Test commit `6ee3269` adds a source-directory junction replacement regression to the Windows copy journal. The test and the existing destination-junction test both self-reported skips because the managed runner denied creation of the disposable junction. Their safety assertions did not execute. The full Rust suite passed 177 test functions, with eight opt-in tests ignored and one MockRuntime event test passing. The copy module reported 12 successful test functions and two ignored share tests, while its two junction tests self-skipped. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings after one test-module dereference warning was corrected. Reparse-point validation remains open. No alternate fixture-creation method was used.
 
 
+## B12 X07 layered filament relief, 2026-12-17
+
+The local X07 workflow accepts bounded PNG/JPEG recipes, maps brightness to a
+base plus up to four discrete Z layers, and writes a closed mesh with actual
+3MF facet material assignments. The service limits the working grid to 64 by
+96 cells, validates distinct palette colors, reports fitted dimensions, and
+supports progress and cancellation. It stages output in a private sibling
+directory and only publishes after successful completion, without replacing an
+existing destination. Python regressions cover topology, colors, deterministic
+bytes, input bounds, black-to-base mapping, the maximum supported grid,
+mid-export cancellation, output preservation, and the authenticated API/job
+path. Rust IPC validation and the gallery editor are covered by their own
+tests. All automated local gates passed. A representative multicolor slicer
+import and physical print remain unverified.
+
 ## A3 review and undo destination pinning, 2026-12-17
 
 Source commit `34cb1632ec2adaf3c869677cf0cb26b8ca6a4054` holds destination ancestor handles while verified copy
@@ -680,3 +695,7 @@ preview identifier. Slicer and physical-print acceptance remain open.
 The opt-in TripoSR probe now reports the PyTorch version, validated CUDA runtime version, CPU fallback, and up to two separately identified CUDA devices. GPU metadata includes a sanitized display name, compute capability, and total VRAM. Probe normalization rejects duplicate or unsupported device IDs, invalid kinds, malformed names or capabilities, and invalid memory values. The authenticated model inventory returns only the validated metadata. It does not include local model paths or current free VRAM.
 
 Synthetic tests cover two independently addressable 16 GiB T4-like devices, CPU retention, malformed capability/version data, unsafe device names, duplicate and unsupported device IDs, and invalid memory values. The complete service suite passed 79 tests in 125.69 seconds, and Python byte-compilation passed. These tests do not run the optional TripoSR probe, CUDA, real inference, or T4 hardware. Driver compatibility, model fit, live utilization, GPU scheduling, and OOM recovery remain open.
+
+## A2 first-install restore failure recovery, 2026-12-17
+
+Source commit `ebcd457c7e664f3fc3e5894014e1fb4bb197269b` removes the partial catalog and SQLite sidecars created by a failed restore when no prior catalog existed. The staged backup remains available for retry. If a catalog is absent but orphaned WAL, SHM, or journal files already exist, restore stops and preserves them for manual review. Seven focused restore tests passed. The locked all-target Rust suite passed 192 tests with eight opt-in diagnostics ignored and one MockRuntime event test. Formatting, all-target checking, and the isolated Windows preview build passed. Clippy completed with six existing warnings. Abrupt process termination and real disk-full restore recovery remain open external validation.
