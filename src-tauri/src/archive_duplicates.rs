@@ -145,7 +145,7 @@ pub async fn hash_archive_members(
         };
         let mut report = ArchiveReport { hashed: 0, skipped: 0, errors: vec![], next_after: row.map(|r| r.0) };
         if let Some((location_id, asset_id)) = row {
-            let result = hash_archive(&db.0, asset_id, location_id, &mut report, &cancelled);
+            let result = hash_archive(&db.0, asset_id, location_id, &mut report, &cancelled, || {});
             if let Err(error) = result {
                 if cancelled.load(Ordering::SeqCst) {
                     return Err("Archive duplicate hashing cancelled".into());
@@ -171,6 +171,7 @@ fn hash_archive(
     location_id: i64,
     report: &mut ArchiveReport,
     cancelled: &AtomicBool,
+    mut after_member_hashed: impl FnMut(),
 ) -> Result<(), String> {
     check_hash_cancelled(cancelled)?;
     let snapshot = super::archive_catalog::snapshot_cancellable(db, asset_id, Some(cancelled))?;
@@ -249,6 +250,7 @@ fn hash_archive(
             budget += size;
             let hash = hash_member_stream(&mut entry, size, MEMBER_LIMIT, cancelled)?;
             pending.push((index as i64, name, size, hash));
+            after_member_hashed();
         }
     } else {
         let members =
@@ -298,6 +300,7 @@ fn hash_archive(
                 member.size,
                 format!("{:x}", Sha256::digest(&bytes)),
             ));
+            after_member_hashed();
         }
     }
     // Publish a bounded batch only after the complete source has been reverified.
@@ -509,7 +512,29 @@ pub fn compare_model_folders(
 #[cfg(test)]
 mod archive_duplicate_cancellation_tests {
     use super::*;
-    use std::io;
+    use std::{io, sync::atomic::AtomicU64};
+
+    static FIXTURE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    struct ArchiveFixtureDirectory(std::path::PathBuf);
+
+    impl ArchiveFixtureDirectory {
+        fn new() -> Self {
+            let sequence = FIXTURE_SEQUENCE.fetch_add(1, Ordering::SeqCst);
+            let path = std::env::temp_dir().join(format!(
+                "model-vault-archive-hash-cancel-{}-{sequence}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for ArchiveFixtureDirectory {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
 
     struct CancelAfterRead<'a> {
         cancelled: &'a AtomicBool,
@@ -665,6 +690,87 @@ mod archive_duplicate_cancellation_tests {
             rows,
             vec![(0, "existing.stl".into(), "old-member-hash".into())]
         );
+    }
+
+    #[test]
+    fn cancellation_between_archive_members_preserves_old_hashes_without_partial_rows() {
+        use std::io::{Cursor, Write};
+
+        let fixture = ArchiveFixtureDirectory::new();
+        let archive_path = fixture.0.join("synthetic.zip");
+        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        archive.start_file("one.stl", options).unwrap();
+        archive.write_all(b"first synthetic mesh").unwrap();
+        archive.start_file("two.stl", options).unwrap();
+        archive.write_all(b"second synthetic mesh").unwrap();
+        let archive_bytes = archive.finish().unwrap().into_inner();
+        std::fs::write(&archive_path, &archive_bytes).unwrap();
+
+        let metadata = std::fs::metadata(&archive_path).unwrap();
+        let size = metadata.len() as i64;
+        let modified = metadata
+            .modified()
+            .ok()
+            .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+        let archive_sha256 = format!("{:x}", Sha256::digest(&archive_bytes));
+        let archive_path_string = archive_path.to_string_lossy().into_owned();
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection.execute_batch(
+            "CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
+             CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER,source_id INTEGER,path TEXT,format TEXT,size_bytes INTEGER,modified_at TEXT,available INTEGER);
+             CREATE TABLE archive_index_state(asset_id INTEGER PRIMARY KEY,size_bytes INTEGER,modified_at TEXT,source_sha256 TEXT);
+             CREATE TABLE archive_member_hashes(location_id INTEGER,entry_index INTEGER,archive_size INTEGER,archive_modified TEXT,name TEXT,size_bytes INTEGER,sha256 TEXT,archive_sha256 TEXT,PRIMARY KEY(location_id,entry_index));
+             INSERT INTO sources VALUES(1,1);",
+        ).unwrap();
+        connection
+            .execute(
+                "INSERT INTO file_locations VALUES(4,9,1,?1,'zip',?2,?3,1)",
+                params![archive_path_string, size, modified],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO archive_index_state VALUES(9,?1,?2,?3)",
+                params![size, modified, archive_sha256],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO archive_member_hashes VALUES(4,99,?1,?2,'preserved.stl',7,'previous-hash',?3)",
+                params![size, modified, archive_sha256],
+            )
+            .unwrap();
+
+        let db = Mutex::new(connection);
+        let cancelled = AtomicBool::new(false);
+        let mut report = ArchiveReport {
+            hashed: 0,
+            skipped: 0,
+            errors: vec![],
+            next_after: None,
+        };
+        let error = hash_archive(&db, 9, 4, &mut report, &cancelled, || {
+            cancelled.store(true, Ordering::SeqCst)
+        })
+        .unwrap_err();
+        assert_eq!(error, "Archive duplicate hashing cancelled");
+
+        let connection = db.lock().unwrap();
+        let rows: Vec<(i64, String, String)> = connection
+            .prepare(
+                "SELECT entry_index,name,sha256 FROM archive_member_hashes ORDER BY entry_index",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            vec![(99, "preserved.stl".into(), "previous-hash".into())]
+        );
+        assert_eq!(report.hashed, 0);
     }
 }
 
