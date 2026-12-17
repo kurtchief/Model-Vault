@@ -23,15 +23,30 @@ pub struct Member {
     pub(crate) source_sha256: Option<String>,
 }
 
-#[derive(Default)]
 pub(crate) struct ArchiveIndexState {
-    jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    jobs: Arc<Mutex<HashMap<String, Arc<ArchiveIndexRequest>>>>,
+    slots: Arc<tokio::sync::Semaphore>,
+}
+
+struct ArchiveIndexRequest {
+    cancelled: AtomicBool,
 }
 
 pub(crate) struct ArchiveIndexGuard {
-    jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    jobs: Arc<Mutex<HashMap<String, Arc<ArchiveIndexRequest>>>>,
     request_id: String,
-    cancelled: Arc<AtomicBool>,
+    request: Arc<ArchiveIndexRequest>,
+}
+
+const MAX_ARCHIVE_INDEX_WORKERS: usize = 2;
+
+impl Default for ArchiveIndexState {
+    fn default() -> Self {
+        Self {
+            jobs: Arc::default(),
+            slots: Arc::new(tokio::sync::Semaphore::new(MAX_ARCHIVE_INDEX_WORKERS)),
+        }
+    }
 }
 
 impl Drop for ArchiveIndexGuard {
@@ -39,7 +54,7 @@ impl Drop for ArchiveIndexGuard {
         if let Ok(mut jobs) = self.jobs.lock() {
             if jobs
                 .get(&self.request_id)
-                .is_some_and(|current| Arc::ptr_eq(current, &self.cancelled))
+                .is_some_and(|current| Arc::ptr_eq(current, &self.request))
             {
                 jobs.remove(&self.request_id);
             }
@@ -59,27 +74,57 @@ impl ArchiveIndexState {
         Ok(())
     }
 
-    fn begin(&self, request_id: &str) -> Result<(Arc<AtomicBool>, ArchiveIndexGuard), String> {
+    fn begin(
+        &self,
+        request_id: &str,
+    ) -> Result<(Arc<ArchiveIndexRequest>, ArchiveIndexGuard), String> {
         Self::validate_request_id(request_id)?;
-        let cancelled = Arc::new(AtomicBool::new(false));
+        let request = Arc::new(ArchiveIndexRequest {
+            cancelled: AtomicBool::new(false),
+        });
         let mut jobs = self.jobs.lock().map_err(db_err)?;
         if jobs.contains_key(request_id) {
             return Err("Archive indexing request ID is already active".into());
         }
-        jobs.insert(request_id.to_owned(), Arc::clone(&cancelled));
+        jobs.insert(request_id.to_owned(), Arc::clone(&request));
         let guard = ArchiveIndexGuard {
             jobs: Arc::clone(&self.jobs),
             request_id: request_id.to_owned(),
-            cancelled: Arc::clone(&cancelled),
+            request: Arc::clone(&request),
         };
-        Ok((cancelled, guard))
+        Ok((request, guard))
+    }
+
+    async fn acquire_slot(
+        &self,
+        request: &ArchiveIndexRequest,
+    ) -> Result<tokio::sync::OwnedSemaphorePermit, String> {
+        use std::time::Duration;
+
+        let acquire = Arc::clone(&self.slots).acquire_owned();
+        tokio::pin!(acquire);
+        loop {
+            if request.cancelled.load(Ordering::SeqCst) {
+                return Err("Archive indexing cancelled".into());
+            }
+            match tokio::time::timeout(Duration::from_millis(50), &mut acquire).await {
+                Ok(Ok(permit)) => {
+                    if request.cancelled.load(Ordering::SeqCst) {
+                        return Err("Archive indexing cancelled".into());
+                    }
+                    return Ok(permit);
+                }
+                Ok(Err(_)) => return Err("Archive indexing is unavailable".into()),
+                Err(_) => {}
+            }
+        }
     }
 
     fn cancel(&self, request_id: &str) -> Result<bool, String> {
         Self::validate_request_id(request_id)?;
         let cancelled = self.jobs.lock().map_err(db_err)?.get(request_id).cloned();
-        if let Some(cancelled) = cancelled {
-            cancelled.store(true, Ordering::SeqCst);
+        if let Some(request) = cancelled {
+            request.cancelled.store(true, Ordering::SeqCst);
             Ok(true)
         } else {
             Ok(false)
@@ -90,17 +135,17 @@ impl ArchiveIndexState {
 #[cfg(test)]
 mod index_request_tests {
     use super::ArchiveIndexState;
-    use std::sync::atomic::Ordering;
+    use std::sync::{atomic::Ordering, Arc};
 
     #[test]
     fn cancellation_is_scoped_to_an_active_request_and_guard_cleans_it_up() {
         let jobs = ArchiveIndexState::default();
         let request_id = "archive-index-test-001";
-        let (cancelled, guard) = jobs.begin(request_id).unwrap();
+        let (request, guard) = jobs.begin(request_id).unwrap();
 
         assert!(jobs.begin(request_id).is_err());
         assert!(jobs.cancel(request_id).unwrap());
-        assert!(cancelled.load(Ordering::SeqCst));
+        assert!(request.cancelled.load(Ordering::SeqCst));
         drop(guard);
 
         assert!(!jobs.cancel(request_id).unwrap());
@@ -115,6 +160,41 @@ mod index_request_tests {
         assert!(jobs.begin("archive-index-invalid/value").is_err());
         assert!(jobs.cancel("short").is_err());
         assert!(!jobs.cancel("archive-index-missing-001").unwrap());
+    }
+
+    #[test]
+    fn archive_index_worker_slots_are_bounded() {
+        let jobs = ArchiveIndexState::default();
+        let first = Arc::clone(&jobs.slots).try_acquire_owned().unwrap();
+        let second = Arc::clone(&jobs.slots).try_acquire_owned().unwrap();
+        assert!(Arc::clone(&jobs.slots).try_acquire_owned().is_err());
+
+        drop(first);
+        assert!(Arc::clone(&jobs.slots).try_acquire_owned().is_ok());
+        drop(second);
+    }
+
+    #[test]
+    fn cancelled_archive_index_waiter_leaves_the_queue_without_a_slot() {
+        use std::{thread, time::Duration};
+
+        let jobs = ArchiveIndexState::default();
+        let first = Arc::clone(&jobs.slots).try_acquire_owned().unwrap();
+        let second = Arc::clone(&jobs.slots).try_acquire_owned().unwrap();
+        let request_id = "archive-index-waiter-test-001";
+        let (request, _guard) = jobs.begin(request_id).unwrap();
+
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(20));
+                assert!(jobs.cancel(request_id).unwrap());
+            });
+            let result = tauri::async_runtime::block_on(jobs.acquire_slot(&request));
+            assert!(result.is_err());
+        });
+
+        drop((first, second));
+        assert!(Arc::clone(&jobs.slots).try_acquire_owned().is_ok());
     }
 }
 fn model(name: &str) -> bool {
@@ -572,12 +652,14 @@ pub async fn index_archive(
     app: AppHandle,
     jobs: State<'_, ArchiveIndexState>,
 ) -> Result<Vec<Member>, String> {
-    let (cancelled, guard) = jobs.begin(&request_id)?;
+    let (request, guard) = jobs.begin(&request_id)?;
+    let permit = jobs.acquire_slot(&request).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
+        let _permit = permit;
         let db = app.state::<Database>();
-        let snapshot = snapshot_cancellable(&db.0, id, Some(&cancelled))?;
-        index_snapshot_cancellable(&db.0, id, &snapshot, Some(&cancelled))
+        let snapshot = snapshot_cancellable(&db.0, id, Some(&request.cancelled))?;
+        index_snapshot_cancellable(&db.0, id, &snapshot, Some(&request.cancelled))
     })
     .await
     .map_err(db_err)?
@@ -765,12 +847,14 @@ pub async fn cached_archive_members(
     app: AppHandle,
     jobs: State<'_, ArchiveIndexState>,
 ) -> Result<Vec<Member>, String> {
-    let (cancelled, guard) = jobs.begin(&request_id)?;
+    let (request, guard) = jobs.begin(&request_id)?;
+    let permit = jobs.acquire_slot(&request).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
+        let _permit = permit;
         let db = app.state::<Database>();
-        index_if_changed_cancellable(&db.0, id, &cancelled)?;
-        if cancelled.load(Ordering::SeqCst) {
+        index_if_changed_cancellable(&db.0, id, &request.cancelled)?;
+        if request.cancelled.load(Ordering::SeqCst) {
             return Err("Archive indexing cancelled".into());
         }
         let c = db.0.lock().map_err(db_err)?;
@@ -1200,7 +1284,7 @@ mod content_tests {
         let request_id = "archive-index-cancel-test-001";
         let (cancelled, guard) = jobs.begin(request_id).unwrap();
         assert!(jobs.cancel(request_id).unwrap());
-        assert!(index_if_changed_cancellable(&f.db, 1, &cancelled).is_err());
+        assert!(index_if_changed_cancellable(&f.db, 1, &cancelled.cancelled).is_err());
         drop(guard);
 
         let stored_hash: String =
