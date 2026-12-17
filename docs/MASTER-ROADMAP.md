@@ -87,3 +87,7 @@ At local commit `45e82b3`, the full frontend suite passed 138 tests across 39 fi
 ## A2 activity-center visibility checkpoint, 2026-12-17
 
 Source/test commit `c227624` separates active scan reporting from recent scan history. All active scan totals remain visible, active details are bounded to 100 rows, and the 20 most recent inactive scans are listed separately. Regression tests cover the older-active-job case and bounded response shape. The latest full frontend suite passed 139 tests across 40 files. The locked offline Rust suite passed 176 tests with eight ignored diagnostics and one MockRuntime event test. The no-bundle Windows Tauri build passed. Existing build warnings and runtime validation gates remain. See [PROGRESS.md](PROGRESS.md) and [validation-plan.md](validation-plan.md).
+
+## A3 write-failure checkpoint, 2026-12-17
+
+At `b65c18a`, the copy journal regression now injects a partial-write storage exhaustion through the production copy loop. The output is retained for review, cannot be accepted until it matches the approved hash, and a safe retry followed by explicit undo succeeds. This improves injected failure coverage while leaving actual full-volume and controller-cache behavior open. See `PROGRESS.md` and `validation-plan.md` for exact results.

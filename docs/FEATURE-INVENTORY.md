@@ -72,3 +72,7 @@ Test commit `951804b` adds a mounted background-settings regression for a deferr
 ## A2 background activity scan visibility
 
 At source/test commit `c227624`, the activity center queries active scans separately from recent completed history. It reports the exact active total, lists up to 100 active rows and the 20 newest inactive rows. Tests cover an older active scan outside the recent history window, the bounded detail list and UI count display. Full frontend and locked offline Rust suites pass. WebView2 behavior and live tray activity remain unverified.
+
+## A3 copy-loop storage failure
+
+At source/test commit `b65c18a`, a deterministic storage-exhaustion writer exercises the actual copy loop and leaves a partial output for explicit review. The regression verifies that the source is preserved, the partial output is rejected, and a verified retry and undo complete safely. This does not claim a real full-volume test. The copy module passed 11 tests with two share tests ignored, and the full locked offline Rust suite passed 176 tests with eight ignored diagnostics plus one event-bus integration test. Formatting, all-target checking, Clippy and the Windows no-bundle build passed. Real disk-full validation remains open.

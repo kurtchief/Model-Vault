@@ -2326,3 +2326,17 @@ npm.cmd run tauri -- build --no-bundle
 ~~~
 
 The focused scheduler and React tests passed. The backend tests cover an active scan older than 20 newer jobs, and confirm that the active row list is capped at 100 while the total count remains exact. The full Vitest suite passed 139 tests across 40 files. Build passed with the existing OpenCascade externalization and large-chunk warnings. IPC/CSP and payload checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls. The locked all-target Cargo suite passed 176 tests, with eight ignored diagnostics and one MockRuntime event test. Formatting and all-target check passed. Clippy reported the same six pre-existing warnings and no new warning. The no-bundle Windows Tauri release build passed. Its unsigned executable is 24,443,392 bytes with SHA-256 `42B70E6FD494F0BEC18E3BB38E7153EBAAD120F2D44BA049E2B79FB77175C302`. No installer was generated. Rust runtime, WebView2 and system-tray interaction were not exercised by these automated checks.
+
+## A3 copy-loop storage exhaustion, 2026-12-17
+
+~~~powershell
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests::storage_exhaustion_during_copy_preserves_partial_output_for_review_and_retry -- --exact --test-threads=1
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests -- --test-threads=1
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused regression passed. The copy test module passed 11 tests with two network-share tests ignored by default. The full Rust suite passed 176 tests with eight opt-in diagnostics ignored and one MockRuntime event integration test. Formatting and all-target check passed. Clippy completed with six existing warnings and no errors. The Tauri build passed, including the production frontend build with existing OpenCascade externalization and large-chunk warnings. The unsigned executable is 24,436,224 bytes with SHA-256 `B7C784D7F216AB26A182BEA84E3CA65ADD588B06C5660087FF3FFABF5503DC7A`. No installer was produced. This injected test exercises an error path within the copy loop. It does not simulate an actual full volume.
