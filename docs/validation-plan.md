@@ -1,5 +1,22 @@
 # Post-implementation validation plan
 
+## B12 X05 valid rim boundary, 2026-12-17
+
+Source/test commit `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761` removes an
+unreachable rim-width validator condition. The schema already bounds coaster
+diameter to at least 50 mm and rim width to at most 12 mm, so the previous
+`rim_width * 2 >= diameter` rejection could never be true. The new regression
+generates a 50 mm coaster with a 12 mm raised rim and checks the closed mesh
+and reported dimensions. The existing total-height rejection remains.
+
+The focused coaster tests passed 2/2. The complete Studio service suite passed
+49/49 using `--basetemp .pytest-x05-full`, and `compileall` passed. The
+repository-local pytest directories created for this run were removed after
+verification. The default sandbox temporary path was not used because its
+Windows path-length issue is already recorded in `PROGRESS.md`. Ruff and Black
+are unavailable. This increment changes only the Python Studio service and
+tests, so frontend, Rust and Tauri gates were not rerun.
+
 ## A4 dynamic IPC helper validation, 2026-12-17
 
 The five dynamic-call warnings were reviewed against the UI call sites and
