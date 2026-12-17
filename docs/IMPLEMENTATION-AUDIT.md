@@ -574,3 +574,9 @@ Source/test commit `8f10f7fb21965dca5890c74b6188da870d10ac50` adds worker thumbn
 ## Current A2 FBX checkpoint
 
 Source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c` adds worker-backed FBX thumbnail parsing for files without external image dependencies. External texture references are classified in the worker and deferred without a failure retry. The focused suite passed 12 tests, the full frontend suite passed 132 tests, and the production build and IPC checks passed. Exact command output and remaining runtime gates are recorded in `validation-plan.md`.
+
+## Current local validation and A5 boundary, 2026-12-17
+
+At application source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c`, the full local frontend, Rust and Studio service suites passed. Rust file-operation and relocation regressions also passed, with only the two explicitly gated network-share tests skipped. Same-size/same-timestamp archive changes, changed member content, stale thumbnail/cache results, cancellation, interruption and large archive behavior passed their existing local regressions. This continuation did not identify a failing core regression.
+
+The Windows release executable compiled successfully. NSIS packaging stopped because Tauri could not resolve its download host. No current installer was generated. The authorized share is unavailable to this shell, while WebView2, Node 22 CI, install/upgrade/rollback, signing and broad geometry corpus precision remain external gates. A5 is therefore a provisional implementation baseline only, which permits continued isolated Stage B work under the existing optional-service boundary. Production readiness remains open. Exact commands and outcomes are in [validation-plan.md](validation-plan.md) and [PROGRESS.md](PROGRESS.md).

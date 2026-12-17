@@ -2184,3 +2184,39 @@ npm.cmd run check:ipc
 ~~~
 
 The focused suite passed 12 tests across three files, including a synthetic FBX triangle, external-image deferral and embedded-content classification. The full frontend suite passed 132 tests across 36 files. The frontend production build passed with existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP checks passed with 172 registered commands, 145 literal frontend commands, 200 literal payloads, 26 typed-helper payloads, and no unresolved dynamic calls. This did not exercise a live WebView2 worker or network source. Rust source was unchanged, and the latest Rust suite remains at commit `1a6d10c`.
+
+## 2026-12-17 resumed local validation and release attempt
+
+The working tree was clean at `c6c794f371a1491b0e2ed53c052d5bf6e045ab21` before this documentation checkpoint on `codex/meshory-development`. The authorized synthetic network folder is not mapped in this shell. No files were accessed or created there, and the two network-share tests in the focused copy run were skipped by their explicit environment-variable gate.
+
+Commands and results on the current application source follow.
+
+~~~powershell
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo.exe check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- -D clippy::correctness
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets file_operations::copy:: -- --test-threads=2
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets file_operations:: -- --test-threads=2
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets relocation:: -- --test-threads=2
+Push-Location studio-service
+.\.venv\Scripts\python.exe -m pytest --basetemp .pytest-meshory-resume
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+Pop-Location
+npm.cmd run tauri -- build
+~~~
+
+Vitest passed 132 tests across 36 files. The production frontend build passed with existing OpenCascade browser externalization and large-chunk warnings. IPC/CSP and typed payload checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls. STEP and IGES smoke tests each loaded one mesh. Offline npm audit reported zero vulnerabilities from cached advisory data.
+
+The locked offline Rust suite passed 174 unit tests, with eight opt-in diagnostics ignored, plus one Tauri MockRuntime event-delivery test. Formatting, all-target Cargo check and the Clippy correctness gate passed. Clippy retained six existing warnings without correctness findings. Focused A3 runs passed 11 copy tests with two network tests ignored, 14 total file-operation tests with the same two ignored, and three relocation tests.
+
+The Studio service environment reported Python 3.12.16. Pytest passed 49 tests and compileall passed. The short repository-local pytest temporary directory was removed after the run.
+
+`npm.cmd run tauri -- build` completed the optimized Windows executable build but returned failure during NSIS bundling. Tauri could not resolve the GitHub host to download the NSIS bundle tool. The produced unsigned `modelvault.exe` is 24,414,720 bytes with SHA-256 `39B289695885522BF9FABE08500783DF82CF4FE46C983C54285B434C29C9B424`. Authenticode reports `NotSigned`. No installer was generated. NSIS and WiX commands were absent from the shell command lookup. No retry or alternate download route was used.
+
+This verifies local automated gates on Node 26.15.0/npm 11.21.3 and Rust/Cargo 1.100.1. Node 22 CI, live WebView2 events, network-root outage/ACL/throughput behavior, installer generation/install/upgrade/rollback, representative-corpus geometry precision and signing remain open. GitHub synchronization remains paused under the previous Auto-review denial.
