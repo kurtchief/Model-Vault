@@ -2,7 +2,7 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 const HASH_CANDIDATE_BATCH: i64 = 256;
 
 type HashCandidate = (i64, String, Option<i64>, Option<String>);
@@ -69,6 +69,15 @@ fn hash_candidate_batch(
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
 }
 
+fn hash_candidate_count(c: &Connection, through_id: i64) -> Result<i64, String> {
+    c.query_row(
+        "SELECT count(*) FROM file_locations WHERE id<=?1 AND available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM temp.modelvault_hash_duplicate_sizes)",
+        [through_id],
+        |row| row.get(0),
+    )
+    .map_err(db_err)
+}
+
 fn persist_duplicate_hash(
     c: &Connection,
     id: i64,
@@ -99,6 +108,19 @@ pub struct HashReport {
     errors: Vec<String>,
     cancelled: bool,
 }
+#[derive(Clone, Serialize)]
+struct HashProgress {
+    processed: usize,
+    total: usize,
+    hashed: usize,
+    failed: usize,
+    cancelled: bool,
+}
+
+fn emit_hash_progress(app: &AppHandle, progress: &HashProgress) {
+    let _ = app.emit("duplicate-hash-progress", progress);
+}
+
 fn hash_file(path: &str, cancelled: &AtomicBool) -> Result<String, String> {
     let path = std::path::Path::new(path);
     let meta = super::file_safety::regular(path)?;
@@ -121,17 +143,27 @@ pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
         state.cancel.store(false, Ordering::SeqCst);
         let db = app.state::<Database>();
         let _size_snapshot = DuplicateSizeSnapshot(&db.0);
-        let through_id = {
+        let (through_id, total) = {
             let c = db.0.lock().map_err(db_err)?;
             let ceiling = hash_candidate_ceiling(&c)?;
             create_duplicate_size_snapshot(&c)?;
-            ceiling
+            let total = hash_candidate_count(&c, ceiling)?;
+            (ceiling, usize::try_from(total).map_err(db_err)?)
         };
         let mut report = HashReport {
             hashed: 0,
             errors: vec![],
             cancelled: false,
         };
+        let mut progress = HashProgress {
+            processed: 0,
+            total,
+            hashed: 0,
+            failed: 0,
+            cancelled: false,
+        };
+        let mut last_progress = std::time::Instant::now();
+        emit_hash_progress(&app, &progress);
         let mut after_id = 0;
         'batches: loop {
             if state.cancel.load(Ordering::SeqCst) {
@@ -171,19 +203,33 @@ pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
                     persist_duplicate_hash(&c, id, &path, size, modified.as_deref(), &hash)
                 })();
                 match result {
-                    Ok(()) => report.hashed += 1,
+                    Ok(()) => {
+                        report.hashed += 1;
+                        progress.hashed += 1;
+                        progress.processed += 1;
+                    }
                     Err(error) => {
                         if state.cancel.load(Ordering::SeqCst) {
                             report.cancelled = true;
                             break 'batches;
                         }
+                        progress.failed += 1;
+                        progress.processed += 1;
                         if report.errors.len() < 100 {
                             report.errors.push(format!("{path}: {error}"));
                         }
                     }
                 }
+                if last_progress.elapsed() >= std::time::Duration::from_millis(150)
+                    || progress.processed == progress.total
+                {
+                    emit_hash_progress(&app, &progress);
+                    last_progress = std::time::Instant::now();
+                }
             }
         }
+        progress.cancelled = report.cancelled;
+        emit_hash_progress(&app, &progress);
         Ok(report)
     })
     .await
@@ -267,6 +313,7 @@ mod tests {
         .unwrap();
 
         let first = hash_candidate_batch(&db, 0, ceiling).unwrap();
+        assert_eq!(hash_candidate_count(&db, ceiling).unwrap(), 518);
         assert_eq!(first.len(), HASH_CANDIDATE_BATCH as usize);
         let second = hash_candidate_batch(&db, first.last().unwrap().0, ceiling).unwrap();
         assert_eq!(second.len(), HASH_CANDIDATE_BATCH as usize);
