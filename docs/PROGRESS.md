@@ -6,13 +6,13 @@
 
 - Branch `codex/meshory-development`, package version 1.2.0. Latest tested
   source commit `36058d5ca38a83c3073b46c09e78e8961f340d06` adds bounded Studio
-  resource lanes. This status checkpoint has 369 commits beyond `main`, 365
-  local-only commits beyond cached `origin/codex/meshory-development`, and
-  three remote-only commits. The 210-path inventory has 208 UTF-8 text files
-  and two icon assets. A local recovery ref preserves the current history.
-  Publication remains blocked by the earlier Auto-review denial. The owner
-  re-authorized publication, but no supported clearance endpoint is available
-  in this session and no GitHub write has been attempted.
+  resource lanes. Reconciliation checkpoint
+  `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` merges the three formerly
+  remote-only commits without rewriting history. At that checkpoint the
+  branch has 373 commits beyond `main`, 366 commits ahead of cached
+  `origin/codex/meshory-development`, and none behind. The 210-path inventory
+  has 208 UTF-8 text files and two icon assets. A recovery ref and verified
+  local Git bundle preserve the current history. No push has occurred.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -25,7 +25,8 @@
 - The latest applicable Studio service run passed 94 tests in 135.06 seconds,
   including resource-lane concurrency and health-capacity checks. Python
   byte-compilation and `git diff --check` passed. The latest frontend gate
-  remains 139 Vitest tests across 40 files. The latest locked Rust gate remains
+  remains 139 Vitest tests across 40 files. The focused geometry suite passed
+  13 tests after remote-history reconciliation. The latest locked Rust gate remains
   194 unit tests with eight opt-in diagnostics ignored plus one MockRuntime
   event test. Rust formatting, all-target checking, and TypeScript/Vite builds
   passed at their recorded checkpoints. Clippy reported six existing warnings.
@@ -48,27 +49,27 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- The GitHub connector confirms the draft PR remains open at cached remote head
+- The read-only GitHub view confirms draft PR #1 remains open at remote head
   `beb21ca0ded1e99951225e97080851b2c167c492`; its latest Dependency audit and
-  Windows validation runs passed. User involvement is needed to obtain
-  platform/security-admin clearance for the earlier create_blob denial. The
-  user reports no visible clearance option. Manual preview and external
-  acceptance, plus WiX/VBScript setup if MSI packaging is required, also need
-  external participation. Local implementation and tests continue meanwhile.
+  Windows validation runs passed. After the owner changed permissions to
+  “Ask for approval,” a `require_escalated` read-only fetch completed and the
+  remote commits were merged locally. That fetch did not publish files or clear
+  the earlier create_blob denial. A new manually reviewed push request is the
+  next sync action. User involvement is needed to approve it if presented.
+  Manual preview and external acceptance, plus WiX/VBScript setup if MSI
+  packaging is required, remain external gates.
 
 ### Repository and synchronization
 
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. A read-only GitHub connector
 lookup of open draft PR #1 confirmed remote head
-`beb21ca0ded1e99951225e97080851b2c167c492`. Direct `git ls-remote` could not
-resolve GitHub from this shell. Recovery refs preserve earlier checkpoints and
-the resource-lane checkpoint `36058d5`. The previous Auto-review denial
-concerned a GitHub blob write for the implementation audit. Synchronization
-needs supported manual security
-review or explicit clearance, followed by fetching and reconciling the three
-remote-only commits. See `docs/SYNC-REVIEW.md` for the public-safe outgoing
-inventory and precise review status. Local commits are preserved.
+`beb21ca0ded1e99951225e97080851b2c167c492`. A manually reviewed fetch updated
+the cached remote ref, and merge commit `bdc119b` preserves the three
+remote-only commits as ancestors. The development branch is now fast-forward
+publishable from that remote head. See `docs/SYNC-REVIEW.md` for the outgoing
+inventory, sanitized-content findings, and remaining publication approval.
+Local commits and recovery refs are preserved.
 
 ### Completion estimates and evidence
 

@@ -5,43 +5,53 @@
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
 `codex/meshory-development`. The latest tested source checkpoint is
 `36058d5ca38a83c3073b46c09e78e8961f340d06`, based on
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The branch currently has 369
-commits beyond `main`, 365 local-only commits beyond cached
-`origin/codex/meshory-development`, and three remote-only commits absent
-locally. The outgoing path inventory has 210 entries.
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
+`bdc119b3b992939c7b8cef4c88ea9b4d06db0907` merges the three remote-only
+commits while preserving both histories. At that checkpoint the branch has
+373 commits beyond `main`, 366 commits ahead of cached
+`origin/codex/meshory-development`, and none behind. The outgoing path
+inventory has 210 entries.
 
 A read-only GitHub connector lookup confirmed open draft PR #1 targets `main`
 from `codex/meshory-development` at remote head
 `beb21ca0ded1e99951225e97080851b2c167c492`. It remains a draft with seven
 commits and no recorded reviews. The Dependency audit run #72 and Windows
 validation run #77 for that head both completed successfully. The current
-repository connector reports the account has push permission. The shell's
-direct `git ls-remote` could not resolve GitHub. These are read-only findings
-and do not resolve the prior publication denial. Retrieve the live ref and
-reconcile its three remote-only commits only after supported clearance. Do not
-rewrite the local branch.
+repository connector reports the account has push permission. After the owner
+changed the permission mode to “Ask for approval,” a `git fetch` request
+through the supported escalation path completed and refreshed the live ref. It
+did not publish. The three remote-only commits were merged locally in
+`bdc119b` with no reset or rewrite. The branch is ready for a fast-forward
+push request, subject to explicit approval.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
 `codex/meshory-recovery-2026-12-17-deployment`, and
-`codex/meshory-recovery-2026-12-17-resource-lanes` preserve earlier and current
-checkpoints.
+`codex/meshory-recovery-2026-12-17-resource-lanes`, and
+`codex/meshory-recovery-2026-12-17-prepublish` preserve earlier and current
+checkpoints. A verified local all-refs bundle is also kept outside tracked
+source files under `artifacts/recovery/`.
 
 ## Publication hold
 
 A previous Auto-review denied a GitHub create_blob operation for
 docs/IMPLEMENTATION-AUDIT.md. On 2026-12-17 the repository owner explicitly
-re-authorized regular publication of reviewed project materials to the
-development branch, but that authorization has not cleared the existing
-security decision. The connected session exposes no Auto-review appeal or
-clearance endpoint, and the user confirms no visible clearance control is
-available. No publication write or alternate route has been attempted. The
-denial record available in this checkout contains no reason code or specific
-content finding, so the cause cannot be attributed to a particular passage.
+re-authorized regular publication of reviewed project materials and changed
+the permission mode to “Ask for approval.” The session has no separate
+Auto-review appeal endpoint. Its supported `require_escalated` mechanism
+allows a fresh, command-specific manual approval request. The read-only fetch
+used it successfully, but did not clear the previous publication denial. A
+fast-forward `git push` will be submitted through that approval process after
+the reviewed branch, tests, and bundle are ready. No alternate publication
+route will be used. The denial record available in this checkout contains no
+reason code or specific content finding, so the cause cannot be attributed to
+a particular passage.
 
 The current content review covered all 210 outgoing paths, including 208 UTF-8
-text files and two icon assets, plus 61,424 added lines across the outgoing
-commit history at the source checkpoint. No credential, private path, private
+text files and two icon assets, plus 61,488 added lines across local commits at
+the pre-merge source checkpoint. The three incoming remote commits were
+separately reviewed and contain CI configuration, test fixtures, and project
+documentation. No credential, private path, private
 IP, private domain, personal email, private key, or approved test-share path
 was found in the current outgoing tree. A synthetic test API token is formed
 from the clear test label `synthetic-test-` plus deterministic filler to meet
@@ -49,16 +59,17 @@ the service's minimum test-token length. The historical commit range contains
 an earlier constructed dummy token in
 `studio-service/tests/test_multicolor_sign.py`. It was assembled from a test
 label and repeated `x` characters and is not a credential. Existing history is
-preserved. All outgoing commit identities use the repository owner's GitHub
-noreply address. The sanitized audit contains repository findings and no
-unrelated library or infrastructure data.
+preserved. Local commit identities use the repository owner's GitHub noreply
+address. The sanitized audit contains repository findings and no unrelated
+library or infrastructure data. The denied operation's specific trigger
+remains unknown because its reason was not supplied in the session.
 
-Publication remains blocked until a platform or security administrator clears
-the denied create_blob decision through a supported review channel. The
-connected GitHub and command tools do not provide that channel. Once cleared,
-fetch and inspect the live remote, reconcile its three remote-only commits
-without rewriting history, rerun the safe-content inventory, then synchronize
-and monitor the draft PR and Actions checks.
+The branch is reconciled and ready for the next approved operation. Approval
+of the pending push request will authorize synchronization. Afterward, verify
+the remote SHA, update draft PR #1 with current milestone and validation
+evidence, and monitor its Windows and dependency workflows. If publication is
+denied, stop and record the returned reason without retrying or switching
+mechanisms.
 
 ## Public-safe scan
 

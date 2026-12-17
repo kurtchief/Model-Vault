@@ -2654,3 +2654,17 @@ and `git diff --check` passed. The temporary pytest directories were removed
 after confirming their paths were inside the repository. No GPU or real AI
 inference was available or run. Frontend, Rust, installer, and external-host
 checks were unchanged and were not rerun for this Python-only increment.
+
+## Remote development history reconciliation, 2026-12-17
+
+After the repository owner changed the permission mode to manual approval, a
+command-specific approved `git fetch` refreshed
+`origin/codex/meshory-development` to `beb21ca0ded1e99951225e97080851b2c167c492`.
+The three remote-only commits were reviewed and merged with non-fast-forward
+merge commit `bdc119b3b992939c7b8cef4c88ea9b4d06db0907`. Conflict resolution
+kept the newer local files, which already contain the remote dependency-path
+diagnostics, CI findings, and an expanded geometry negative set. The remote
+commits remain merge parents. `npm.cmd test -- --run
+src/GeometryFingerprint.test.ts` passed 13 tests. No push has been made yet.
+The existing draft pull request and successful remote checks remain at the
+fetched head. A separate reviewed push request is pending.
