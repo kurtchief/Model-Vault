@@ -135,6 +135,16 @@ print(secrets.token_urlsafe(48))'` and export it as `MESHORY_API_TOKEN`. Set
 `MESHORY_DATA_DIR` to a private writable directory and start Uvicorn with the
 same loopback address. Use one process per data directory. Stop with Ctrl+C.
 The worker records interrupted jobs for explicit resume after a restart.
+Artifact files use a total quota of 10 GiB by default. Set the positive integer
+environment variable `MESHORY_ARTIFACT_QUOTA_BYTES` before starting Uvicorn to
+choose a different byte limit. Uploads and worker output reserve quota before
+writing, and the health response reports stored, reserved and available bytes.
+When the quota is full, artifact uploads return HTTP 507 and output jobs fail
+with a recorded quota error. Content already present can be uploaded again at
+full capacity without consuming another copy. Worker admission reserves a
+64 MiB output allowance per generated artifact, 128 MiB for 3MF conversion or
+two-stage text-to-3D work, and one 64 MiB allowance per transform in a workflow.
+These reservations are upper bounds and can exceed the eventual output size.
 
 For updates, stop the service, back up the data directory, check out the desired
 revision and run `uv sync --locked` before testing and restarting. To uninstall,
@@ -165,7 +175,7 @@ provenance under the configured data directory.
 
 | Method and path | Behavior |
 |---|---|
-| `GET /v1/health` | Worker readiness, CPU device, supported operations and size limit |
+| `GET /v1/health` | Worker readiness, CPU device, supported operations, per-file size and total artifact quota |
 | `PUT /v1/artifacts/{sha256}` | Upload raw bytes, verifying the lowercase SHA-256 digest, up to 64 MiB |
 | `GET /v1/artifacts/{sha256}` | Download bytes with the checksum in `X-Content-SHA256` |
 | `POST /v1/jobs` | Submit `operation`, `sha256`, optional positive `scale` and three-value `translation` |
@@ -292,3 +302,7 @@ Source/test work adds guarded project virtual-environment removal to the Windows
 ## B2 queue capacity checkpoint, 2026-12-17
 
 The service health route now reports the active and maximum queue counts. `POST /v1/jobs`, workflow batches, retries and resume requests are constrained by an atomic limit of 100 active jobs, with batches capped at 32. A full queue returns HTTP 429. Scheduled work waits without losing its due time. The 56-test service suite passed, including four new capacity regressions. Historical rows and artifact storage remain unbounded.
+
+## B2 artifact quota checkpoint, 2026-12-17
+
+The content-addressed artifact store now has a configurable 10 GiB default quota. The service reports used, reserved, available and maximum storage in `/v1/health`. Uploads reserve bytes before writing each streamed chunk. Duplicate uploads verify their supplied checksum and reuse the existing stored copy. Generated jobs reserve capacity for output and intermediate artifacts, and atomic publication transfers reserved bytes into stored usage. Reservations use the 64 MiB per-file maximum, doubled for 3MF conversion and text-to-3D, and multiplied by transform steps in a workflow. Full upload requests return HTTP 507. Jobs that cannot reserve their output space finish with a recorded quota error and preserve their source request. A worker restart cleans only recognized UUID-named partial files after the data-directory lock is acquired. Five focused storage/API regressions passed. The full Python suite passed 61 tests and compileall passed. Artifact accounting assumes the service exclusively manages its artifact directory while running. Job and event history retention remain unbounded.

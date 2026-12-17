@@ -99,3 +99,7 @@ At `b65c18a`, the copy journal regression now injects a partial-write storage ex
 ## B2 queue admission checkpoint, 2026-12-17
 
 At `14d1a6c`, durable submissions now share a transactional queue limit. Up to 100 jobs may be queued, running or awaiting cancellation. Batches are limited to 32 and are inserted atomically. Resume and retries respect capacity. Schedules remain due until a slot becomes available. Capacity is reported by health and rejected requests receive 429. The 56-test Python service suite and compileall passed. Remaining local B2 resource work includes artifact storage and history retention.
+
+## B2 artifact quota checkpoint, 2026-12-17
+
+The Studio artifact store now enforces a configurable total quota, defaulting to 10 GiB. Streaming uploads reserve before writing, and processing jobs reserve bounded output space for files and intermediates. Full uploads return HTTP 507, and quota-denied jobs preserve request provenance. Duplicate content uses its existing stored copy. Startup removes recognized service-owned interrupted temporary files. Five focused regressions and all 61 Studio service tests passed, along with Python byte-compilation. Historical job and event retention remain unbounded. The quota assumes the service exclusively manages its artifact directory while running.

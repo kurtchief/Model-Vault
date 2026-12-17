@@ -84,3 +84,7 @@ The PowerShell service script now has an explicit `Uninstall` action with `Shoul
 ## B2 bounded durable queue
 
 At source/test commit `14d1a6c`, the Studio service admits at most 100 active durable jobs and 32 jobs per batch. Queue count and insertion are atomic. Rejected batches leave no partial jobs, retry and resume respect capacity, and overdue schedules wait without advancing until a slot is free. Health reports current and maximum active jobs, and capacity errors return HTTP 429. Four focused regressions and the complete 56-test Python service suite passed. Artifact storage and job-history retention remain open resource limits.
+
+## B2 artifact storage quota
+
+The Studio service now has a configurable 10 GiB default quota for content-addressed artifacts. Upload chunks reserve quota before writing. Generated files and workflow intermediates use bounded reservations, and health reports used, reserved, available and maximum bytes. A full upload returns HTTP 507. Existing content can be uploaded again while full. Interrupted uploads clean up partial files, and startup removes only recognized service-owned orphan temporaries after acquiring the service lock. Five focused API/storage regressions and the full 61-test service suite passed. Historical job and event retention, real GPU output sizing and filesystem behavior on network shares remain open.

@@ -2364,3 +2364,14 @@ Set-Location studio-service
 ~~~
 
 The focused capacity tests passed 4 tests. They verify atomic batch admission, queue saturation, a retryable resume after capacity opens, scheduled-job deferral and 429 API responses. The full service suite passed 56 tests in 111.17 seconds with Python 3.12.16. Byte-compilation passed. The repository-local temporary directory was removed after validation. No provider or GPU inference was run.
+
+## B2 artifact-quota validation, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_artifact_store.py tests/test_service.py -k 'artifact_quota or upload_duplicate or concurrent_upload_reservations or interrupted_upload_releases or restart_removes' --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+The focused quota/API run passed five tests. It covers full storage and duplicate uploads, two concurrent unique uploads at a one-file limit, interrupted-stream cleanup, restart cleanup of service-owned partials, and failed-job provenance. Seven quota/accounting and adjacent API checks passed after the final source assertions. The complete suite passed 61 tests in 116.24 seconds, with Python 3.12.16. Byte-compilation passed. The short repository-local temporary directory was removed after testing. No GPU/provider inference or real network-share test was performed in this increment.
