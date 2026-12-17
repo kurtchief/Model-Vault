@@ -1181,13 +1181,13 @@ mod content_tests {
         }
 
         let replacement = vec![0x42; 32 * 1024 * 1024];
-        let start = std::time::Instant::now();
-        replace_preserving_time(&f, &zip_bytes("two.stl", &replacement));
+        let replacement_archive = zip_bytes("two.stl", &replacement);
+        let replacement_start = std::time::Instant::now();
+        replace_preserving_time(&f, &replacement_archive);
+        let replacement_elapsed = replacement_start.elapsed();
+        let reindex_start = std::time::Instant::now();
         index_if_changed(&f.db, 1).unwrap();
-        eprintln!(
-            "32 MiB mapped-share archive reindex took {:?}",
-            start.elapsed()
-        );
+        let reindex_elapsed = reindex_start.elapsed();
         let refreshed = snapshot(&f.db, 1).unwrap();
         assert_ne!(refreshed.sha256, original.sha256);
         assert_eq!(count(&f, "archive_member_hashes"), 0);
@@ -1198,6 +1198,14 @@ mod content_tests {
                 .query_row("SELECT name FROM archive_members", [], |row| row.get(0))
                 .unwrap();
         assert_eq!(member, "two.stl");
+
+        let reuse_start = std::time::Instant::now();
+        index_if_changed(&f.db, 1).unwrap();
+        let cache_reuse_elapsed = reuse_start.elapsed();
+        eprintln!(
+            "32 MiB mapped-share replacement write took {:?}; changed archive reindex took {:?}; unchanged archive verification and cache reuse took {:?}",
+            replacement_elapsed, reindex_elapsed, cache_reuse_elapsed
+        );
 
         let unavailable = f.root.join("models-offline.zip");
         fs::rename(&f.path, &unavailable).unwrap();
