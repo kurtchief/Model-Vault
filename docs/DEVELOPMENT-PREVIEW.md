@@ -97,6 +97,9 @@ independently. Inspect each resolved target before removal:
 
 ```powershell
 $repoRoot = [System.IO.Path]::GetFullPath((Get-Location).Path)
+if (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'src-tauri/tauri.preview.conf.json'))) {
+    throw 'Run this cleanup from the Model-Vault repository root.'
+}
 $previewExe = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts/preview/ModelVault-Preview.exe'))
 $previewData = [System.IO.Path]::GetFullPath((Join-Path $env:APPDATA 'app.modelvault.preview'))
 Write-Output $previewExe
@@ -139,9 +142,17 @@ can be retained or removed separately after inspection.
 The checked-in configuration targets MSI and NSIS. The current locked Tauri
 CLI is 2.13.1. MSI uses WiX Toolset v3 and requires the Windows VBSCRIPT
 optional feature. WiX v3.14.1 is the recommended v3 maintenance release. If
-your policy permits installing a system tool, download the official
-[WiX v3.14.1 installer](https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314.exe)
-and run it. The default installation path is normally
+your policy permits installing a system tool, use these commands to download
+and launch the official [WiX v3.14.1 installer](https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314.exe).
+Windows may request administrator approval:
+
+```powershell
+$wixInstaller = Join-Path $env:TEMP 'wix314.exe'
+Invoke-WebRequest -Uri 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314.exe' -OutFile $wixInstaller
+Start-Process -FilePath $wixInstaller -Verb RunAs -Wait
+```
+
+The default installation path is normally
 `%ProgramFiles(x86)%\WiX Toolset v3.14\bin`. In the current PowerShell
 session, add it to PATH and verify the tools:
 
@@ -176,8 +187,10 @@ offline installer, which adds about 127 MB to each installer. The Tauri
 documentation does not specify a minimum free-disk figure. This shell reported
 about 7.95 GiB free on its visible C: volume. CIM and `fsutil` volume queries
 were denied, so this result cannot establish free space on the physical host
-volume. MSI, NSIS, clean-install, upgrade, rollback, and uninstall tests remain
-open. No signing keys are needed for local unsigned validation.
+volume. In a native desktop PowerShell session, inspect it with
+`Get-Volume -DriveLetter C | Select-Object DriveLetter,Size,SizeRemaining`.
+MSI, NSIS, clean-install, upgrade, rollback, and uninstall tests remain open.
+No signing keys are needed for local unsigned validation.
 
 Installer prerequisites were checked on 2026-12-17 against the [Tauri Windows
 installer guide](https://v2.tauri.app/distribute/windows-installer/), [Tauri

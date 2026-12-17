@@ -5,14 +5,14 @@
 ### At a glance
 
 - Branch `codex/meshory-development`, package version 1.2.0. The latest
-  implementation commit is `663c8df4afea9c445f645bb744685dcb73231910`
-  (`Implement layered filament relief template`). At that implementation
-  commit, the branch is 363 commits beyond `main` and 359 commits ahead of
-  cached `origin/codex/meshory-development`. This status checkpoint adds one
-  local documentation commit, placing the branch at 364 beyond `main` and
-  360 ahead of the cached remote. Three cached remote-only commits remain.
-  The tracked outgoing inventory has 204 paths. Publication remains on hold
-  under the earlier Auto-review denial. No alternate route was used.
+  implementation checkpoint is `0d72f60289db300bb113bc3dc559b872c6a39a1a`
+  (`Prepare isolated preview and Linux service deployment`). At this checkpoint
+  the branch has 365 commits beyond
+  `main` and 361 local commits ahead of cached
+  `origin/codex/meshory-development`. Three cached remote-only commits remain.
+  The outgoing inventory has 209 paths. A new local recovery ref preserves
+  this checkpoint. Publication remains on hold under the prior Auto-review
+  denial. No alternate route was used.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -26,19 +26,18 @@
   diagnostics ignored, plus one MockRuntime event test. The Studio service
   suite passed 91 tests, including static Linux systemd deployment contracts,
   and Python byte-compilation passed. The eight focused X07 tests passed.
-  Vitest passed
-  139 tests across 40 files. Rust formatting, all-target checking, Python
+  Vitest passed 139 tests across 40 files. Rust formatting, all-target checking, Python
   byte-compilation, and TypeScript/Vite production builds passed. Clippy
   completed with six existing warnings.
 - The isolated Windows no-bundle preview rebuilt successfully at
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
   It is unsigned and has no installer. MSI/NSIS packaging was not generated.
-- Current task is the B2 systemd deployment increment. Its unit and lifecycle
-  script are prepared and statically tested, but Linux execution remains open.
-  Next, advance the residual A2 format/sidecar requirements and A3 recovery,
-  then close feasible A4 gates and return to reusable B2 provider/model and
-  remote-worker foundations.
+- The B2 systemd deployment increment and isolated-preview guide are committed.
+  The unit and lifecycle script have static contract coverage only. Linux
+  execution remains open. Next, advance the residual A2 format/sidecar and
+  search requirements, continue A3 recovery, then close feasible A4 gates and
+  return to reusable B2 provider/model and remote-worker foundations.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
@@ -59,8 +58,8 @@ The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. A read-only GitHub connector
 lookup of open draft PR #1 confirmed remote head
 `beb21ca0ded1e99951225e97080851b2c167c492`. Direct `git ls-remote` could not
-resolve GitHub from this shell. The local recovery refs point to `6c39c17` and
-`16c32c4`. The previous Auto-review denial concerned a GitHub blob write for
+resolve GitHub from this shell. Recovery refs preserve commits `6c39c17`,
+`16c32c4`, and the current deployment checkpoint. The previous Auto-review denial concerned a GitHub blob write for
 the implementation audit. Synchronization needs supported manual security
 review or explicit clearance, followed by fetching and reconciling the three
 remote-only commits. See `docs/SYNC-REVIEW.md` for the public-safe outgoing
@@ -94,7 +93,7 @@ workflows. Production release readiness remains provisional.
 | A5 | Partial | Isolated development preview is built. Core implementation and external release gates are still open. |
 | B0 | Partial | Public reference research and per-template catalog exist. Engine, license, and acceptance evidence needs completion. |
 | B1 | Partial | Integrated optional Studio workspace and local connection exist. Broader lineage, accessibility, and review workflows remain. |
-| B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, and provider inventory exist. Model installation, remote deployment, GPU scheduling, and T4 validation remain. |
+| B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, and provider inventory exist. A fixed-path systemd unit and Linux lifecycle script have static tests only. Model installation, actual Linux deployment, GPU scheduling, and T4 validation remain. |
 | B3 | Partial | Optional TripoSR and ComfyUI paths exist. Real inference, multi-view, sketch, refinement, and hardware validation remain. |
 | B4 | Partial | Workflow/gallery schemas and selected executable print presets exist. Most templates and complete history/rerun flows remain. |
 | B5 | Partial | Bounded STL editing, segmentation, transforms, and repair primitives exist. Broad format conversion and retopology remain. |
@@ -193,10 +192,10 @@ waits.
 
 ### Current task and exact resume point
 
-The committed application baseline `663c8df4afea9c445f645bb744685dcb73231910`
-adds X07 layered filament relief. The current local increment adds a static-
-tested Linux systemd unit and lifecycle script, deployment documentation, and
-a Windows preview guide. The full Studio suite passes 91 tests. Linux host
+The application baseline `663c8df4afea9c445f645bb744685dcb73231910` adds X07
+layered filament relief. Commit `0d72f60289db300bb113bc3dc559b872c6a39a1a`
+adds a statically tested Linux systemd unit and lifecycle script, deployment
+documentation, and a Windows preview guide. The full Studio suite passes 91 tests. Linux host
 execution, desktop launch, slicer output, installer packaging, and production
 acceptance remain open. Continue with the A2 format and sidecar matrix, then
 advance A3 recovery and feasible A4/A5 gates.

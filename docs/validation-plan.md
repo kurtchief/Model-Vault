@@ -1213,6 +1213,26 @@ before fixture creation. The earlier permission-denial, retry and undo test
 had passed twice at `33e831e`; the new network-writer extension remains
 unverified.
 
+## B2 Linux systemd deployment contract, 2026-12-17
+
+Commit `0d72f60289db300bb113bc3dc559b872c6a39a1a` adds a systemd unit bound
+to `127.0.0.1:8765`, a non-login service identity, a root-only token file, and
+a fixed writable data directory. The lifecycle script checks required tools
+before creating the account, rejects linked deployment targets, and requires
+typed confirmation before removal. Uninstall preserves the data directory and
+source checkout.
+
+The full Studio service suite command
+`studio-service/.venv/Scripts/python.exe -m pytest -q studio-service/tests --basetemp=.pytest-tmp-b2-confirm`
+passed 91 tests in 133.34 seconds. Python byte-compilation passed for
+`studio-service/meshory` and `studio-service/tests`. Four deployment tests
+check the unit directives, preflight order, account policy, secret-file mode,
+confirmation, and data preservation. These are static contract tests. The
+Windows runner has no shell parser or Linux `systemd-analyze`, so systemd
+installation, update, status, and uninstall were not executed. No host was
+deployed to or modified. Linux VM/LXC, TLS proxy, NVIDIA/CUDA, and T4 acceptance
+remain external gates.
+
 `npm.cmd run tauri -- build --no-bundle` passed after this source increment.
 The version 1.2.0 executable is 24,332,288 bytes with SHA-256
 `b416ca786fb0fec6a4dfce888e563505720938a810e20a689c1a139b054226bd` and is
