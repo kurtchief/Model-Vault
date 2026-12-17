@@ -122,10 +122,13 @@ fn emit_hash_progress<R: Runtime>(app: &AppHandle<R>, progress: &HashProgress) {
     let _ = app.emit("duplicate-hash-progress", progress);
 }
 
-fn hash_file(path: &str, cancelled: &AtomicBool) -> Result<String, String> {
+fn hash_file(
+    path: &str,
+    cancelled: &AtomicBool,
+    baseline: &std::fs::Metadata,
+) -> Result<String, String> {
     let path = std::path::Path::new(path);
-    let meta = super::file_safety::regular(path)?;
-    super::scanner::stable_hash_cancellable(path, &meta, cancelled)
+    super::scanner::stable_hash_cancellable(path, baseline, cancelled)
 }
 
 fn hash_duplicate_candidates_with(
@@ -134,7 +137,7 @@ fn hash_duplicate_candidates_with(
     total: usize,
     cancelled: &AtomicBool,
     mut publish: impl FnMut(&HashProgress),
-    mut hash: impl FnMut(&str, &AtomicBool) -> Result<String, String>,
+    mut hash: impl FnMut(&str, &AtomicBool, &std::fs::Metadata) -> Result<String, String>,
 ) -> Result<HashReport, String> {
     let mut report = HashReport {
         hashed: 0,
@@ -179,11 +182,7 @@ fn hash_duplicate_candidates_with(
                 if Some(i64::try_from(before.len()).map_err(db_err)?) != size || stamp != modified {
                     return Err("File changed; rescan source".into());
                 }
-                let digest = hash(&path, cancelled)?;
-                let after = super::file_safety::regular(std::path::Path::new(&path))?;
-                if !super::file_safety::unchanged(&before, &after) {
-                    return Err("File changed during hashing".into());
-                }
+                let digest = hash(&path, cancelled, &before)?;
                 let c = db.lock().map_err(db_err)?;
                 persist_duplicate_hash(&c, id, &path, size, modified.as_deref(), &digest)
             })();
@@ -314,6 +313,40 @@ mod tests {
         )
         .unwrap();
         db
+    }
+
+    fn run_benchmark_hash_worker(
+        db: &std::sync::Mutex<Connection>,
+    ) -> (std::time::Duration, HashReport, HashProgress) {
+        let (through_id, total) = {
+            let c = db.lock().unwrap();
+            let through_id = hash_candidate_ceiling(&c).unwrap();
+            create_duplicate_size_snapshot(&c).unwrap();
+            let total = usize::try_from(hash_candidate_count(&c, through_id).unwrap()).unwrap();
+            (through_id, total)
+        };
+        let cancelled = AtomicBool::new(false);
+        let mut final_progress = None;
+        let started = std::time::Instant::now();
+        let report = hash_duplicate_candidates_with(
+            db,
+            through_id,
+            total,
+            &cancelled,
+            |progress| final_progress = Some(progress.clone()),
+            hash_file,
+        )
+        .unwrap();
+        let elapsed = started.elapsed();
+        let progress = final_progress.expect("worker should publish final progress");
+        assert_eq!(progress.processed, total);
+        assert_eq!(progress.total, total);
+        assert_eq!(progress.hashed, total);
+        assert_eq!(progress.failed, 0);
+        assert!(progress.complete);
+        assert!(!progress.cancelled);
+        drop_duplicate_size_snapshot(&db.lock().unwrap()).unwrap();
+        (elapsed, report, progress)
     }
 
     #[test]
@@ -486,35 +519,73 @@ mod tests {
         transaction.commit().unwrap();
         let fixture_elapsed = fixture_started.elapsed();
 
-        let ceiling = hash_candidate_ceiling(&db).unwrap();
-        create_duplicate_size_snapshot(&db).unwrap();
-        let total = usize::try_from(hash_candidate_count(&db, ceiling).unwrap()).unwrap();
-        assert_eq!(total, FILES);
-
-        let cancelled = AtomicBool::new(false);
-        let mut final_progress = None;
-        let hashing_started = std::time::Instant::now();
-        let report = hash_duplicate_candidates_with(
-            &std::sync::Mutex::new(db),
-            ceiling,
-            total,
-            &cancelled,
-            |progress| final_progress = Some(progress.clone()),
-            hash_file,
-        )
-        .unwrap();
-        let hashing_elapsed = hashing_started.elapsed();
+        let db = std::sync::Mutex::new(db);
+        let (hashing_elapsed, report, _progress) = run_benchmark_hash_worker(&db);
 
         assert_eq!(report.hashed, FILES);
         assert!(report.errors.is_empty());
         assert!(!report.cancelled);
-        let progress = final_progress.expect("worker should publish final progress");
-        assert_eq!(progress.processed, FILES);
-        assert_eq!(progress.total, FILES);
-        assert_eq!(progress.hashed, FILES);
-        assert_eq!(progress.failed, 0);
-        assert!(progress.complete);
-        assert!(!progress.cancelled);
+
+        let bytes = FILES * BYTES_PER_FILE;
+        let mib_per_second = bytes as f64 / MIB / hashing_elapsed.as_secs_f64();
+        eprintln!(
+            "synthetic local duplicate-hash worker: files={FILES}, bytes={bytes}, fixture_setup={fixture_elapsed:?}, worker_hashing={hashing_elapsed:?}, throughput={mib_per_second:.2} MiB/s"
+        );
+    }
+
+    #[test]
+    #[ignore = "opt-in synthetic local-file worker performance diagnostic"]
+    fn benchmark_duplicate_hash_worker_on_two_32_mib_files() {
+        const FILES: usize = 2;
+        const BYTES_PER_FILE: usize = 32 * 1024 * 1024;
+        const MIB: f64 = 1024.0 * 1024.0;
+
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-large-hash-throughput-{}-{nonce}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let _cleanup = RemoveDirectoryOnDrop(root.clone());
+
+        let data = vec![0xa7; BYTES_PER_FILE];
+        let fixture_started = std::time::Instant::now();
+        let mut db = candidate_database();
+        let transaction = db.transaction().unwrap();
+        {
+            let mut insert = transaction
+                .prepare(
+                    "INSERT INTO file_locations(id,path,size_bytes,modified_at,available,source_id) VALUES(?1,?2,?3,?4,1,1)",
+                )
+                .unwrap();
+            for index in 0..FILES {
+                let path = root.join(format!("synthetic-large-{index}.mesh"));
+                std::fs::write(&path, &data).unwrap();
+                let metadata = std::fs::metadata(&path).unwrap();
+                let modified = metadata
+                    .modified()
+                    .ok()
+                    .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+                insert
+                    .execute(params![
+                        index as i64 + 1,
+                        path.to_string_lossy(),
+                        metadata.len() as i64,
+                        modified,
+                    ])
+                    .unwrap();
+            }
+        }
+        transaction.commit().unwrap();
+        let fixture_elapsed = fixture_started.elapsed();
+
+        let (hashing_elapsed, report, _) = run_benchmark_hash_worker(&std::sync::Mutex::new(db));
+        assert_eq!(report.hashed, FILES);
+        assert!(report.errors.is_empty());
+        assert!(!report.cancelled);
 
         let bytes = FILES * BYTES_PER_FILE;
         let mib_per_second = bytes as f64 / MIB / hashing_elapsed.as_secs_f64();
@@ -597,7 +668,7 @@ mod tests {
             total,
             &cancellation,
             |progress| events.push(progress.clone()),
-            |_, cancel| {
+            |_, cancel, _| {
                 cancel.store(true, Ordering::SeqCst);
                 Err("Hashing cancelled".into())
             },
@@ -703,18 +774,42 @@ mod tests {
             .expect("create unique temporary fixture");
         file.write_all(b"abc").expect("write fixture");
         drop(file);
-        let first = hash_file(path_text, &AtomicBool::new(false)).expect("hash fixture");
+        let baseline = super::super::file_safety::regular(std::path::Path::new(path_text)).unwrap();
+        let first = hash_file(path_text, &AtomicBool::new(false), &baseline).expect("hash fixture");
         assert_eq!(
             first,
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         std::fs::write(&path, b"abd").expect("change fixture bytes");
-        assert_ne!(
-            hash_file(path_text, &AtomicBool::new(false)).expect("rehash changed fixture"),
-            first
-        );
+        let changed_baseline =
+            super::super::file_safety::regular(std::path::Path::new(path_text)).unwrap();
+        let changed = hash_file(path_text, &AtomicBool::new(false), &changed_baseline)
+            .expect("rehash changed fixture");
+        assert_ne!(changed, first);
         std::fs::remove_file(path).expect("remove temporary fixture");
     }
+
+    #[test]
+    fn exact_hash_rejects_a_file_changed_since_catalog_metadata_was_captured() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "modelvault-stale-hash-baseline-{}-{nonce}.bin",
+            std::process::id()
+        ));
+        std::fs::write(&path, b"before").unwrap();
+        let baseline = super::super::file_safety::regular(&path).unwrap();
+        std::fs::write(&path, b"changed-size").unwrap();
+
+        let error =
+            hash_file(path.to_str().unwrap(), &AtomicBool::new(false), &baseline).unwrap_err();
+
+        assert_eq!(error, "File changed before hashing");
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn exact_hash_can_be_cancelled_before_read() {
         let nonce = std::time::SystemTime::now()
@@ -726,7 +821,8 @@ mod tests {
             std::process::id()
         ));
         std::fs::write(&path, b"fixture").unwrap();
-        let err = hash_file(path.to_str().unwrap(), &AtomicBool::new(true)).unwrap_err();
+        let baseline = super::super::file_safety::regular(&path).unwrap();
+        let err = hash_file(path.to_str().unwrap(), &AtomicBool::new(true), &baseline).unwrap_err();
         assert!(err.contains("cancelled"));
         std::fs::remove_file(path).unwrap();
     }
