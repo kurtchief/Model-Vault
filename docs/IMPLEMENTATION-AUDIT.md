@@ -2,6 +2,17 @@
 
 ## Snapshot
 
+- A2 filesystem sidecar checkpoint, 2026-12-17: test commit `a64ba2d` builds on
+  the unchanged-OBJ/changed-MTL regression from `69724b7`. Repeated parses of
+  identical GLB bytes reread same-length changed buffer content and produce
+  different geometry. Repeated FBX preview requests reread same-length changed
+  texture bytes and make new object URLs. The FBX loader itself is mocked to
+  test the sidecar handoff only. Full Vitest passed 119 tests across 35 files,
+  and the production frontend build passed with the known OpenCascade
+  externalization and large-chunk warnings. Visible filesystem sidecar-backed
+  previews remain outside persistent thumbnail reuse. Live WebView2 texture
+  decoding and network-source behavior remain open.
+
 - A4 dynamic IPC follow-up, 2026-12-17: the five conservative helper warnings
   from `check:ipc` were traced from closed TypeScript command unions and UI
   payload call sites to registered Rust handlers. The checker now resolves

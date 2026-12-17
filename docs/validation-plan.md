@@ -1,5 +1,24 @@
 # Post-implementation validation plan
 
+## A2 filesystem OBJ sidecar freshness, 2026-12-17
+
+Test commits `69724b7` and `a64ba2d` cover changed companions for unchanged OBJ,
+glTF/GLB and FBX models. OBJ reopens its MTL and applies the changed material.
+The glTF regression uses same-length binary buffer revisions and checks the
+resulting geometry changes. The FBX regression verifies each reopen rereads
+same-length texture bytes and creates a fresh texture blob. Its Three.js FBX
+parser is mocked so this test covers the resource handoff, not runtime texture
+decoding. The thumbnail policy verifies visible filesystem OBJ, glTF, GLB and
+FBX previews bypass persistent thumbnail reuse, while archive members and
+geometry-only background jobs retain their content-addressed paths. This
+avoids size/timestamp-only sidecar reuse.
+
+The focused OBJ sidecar and thumbnail policy suites passed 10/10. Focused
+`GltfLoader` and `FbxResources` suites passed 5/5. Full Vitest passed 119/119
+across 35 files. `npm.cmd run build` passed with existing OpenCascade
+externalization and large-chunk warnings. Rust tests, the Studio service suite
+and Tauri packaging were not rerun for this test-only increment.
+
 ## B12 X05 valid rim boundary, 2026-12-17
 
 Source/test commit `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761` removes an

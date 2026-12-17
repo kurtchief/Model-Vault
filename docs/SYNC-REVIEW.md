@@ -3,7 +3,7 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-`codex/meshory-development`. At validation-tooling commit `2fd6d09`, the latest application source/test commit is `2e918c5` (the unchanged Tauri/frontend build source remains `72a5315`). The branch is 299 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and 295 commits ahead of cached `origin/codex/meshory-development`. That cached ref contains three commits absent locally. This documentation update will make the branch 300 commits beyond `main` and 296 commits ahead of the cached ref, with the same three remote-only commits. The net change inventory contains 180 repository
+`codex/meshory-development`. At test commit `a64ba2d9e1494db0a088f7936eb3d79195f41127`, the latest test changes verify same-length sidecar updates for unchanged OBJ, GLB and FBX inputs. The latest application implementation source/test commit is `2e918c5` (the unchanged Tauri/frontend build source remains `72a5315`). The branch is 302 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and 298 commits ahead of cached `origin/codex/meshory-development`, currently at `beb21ca0ded1e99951225e97080851b2c167c492`. That cached ref contains three commits absent locally. This documentation checkpoint will make the branch 303 commits beyond `main` and 299 commits ahead of the cached ref, with the same three remote-only commits. The net change inventory contains 180 repository
 paths. The IPC checker update modifies an inventoried path and adds no new path.
 The AMF/3MF worker parser commit `836a19b` changes six paths in the previous inventory, including four new bounded parser and test files plus two existing workers. It parses AMF/3MF geometry without DOMParser, and worker thumbnails omit embedded material and texture colors.
 The 3MF source/test commit `6387b8f` changes four paths already present in the inventory. The local implementation and documentation changes were reviewed for credentials, personal paths, private network details and unrelated environment data. No network fixture path or contents are included. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -40,7 +40,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact pending local range against the cached development ref is
-`origin/codex/meshory-development..HEAD`, 296 commits after this documentation
+`origin/codex/meshory-development..HEAD`, 299 commits after this documentation
 checkpoint. It has a 180-path net inventory against `main`. The cached ref has
 three commits not in the local branch, so any future synchronization requires
 review and reconciliation without history rewriting. After explicit clearance, reconcile the three
@@ -50,7 +50,7 @@ route it through another API. All commits remain local.
 
 ## Sensitive-data screening
 
-The added-line scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence were screened and omit the user-provided private fixture location. One is the literal
+The latest incremental added-line scan found zero credential or private-path pattern matches. An earlier broad scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence were screened and omit the user-provided private fixture location. One was the literal
 `<session-token>` placeholder in the API documentation and the other is a
 Python `@pytest.fixture` decorator. Neither is a credential or personal
 address. A separate scan of `docs/IMPLEMENTATION-AUDIT.md` found zero matches.
@@ -58,9 +58,9 @@ Patterns covered private-key headers, common provider tokens, bearer
 credentials, private IPv4 ranges, user home paths, email addresses and
 credential-like assignments. The implementation-audit update, progress notes
 and validation results contain no private network path or test fixture data.
-This screening aid does not replace human review of the complete outgoing
+The sidecar regressions use only synthetic byte arrays and contain no actual model-library data. This screening aid does not replace human review of the complete outgoing
 range.
-## Outgoing file inventory
+## Outgoing file inventory relative to main at `18679a9d`
 - .github/workflows/dependency-review.yml
 - .github/workflows/publish-candidate.yml
 - .github/workflows/windows-validation.yml
@@ -242,6 +242,6 @@ range.
 - studio-service/uv.lock
 - vite.config.ts
 
-The current application source/test commit is `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`, and the latest validation-tooling commit is `2fd6d096d1e5107a6334314edbb281b7288bcc14`, on `codex/meshory-development`. Before this documentation checkpoint, the branch is 299 commits beyond `main` and 295 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. This documentation checkpoint will produce 300 commits beyond `main` and 296 commits ahead of the cached development ref. The outgoing tree contains 180 repository paths, enumerated above. The X05 coaster boundary and IPC checker updates change already inventoried source, test and documentation paths.
+The latest frontend test commit is `a64ba2d9e1494db0a088f7936eb3d79195f41127`, application implementation source/test commit is `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`, and validation-tooling commit is `2fd6d096d1e5107a6334314edbb281b7288bcc14`, all on `codex/meshory-development`. Before this documentation checkpoint, the branch is 302 commits beyond `main` and 298 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. This documentation checkpoint will produce 303 commits beyond `main` and 299 commits ahead of the cached development ref. The outgoing tree contains 180 repository paths, enumerated above. The X05 coaster boundary, IPC checker, and same-length sidecar tests change already inventoried source, test and documentation paths.
 
 A source and documentation screening pass found no private fixture address, credential, local user path, personal information, unrelated environment detail or content from another repository. The authorized fixture location is omitted. The previous Auto-review decision denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. No synchronization attempt or alternate publication mechanism was made. Publication requires explicit security-review clearance of that denial and review/reconciliation of the three remote-only commits. All commits remain local.
