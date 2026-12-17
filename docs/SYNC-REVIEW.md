@@ -267,3 +267,11 @@ The updated progress, audit, roadmap and validation notes were screened. They om
 The source/test commit is `d412ba6` on `codex/meshory-development`. Before this documentation commit, the branch is 321 commits beyond `main` and 317 commits ahead of the cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 183 paths. This documentation increment changes existing paths only and is expected to produce 322 commits beyond `main` and 318 commits ahead of the cached development ref, retaining three remote-only commits and 183 paths.
 
 The implementation and documentation changes were screened for credentials, the private fixture address, local user paths, personal information and unrelated environment content. The prior Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote synchronization or alternate publication route was attempted. All commits remain local.
+
+## OBJ deferral retry-path regression, 2026-12-17
+
+The latest source/test commit is `951804b`. Before this documentation commit, the branch is 323 commits beyond `main` and 319 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 184 paths. This documentation checkpoint changes existing paths only and is expected to produce 324 commits beyond `main` and 320 commits ahead of the cached development ref, retaining three remote-only commits and 184 paths.
+
+The two paths added since the previous full inventory are `src/ObjWorker.test.ts` and `src/BackgroundObjDeferral.test.tsx`. All other outgoing paths remain in the prior inventory above.
+
+The test and sanitized documentation changes were screened for credentials, private network paths, local user paths, personal information and unrelated environment content. The prior Auto-review denial remains unresolved. No remote operation or alternative publication route was attempted. All commits remain local.

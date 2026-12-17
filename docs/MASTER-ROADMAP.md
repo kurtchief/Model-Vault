@@ -77,3 +77,5 @@ Test commit `949a98e` adds a mounted-card regression for a worker result that co
 ## A2 geometry-only OBJ checkpoint, 2026-12-17
 
 Source/test commit `d412ba6` adds geometry-only OBJ background thumbnails. `mtllib` references are deferred by the worker without consuming retries, while visible filesystem and archive previews use the bounded companion-aware loaders. Raw OBJ, archived sidecar, archive companion and preview-policy regressions pass. The full frontend suite passed 137 tests across 38 files. The build and IPC/CSP checks passed. WebView2 worker behavior and broader A2 runtime acceptance remain open.
+
+Test commit `951804b` verifies the background sweep does not cache or record a failed attempt for a deferred OBJ. The latest full frontend run passed 138 tests across 39 files. Production build and IPC/CSP checks passed. Remaining A2 library, network and runtime acceptance is still open.

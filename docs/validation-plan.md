@@ -2286,3 +2286,15 @@ git diff --check
 ~~~
 
 The first focused run exposed a regular-expression issue where `\s` consumed line breaks and treated a following OBJ vertex as a material-library path. The matcher now limits indentation and directive separation to horizontal whitespace. The rerun passed 13 tests across four files. Tests cover geometry-only OBJ parsing, comment/blank-line classification, typed deferral for raw and archived `mtllib` references, archive companion loading and visible archive worker selection. The complete frontend suite passed 137 tests across 38 files on Node.js 26.15.0/npm 11.21.3. The production build passed with the existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP and payload checks passed with 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. `git diff --check` passed. Rust and Python sources did not change, so no Cargo or Studio service commands were run for this frontend-only increment.
+
+Follow-up test commit `951804b` adds an actual background-sweep regression for an OBJ that references an MTL file.
+
+~~~powershell
+npm.cmd test -- src/BackgroundObjDeferral.test.tsx --reporter=verbose
+npm.cmd test -- --run
+npm.cmd run build
+npm.cmd run check:ipc
+git diff --check
+~~~
+
+The focused sweep regression passed. It verifies no thumbnail cache write, no failed-result write, the zero-failure count and the visible-preview deferral message. The complete frontend suite passed 138 tests across 39 files. TypeScript/Vite production build passed with the same externalization and large-chunk warnings. IPC/CSP and typed payload checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. Formatting whitespace validation passed. Rust and Python remained unchanged.

@@ -2785,3 +2785,11 @@ Source/test commit `d412ba6` adds OBJ to the worker thumbnail format set. The wo
 Focused OBJ, archived format, worker eligibility and preview policy tests passed 13 tests across four files. The complete frontend suite passed 137 tests across 38 files using Node.js 26.15.0 and npm 11.21.3. `npm.cmd run build` passed with existing OpenCascade browser-externalization and oversized-chunk warnings. `npm.cmd run check:ipc` passed with 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. `git diff --check` passed. Rust and Python sources did not change in this increment, so their prior test results remain the latest for those components.
 
 Next task: continue the A2 implementation audit across source monitoring, scheduling, archive previews and persistent thumbnail retry/cache behavior. Select the next concrete uncovered acceptance case and add a regression before changing behavior. Keep the A5 release baseline provisional. GitHub synchronization remains paused under the prior Auto-review denial, and no remote operation was attempted.
+
+## A2 OBJ deferral retry-path regression, 2026-12-17
+
+Test commit `951804b` mounts the background-thumbnail settings and exercises the actual sweep error path with an MTL-referencing OBJ. The typed deferral displays the companion-reader availability message, writes no thumbnail cache entry, records no failed result, and leaves the failure count at zero. This supplements commit `d412ba6`'s parser, raw/archive source and preview-routing tests.
+
+The focused service regression passed. The complete frontend suite passed 138 tests across 39 files. TypeScript/Vite build, IPC/CSP and argument checks, and `git diff --check` passed. The production build retains the existing OpenCascade externalization and oversized-chunk warnings. No Rust or Python source changed.
+
+Next task: inspect the remaining A2 library and background-processing acceptance against implementation and tests, then implement the next uncovered behavior. Preserve A3/A4 release gates and the provisional A5 status. GitHub remains unsynchronized under the previous Auto-review decision.
