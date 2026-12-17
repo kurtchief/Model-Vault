@@ -145,6 +145,13 @@ full capacity without consuming another copy. Worker admission reserves a
 64 MiB output allowance per generated artifact, 128 MiB for 3MF conversion or
 two-stage text-to-3D work, and one 64 MiB allowance per transform in a workflow.
 These reservations are upper bounds and can exceed the eventual output size.
+Terminal job history is retained for 90 days, up to 10,000 terminal rows by
+default. Set `MESHORY_JOB_RETENTION_DAYS` and `MESHORY_MAX_JOB_HISTORY` to
+positive integers to adjust the age and count limits. Each job keeps its latest
+100 events. Cleanup runs at startup and hourly. Active and interrupted jobs
+remain available, as do retry parents while a child job references them.
+Artifacts, recipes and source/derived files are retained independently of job
+history. Health reports the configured limits and the latest cleanup result.
 
 For updates, stop the service, back up the data directory, check out the desired
 revision and run `uv sync --locked` before testing and restarting. To uninstall,
@@ -306,3 +313,7 @@ The service health route now reports the active and maximum queue counts. `POST 
 ## B2 artifact quota checkpoint, 2026-12-17
 
 The content-addressed artifact store now has a configurable 10 GiB default quota. The service reports used, reserved, available and maximum storage in `/v1/health`. Uploads reserve bytes before writing each streamed chunk. Duplicate uploads verify their supplied checksum and reuse the existing stored copy. Generated jobs reserve capacity for output and intermediate artifacts, and atomic publication transfers reserved bytes into stored usage. Reservations use the 64 MiB per-file maximum, doubled for 3MF conversion and text-to-3D, and multiplied by transform steps in a workflow. Full upload requests return HTTP 507. Jobs that cannot reserve their output space finish with a recorded quota error and preserve their source request. A worker restart cleans only recognized UUID-named partial files after the data-directory lock is acquired. Five focused storage/API regressions passed. The full Python suite passed 61 tests and compileall passed. Artifact accounting assumes the service exclusively manages its artifact directory while running. Job and event history retention remain unbounded.
+
+## B2 job-history retention checkpoint, 2026-12-17
+
+Job history now uses configurable age and count targets. By default, terminal jobs older than 90 days are eligible for cleanup, and the oldest terminal jobs are also eligible when more than 10,000 remain. Active and interrupted jobs are kept. A retry parent remains while any child job references it. Every job keeps its latest 100 events. Cleanup runs during service startup and hourly. It removes a job's event rows together with the job and leaves content-addressed artifacts, recipes and catalog source/derived files untouched. Health reports the configured policy and latest cleanup counts or a sanitized maintenance error. Existing SQLite data is pruned in place without a schema migration. Three focused history tests and the full service suite passed. Current limits are targets because referenced parents and interrupted jobs may keep the total above the terminal count.

@@ -103,3 +103,7 @@ At `14d1a6c`, durable submissions now share a transactional queue limit. Up to 1
 ## B2 artifact quota checkpoint, 2026-12-17
 
 The Studio artifact store now enforces a configurable total quota, defaulting to 10 GiB. Streaming uploads reserve before writing, and processing jobs reserve bounded output space for files and intermediates. Full uploads return HTTP 507, and quota-denied jobs preserve request provenance. Duplicate content uses its existing stored copy. Startup removes recognized service-owned interrupted temporary files. Five focused regressions and all 61 Studio service tests passed, along with Python byte-compilation. Historical job and event retention remain unbounded. The quota assumes the service exclusively manages its artifact directory while running.
+
+## B2 job-history retention checkpoint, 2026-12-17
+
+Terminal job rows default to 90 days with a 10,000-record target. Operators can configure both limits. Active and interrupted jobs are kept, and retry parents stay while child records reference them. Event history is capped at 100 rows per job. Startup and hourly cleanup remove expired rows and associated events while leaving artifacts and recipes intact. Three focused tests and the full 64-test service suite passed. The change does not compact the existing SQLite file, so freed database pages may be reused without shrinking its current file size.

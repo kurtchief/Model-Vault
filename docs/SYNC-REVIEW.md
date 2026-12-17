@@ -2,17 +2,17 @@
 
 ## Branch state
 
-The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest source checkpoint is `b49b1f5c8528b471a86545e414ef97e9ee30c8cc`. At that checkpoint the branch is 336 commits beyond `main` and 332 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The source-checkpoint range relative to the cached ref is `beb21ca0ded1e99951225e97080851b2c167c492..b49b1f5c8528b471a86545e414ef97e9ee30c8cc`. The documentation checkpoint being recorded will add one local commit, bringing those counts to 337 beyond `main` and 333 ahead of the cached ref. The net path inventory relative to `main` contains 188 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
+The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest source checkpoint is `d6e1d131c4b2ec4707009298f75bb3ddc5628e8d`. At that checkpoint the branch is 338 commits beyond `main` and 334 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The source-checkpoint range relative to the cached ref is `beb21ca0ded1e99951225e97080851b2c167c492..d6e1d131c4b2ec4707009298f75bb3ddc5628e8d`. The documentation checkpoint being recorded will add one local commit, bringing those counts to 339 beyond `main` and 335 ahead of the cached ref. The net path inventory relative to `main` contains 189 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
 
-The latest source increment adds atomic artifact storage reservations and a configurable total quota, including output and intermediate files from worker jobs. The complete Python service suite passed 61 tests, and byte-compilation passed. Earlier B2 queue and uninstall validation is detailed in `PROGRESS.md`.
+The latest source increment adds configurable job/event retention while preserving active, interrupted and retry-parent records. The complete Python service suite passed 64 tests, and byte-compilation passed. Earlier B2 artifact quota, queue capacity and uninstall validation is detailed in `PROGRESS.md`.
 ## Publication status
 
 A previous Auto-review denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. The user has authorized normal development commits and public-safe project publication, but that authorization does not clear the prior security decision. No retry or alternate upload path was used. Before synchronization, an authorized repository/security reviewer or Auto-review must explicitly clear the denial for the sanitized audit and the complete outgoing branch range.
 
-The current source-checkpoint range is `origin/codex/meshory-development..b49b1f5c8528b471a86545e414ef97e9ee30c8cc`, 332 commits ahead of the cached ref. The documentation checkpoint adds one local commit, leaving 333 commits ahead of that cached ref.
+The current source-checkpoint range is `origin/codex/meshory-development..d6e1d131c4b2ec4707009298f75bb3ddc5628e8d`, 334 commits ahead of the cached ref. The documentation checkpoint adds one local commit, leaving 335 commits ahead of that cached ref.
 ## Sensitive-data screening
 
-For the `b49b1f5` source checkpoint and this documentation update, a repeat sensitive-data pattern scan covered 185 outgoing text paths and reported zero matches. It included credential and token patterns, private-key headers, private IPv4 addresses, email addresses, the user home path and the authorized private fixture path. A broad Windows-path pattern in earlier reviews also identified sample paths in documentation and synthetic test fixtures. Those matches were reviewed as placeholders and test data, not user or infrastructure paths. An earlier credential-oriented scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence omit the user-provided private fixture location. One was the literal
+For the `d6e1d13` source checkpoint and this documentation update, a repeat sensitive-data pattern scan covered 186 outgoing text paths and reported zero matches. It included credential and token patterns, private-key headers, private IPv4 addresses, email addresses, the user home path and the authorized private fixture path. A broad Windows-path pattern in earlier reviews also identified sample paths in documentation and synthetic test fixtures. Those matches were reviewed as placeholders and test data, not user or infrastructure paths. An earlier credential-oriented scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence omit the user-provided private fixture location. One was the literal
 `<session-token>` placeholder in the API documentation and the other is a
 Python `@pytest.fixture` decorator. Neither is a credential or personal
 address. A separate scan of `docs/IMPLEMENTATION-AUDIT.md` found zero matches.
@@ -209,6 +209,7 @@ range.
 - studio-service/tests/test_artifact_store.py
 - studio-service/tests/test_comfy_image.py
 - studio-service/tests/test_mcp_bridge.py
+- studio-service/tests/test_queue_history.py
 - studio-service/tests/test_service.py
 - studio-service/uv.lock
 - vite.config.ts

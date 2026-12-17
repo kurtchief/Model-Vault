@@ -2375,3 +2375,14 @@ Set-Location studio-service
 ~~~
 
 The focused quota/API run passed five tests. It covers full storage and duplicate uploads, two concurrent unique uploads at a one-file limit, interrupted-stream cleanup, restart cleanup of service-owned partials, and failed-job provenance. Seven quota/accounting and adjacent API checks passed after the final source assertions. The complete suite passed 61 tests in 116.24 seconds, with Python 3.12.16. Byte-compilation passed. The short repository-local temporary directory was removed after testing. No GPU/provider inference or real network-share test was performed in this increment.
+
+## B2 job-history retention validation, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_queue_history.py tests/test_service.py -k 'retention or history or authentication_and_validation' --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+The focused run passed four tests. It checked age and count cleanup, preservation of queued/running/cancellation-requested/interrupted jobs, retry-parent preservation, removal of events with deleted jobs, the 100-event cap and published health settings. The full Python 3.12.16 service suite passed 64 tests in 118.43 seconds. `compileall` passed. The repository-local temporary directory was removed. These checks did not involve GPU inference, native builds or external network fixtures.

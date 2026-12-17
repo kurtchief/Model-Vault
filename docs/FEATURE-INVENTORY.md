@@ -88,3 +88,7 @@ At source/test commit `14d1a6c`, the Studio service admits at most 100 active du
 ## B2 artifact storage quota
 
 The Studio service now has a configurable 10 GiB default quota for content-addressed artifacts. Upload chunks reserve quota before writing. Generated files and workflow intermediates use bounded reservations, and health reports used, reserved, available and maximum bytes. A full upload returns HTTP 507. Existing content can be uploaded again while full. Interrupted uploads clean up partial files, and startup removes only recognized service-owned orphan temporaries after acquiring the service lock. Five focused API/storage regressions and the full 61-test service suite passed. Historical job and event retention, real GPU output sizing and filesystem behavior on network shares remain open.
+
+## B2 durable job-history retention
+
+At source/test commit `d6e1d13`, the service prunes terminal jobs beyond a configurable 90-day age and 10,000-job target. Active and interrupted jobs remain available. Parent records remain while retry children exist. Events are limited to the latest 100 per job, and deleted jobs lose their event rows in the same cleanup. Startup and hourly maintenance report results through health. Artifacts and recipes remain untouched. Three focused history tests and the full 64-test Python service suite passed. SQLite frees rows for page reuse but this change does not shrink an already allocated database file.
