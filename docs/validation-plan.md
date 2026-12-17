@@ -1895,3 +1895,22 @@ npm.cmd run tauri -- build --no-bundle
 ```
 
 Focused frontend tests passed 2/2 and the full frontend suite passed 101 tests across 32 files. The production build passed with existing OpenCascade browser externalization and large-chunk warnings. IPC checks reported 172 registered commands, 145 literal frontend calls, 200 literal payloads and five dynamic helper groups requiring manual review. STEP and IGES smoke checks each loaded one mesh. Offline npm audit reported zero vulnerabilities in its cached advisory data. The Rust suite passed 174 tests with eight opt-in diagnostics ignored and one MockRuntime event integration test. Rust formatting, all-target check and Clippy passed with six existing warnings and no correctness findings. The Windows no-bundle build produced unsigned v1.2.0 `modelvault.exe` (24,391,680 bytes, SHA-256 `7378013739A1559A67C39497C1CD83574CC70AECA7BC538868CB565906D5E493`). Authenticode reports `NotSigned`. The approved disposable network fixture folder is unavailable in this shell. Installer generation, upgrade/rollback, live WebView2 and signing were not verified.
+## A1 geometry algorithm 3 checkpoint, 2026-12-17
+
+Source/test commit 36483598c5462b2f11d044498307552129d025b4 was validated with:
+
+~~~powershell
+npm.cmd test -- src/GeometryFingerprint.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- -D clippy::correctness
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused geometry suite passed 13 tests, including transform, mirror, scale, large translation, retessellation and repeated-component spacing cases. The full Vitest suite passed 102 tests across 32 files. The full locked offline Rust suite passed 174 tests with eight opt-in diagnostics ignored and one Tauri MockRuntime event integration test. Formatting, all-target Cargo check and Clippy passed with six existing warnings and no correctness findings. The frontend build, 172-command IPC/CSP and argument checks, STEP/IGES smoke checks, and offline npm audit passed. IPC reported 145 literal calls, 200 payloads and five dynamic helper groups for manual review. The synthetic 199,692-triangle fingerprint measurement increased from 400 ms on algorithm 2 to 482 ms on algorithm 3 in one test process. The unsigned v1.2.0 Windows no-bundle executable is 24,391,680 bytes, SHA-256 633E8461088D4B2B9D6B23614F320E952F3CA747AAB16EF49B702BD13B2CC094, Authenticode NotSigned. Build warnings include OpenCascade browser externalization and large chunks. No installer was generated.
