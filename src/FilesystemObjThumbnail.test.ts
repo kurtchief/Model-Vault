@@ -15,7 +15,7 @@ describe('filesystem OBJ thumbnail preview input', () => {
       throw Error(`Unexpected command ${command}`);
     });
 
-    const scene = await loadModel(7, 'obj');
+    const scene = await loadModel(7, 'obj', 11);
     let color: THREE.Color | undefined;
     scene.traverse(node => {
       if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshPhongMaterial) {
@@ -24,7 +24,7 @@ describe('filesystem OBJ thumbnail preview input', () => {
     });
 
     expect(color?.getHex()).toBe(0xff0000);
-    expect(invoke).toHaveBeenNthCalledWith(1, 'model_bytes', { id: 7 });
-    expect(invoke).toHaveBeenNthCalledWith(2, 'model_companion', { id: 7, relative: 'materials/red.mtl' });
+    expect(invoke).toHaveBeenNthCalledWith(1, 'model_bytes', { id: 7, locationId: 11 });
+    expect(invoke).toHaveBeenNthCalledWith(2, 'model_companion', { id: 7, locationId: 11, relative: 'materials/red.mtl' });
   });
 });

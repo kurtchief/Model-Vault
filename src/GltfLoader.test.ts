@@ -30,12 +30,12 @@ describe('glTF companion loading', () => {
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
     };
-    const scene = await parseModel(container(document), 'glb', 7);
+    const scene = await parseModel(container(document), 'glb', 7, undefined, 11);
     let positions = 0;
     scene.traverse(object => {
       if (object instanceof THREE.Mesh) positions += object.geometry.getAttribute('position').count;
     });
     expect(positions).toBe(3);
-    expect(invoke).toHaveBeenCalledWith('model_companion', { id: 7, relative: 'triangle.bin' });
+    expect(invoke).toHaveBeenCalledWith('model_companion', { id: 7, locationId: 11, relative: 'triangle.bin' });
   });
 });

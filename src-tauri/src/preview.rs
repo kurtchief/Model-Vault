@@ -1,18 +1,51 @@
 use super::{db_err, Database};
+use rusqlite::{params, Connection};
 use std::{fs, io::Read};
 use tauri::State;
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 #[tauri::command]
-pub async fn model_bytes(id: i64, db: State<'_, Database>) -> Result<tauri::ipc::Response, String> {
-    let path = model_path(id, &db)?;
+pub async fn model_bytes(
+    id: i64,
+    location_id: i64,
+    db: State<'_, Database>,
+) -> Result<tauri::ipc::Response, String> {
+    let path = model_path_at_location(id, location_id, &db)?;
     tauri::async_runtime::spawn_blocking(move || read_preview(&path).map(tauri::ipc::Response::new))
         .await
         .map_err(db_err)?
 }
 
+fn selected_model_location(
+    connection: &Connection,
+    id: i64,
+    location_id: i64,
+) -> Result<(String, String), String> {
+    connection
+        .query_row(
+            "SELECT f.path,f.format FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND f.asset_id=?2 AND f.available=1 AND s.enabled=1 AND f.format IN ('stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs')",
+            params![location_id, id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(db_err)
+}
+
+pub(crate) fn model_path_at_location(
+    id: i64,
+    location_id: i64,
+    db: &Database,
+) -> Result<String, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    selected_model_location(&c, id, location_id).map(|(path, _)| path)
+}
+
 pub(crate) fn model_path(id: i64, db: &Database) -> Result<String, String> {
     let c = db.0.lock().map_err(db_err)?;
-    c.query_row("SELECT path FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs') LIMIT 1",[id],|r|r.get(0)).map_err(db_err)
+    c.query_row(
+        "SELECT f.path FROM file_locations f JOIN sources s ON s.id=f.source_id WHERE f.asset_id=?1 AND f.available=1 AND s.enabled=1 AND f.format IN ('stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs') ORDER BY f.id LIMIT 1",
+        [id],
+        |row| row.get(0),
+    )
+    .map_err(db_err)
 }
 
 pub(crate) fn read_preview(path: &str) -> Result<Vec<u8>, String> {
@@ -60,13 +93,15 @@ pub(crate) fn read_preview(path: &str) -> Result<Vec<u8>, String> {
 #[tauri::command]
 pub async fn model_companion(
     id: i64,
+    location_id: i64,
     relative: String,
     db: State<'_, Database>,
 ) -> Result<tauri::ipc::Response, String> {
-    let (path, format): (String, String) = {
+    let location = {
         let c = db.0.lock().map_err(db_err)?;
-        c.query_row("SELECT path,format FROM file_locations WHERE asset_id=?1 AND available=1 AND source_id IS NOT NULL AND format IN ('gltf','glb','obj','fbx') LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_err)?
+        selected_model_location(&c, id, location_id)?
     };
+    let (path, format) = location;
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = read_model_companion(&path, &relative, &format)?;
         Ok(tauri::ipc::Response::new(bytes))
@@ -141,7 +176,8 @@ fn read_model_companion(path: &str, relative: &str, format: &str) -> Result<Vec<
 
 #[cfg(test)]
 mod companion_tests {
-    use super::read_model_companion;
+    use super::{read_model_companion, selected_model_location};
+    use rusqlite::Connection;
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -201,6 +237,50 @@ mod companion_tests {
         ] {
             assert!(read_model_companion(model, path, "obj").is_err(), "{path}");
         }
+    }
+
+    #[test]
+    fn preview_and_sidecars_follow_the_selected_file_location() {
+        let temp = Fixture::new();
+        let first = temp.path().join("first");
+        let second = temp.path().join("second");
+        fs::create_dir_all(&first).unwrap();
+        fs::create_dir_all(&second).unwrap();
+        fs::write(first.join("model.obj"), b"first model").unwrap();
+        fs::write(first.join("material.mtl"), b"newmtl first").unwrap();
+        fs::write(second.join("model.obj"), b"second model").unwrap();
+        fs::write(second.join("material.mtl"), b"newmtl second").unwrap();
+
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE sources(id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL);
+                 CREATE TABLE file_locations(id INTEGER PRIMARY KEY, asset_id INTEGER NOT NULL, source_id INTEGER, path TEXT NOT NULL, available INTEGER NOT NULL, format TEXT NOT NULL);
+                 INSERT INTO sources(id,enabled) VALUES(1,1);
+                 INSERT INTO file_locations VALUES(10,7,1,'first/model.obj',1,'obj');
+                 INSERT INTO file_locations VALUES(11,7,1,'second/model.obj',1,'obj');",
+            )
+            .unwrap();
+        connection
+            .execute(
+                "UPDATE file_locations SET path=?1 WHERE id=10",
+                [first.join("model.obj").to_string_lossy().as_ref()],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "UPDATE file_locations SET path=?1 WHERE id=11",
+                [second.join("model.obj").to_string_lossy().as_ref()],
+            )
+            .unwrap();
+
+        let (path, format) = selected_model_location(&connection, 7, 11).unwrap();
+        assert_eq!(format, "obj");
+        assert_eq!(
+            read_model_companion(&path, "material.mtl", &format).unwrap(),
+            b"newmtl second"
+        );
+        assert!(selected_model_location(&connection, 8, 11).is_err());
     }
 
     #[cfg(unix)]

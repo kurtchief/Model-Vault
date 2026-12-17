@@ -6,8 +6,13 @@ export const workerFormats=['stl','ply','off'];
 export function backgroundThumbnailSupported(format:string){
  return workerFormats.includes(format.toLowerCase());
 }
+async function sourceBytes(m:PreviewModel){
+ if(m.archiveIndex!==undefined)return invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
+ if(!m.location_id)throw Error('A selected model location is required');
+ return invoke<ArrayBuffer>('model_bytes',{id:m.id,locationId:m.location_id});
+}
 export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
- const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
+ const raw=await sourceBytes(m);
  const worker=new Worker(new URL('./Thumbnail.worker.ts',import.meta.url),{type:'module'});
  const meshes=await new Promise<Mesh[]>((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};
@@ -33,7 +38,7 @@ export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
 let offscreenUnavailable=false;
 export async function workerRender(m:PreviewModel):Promise<string|undefined>{
  if(offscreenUnavailable||typeof OffscreenCanvas==='undefined')return undefined;
- const raw=m.archiveIndex===undefined?await invoke<ArrayBuffer>('model_bytes',{id:m.id}):await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
+ const raw=await sourceBytes(m);
  const worker=new Worker(new URL('./ThumbnailRender.worker.ts',import.meta.url),{type:'module'});
  return new Promise((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};

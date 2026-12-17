@@ -39,29 +39,31 @@ async function cad(raw:ArrayBuffer,format:string){
  const meshes=await new Promise<CadMesh[]>((resolve,reject)=>{const timer=setTimeout(()=>{worker.terminate();reject(Error('CAD preview timed out'))},120000);const finish=()=>{clearTimeout(timer);worker.terminate()};worker.onmessage=e=>{finish();if(e.data.error)reject(Error(e.data.error));else resolve(e.data.meshes)};worker.onerror=e=>{finish();reject(Error(e.message))};worker.postMessage({raw,format},[raw])});
  const group=new THREE.Group();for(const m of meshes){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.positions,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));if(m.normals)g.setAttribute('normal',new THREE.BufferAttribute(m.normals,3));const o=mesh(g);if(m.color)o.material.color.setRGB(m.color[0],m.color[1],m.color[2]);group.add(o)}return group
 }
-export async function loadModel(id:number,format:string):Promise<THREE.Object3D>{
- const raw=await invoke<ArrayBuffer>('model_bytes',{id});return parseModel(raw,format,id);
+export async function loadModel(id:number,format:string,locationId:number):Promise<THREE.Object3D>{
+ if(!Number.isSafeInteger(locationId)||locationId<=0)throw Error('A selected model location is required');
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});return parseModel(raw,format,id,undefined,locationId);
 }
-export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:ArchiveModelReference):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
+export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:ArchiveModelReference,locationId?:number):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
+ const companion=(relative:string)=>{if(!Number.isSafeInteger(locationId)||!locationId)throw Error('A selected model location is required for filesystem companions');return invoke<ArrayBuffer>('model_companion',{id,locationId,relative})};
  switch(format){
  case 'stl':return mesh(new STLLoader().parse(raw));
  case 'obj':return archive
   ? parseObjWithMaterials(text(),async()=>{throw Error('Missing archive companion batch')},paths=>readArchiveCompanions(archive,paths))
   : id
-  ? parseObjWithMaterials(text(),relative=>invoke<ArrayBuffer>('model_companion',{id,relative}))
+  ? parseObjWithMaterials(text(),companion)
   : new OBJLoader(manager()).parse(text());
  case 'ply':{const g=new PLYLoader().parse(raw);if(!g.index){return new THREE.Points(g,new THREE.PointsMaterial({size:0.02,vertexColors:!!g.getAttribute('color'),color:0x86a8ed}))}return mesh(g)}
  case 'off':return mesh(parseOff(text()));
  case '3mf':return new ThreeMFLoader(manager()).parse(raw);
  case 'amf':return new AMFLoader(manager()).parse(raw);
- case 'glb':case 'gltf':return loadGltf(id,raw,format,archive);
- case 'fbx':return archive?loadFbxArchive(archive,raw):id?loadFbx(id,raw):new FBXLoader(manager()).parse(raw,'');
+ case 'glb':case 'gltf':return loadGltf(raw,format,archive,archive?undefined:companion);
+ case 'fbx':return archive?loadFbxArchive(archive,raw):id?loadFbx(raw,companion):new FBXLoader(manager()).parse(raw,'');
  case 'step':case 'stp':case 'iges':case 'igs':return cad(raw,format);
  default:throw Error('Unsupported preview format');
  }
 }
 
-async function loadFbx(id:number,raw:ArrayBuffer){
+async function loadFbx(raw:ArrayBuffer,readCompanion:(relative:string)=>Promise<ArrayBuffer>){
  const urls=new Map<string,string>();let total=0;
  const mgr=new THREE.LoadingManager().setURLModifier(url=>urls.get(url)??localResource(url));
  let started=false,failed=false,finish:()=>void=()=>{};
@@ -69,7 +71,7 @@ async function loadFbx(id:number,raw:ArrayBuffer){
  mgr.onStart=()=>{started=true};mgr.onError=()=>{failed=true};mgr.onLoad=()=>finish();
  try{
   for(const texture of fbxTextures(raw)){
-   const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:texture.relative});
+   const bytes=await readCompanion(texture.relative);
    total+=bytes.byteLength;if(total>128*1024*1024)throw Error('FBX texture budget exceeded');
    urls.set(texture.loaderName,URL.createObjectURL(new Blob([bytes])));
   }
@@ -82,7 +84,7 @@ async function loadFbx(id:number,raw:ArrayBuffer){
  }finally{for(const url of urls.values())URL.revokeObjectURL(url)}
 }
 
-async function loadGltf(id:number,raw:ArrayBuffer,format:string,archive?:ArchiveModelReference){
+async function loadGltf(raw:ArrayBuffer,format:string,archive?:ArchiveModelReference,readCompanion?:(relative:string)=>Promise<ArrayBuffer>){
  const urls=new Map<string,string>();
  const mgr=new THREE.LoadingManager().setURLModifier(url=>{if(url.endsWith('/draco_wasm_wrapper.js'))return dracoJs;if(url.endsWith('/draco_decoder.wasm'))return dracoWasm;if(url.endsWith('/basis_transcoder.js'))return basisJs;if(url.endsWith('/basis_transcoder.wasm'))return basisWasm;return urls.get(url)??localResource(url)});
  const draco=new DRACOLoader(mgr).setDecoderPath('/modelvault-draco/').setDecoderConfig({type:'wasm'});const loader=new GLTFLoader(mgr).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
@@ -97,7 +99,7 @@ async function loadGltf(id:number,raw:ArrayBuffer,format:string,archive?:Archive
  }
  const uris=gltfResourceUris(raw,format as 'gltf'|'glb',document);let total=0;
  if(archive){const resources=await readArchiveCompanions(archive,uris.map(uri=>decodeURIComponent(uri)));for(const uri of uris){const bytes=resources.get(decodeURIComponent(uri));if(!bytes)throw Error('Missing glTF companion');total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');urls.set(uri,URL.createObjectURL(new Blob([bytes])))}}
- else for(const uri of uris){if(!id)throw Error('External glTF resources require a catalog model');const bytes=await invoke<ArrayBuffer>('model_companion',{id,relative:decodeURIComponent(uri)});total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');urls.set(uri,URL.createObjectURL(new Blob([bytes])))}
+ else for(const uri of uris){if(!readCompanion)throw Error('External glTF resources require a selected catalog location');const bytes=await readCompanion(decodeURIComponent(uri));total+=bytes.byteLength;if(total>128*1024*1024)throw Error('Companion resource budget exceeded');urls.set(uri,URL.createObjectURL(new Blob([bytes])))}
  return (await loader.parseAsync(raw,'')).scene;
  }finally{draco.dispose();if(basis?.transcoderPending)basis.dispose();probe?.dispose();probe?.forceContextLoss();for(const url of urls.values())URL.revokeObjectURL(url)}
 }
@@ -108,6 +110,6 @@ async function loadFbxArchive(archive:ArchiveModelReference,raw:ArrayBuffer){
  const mgr=new THREE.LoadingManager().setURLModifier(url=>urls.get(url)??localResource(url));let started=false,failed=false,finish:()=>void=()=>{};const loaded=new Promise<void>(resolve=>{finish=resolve});mgr.onStart=()=>{started=true};mgr.onError=()=>{failed=true};mgr.onLoad=()=>finish();const object=new FBXLoader(mgr).parse(raw,'');if(started){let timer:ReturnType<typeof setTimeout>|undefined;try{await Promise.race([loaded,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('FBX texture loading timed out')),30000)})])}finally{if(timer)clearTimeout(timer)}}if(failed)throw Error('FBX texture loading failed');return object;
  }finally{for(const url of urls.values())URL.revokeObjectURL(url)}
 }
-export async function packageMetadata(id:number):Promise<string>{
- const raw=await invoke<ArrayBuffer>('model_bytes',{id});const files=unzipSync(new Uint8Array(raw),{filter:f=>f.name.toLowerCase().endsWith('.model')&&f.originalSize<=8*1024*1024});const key=Object.keys(files).find(k=>k.toLowerCase()==='3d/3dmodel.model')??Object.keys(files)[0];if(!key)return '3MF model metadata unavailable';const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');const root=xml.documentElement;const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));return ['Unit: '+(root.getAttribute('unit')??'millimeter'),'Build items: '+xml.getElementsByTagNameNS('*','item').length,...fields].join(' · ')
+export async function packageMetadata(id:number,locationId:number):Promise<string>{
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});const files=unzipSync(new Uint8Array(raw),{filter:f=>f.name.toLowerCase().endsWith('.model')&&f.originalSize<=8*1024*1024});const key=Object.keys(files).find(k=>k.toLowerCase()==='3d/3dmodel.model')??Object.keys(files)[0];if(!key)return '3MF model metadata unavailable';const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');const root=xml.documentElement;const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));return ['Unit: '+(root.getAttribute('unit')??'millimeter'),'Build items: '+xml.getElementsByTagNameNS('*','item').length,...fields].join(' · ')
 }
