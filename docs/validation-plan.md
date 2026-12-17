@@ -2397,3 +2397,26 @@ Set-Location studio-service
 ~~~
 
 Two focused diagnostics tests passed. They cover authentication, omission of data-directory paths and tokens, aggregate queue/storage state, and accurate queued-wait and worker-idle timings. The full Python 3.12.16 suite passed 66 tests in 121.77 seconds. Byte-compilation and `git diff --check` passed. The short temporary directory was removed. No remote or GPU worker was available for live telemetry checks.
+
+## B2 local provider registry validation, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_model_registry.py --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+Three synthetic-provider tests passed. They verify disabled states, configured-but-unavailable states, ready provider capabilities, device and runtime metadata, selected/discovered checkpoint reporting and filtering unsafe names. The full Python 3.12.16 suite passed 69 tests in 126.88 seconds. `compileall` and `git diff --check` passed. The repository-local test temp folder was removed. No weights were downloaded and no model inference ran.
+
+## B2 offline database compaction validation, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_maintenance.py --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+Four focused tests passed. They verify database size reduction on a 4.9 MB synthetic database, retained artifacts, active-service refusal, lock release after an injected VACUUM failure, and refusal when no database exists. The complete Python 3.12.16 suite passed 73 tests in 120.33 seconds. The focused suite was rerun after the final WAL checkpoint assertion and passed four tests in 2.74 seconds. Byte-compilation and `git diff --check` passed. The repository-local pytest temporary directory was removed. No production database or network-mounted data directory was used.
+The direct CLI smoke check created and compacted a disposable SQLite database, then verified a missing-database failure response did not reveal the supplied directory path. Both checks passed. The first smoke harness left its setup connection open and failed its own temporary-folder cleanup. After closing that connection, both checks passed and no fixture remained.

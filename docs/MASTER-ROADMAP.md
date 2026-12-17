@@ -111,3 +111,11 @@ Terminal job rows default to 90 days with a 10,000-record target. Operators can 
 ## B2 diagnostics checkpoint, 2026-12-17
 
 An authenticated `/v1/diagnostics` route exposes worker liveness, job counts, queue wait and running idle ages, storage capacity and history cleanup outcome without local paths or tokens. Two focused tests passed, as did all 66 Studio Python tests and byte-compilation. GPU, remote worker and provider telemetry remain unverified.
+
+## B2 local provider registry checkpoint, 2026-12-17
+
+The schema-v1 `/v1/models` route inventories TripoSR, ComfyUI and rembg readiness and capabilities, with checkpoint names and available runtime metadata. It distinguishes disabled, unavailable and ready providers. It is read-only. Licensing is marked unverified, and no weight installation, update or download is provided. Three synthetic tests and all 69 Studio service tests passed. Real provider inference and GPU validation remain open.
+
+## B2 offline database compaction, 2026-12-17
+
+Source/test commit `938f9d3` provides a service-lock-protected SQLite maintenance command. It validates, WAL-checkpoints, vacuums and revalidates the job database without deleting artifacts. It refuses to run against an active service. Four targeted tests and the full 73-test service suite passed. Before operating on real data, provide a verified backup and confirm adequate free disk space. Low-space and network-filesystem behavior remain open validation.

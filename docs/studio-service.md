@@ -184,6 +184,7 @@ provenance under the configured data directory.
 |---|---|
 | `GET /v1/health` | Worker readiness, CPU device, supported operations, per-file size and total artifact quota |
 | `GET /v1/diagnostics` | Authenticated job counts, oldest queue wait and worker idle ages, storage capacity and retention status without exposing local paths |
+| `GET /v1/models` | Read-only configured provider states, capabilities and discovered model/checkpoint names |
 | `PUT /v1/artifacts/{sha256}` | Upload raw bytes, verifying the lowercase SHA-256 digest, up to 64 MiB |
 | `GET /v1/artifacts/{sha256}` | Download bytes with the checksum in `X-Content-SHA256` |
 | `POST /v1/jobs` | Submit `operation`, `sha256`, optional positive `scale` and three-value `translation` |
@@ -302,6 +303,26 @@ text-to-image-to-3D sequence. Processing Center can save the intermediate PNG.
 Both settings and the checkpoint are recorded. The intermediate artifact is
 retained by checksum in service storage. The two generation stages run in
 sequence and can be cancelled through the job controls.
+
+## Offline database compaction
+
+Stop the Studio service before compacting its SQLite job history. From the
+`studio-service` directory, run the command below with the service's data
+directory. The command acquires the same exclusive lock as the service and
+refuses to proceed while the service is active.
+
+```powershell
+python -m meshory.maintenance compact --data-dir .data
+```
+
+Make and verify a backup before running this operation, and confirm adequate
+free disk space for SQLite's temporary copy. The command checks integrity,
+truncates the write-ahead log, vacuums the job database, and checks integrity
+again. It reports before and after database sizes. Content-addressed artifacts
+are stored separately and are not deleted or compacted. On failure, the command
+prints a sanitized status message. Review database health and available space
+before retrying. Network-file-system and low-disk behavior have not been
+validated.
 
 ## B2 local service uninstall checkpoint, 2026-12-17
 

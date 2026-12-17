@@ -96,3 +96,15 @@ At source/test commit `d6e1d13`, the service prunes terminal jobs beyond a confi
 ## B2 authenticated service diagnostics
 
 At source/test commit `54f47b2`, `GET /v1/diagnostics` reports worker liveness, job counts by status, oldest queued wait, running idle age, queue capacity, artifact usage and history-maintenance status. It requires authentication and does not expose local paths or tokens. Two focused diagnostics tests and the full 66-test Python suite passed. The route has not been tested against a live remote or GPU worker.
+
+## B2 local model/provider registry
+
+At source/test commit `91fb484`, authenticated `GET /v1/models` provides schema-v1 states for TripoSR, ComfyUI and rembg. It distinguishes disabled, unavailable and ready providers, and lists verified capabilities and configured model/checkpoint names without local paths. Torch version, device IDs and the verified rembg digest are reported when known. Model licensing remains unverified. The inventory cannot install, update or download engines or weights. Three synthetic-provider tests and the full 69-test Python service suite passed.
+
+## B2 offline SQLite compaction
+
+At source/test commit `938f9d3`, `python -m meshory.maintenance compact --data-dir <service-data>` acquires the service lock, checks database integrity, truncates the WAL, vacuums the job database and verifies integrity again. It refuses to run while the service owns the data directory lock. It leaves artifacts untouched and emits only sanitized status and size data. Four focused tests and the full 73-test Python service suite passed. Operator backup and free-disk-space checks remain necessary before maintenance.
+
+## B2 local provider and model inventory
+
+At source/test commit `91fb484`, authenticated `GET /v1/models` provides schema-v1 states for TripoSR, ComfyUI and rembg. It distinguishes disabled, unavailable and ready providers, and lists verified capabilities and configured model/checkpoint names without local paths. Torch version, device IDs and the verified rembg digest are reported when known. Model licensing remains unverified. The inventory cannot install, update or download engines or weights. Three synthetic-provider tests and the full 69-test Python service suite passed.

@@ -2,26 +2,18 @@
 
 ## Branch state
 
-The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest source checkpoint is `54f47b2af94968a5ca574c02e5a43ff07ef6bd93`. At that checkpoint the branch is 340 commits beyond `main` and 336 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The source-checkpoint range relative to the cached ref is `beb21ca0ded1e99951225e97080851b2c167c492..54f47b2af94968a5ca574c02e5a43ff07ef6bd93`. The documentation checkpoint being recorded will add one local commit, bringing those counts to 341 beyond `main` and 337 ahead of the cached ref. The net path inventory relative to `main` contains 189 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
+The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest source checkpoint is `938f9d3bf8f77de0356894ff3215b316eca093ef`. At that checkpoint the branch is 343 commits beyond `main` and 339 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The source-checkpoint range relative to the cached ref is `beb21ca0ded1e99951225e97080851b2c167c492..938f9d3bf8f77de0356894ff3215b316eca093ef`. The documentation checkpoint being recorded will add one local commit, bringing those counts to 344 beyond `main` and 340 ahead of the cached ref. The net path inventory relative to `main` contains 193 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
 
-The latest source increment adds authenticated aggregate service diagnostics for worker state, queue ages, storage and maintenance. The complete Python service suite passed 66 tests, and byte-compilation passed. Earlier B2 retention, artifact quota, queue capacity and uninstall validation is detailed in `PROGRESS.md`.
+The latest source increment adds offline SQLite compaction that requires the service lock and verifies database integrity before and after compaction. Four focused tests passed. The full Python 3.12.16 service suite passed 73 tests, and byte-compilation passed. The preceding local provider registry and earlier B2 resource work are recorded in `PROGRESS.md`.
 ## Publication status
 
 A previous Auto-review denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. The user has authorized normal development commits and public-safe project publication, but that authorization does not clear the prior security decision. No retry or alternate upload path was used. Before synchronization, an authorized repository/security reviewer or Auto-review must explicitly clear the denial for the sanitized audit and the complete outgoing branch range.
 
-The current source-checkpoint range is `origin/codex/meshory-development..54f47b2af94968a5ca574c02e5a43ff07ef6bd93`, 336 commits ahead of the cached ref. The documentation checkpoint adds one local commit, leaving 337 commits ahead of that cached ref.
+The current source-checkpoint range is `origin/codex/meshory-development..938f9d3bf8f77de0356894ff3215b316eca093ef`, 339 commits ahead of the cached ref. The documentation checkpoint adds one local commit, leaving 340 commits ahead of that cached ref.
 ## Sensitive-data screening
 
-For the `54f47b2` source checkpoint and this documentation update, a repeat sensitive-data pattern scan covered 186 outgoing text paths and reported zero matches. It included credential and token patterns, private-key headers, private IPv4 addresses, email addresses, the user home path and the authorized private fixture path. A broad Windows-path pattern in earlier reviews also identified sample paths in documentation and synthetic test fixtures. Those matches were reviewed as placeholders and test data, not user or infrastructure paths. An earlier credential-oriented scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence omit the user-provided private fixture location. One was the literal
-`<session-token>` placeholder in the API documentation and the other is a
-Python `@pytest.fixture` decorator. Neither is a credential or personal
-address. A separate scan of `docs/IMPLEMENTATION-AUDIT.md` found zero matches.
-Patterns covered private-key headers, common provider tokens, bearer
-credentials, private IPv4 ranges, user home paths, email addresses and
-credential-like assignments. The implementation-audit update, progress notes
-and validation results contain no private network path or test fixture data.
-The sidecar and 3MF metadata regressions use synthetic byte arrays and ZIP archives and contain no actual model-library data. This screening aid does not replace human review of the complete outgoing
-range.
+For source commit 938f9d3 and this documentation checkpoint, a repeat scan covered 189 outgoing text paths and reported zero matches. It checked common provider tokens and keys, bearer credentials, private-key headers, private IPv4 ranges, email addresses, the local user path, and the authorized fixture path. No private fixture address, local path or unrelated environment information is included in this record. This scanner is a screening aid and does not replace a complete manual review of the outgoing branch range.
+
 ## Outgoing file inventory relative to main at `18679a9d`
 
 - .github/workflows/dependency-review.yml
@@ -189,9 +181,11 @@ range.
 - studio-service/meshory/decorative_insert.py
 - studio-service/meshory/generation.py
 - studio-service/meshory/image_tools.py
+- studio-service/meshory/maintenance.py
 - studio-service/meshory/mcp_bridge.py
 - studio-service/meshory/mesh.py
 - studio-service/meshory/mesh_edit.py
+- studio-service/meshory/models.py
 - studio-service/meshory/nameplate.py
 - studio-service/meshory/phone_stand.py
 - studio-service/meshory/print_3mf.py
@@ -208,7 +202,9 @@ range.
 - studio-service/pyproject.toml
 - studio-service/tests/test_artifact_store.py
 - studio-service/tests/test_comfy_image.py
+- studio-service/tests/test_maintenance.py
 - studio-service/tests/test_mcp_bridge.py
+- studio-service/tests/test_model_registry.py
 - studio-service/tests/test_queue_history.py
 - studio-service/tests/test_service.py
 - studio-service/uv.lock

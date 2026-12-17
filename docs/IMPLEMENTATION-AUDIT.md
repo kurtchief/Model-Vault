@@ -619,3 +619,11 @@ Source/test commit `d6e1d13` adds age/count retention for terminal job rows, def
 ## B2 authenticated diagnostics route, 2026-12-17
 
 Source/test commit `54f47b2` adds authenticated aggregate service diagnostics. Queue statuses and ages, worker thread state, storage quota and cleanup state can be reviewed without paths or credentials. The running-age field is idle time since a persistent job update. Two focused checks passed, and the complete Python 3.12.16 suite passed 66 tests in 121.77 seconds. `compileall` and diff checks passed. Remote worker, GPU telemetry and live T4 tests remain external.
+
+## B2 local model/provider registry, 2026-12-17
+
+Source/test commit `91fb484` adds authenticated, read-only `/v1/models` schema v1. It distinguishes disabled, unavailable and ready TripoSR, ComfyUI and rembg providers. Ready capability data includes validated CPU/CUDA device metadata, the probed Torch version, discovered safe checkpoint filenames and the rembg model hash. Model licenses are explicitly unverified. No install/update/download interface exists. Three synthetic-provider tests passed, along with the full 69-test Python 3.12.16 suite in 126.88 seconds. `compileall` and `git diff --check` passed. Hardware inference, package/model licensing and model installation remain open.
+
+## B2 offline SQLite compaction, 2026-12-17
+
+Source/test commit `938f9d3` adds an offline database maintenance command. It requires the exclusive service lock, validates the existing database, checkpoints/truncates its WAL, runs `VACUUM`, and checks integrity after compaction. Artifact files are outside its scope and remain in place. The command reports sanitized errors without printing the data-directory path. Four focused tests passed. The complete Python 3.12.16 service suite passed 73 tests in 120.33 seconds. Byte-compilation passed. Active-service refusal, a 4.9 MB disposable database shrinking, artifact preservation, injected VACUUM failure and lock release were verified. A live service database, low-disk volume and network-mounted data directory were not tested.

@@ -11,6 +11,7 @@ Remote access needs a separately reviewed TLS and authentication configuration.
 | --- | --- |
 | `GET /v1/health` | Worker readiness, devices and available operations |
 | `GET /v1/diagnostics` | Authenticated queue counts, wait/idle ages, artifact usage and maintenance status without local paths |
+| `GET /v1/models` | Read-only provider readiness, capabilities, installed checkpoint names and license-review state |
 | `PUT /v1/artifacts/{sha256}` | Upload bytes matching the lowercase SHA-256, up to 64 MiB |
 | `GET /v1/artifacts/{sha256}` | Download artifact bytes and checksum header |
 | `POST /v1/jobs` | Queue STL analysis, transforms, print checks or edits |
@@ -19,6 +20,12 @@ Remote access needs a separately reviewed TLS and authentication configuration.
 | `POST /v1/jobs/{id}/cancel` | Cancel a queued or running job |
 | `POST /v1/jobs/{id}/resume` | Resume an interrupted job |
 | `POST /v1/jobs/{id}/retry` | Create a child of an unsuccessful job |
+
+`GET /v1/models` is read-only. Provider state is `available`, `disabled` or
+`unavailable`. Discovered checkpoint names are limited to safe filenames and
+the response omits local model paths. License status is `unverified` until
+catalog research is recorded. Model installation, updates and weight downloads
+are not supported by this route.
 
 Job IDs are 32 lowercase hexadecimal characters. Completed outputs identify
 their artifact with `result.sha256` and `result.format`. Verify the downloaded
