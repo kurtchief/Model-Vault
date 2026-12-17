@@ -156,16 +156,19 @@ history. Health reports the configured limits and the latest cleanup result.
 For updates, stop the service, back up the data directory, check out the desired
 revision and run `uv sync --locked` before testing and restarting. To uninstall,
 stop the service and remove the virtual environment. Retain or securely remove
-the data directory according to your retention policy. This service has no
-automatic deployment or system service registration.
+the data directory according to your retention policy. The local lifecycle
+helpers do not register a Windows or Linux system service.
 
 The repository includes `scripts/Studio-Service.ps1` and
 `scripts/studio-service.sh`. Use `Install`, `Update`, `Test`, `Start` or
 `Uninstall` in PowerShell, and the lowercase equivalents on Linux. Install and
 update select Python 3.12 through uv. The scripts manage the project virtual
 environment and bind the API to loopback. They can run in a VM or container
-with Python and uv installed. They do not provision a host, register a service
-or configure a reverse proxy. Stop the process before updating or uninstalling.
+with Python and uv installed. They do not provision a host or configure a
+reverse proxy. For a Linux systemd unit, use the separate
+[deployment guide](meshory-linux-deployment.md). Its unit and lifecycle script
+have static tests only and have not been installed or run on a Linux host.
+Stop the process before updating or uninstalling.
 
 Uninstall removes only `studio-service/.venv`. PowerShell supports `-WhatIf`
 and uses confirmation. The Linux command requires typing `UNINSTALL`, while

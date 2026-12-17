@@ -1,0 +1,187 @@
+# Windows development preview
+
+This unsigned build is for manual evaluation. It uses Tauri identifier
+`app.modelvault.preview`, so its SQLite catalog and settings are separate from
+the installed Model-Vault application. A fresh preview has no configured model
+library and does not scan a library until one is selected.
+
+## Build and launch
+
+From the repository checkout, run:
+
+```powershell
+.\scripts\Build-Preview.ps1
+```
+
+The executable is written to `artifacts/preview/ModelVault-Preview.exe`. The
+preview build embeds its frontend assets and does not need extra application
+files beside the executable. The desktop requires Microsoft Edge WebView2.
+The local development computer already has the Windows C++ build tools used to
+produce it. The preview is not an installer, is unsigned, and has no updater.
+
+Close the installed app if desired, then launch the preview executable directly
+or from PowerShell:
+
+```powershell
+Start-Process -FilePath (Join-Path (Get-Location) 'artifacts/preview/ModelVault-Preview.exe')
+```
+
+The preview database is `modelvault.db` inside the Tauri app-data directory
+for `app.modelvault.preview`. On a standard Windows profile this is expected
+under `%APPDATA%\app.modelvault.preview`. Use the application's About page to
+confirm the exact directory on the target computer before
+testing. The external acceptance checklist keeps this confirmation open until
+the app has been launched manually. Do not point the preview at an existing
+production library. Use a disposable folder and synthetic files.
+
+## Available functionality
+
+- The existing local Model-Vault catalog, search, tags, collections, viewer,
+  archive previews, exact duplicate review, and similarity review.
+- Reviewed organization plans and copy operations with checksums, recovery,
+  and undo. Use disposable files when exercising physical file operations.
+- The optional integrated Meshory workspace, its local STL processing,
+  selected image and print workflows, job history, cancellation, and output
+  provenance.
+- Deterministic print outputs include the two-material wall sign and the
+  layered filament relief. The relief exports bounded, closed 3MF geometry
+  with facet material assignments.
+
+The current catalog has executable portions in 2 of 77 public-reference
+templates and 11 of 15 additional templates. Most catalog entries remain
+planned or partial. The three detected AI adapters are TripoSR, ComfyUI, and
+rembg. Their availability checks do not prove real inference. No GPU model
+weights are bundled, and live inference, two-device Tesla T4 scheduling,
+installer behavior, WebView2 behavior, and representative slicer output remain
+unverified.
+
+## Optional local Meshory service
+
+The Model-Vault library works when the service is stopped. To use the current
+local processing jobs, install `uv` from the official Astral package source if
+it is not already available, then reopen PowerShell:
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
+From the repository root, prepare the locked service environment and start it
+in a dedicated PowerShell window:
+
+```powershell
+uv --directory studio-service sync --locked --no-dev --python 3.12
+$tokenBytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($tokenBytes)
+$env:MESHORY_API_TOKEN = [Convert]::ToBase64String($tokenBytes)
+$rng.Dispose()
+$tokenBytes = $null
+$env:MESHORY_DATA_DIR = Join-Path $env:LOCALAPPDATA 'ModelVault-Preview\studio-service'
+uv --directory studio-service run --locked --no-dev uvicorn meshory.api:create_app --factory --host 127.0.0.1 --port 8765
+```
+
+The first sync may download Python 3.12 and locked wheels. Keep the token in
+that shell only. In the preview, open Settings, enable the experimental Studio
+workspace, and connect to `127.0.0.1:8765` with the token held by that shell.
+Stop the service with Ctrl+C. The dedicated service-data directory contains
+its jobs and artifacts, separately from both the installed Model-Vault catalog
+and the preview catalog. This Windows service setup is for local development.
+The Linux systemd package has only static tests so far and has not been
+installed or run on a Linux host.
+
+## Safe removal
+
+Stop the service with Ctrl+C and close the preview. Preserve any synthetic
+outputs you want to keep. The executable and preview data can then be removed
+independently. Inspect each resolved target before removal:
+
+```powershell
+$repoRoot = [System.IO.Path]::GetFullPath((Get-Location).Path)
+$previewExe = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts/preview/ModelVault-Preview.exe'))
+$previewData = [System.IO.Path]::GetFullPath((Join-Path $env:APPDATA 'app.modelvault.preview'))
+Write-Output $previewExe
+Write-Output $previewData
+```
+
+Review the printed paths. If they identify the preview executable and its
+dedicated app-data folder, and no preview data needs to be retained, remove
+only those exact targets with this guarded command:
+
+```powershell
+if (Get-Process -Name 'ModelVault-Preview' -ErrorAction SilentlyContinue) {
+    throw 'Close the preview before removing its files.'
+}
+$expectedExe = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts/preview/ModelVault-Preview.exe'))
+$expectedData = [System.IO.Path]::GetFullPath((Join-Path $env:APPDATA 'app.modelvault.preview'))
+if ($previewExe -ne $expectedExe -or $previewData -ne $expectedData) {
+    throw 'Preview paths did not match the expected isolated locations.'
+}
+$confirmation = Read-Host 'Type REMOVE PREVIEW to delete only the preview executable and its catalog'
+if ($confirmation -ceq 'REMOVE PREVIEW') {
+    foreach ($target in @($previewExe, $previewData)) {
+        if (Test-Path -LiteralPath $target) {
+            $item = Get-Item -LiteralPath $target -Force
+            if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Refusing to remove a reparse point: $target"
+            }
+            Remove-Item -LiteralPath $target -Recurse -Force
+        }
+    }
+}
+```
+
+This leaves the parent AppData directory and the service data untouched. The
+service directory is `%LOCALAPPDATA%\ModelVault-Preview\studio-service` and
+can be retained or removed separately after inspection.
+
+## Windows installer tools
+
+The checked-in configuration targets MSI and NSIS. The current locked Tauri
+CLI is 2.13.1. MSI uses WiX Toolset v3 and requires the Windows VBSCRIPT
+optional feature. WiX v3.14.1 is the recommended v3 maintenance release. If
+your policy permits installing a system tool, download the official
+[WiX v3.14.1 installer](https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314.exe)
+and run it. The default installation path is normally
+`%ProgramFiles(x86)%\WiX Toolset v3.14\bin`. In the current PowerShell
+session, add it to PATH and verify the tools:
+
+```powershell
+$wixBin = Join-Path ${env:ProgramFiles(x86)} 'WiX Toolset v3.14\bin'
+$env:PATH = "$wixBin;$env:PATH"
+candle.exe -?
+light.exe -?
+```
+
+If MSI generation reports that `light.exe` cannot run, enable VBSCRIPT under
+Settings, Apps, Optional features, More Windows features, then restart if
+Windows requests it. This change may require an administrator.
+
+NSIS is not present in the standard installation paths checked for this
+checkpoint. On Windows, Tauri can download its pinned NSIS compiler to its
+local tools cache when the compiler is absent. The current official NSIS
+release is 3.13. A network connection is needed for that first download.
+No system-wide NSIS installation is required for this path.
+
+Build one bundle at a time after the prerequisites are available:
+
+```powershell
+npm.cmd run tauri -- build --bundles msi
+npm.cmd run tauri -- build --bundles nsis
+```
+
+The default WebView2 installation mode downloads the bootstrapper when the
+runtime is missing. Clean-install validation therefore needs internet access
+unless the application configuration is deliberately changed to embed the
+offline installer, which adds about 127 MB to each installer. The Tauri
+documentation does not specify a minimum free-disk figure. This shell reported
+about 7.95 GiB free on its visible C: volume. CIM and `fsutil` volume queries
+were denied, so this result cannot establish free space on the physical host
+volume. MSI, NSIS, clean-install, upgrade, rollback, and uninstall tests remain
+open. No signing keys are needed for local unsigned validation.
+
+Installer prerequisites were checked on 2026-12-17 against the [Tauri Windows
+installer guide](https://v2.tauri.app/distribute/windows-installer/), [Tauri
+Windows prerequisites](https://v2.tauri.app/start/prerequisites/), [WiX
+v3.14.1 release](https://github.com/wixtoolset/wix3/releases), [NSIS
+downloads](https://nsis.sourceforge.io/Download), and [uv installation
+documentation](https://docs.astral.sh/uv/getting-started/installation/).

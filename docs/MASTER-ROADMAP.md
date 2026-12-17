@@ -16,6 +16,48 @@ test. The isolated Windows preview build passes with SHA-256
 Current branch, synchronization, estimates, full validation results, and
 remaining work are kept in [progress](PROGRESS.md).
 
+## Development execution order
+
+Work is prioritized by risk and functional value. P0 covers data loss, security
+exposure, critical defects, and broken essential behavior. P1 covers missing
+core functionality needed by the milestones. P2 covers acceptance tests that
+need a desktop, installer toolchain, network share, external provider, or GPU.
+P3 covers optional refinement and polish. P2 and P3 work must not hold up an
+independent P0 or P1 increment. An unavailable acceptance check stays open in
+the [external checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
+
+The active local branch and all existing commits are preserved. Recovery refs
+provide committed checkpoints. Before any authorized synchronization, retain
+the public-safe outgoing inventory, obtain supported clearance for the earlier
+GitHub blob-write denial, and review the three cached remote-only commits. No
+alternate publication path is allowed while that denial is unresolved.
+
+## Development preview
+
+The no-bundle preview is built with the separate Tauri identifier
+`app.modelvault.preview`, which gives it its own app-data directory and
+database. Its guide is [Development Preview](DEVELOPMENT-PREVIEW.md). The
+preview is for manual testing with a disposable library and remains unsigned.
+Interactive launch, WebView2 behavior, and the final data-directory identity
+are external acceptance checks. Do not access a user's installed catalog or
+model library while building or preparing the preview.
+
+## Windows installer prerequisites
+
+The repository is pinned to Tauri CLI 2.13.1 at this checkpoint. The current
+Tauri v2 Windows bundler uses WiX Toolset v3 for MSI creation. WiX v3.14.1 is
+the latest recommended maintenance version, and Windows VBSCRIPT must be
+enabled for MSI builds. Tauri can download its pinned NSIS toolset into its
+local tools cache on Windows when no compiler is found. The current official
+NSIS release is 3.13. The live machine has neither WiX nor NSIS in the
+standard locations checked during this checkpoint. No installer was built.
+The user-facing setup and validation steps are in
+[Development Preview](DEVELOPMENT-PREVIEW.md). These prerequisites were
+checked against the [Tauri Windows installer guide](https://v2.tauri.app/distribute/windows-installer/),
+[Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/),
+[WiX v3.14.1 release](https://github.com/wixtoolset/wix3/releases), and
+[NSIS downloads](https://nsis.sourceforge.io/Download) on 2026-12-17.
+
 Initial audit baseline: 2026-12-14, upstream main at
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The earlier source/test checkpoint
 was `5e2c404ffa8e01fcbf479d6ec1947804fffda33`. At that baseline, Node

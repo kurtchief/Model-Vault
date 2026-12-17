@@ -24,7 +24,9 @@
   acceptance. X07 is an additional deterministic image-to-3MF engine.
 - Latest full local gates passed 194 Rust unit tests with eight opt-in
   diagnostics ignored, plus one MockRuntime event test. The Studio service
-  suite passed 86 tests and the eight focused X07 tests passed. Vitest passed
+  suite passed 91 tests, including static Linux systemd deployment contracts,
+  and Python byte-compilation passed. The eight focused X07 tests passed.
+  Vitest passed
   139 tests across 40 files. Rust formatting, all-target checking, Python
   byte-compilation, and TypeScript/Vite production builds passed. Clippy
   completed with six existing warnings.
@@ -32,19 +34,24 @@
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
   It is unsigned and has no installer. MSI/NSIS packaging was not generated.
-- Current task is to advance the remaining high-impact Stage A P1 gaps after
-  the X07 increment. Then continue reusable Stage B processing and template
-  engines. Next major work is the residual A2 format/sidecar requirements,
-  A3 copy and recovery coverage, A4 release gates, and B2 provider/model and
+- Current task is the B2 systemd deployment increment. Its unit and lifecycle
+  script are prepared and statically tested, but Linux execution remains open.
+  Next, advance the residual A2 format/sidecar requirements and A3 recovery,
+  then close feasible A4 gates and return to reusable B2 provider/model and
   remote-worker foundations.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
-  Windows limit when artifact names are expanded. Network-share, desktop,
-  installer, Node 22 and GPU acceptance remain unavailable here.
+  Windows limit when artifact names are expanded. Python 3.12.16 is accessible
+  through the existing service virtual environment. `py`, `uv`, WiX and NSIS
+  are not available through this shell. Its visible C: volume reports about
+  7.95 GiB free, but host-level volume queries are denied, so physical-host
+  capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
+  Linux and GPU acceptance remain unavailable here.
 - User involvement is needed for supported review clearance before GitHub
-  publication, manual preview and external acceptance, and system-level
-  installer-tool installation. Local implementation and tests can continue.
+  publication, manual preview and external acceptance, and WiX or Windows
+  optional-feature setup if MSI packaging is required. Local implementation
+  and tests can continue without those gates.
 
 ### Repository and synchronization
 
@@ -121,44 +128,32 @@ implementation from real inference and external acceptance.
 
 ### Latest actual validation
 
-- Python service suite: 79 passed in 125.69 seconds at source commit
-  16c32c4. Python byte-compilation also passed. The focused model-registry
-  suite passed 6 tests.
-- Frontend: 139 Vitest tests across 40 files passed on the last test run.
-  The latest `scripts/Build-Preview.ps1` run passed TypeScript and Vite under
-  Node 26.15.0. Existing OpenCascade externalization and large bundle warnings
-  remain. Vitest was not rerun because this increment changed Rust only.
-- IPC/CSP checks passed. The IPC check found 172 registered commands, 145
-  literal frontend commands, 200 literal payloads, and 26 typed-helper
-  payloads. No dynamic command call required manual review.
-- STEP and IGES CAD fixture smoke checks passed with one mesh each.
-- Locked Rust all-target tests at `ebcd457`: 192 passed, zero failed, eight
-  ignored, plus one MockRuntime event test. The main binary target had zero
-  tests. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and
-  `cargo check --locked --manifest-path src-tauri/Cargo.toml --all-targets`
-  passed. Clippy completed with six existing warnings. The focused restore
-  suite passed 7 tests.
-- Offline npm audit reported zero vulnerabilities at high severity or above
-  using the cached audit database.
-- The isolated Windows preview build succeeded and produced
-  `artifacts/preview/ModelVault-Preview.exe`, 24,452,608 bytes, SHA-256
-  `ABE34C34F22ECB987FEABF14CB340EF99DB6397679DF43EB6BC5F7BD5E9D2BB4`.
-  It is unsigned and has not been launched interactively. No installer bundle
-  was generated from this source.
-- Older unsigned MSI and NSIS packages exist under ignored validation
-  artifacts from December 15. They predate this source checkpoint and have
-  not been install or upgrade tested. No installer package was built from
-  the current source.
-
-Node 26.15.0/npm 11.21.3, Rust/Cargo 1.100.1, rustup 1.29.3, and the stable
-MSVC Rust toolchain are available. The Windows preview build succeeded using
-the installed Visual Studio 2022 Build Tools and Windows SDK 10.0.26100.0,
-although `cl.exe` and `link.exe` do not resolve through this shell's current
-command search. Node 22, `uv`, WiX v3, and NSIS are unavailable. The isolated
-shell reports 7.96 GiB free on C:, while Windows CIM access is denied. It
-cannot establish whether that figure is the physical computer's free space or
-an execution-environment quota. The authorized mapped test folder is not
-visible here.
+- The full Python 3.12.16 Studio suite passed 91 tests in 133.34 seconds using
+  the existing `studio-service/.venv` and a short repository-local pytest temp
+  directory. Python byte-compilation passed. The four new systemd checks are
+  static contract tests. No shell parser or Linux systemd validator is
+  available here, so install, update, status, and uninstall were not executed.
+- Vitest last passed 139 tests across 40 files. The production frontend build
+  passed with existing OpenCascade externalization and large-chunk warnings.
+  Neither frontend source nor Rust source changed in the current deployment
+  increment, so those commands were not repeated.
+- The locked Rust all-target suite last passed 194 tests, with eight optional
+  diagnostics ignored, plus one MockRuntime event test. Formatting, all-target
+  check, and Clippy passed. Clippy reported six existing warnings.
+- IPC/CSP checks and STEP/IGES fixture smoke checks previously passed. Offline
+  npm audit reported no high-severity findings from its cached advisory data.
+- The isolated no-bundle Windows preview is at
+  `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
+  `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
+  Its separate Tauri identifier and manual launch remain unverified on the
+  target desktop. No installer package was generated from this source.
+- Node 26.15.0/npm 11.21.3, Rust/Cargo 1.100.1, MSVC, and Windows SDK
+  10.0.26100.0 are accessible. Python 3.12.16 is available through the
+  service virtual environment. The `py` launcher and `uv` are absent from this
+  shell. WiX and NSIS are absent from the standard locations checked. The
+  shell-visible C: volume reports 7.95 GiB free, while host-level CIM and
+  `fsutil` queries are denied. Physical-host capacity is unknown. This shell
+  cannot reach the authorized mapped test folder.
 
 ### Defects, blockers, and effort
 
@@ -180,16 +175,16 @@ unchanged junction checks. Keep blocked network-share and installer acceptance
 in the external checklist while advancing independent P1 implementation.
 
 Next major tasks:
-1. Complete remaining A1/A2 functional gaps, starting with documented format,
+1. Complete remaining A1/A2 functional gaps, starting with the format,
    sidecar, search, and full-library requirements that remain partial.
-2. Finish A3 reviewed file-management behavior and locally executable recovery
-   cases while preserving original files and explicit approval.
-3. Close feasible A4 regression gates and define the provisional A5 preview
-   baseline. Keep installer, manual desktop, and external checks open.
-4. Build reusable B2 provider/model configuration and remote-worker,
+2. Continue A3 reviewed file management and locally executable recovery cases
+   while preserving original files and explicit approval.
+3. Close feasible A4 regression gates and establish the provisional A5 preview
+   baseline. Keep installer and manual desktop checks open.
+4. Resume reusable B2 provider/model configuration and remote-worker,
    CPU/GPU, scheduling, artifact, and provenance foundations.
-5. Implement the verified B3–B16 tools and all 77 reference plus 15 extra
-   templates, tracking each entry's implementation and acceptance state.
+5. Implement verified B3–B16 tools and all 77 reference plus 15 extra
+   templates with per-entry implementation and acceptance state.
 
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
 4–8 engineer-months for Stage B. This broad estimate assumes one experienced
@@ -198,17 +193,13 @@ waits.
 
 ### Current task and exact resume point
 
-Commit `663c8df4afea9c445f645bb744685dcb73231910` adds X07 layered filament
-relief. It creates a bounded closed 3MF with actual facet material assignments,
-validates colors and dimensions, reports progress, supports cancellation, and
-does not publish partial or overwrite existing output. The full Python,
-frontend, and Rust suites plus the Windows preview build pass at this source
-checkpoint. The first full Python attempt exposed long-path failures in the
-runner's default temp directory and an outdated template-ID expectation.
-Those tests passed with a short repository-local pytest temp path after the
-gallery expectation was updated. Slicer and physical print acceptance remain
-open. Next inspect the A2 format/sidecar matrix and implement the next confirmed
-local functionality gap, then continue A3 recovery and A4/A5 gates.
+The committed application baseline `663c8df4afea9c445f645bb744685dcb73231910`
+adds X07 layered filament relief. The current local increment adds a static-
+tested Linux systemd unit and lifecycle script, deployment documentation, and
+a Windows preview guide. The full Studio suite passes 91 tests. Linux host
+execution, desktop launch, slicer output, installer packaging, and production
+acceptance remain open. Continue with the A2 format and sidecar matrix, then
+advance A3 recovery and feasible A4/A5 gates.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
