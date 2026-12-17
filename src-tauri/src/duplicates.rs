@@ -359,6 +359,77 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "opt-in synthetic catalog performance diagnostic"]
+    fn benchmark_duplicate_candidate_snapshot_and_paging_500k() {
+        const ROWS: i64 = 500_000;
+        let mut db = candidate_database();
+        let insert_started = std::time::Instant::now();
+        let transaction = db.transaction().unwrap();
+        {
+            let mut insert = transaction
+                .prepare(
+                    "INSERT INTO file_locations(id,path,size_bytes,modified_at,available,source_id,sha256) VALUES(?1,?2,64,'synthetic',?3,1,?4)",
+                )
+                .unwrap();
+            for id in 1..=ROWS {
+                insert
+                    .execute(params![
+                        id,
+                        format!("synthetic-{id}.stl"),
+                        i64::from(id % 20 != 0),
+                        if id % 10 == 1 {
+                            Some("already-hashed")
+                        } else {
+                            None
+                        },
+                    ])
+                    .unwrap();
+            }
+        }
+        transaction.commit().unwrap();
+        let insert_elapsed = insert_started.elapsed();
+
+        let ceiling_started = std::time::Instant::now();
+        let ceiling = hash_candidate_ceiling(&db).unwrap();
+        let ceiling_elapsed = ceiling_started.elapsed();
+
+        let snapshot_started = std::time::Instant::now();
+        create_duplicate_size_snapshot(&db).unwrap();
+        let snapshot_elapsed = snapshot_started.elapsed();
+
+        let count_started = std::time::Instant::now();
+        let expected = hash_candidate_count(&db, ceiling).unwrap();
+        let count_elapsed = count_started.elapsed();
+        assert_eq!(expected, 425_000);
+
+        let paging_started = std::time::Instant::now();
+        let mut after_id = 0;
+        let mut candidates = 0usize;
+        let mut pages = 0usize;
+        loop {
+            let batch = hash_candidate_batch(&db, after_id, ceiling).unwrap();
+            if batch.is_empty() {
+                break;
+            }
+            assert!(batch.windows(2).all(|pair| pair[0].0 < pair[1].0));
+            after_id = batch.last().unwrap().0;
+            candidates += batch.len();
+            pages += 1;
+        }
+        let paging_elapsed = paging_started.elapsed();
+        assert_eq!(candidates, expected as usize);
+        assert_eq!(
+            pages,
+            (expected as usize).div_ceil(HASH_CANDIDATE_BATCH as usize)
+        );
+        drop_duplicate_size_snapshot(&db).unwrap();
+
+        eprintln!(
+            "synthetic 500k duplicate-hash catalog: insert={insert_elapsed:?}, ceiling={ceiling_elapsed:?}, size_snapshot={snapshot_elapsed:?}, candidate_count={count_elapsed:?}, page_iteration={paging_elapsed:?}, candidates={candidates}, pages={pages}"
+        );
+    }
+
+    #[test]
     fn duplicate_hash_progress_payload_matches_frontend_contract() {
         let payload = serde_json::to_value(HashProgress {
             processed: 3,
