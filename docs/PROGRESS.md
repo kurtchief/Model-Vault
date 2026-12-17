@@ -4,13 +4,15 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. Local and remote
-  HEAD are both `73730f21069f4cd3fe5182ee6da9cf31e7c96072`. The branch has 376
-  commits beyond `main` and the published ref matches the local branch.
-  tracking ref. Reconciliation preserved the three previously remote-only
-  commits without rewriting history. The reviewed outgoing inventory had 210
-  paths, with 208 UTF-8 text files and two icon assets. A recovery ref and
-  verified local Git bundle preserve the complete history.
+- Branch `codex/meshory-development`, package version 1.2.0. The two-commit
+  local publication range starts at source commit
+  `3a38914f52aac06bd65cc0719b2ef83a813d4b38` after remote head
+  `13ceb9f0e319cc0168d709b5664e52fdf417b461`. This status checkpoint follows
+  the source increment. The range brings the branch to 379 commits beyond
+  `main`. Reconciliation preserved the three
+  previously remote-only commits without rewriting history. The reviewed
+  outgoing inventory has 210 paths, with 208 UTF-8 text files and two icon
+  assets. A recovery ref and verified local Git bundle preserve history.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -20,8 +22,8 @@
   additional templates. Three optional AI provider adapters are cataloged for
   TripoSR, ComfyUI, and rembg. None has completed real inference or hardware
   acceptance. X07 is an additional deterministic image-to-3MF engine.
-- The latest applicable Studio service run passed 94 tests in 135.06 seconds,
-  including resource-lane concurrency and health-capacity checks. Python
+- The full Studio service suite passed 97 tests in 131.16 seconds, including
+  per-device scheduling, provider reservation and health-capacity checks. Python
   byte-compilation and `git diff --check` passed. The latest frontend gate
   remains 139 Vitest tests across 40 files. The focused geometry suite passed
   13 tests after remote-history reconciliation. The latest locked Rust gate
@@ -34,12 +36,12 @@
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
   It is unsigned and has no installer. MSI/NSIS packaging was not generated.
-- B2 now has a configurable 1–4 worker CPU lane and a serialized provider
-  lane that can overlap CPU work. Per-GPU scheduling and memory reservation
-  remain open. The first-install restore crash-recovery P0 is covered by a
-  subprocess regression. Continue with residual A2 functionality, then A3 and
-  reusable B2 provider, model, and remote worker foundations. The preview and
-  systemd deployment increment remain committed, with Linux execution open.
+- B2 now has a configurable 1–4 worker CPU pool, one single-job lane per
+  detected CUDA device, and a serialized provider lane. Provider work reserves
+  every reported CUDA lane while local ComfyUI device affinity is unknown.
+  Separate TripoSR requests can use different devices concurrently. Memory
+  reservation, real inference and hardware measurements remain open. Resume
+  with residual A2 functionality, then A3 and feasible A4/A5 gates.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
@@ -49,13 +51,14 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- Draft PR #1 remains open against `main`, with its head updated to
-  `73730f21069f4cd3fe5182ee6da9cf31e7c96072`. The reviewed fast-forward push
-  completed through the current approval workflow. Windows validation #80 and
-  Dependency audit #75 are running. Earlier audit #74 passed. Windows run #79
-  exposed an A3 Windows path-comparison assertion, now corrected using the
-  existing path normalizer. The correction passes the full local Rust suite.
-  The previous denied `create_blob` operation was not retried. Manual
+- Draft PR #1 remains open against `main` at the last synchronized head
+  `13ceb9f0e319cc0168d709b5664e52fdf417b461`. Dependency audit #76 passed.
+  Windows validation #81 failed because the expected test path retained a
+  Windows 8.3 alias while production canonicalized the destination root. Test
+  commit `3a38914` now derives its expectation with that same canonical root
+  resolver. The focused regression and full locked Cargo suite pass locally.
+  A new hosted validation is pending publication. The denied `create_blob`
+  operation was not retried. Manual
   preview and external acceptance, plus WiX/VBScript setup if MSI packaging is
   required, remain external gates.
 
@@ -63,12 +66,15 @@
 
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
-the three formerly remote-only commits as ancestors. The current local and
-remote branch heads are both `681bc802a8b5d5f0effcd6458e97221693eab753`.
-Draft PR #1 is open at that head. GitHub Windows validation #78 and Dependency
-audit #73 are running. See `docs/SYNC-REVIEW.md` for the reviewed outgoing
-inventory and sanitized-content findings. Local commits and recovery refs are
-preserved.
+the three formerly remote-only commits as ancestors. The remote branch was
+last confirmed at `13ceb9f0e319cc0168d709b5664e52fdf417b461`. The unpublished
+range contains source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38` and
+this status checkpoint. Draft PR #1 remains open at the prior head.
+Dependency audit #76 passed
+and Windows validation #81 failed on the path-alias assertion now corrected
+locally. A fresh publication request will use the standard command-specific
+approval mechanism. See `docs/SYNC-REVIEW.md` for the outgoing review. Recovery
+refs and the existing verified Git bundle remain preserved.
 
 ### Completion estimates and evidence
 
@@ -98,7 +104,7 @@ workflows. Production release readiness remains provisional.
 | A5 | Partial | Isolated development preview is built. Core implementation and external release gates are still open. |
 | B0 | Partial | Public reference research and per-template catalog exist. Engine, license, and acceptance evidence needs completion. |
 | B1 | Partial | Integrated optional Studio workspace and local connection exist. Broader lineage, accessibility, and review workflows remain. |
-| B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, provider inventory, configurable CPU workers, and a serialized provider lane exist. The systemd unit and Linux lifecycle script have static tests only. Model installation, per-GPU scheduling, actual Linux deployment, and T4 validation remain. |
+| B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, provider inventory, configurable CPU workers, individual GPU lanes, and multi-resource provider scheduling exist. The systemd unit and Linux lifecycle script have static tests only. Model installation, actual Linux deployment, real inference, GPU memory/throughput validation and T4 acceptance remain. |
 | B3 | Partial | Optional TripoSR and ComfyUI paths exist. Real inference, multi-view, sketch, refinement, and hardware validation remain. |
 | B4 | Partial | Workflow/gallery schemas and selected executable print presets exist. Most templates and complete history/rerun flows remain. |
 | B5 | Partial | Bounded STL editing, segmentation, transforms, and repair primitives exist. Broad format conversion and retopology remain. |
@@ -132,17 +138,17 @@ implementation from real inference and external acceptance.
 
 ### Latest actual validation
 
-- The full Python 3.12.16 Studio suite passed 94 tests in 135.06 seconds using
+- The full Python 3.12.16 Studio suite passed 97 tests in 131.16 seconds using
   the existing `studio-service/.venv` and a short repository-local pytest temp
   directory. Python byte-compilation passed. The suite includes static
-  systemd checks and CPU/provider lane concurrency and health tests. No shell
+  systemd checks and CPU, provider and device-lane concurrency tests. No shell
   parser or Linux systemd validator is available here, so deployment lifecycle
   commands were not executed.
 - Vitest last passed 139 tests across 40 files. The production frontend build
   passed with existing OpenCascade externalization and large-chunk warnings.
-  Neither frontend source nor Rust source changed in the current deployment
-  increment, so those commands were not repeated.
-- The locked Rust all-target suite last passed 194 tests, with eight optional
+  Frontend source did not change in this increment. Rust tests did change, and
+  the full locked Cargo suite was rerun.
+- The locked Rust all-target suite last passed 195 tests, with eight optional
   diagnostics ignored, plus one MockRuntime event test. Formatting, all-target
   check, and Clippy passed. Clippy reported six existing warnings.
 - IPC/CSP checks and STEP/IGES fixture smoke checks previously passed. Offline
@@ -166,13 +172,15 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-GitHub publication is synchronized at `73730f21069f4cd3fe5182ee6da9cf31e7c96072`.
-A manual preview launch, reachable
+The last confirmed GitHub publication is `13ceb9f0e319cc0168d709b5664e52fdf417b461`.
+The tested source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38` and this
+status checkpoint await a fresh command-specific publication approval. The
+earlier denied blob action was not retried. A manual preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
 Ordinary local implementation does not require further user approval.
-System-wide tool installation and external deployment require the user's
-involvement.
+Publication awaits the supported command-specific review. System-wide tool
+installation and external deployment require the user's involvement.
 
 Repeated A3 path and junction auditing consumed disproportionate time. The
 full local Rust suite now passes its permitted junction tests. Do not repeat
@@ -184,8 +192,9 @@ Next major tasks:
    functionality, prioritizing gaps with data-loss or indexing impact.
 2. Continue locally executable A3 recovery cases and finish the
    provisional A5 preview baseline while closing feasible A4 gates.
-3. Extend B2 with provider/model setup, remote-worker lifecycle, and
-   resource-aware CPU/GPU scheduling foundations.
+3. Extend B2 with provider/model setup and remote-worker lifecycle. Per-device
+   queue foundations are implemented, while actual hardware validation remains
+   blocked on a reachable worker.
 4. Build reusable B3–B8 processing engines, then implement all verified
    reference and extra templates with per-entry evidence.
 5. Re-run focused restore and archive cache gates after adjacent A2 changes,
@@ -198,15 +207,19 @@ waits.
 
 ### Current task and exact resume point
 
-The current restore increment adds a subprocess failure-injection regression.
-`cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
-passed 195 unit tests, with eight ignored diagnostics, and one MockRuntime
-event test. The test terminates while a first-install restore holds an open
-SQLite transaction, confirms the hot journal and staged backup survive, then
-verifies the next startup restores the catalog. Real power-loss, disk-full,
-installer packaging, desktop launch and production acceptance remain open.
-Continue with the highest-impact residual A2 format, sidecar and library gaps,
-then advance A3 and feasible A4/A5 gates.
+The latest source increment is `3a38914f52aac06bd65cc0719b2ef83a813d4b38`.
+It adds independently bounded CUDA lanes for TripoSR, reserves provider and
+GPU resources together while local provider affinity is unknown, exposes
+capacity in health, and corrects the Windows canonical-path fixture. The full
+Studio suite passed 97 tests in 131.16 seconds. The full locked Rust suite
+passed 195 library tests, with eight diagnostics ignored, plus one MockRuntime
+event test. Rust formatting and Python byte-compilation passed. The source
+commit begins the unpublished range, followed by this progress checkpoint.
+After synchronization and hosted CI,
+resume with residual A2 format, sidecar and library gaps, then advance A3 and
+feasible A4/A5 gates. Real inference, GPU memory behavior, power-loss,
+disk-full, installer packaging, desktop launch and production acceptance
+remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

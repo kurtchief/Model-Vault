@@ -2696,3 +2696,32 @@ passed 195 unit tests, with 8 opt-in diagnostics ignored, and 1 MockRuntime
 event test. `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check`
 passed. This is deterministic process-exit injection, not machine power-loss
 or disk-full testing. Those remain external acceptance gates.
+
+## B2 per-device scheduling and Windows path assertion, 2026-12-17
+
+Source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38` adds one single-job
+lane per reported CUDA device for image-to-3D work. Provider jobs reserve the
+serialized provider lane and all reported CUDA lanes while local ComfyUI device
+affinity is unknown. Text-to-3D also reserves its requested compute device.
+Health and diagnostics report independent lane limits. Synthetic regressions
+cover concurrent work on two devices, exclusion for work targeting the same
+device, provider serialization, unavailable-device routing and health output.
+No GPU or real model inference was available.
+
+From `studio-service`, the full service command
+`.venv/Scripts/python.exe -m pytest -q --basetemp=..\artifacts\validation\pytest-b2-final`
+passed 97 tests in 131.16 seconds. The focused command
+`.venv/Scripts/python.exe -m pytest tests/test_queue_resources.py tests/test_model_registry.py -q --basetemp=..\artifacts\validation\pytest-b2-final-focused`
+passed 12 tests. `.venv/Scripts/python.exe -m compileall -q meshory tests`
+and `git diff --check` from the repository root passed.
+
+The focused Windows path test
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests::reviewed_rules_determine_safe_destination -- --exact --nocapture`
+passed. The full locked command
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
+passed 195 library tests with eight optional diagnostics ignored and one
+MockRuntime event test. `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check`
+passed. The hosted Windows run #81 had failed because the expected fixture
+retained a short Windows directory alias while the production resolver returned
+the canonical long path. The fixture now derives its expected path through the
+same destination-root resolver. A new hosted result is pending publication.

@@ -3,27 +3,24 @@
 ## Current branch and remote
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The synchronized local and remote branch head is
-`73730f21069f4cd3fe5182ee6da9cf31e7c96072`, based on
+`codex/meshory-development`. The last confirmed remote head is
+`13ceb9f0e319cc0168d709b5664e52fdf417b461`, based on
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
-`bdc119b3b992939c7b8cef4c88ea9b4d06db0907` merges the three formerly
-remote-only commits while preserving both histories. The branch has 376
-commits beyond `main` and local/remote refs match. The outgoing path inventory
-has 210 entries. The latest increment updates seven existing source and
-documentation paths and adds no generated artifacts.
+`bdc119b3b992939c7b8cef4c88ea9b4d06db0907` preserves the three formerly
+remote-only commits. The source increment is
+`3a38914f52aac06bd65cc0719b2ef83a813d4b38`. The branch had 378 commits beyond
+`main` at that source checkpoint. The full outgoing tree still has 210 paths.
+This increment changes eight existing tracked paths and adds no generated
+files. A following status checkpoint accompanies the source increment.
 
 A GitHub connector lookup confirmed open draft PR #1 targets `main` from
 `codex/meshory-development` at head
-`73730f21069f4cd3fe5182ee6da9cf31e7c96072`. It remains a draft. The prior
-Dependency audit run #72 and Windows validation run #77 passed on the earlier
-head. After fresh review through the current approval workflow, a fast-forward
-pushes advanced the branch from `beb21ca0ded1e99951225e97080851b2c167c492` to
-`73730f21069f4cd3fe5182ee6da9cf31e7c96072`. Dependency audit #74 passed.
-Windows validation #79 failed on an A3 test comparing raw expected and
-normalized Windows paths. The test now uses the existing Windows path
-normalizer. The full locked Rust suite passes on the corrected increment.
-Windows validation #80 and Dependency audit #75 are running on the current
-head.
+`13ceb9f0e319cc0168d709b5664e52fdf417b461`. Dependency audit #76 passed.
+Windows validation #81 failed because the expected destination retained an
+8.3 Windows directory alias while production canonicalized the destination
+root. The local test now derives the expected path through the same canonical
+root resolver. Its focused Rust regression and the full locked Cargo suite pass.
+The new increment awaits command-specific publication approval and hosted CI.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -36,15 +33,15 @@ source files under `artifacts/recovery/`.
 ## Publication hold
 
 A previous Auto-review denied a GitHub `create_blob` operation for
-`docs/IMPLEMENTATION-AUDIT.md`. On 2026-12-17 the repository owner explicitly
-re-authorized regular publication of reviewed project materials and changed
-the permission mode to “Ask for approval.” The session has no separate
-Auto-review appeal endpoint. A fresh fast-forward `git push` was submitted
-through the normal command approval workflow and completed successfully. The
-denied `create_blob` action was not retried, and no alternate GitHub connector
-write was used. The earlier denial contains no reason code or specific content
-finding in the available session record, so its original trigger remains
-unknown. The branch is synchronized and the updated draft PR is running CI.
+`docs/IMPLEMENTATION-AUDIT.md`. The repository owner authorized publication of
+reviewed project files and changed the permission mode to “Ask for approval.”
+There is no separate appeal endpoint in the connected GitHub tools. A fresh
+reviewed Git publication can be submitted through the command-specific approval
+mechanism. The earlier `create_blob` action was not retried. This new request
+does not clear the earlier denial for that content, and it will proceed only
+if the command-level request is explicitly permitted. The earlier denial had
+no reason code or content finding in the available session record, so its
+trigger remains unknown.
 
 The current content review covered all 210 outgoing paths, including 208 UTF-8
 text files and two icon assets, plus 61,488 added lines across local commits at
@@ -63,10 +60,19 @@ address. The sanitized audit contains repository findings and no unrelated
 library or infrastructure data. The denied operation's specific trigger
 remains unknown because its reason was not supplied in the session.
 
-The branch is synchronized at `73730f21069f4cd3fe5182ee6da9cf31e7c96072`.
-Draft PR #1 points at the same head and remains open as a draft. Windows
-validation #80 and Dependency audit #75 are running. The previous A3 path-test
-failure is corrected and the full local Rust suite passes.
+The current source review covers the eight tracked files changed by commit
+`3a38914`. They contain the provider/GPU scheduler, health capacity reporting,
+synthetic tests, a Windows test-fixture correction, and related architecture
+and instruction changes. A scan of the new diff found no credentials, tokens,
+private infrastructure addresses, personal data, private paths, or model
+library content. The untracked preview, recovery bundle, virtual environment,
+and test output under `artifacts/` are excluded from staging and publication.
+
+The last confirmed synchronized branch head remains
+`13ceb9f0e319cc0168d709b5664e52fdf417b461`. Draft PR #1 remains open and points
+at that head. The new local source and status commits await command-specific
+publication approval. The previous A3 path-test failure is corrected and the
+full local Rust suite passes.
 
 ## Public-safe scan
 
