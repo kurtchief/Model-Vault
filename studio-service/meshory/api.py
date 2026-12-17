@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path as ApiPath, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import MAX_BYTES
 from .generation import DEVICE_IDS, TripoAdapter
-from .queue import Queue
+from .queue import Queue, QueueCapacityError
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
 from .print_primitives import Primitive
 from .image_tools import ImageRecipe
@@ -188,6 +188,10 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     app = FastAPI(title="Meshory Studio Service", version="0.1.0", lifespan=lifespan,
                   dependencies=[Depends(authenticate)], docs_url=None, redoc_url=None, openapi_url=None)
 
+    @app.exception_handler(QueueCapacityError)
+    def queue_capacity_error(_request, error):
+        return JSONResponse(status_code=429, content={"detail": str(error)})
+
     def require_artifact(sha256):
         path = queue.artifacts / sha256
         if not path.is_file():
@@ -211,7 +215,8 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
                 "text_image_available": text_provider is not None,
                 "text_image_checkpoint": text_provider.checkpoint if text_provider else None,
                 "text_image_checkpoints": list(text_provider.checkpoint_names) if text_provider else [],
-                "generation_devices": generator.devices if generator else []}
+                "generation_devices": generator.devices if generator else [],
+                "queue_capacity": queue.capacity()}
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):

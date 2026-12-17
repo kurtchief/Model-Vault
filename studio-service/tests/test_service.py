@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
-from meshory.queue import Queue
+from meshory.queue import Queue, QueueCapacityError
 
 TOKEN = "test-token-" + "x" * 32
 AUTH = {"Authorization": "Bearer " + TOKEN}
@@ -859,6 +859,90 @@ def test_schedules_coalesce_missed_runs_and_do_not_overlap(tmp_path):
     queue.change_schedule(schedule["id"], "pause")
     queue.enqueue_due(now + 10000)
     assert len(queue.list_jobs(100, 0)) == 1
+
+
+def test_durable_queue_capacity_bounds_individual_and_batch_admission(tmp_path, monkeypatch):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    monkeypatch.setattr(Queue, "MAX_ACTIVE_JOBS", 3)
+    request = {"operation":"analyze_stl", "sha256":"0"*64, "scale":1,
+               "translation":[0,0,0]}
+
+    queue.create(request)
+    batch = queue.create_batch([request, request])
+    assert len(batch["job_ids"]) == 2
+    with pytest.raises(QueueCapacityError):
+        queue.create(request)
+    with pytest.raises(QueueCapacityError):
+        queue.create_batch([request, request])
+
+    assert queue.capacity() == {"active":3, "max_active":3}
+    with queue.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM jobs WHERE status='queued'").fetchone()[0] == 3
+
+
+def test_resume_checks_capacity_and_succeeds_after_a_slot_is_released(tmp_path, monkeypatch):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    request = {"operation":"analyze_stl", "sha256":"0"*64, "scale":1,
+               "translation":[0,0,0]}
+    active = queue.create(request)
+    interrupted = queue.create(request)
+    with queue.connect() as db:
+        db.execute("UPDATE jobs SET status='interrupted' WHERE id=?", (interrupted["id"],))
+    monkeypatch.setattr(Queue, "MAX_ACTIVE_JOBS", 1)
+
+    with pytest.raises(QueueCapacityError):
+        queue.change(interrupted["id"], "resume")
+    assert queue.get(interrupted["id"])["status"] == "interrupted"
+    assert queue.change(active["id"], "cancel")
+    assert queue.change(interrupted["id"], "resume")
+    assert queue.capacity() == {"active":1, "max_active":1}
+
+
+def test_due_schedules_wait_without_advancing_when_queue_is_full(tmp_path, monkeypatch):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    monkeypatch.setattr(Queue, "MAX_ACTIVE_JOBS", 1)
+    request = {"operation":"workflow", "sha256":"0"*64,
+               "steps":[{"id":"inspect", "operation":"analyze_stl"}]}
+    active = queue.create(request)
+    schedule = queue.create_schedule(request, 60)
+    due = schedule["next_run"] + 1
+
+    queue.enqueue_due(due)
+    assert queue.schedule(schedule["id"])["next_run"] == schedule["next_run"]
+    assert [job["id"] for job in queue.list_jobs(100, 0)] == [active["id"]]
+
+    assert queue.change(active["id"], "cancel")
+    queue.enqueue_due(due + 1)
+    jobs = queue.list_jobs(100, 0)
+    assert len(jobs) == 2
+    assert next(job for job in jobs if job["schedule_id"] == schedule["id"])["status"] == "queued"
+    assert queue.schedule(schedule["id"])["next_run"] == due + 61
+
+
+def test_queue_capacity_is_reported_as_too_many_requests(tmp_path, monkeypatch):
+    def reject(*_args, **_kwargs):
+        raise QueueCapacityError("The Studio job queue is at capacity.")
+
+    monkeypatch.setattr(Queue, "create", reject)
+    monkeypatch.setattr(Queue, "create_batch", reject)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/health", headers=AUTH).json()["queue_capacity"] == {
+            "active":0, "max_active":100}
+        digest = upload(client, stl())
+        job = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"analyze_stl", "sha256":digest})
+        assert job.status_code == 429
+        assert job.json()["detail"] == "The Studio job queue is at capacity."
+        batch = client.post("/v1/workflows/batch", headers=AUTH, json={
+            "sources":[digest], "steps":[{"id":"inspect", "operation":"analyze_stl"}]})
+        assert batch.status_code == 429
 
 
 def test_print_gallery_exposes_versioned_schemas(tmp_path):

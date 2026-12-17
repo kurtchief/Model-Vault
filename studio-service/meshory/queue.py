@@ -22,6 +22,10 @@ from .cookie_cutter import create_cutter
 from .segmentation import split_stl
 
 
+class QueueCapacityError(RuntimeError):
+    """Raised when durable pending work exceeds the service admission limit."""
+
+
 class ServiceLock:
     def __init__(self, path: Path):
         self.file = path.open("a+b")
@@ -42,6 +46,9 @@ class ServiceLock:
 
 
 class Queue:
+    MAX_ACTIVE_JOBS = 100
+    MAX_BATCH_JOBS = 32
+
     def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None):
         self.root = root
         self.artifacts = root / "artifacts"
@@ -123,6 +130,8 @@ class Queue:
     def create(self, request: dict, parent=None, batch_id=None, schedule_id=None):
         job_id, now = uuid.uuid4().hex, time.time()
         with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self.require_capacity(db, 1)
             db.execute("INSERT INTO jobs(id,request,parent,batch_id,schedule_id,status,created,updated) VALUES(?,?,?,?,?,'queued',?,?)",
                        (job_id, json.dumps(request), parent, batch_id, schedule_id, now, now))
             self.event(db, job_id, "queued")
@@ -130,16 +139,37 @@ class Queue:
         return self.get(job_id)
 
     def create_batch(self, requests: list[dict]):
+        if not requests:
+            raise ValueError("At least one job is required")
+        if len(requests) > self.MAX_BATCH_JOBS:
+            raise QueueCapacityError(f"A batch may contain at most {self.MAX_BATCH_JOBS} jobs")
         batch_id, now = uuid.uuid4().hex, time.time()
         ids = [uuid.uuid4().hex for _ in requests]
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            self.require_capacity(db, len(requests))
             for job_id, request in zip(ids, requests):
                 db.execute("INSERT INTO jobs(id,request,batch_id,status,created,updated) VALUES(?,?,?,'queued',?,?)",
                            (job_id, json.dumps(request), batch_id, now, now))
                 self.event(db, job_id, "queued")
         self.wake.set()
         return {"id": batch_id, "job_ids": ids}
+
+    @staticmethod
+    def active_job_count(db):
+        return db.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running','cancel_requested')"
+        ).fetchone()[0]
+
+    def require_capacity(self, db, requested):
+        active = self.active_job_count(db)
+        if requested < 1 or active + requested > self.MAX_ACTIVE_JOBS:
+            raise QueueCapacityError("The Studio job queue is at capacity. Retry after active work finishes.")
+
+    def capacity(self):
+        with self.connect() as db:
+            active = self.active_job_count(db)
+        return {"active": active, "max_active": self.MAX_ACTIVE_JOBS}
 
     def get(self, job_id):
         with self.connect() as db:
@@ -234,16 +264,20 @@ class Queue:
         # Coalesce missed intervals and avoid overlapping runs of one schedule.
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            available = max(0, self.MAX_ACTIVE_JOBS - self.active_job_count(db))
             due = db.execute("SELECT id,request,interval_seconds FROM schedules WHERE enabled=1 AND next_run<=?",
                              (now,)).fetchall()
             for schedule_id, request, interval in due:
                 active = db.execute("SELECT 1 FROM jobs WHERE schedule_id=? AND status IN ('queued','running','cancel_requested') LIMIT 1",
                                     (schedule_id,)).fetchone()
                 if not active:
+                    if available == 0:
+                        continue
                     job_id = uuid.uuid4().hex
                     db.execute("INSERT INTO jobs(id,request,schedule_id,status,created,updated) VALUES(?,?,?,'queued',?,?)",
                                (job_id, request, schedule_id, now, now))
                     self.event(db, job_id, "queued by schedule")
+                    available -= 1
                 db.execute("UPDATE schedules SET next_run=? WHERE id=?", (now+interval, schedule_id))
 
     def change(self, job_id, action):
@@ -256,6 +290,7 @@ class Queue:
             if action == "cancel" and status in ("queued", "running"):
                 new = "cancelled" if status == "queued" else "cancel_requested"
             elif action == "resume" and status == "interrupted":
+                self.require_capacity(db, 1)
                 new = "queued"
             else:
                 return False
