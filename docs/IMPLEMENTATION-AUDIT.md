@@ -3,7 +3,8 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Current implementation and test snapshot: 2026-12-16, branch `codex/meshory-development`, source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621`. The latest local frontend run passed 93 tests across 29 files. The latest all-target Rust run passed 152 tests with five opt-in diagnostics ignored; all-target Cargo check, Clippy, and formatting passed. IPC/CSP checks, CAD smoke checks and offline npm audit passed. The Studio service suite most recently passed 47 tests with its project-local Python 3.12.16 interpreter. Exact duplicate hashing emits throttled accessible progress with a start-time candidate denominator and explicit completion state. The worker loop now has regression coverage for cancellation initiated while a candidate hash callback is active. A 32 MiB unchanged archive verification took 1.543 seconds in the Windows test profile. Archive previews cover glTF/FBX companions and on-demand viewer-supported formats. Malformed ZIP scans retain neighboring library models without publishing partial index state. Cancellation preserves unvisited catalog locations. Reconnected unavailable models are rehashed for same-metadata content changes, which invalidates geometry and thumbnail caches; unchanged content clears prior thumbnail failures after a catalog-unavailable interval. Injected unreadable-directory handling preserves the catalog during a partial scan. An interrupted thumbnail candidate remains available after a database reopen. Earlier authorized synthetic network tests covered archive invalidation, reconnect, copy recovery and permission retry. The authorized disposable network location was not mapped in this shell, so no network-root tests ran in this increment. The current-source no-bundle Windows build is unsigned. `npm.cmd audit --offline --audit-level=high` most recently reported zero vulnerabilities from the local advisory cache. Installer generation, Node 22 branch CI, real ACL/offline roots, worker/UI runtime recovery, hardware and broader network-share gates remain open.
+- Latest checkpoint: branch `codex/meshory-development`, source/test commit `2a6b90e5e5a78fef454bdc37de5e6e33e2539916`. The locked offline all-target Windows suite passed 153 unit tests with eight ignored diagnostics plus one Tauri MockRuntime integration test. Formatting, all-target Cargo check and Clippy passed, with six existing Clippy warnings. The exact-hash worker now avoids two repeated path-safety metadata walks per candidate while retaining stable read checks. Two optimized local synthetic runs measured 26.89–27.98 MiB/s on 256 small files and 182.50–187.18 MiB/s on two 32 MiB files. The no-bundle Windows build produced unsigned v1.2.0, 24,428,544 bytes, SHA-256 `51E9E9EB47E360DF912E14B2064031452CE2847870044AFA1745B27B97CDCF72`. The approved network fixture location was inaccessible in this shell. See [progress](PROGRESS.md) for the current test commands and next tasks.
+- Previous detailed implementation and test snapshot: 2026-12-16, source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621`. The latest local frontend run passed 93 tests across 29 files. That checkpoint's Rust suite passed 152 tests with five opt-in diagnostics ignored; its Cargo check, Clippy, and formatting passed. IPC/CSP checks, CAD smoke checks and offline npm audit passed. The Studio service suite most recently passed 47 tests with its project-local Python 3.12.16 interpreter. Exact duplicate hashing emits throttled accessible progress with a start-time candidate denominator and explicit completion state. The worker loop now has regression coverage for cancellation initiated while a candidate hash callback is active. A 32 MiB unchanged archive verification took 1.543 seconds in the Windows test profile. Archive previews cover glTF/FBX companions and on-demand viewer-supported formats. Malformed ZIP scans retain neighboring library models without publishing partial index state. Cancellation preserves unvisited catalog locations. Reconnected unavailable models are rehashed for same-metadata content changes, which invalidates geometry and thumbnail caches; unchanged content clears prior thumbnail failures after a catalog-unavailable interval. Injected unreadable-directory handling preserves the catalog during a partial scan. An interrupted thumbnail candidate remains available after a database reopen. Earlier authorized synthetic network tests covered archive invalidation, reconnect, copy recovery and permission retry. The authorized disposable network location was not mapped in that shell, so no network-root tests ran in that increment. Installer generation, Node 22 branch CI, real ACL/offline roots, worker/UI runtime recovery, hardware and broader network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
 - Application version: 1.2.0 in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
@@ -280,3 +281,37 @@ Windows suite passed 152 unit tests with seven ignored opt-in diagnostics and
 one integration test. Formatting and Clippy passed; Clippy retained six
 pre-existing warnings. No product source changed, so the latest no-bundle
 artifact remains the version 1.2.0 executable recorded above.
+
+## A2 exact-hash metadata-walk reduction and repeated throughput, 2026-12-16
+
+Source/test commit `2a6b90e5e5a78fef454bdc37de5e6e33e2539916` reuses the
+catalog-validated metadata object as the stable-hash baseline. The worker now
+performs three ancestor/reparse metadata walks per candidate instead of five.
+The stable reader still checks the path before opening, compares the opened
+handle metadata, and verifies the handle and path after reading. A new
+regression rejects a file whose size changed after its baseline was captured.
+Cancellation, persistence guards, and exact digest behavior remained covered
+by the existing suite.
+
+The optimized diagnostic command
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --release --lib benchmark_duplicate_hash_worker -- --ignored --nocapture --test-threads=1`
+was run twice. Across 256 generated local files of 256 KiB each, worker
+throughput was 27.98 MiB/s and 26.89 MiB/s. Across two generated 32 MiB
+files, throughput was 187.18 MiB/s and 182.50 MiB/s. These are warm local
+synthetic fixtures and may benefit from the Windows file cache. A preceding
+single small-file diagnostic recorded 18.04 MiB/s. The repeated observations
+are consistent with lower per-file metadata overhead, but they do not prove a
+network or cold-disk gain.
+
+The locked offline all-target Windows suite passed 153 unit tests with eight
+opt-in diagnostics ignored, plus one Tauri MockRuntime integration test.
+`cargo fmt --check`, all-target `cargo check`, and Clippy passed. Clippy
+retained six pre-existing warnings. `npm.cmd run tauri -- build --no-bundle`
+passed, including TypeScript and Vite, and produced an unsigned 1.2.0
+executable of 24,428,544 bytes with SHA-256
+`51E9E9EB47E360DF912E14B2064031452CE2847870044AFA1745B27B97CDCF72`.
+The Vite build retained existing OpenCascade externalization and large-chunk
+warnings. The frontend Vitest suite was not rerun because frontend source did
+not change. The approved network fixture location was unavailable in this
+shell. Continue with reachable network measurements and live WebView2
+progress/cancellation validation, then resume the remaining A2/A3 gates.

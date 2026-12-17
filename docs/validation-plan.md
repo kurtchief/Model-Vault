@@ -1578,3 +1578,35 @@ warnings. Rust formatting and git diff --check passed. This increment adds
 only test code, so the previous no-bundle production build remains valid.
 Next, validate cold local and authorized network performance if the fixture
 location is visible, and continue remaining A2/A3 acceptance.
+
+### A2 exact-hash worker metadata and throughput checkpoint, 2026-12-16
+
+At source/test commit `2a6b90e5e5a78fef454bdc37de5e6e33e2539916`, the
+production worker passes its catalog-validated metadata baseline into the
+stable file hasher. This removes two duplicate path-safety metadata walks per
+candidate while retaining checks before read, on the opened handle, and after
+read. A regression verifies stale baseline rejection after a size change.
+
+The optimized worker diagnostic was run twice with:
+
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --release --lib benchmark_duplicate_hash_worker -- --ignored --nocapture --test-threads=1`
+
+The 256-file, 64 MiB fixture measured 27.98 MiB/s and 26.89 MiB/s. The
+two-file, 64 MiB fixture measured 187.18 MiB/s and 182.50 MiB/s. The files
+were generated locally and could be served from the OS cache. These are
+diagnostic timings rather than network or cold-disk performance claims.
+
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2`
+passed 153 unit tests with eight ignored opt-in diagnostics and one
+integration test. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`,
+all-target `cargo check`, and all-target Clippy passed. Clippy retained six
+existing warnings. `npm.cmd run tauri -- build --no-bundle` passed its
+TypeScript/Vite production build and optimized Windows Rust build. The
+unsigned v1.2.0 executable is 24,428,544 bytes with SHA-256
+`51E9E9EB47E360DF912E14B2064031452CE2847870044AFA1745B27B97CDCF72`.
+OpenCascade externalization and large-chunk warnings remain. Vitest and Studio
+service tests were not rerun because those sources did not change. The
+approved network fixture location was inaccessible in this shell, so no
+network paths were read or modified. Next, run actual approved network-root
+and live desktop progress/cancellation checks when reachable, then continue
+A2/A3/A4 implementation.
