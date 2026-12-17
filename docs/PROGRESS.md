@@ -2793,3 +2793,11 @@ Test commit `951804b` mounts the background-thumbnail settings and exercises the
 The focused service regression passed. The complete frontend suite passed 138 tests across 39 files. TypeScript/Vite build, IPC/CSP and argument checks, and `git diff --check` passed. The production build retains the existing OpenCascade externalization and oversized-chunk warnings. No Rust or Python source changed.
 
 Next task: inspect the remaining A2 library and background-processing acceptance against implementation and tests, then implement the next uncovered behavior. Preserve A3/A4 release gates and the provisional A5 status. GitHub remains unsynchronized under the previous Auto-review decision.
+
+## Current branch validation, 2026-12-17
+
+Latest local commit: `45e82b3` on `codex/meshory-development`. The complete frontend suite passed 138 tests across 39 files with Node.js 26.15.0 and npm 11.21.3. The TypeScript/Vite production build passed with the existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP and typed argument checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls.
+
+Cargo 1.100.1 and rustc 1.100.1 passed `cargo fmt --check`, the locked offline all-target suite (174 passed, 8 ignored diagnostics, plus 1 Tauri MockRuntime event test), and `cargo check --all-targets`. `cargo clippy --all-targets` completed with six existing warnings and no errors. This frontend-only increment did not change Rust or Python source. Studio tests were not rerun in this validation pass. A Tauri release executable has not yet been rebuilt from the OBJ-thumbnail source commits.
+
+Continue A2 source and integration audit, with attention to durable/background lifecycle behavior and activity-center reporting. Then work through remaining A3 and A4 implementation or validation gaps. Keep A5 provisional until every feasible core gate is complete. GitHub synchronization remains blocked by the earlier Auto-review denial. No remote write was attempted.

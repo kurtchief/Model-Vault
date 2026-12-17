@@ -2298,3 +2298,14 @@ git diff --check
 ~~~
 
 The focused sweep regression passed. It verifies no thumbnail cache write, no failed-result write, the zero-failure count and the visible-preview deferral message. The complete frontend suite passed 138 tests across 39 files. TypeScript/Vite production build passed with the same externalization and large-chunk warnings. IPC/CSP and typed payload checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. Formatting whitespace validation passed. Rust and Python remained unchanged.
+
+The current branch's Rust validation was refreshed after the OBJ commits.
+
+~~~powershell
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo.exe check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+~~~
+
+Cargo and rustc were both 1.100.1. Formatting passed. The all-target Rust suite passed 174 tests with eight ignored opt-in diagnostics, plus the Tauri MockRuntime event test. All-target check passed. Clippy completed with six existing warnings and no errors. Studio Python tests were not rerun because no Python sources changed. The current Tauri Windows executable has not yet been rebuilt from the OBJ source commits.

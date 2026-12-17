@@ -275,3 +275,9 @@ The latest source/test commit is `951804b`. Before this documentation commit, th
 The two paths added since the previous full inventory are `src/ObjWorker.test.ts` and `src/BackgroundObjDeferral.test.tsx`. All other outgoing paths remain in the prior inventory above.
 
 The test and sanitized documentation changes were screened for credentials, private network paths, local user paths, personal information and unrelated environment content. The prior Auto-review denial remains unresolved. No remote operation or alternative publication route was attempted. All commits remain local.
+
+## Current local validation checkpoint, 2026-12-17
+
+The validation source commit is `45e82b3` on `codex/meshory-development`. Before this documentation update, the branch is 324 commits beyond `main` and 320 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 184 paths. This checkpoint changes existing documentation only and is expected to produce 325 commits beyond `main` and 321 commits ahead of the cached development ref, with three remote-only commits and 184 paths.
+
+The sanitized validation record adds no machine-local paths, private fixture paths, credentials, personal information or unrelated environment data. The prior Auto-review denial remains unresolved. No synchronization attempt was made. All commits remain local.
