@@ -1657,3 +1657,37 @@ and Studio service tests were not rerun because their sources did not change.
 The approved network fixture location was inaccessible in this shell. Next,
 run the archive mutation/offline-reconnect acceptance there when reachable,
 then continue the remaining A2/A3/A4 work.
+
+### A2 batch text validation and rollback, 2026-12-16
+
+Source/test commit 06a4889d96afb624de319a14a2a792ca0263018f added batch_text transactional validation for description and notes. The command rejects empty or oversized selections, no-op edits, non-positive and repeated IDs, missing assets and resulting metadata over the per-field limits. It validates all selected models before changing any row and relies on transaction rollback if a later resulting value is too large. Focused verification passed three tests:
+
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --lib batch_text_tests -- --test-threads=1
+
+The locked offline all-target Windows suite passed 160 unit tests, with eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test:
+
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+    cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+    cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+    cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+
+Formatting and Cargo check passed. Clippy passed with six existing warnings. npm.cmd run tauri -- build --no-bundle passed TypeScript/Vite and optimized Windows Rust compilation. The artifact was unsigned v1.2.0 modelvault.exe, 24,304,128 bytes, SHA-256 0183D30A91D53574F9334C9E0C5E0D9040E3EF9D31F6131AD4B7842F41B4A53A. Vitest and Studio service tests were not rerun because those sources did not change. The approved disposable network test drive was unavailable in this shell, so network-root tests were not performed here.
+
+### A2 batch text UI feedback and single-flight requests, 2026-12-16
+
+Frontend source commit 7273d499a4971b58dc2ea8275c88bdf19eedd655 extracts the batch text editor, prevents concurrent duplicate submissions, preserves explicit confirmation, and reports operation success or backend failure through accessible status and alert regions. Four component tests passed:
+
+    npm.cmd test -- src/BatchText.test.tsx
+
+The full frontend suite passed 97 tests across 30 files:
+
+    npm.cmd test
+
+The production TypeScript/Vite build, IPC/CSP and argument checks, CAD smoke test, and offline dependency audit also passed:
+
+    npm.cmd run build
+    npm.cmd run check:ipc
+    npm.cmd run test:cad
+    npm.cmd audit --offline --audit-level=high
+
+Offline audit reported zero vulnerabilities from its local advisory cache. The Windows no-bundle Tauri build passed at commit 7273d499a4971b58dc2ea8275c88bdf19eedd655. It produced an unsigned v1.2.0 executable of 24,304,128 bytes with SHA-256 ED169E503055D611D4144A6B0ADCB612866F08BC9C0203CB74785F5E15708FE1. OpenCascade externalization and large-chunk warnings remain. The locked offline all-target Rust suite also passed on 7273d49 with 160 tests passed, eight opt-in diagnostics ignored, and one Tauri MockRuntime integration test. Formatting, all-target Cargo check and Clippy passed with six existing warnings. The initial UI integration build found a stale Library import after component extraction. The import was corrected and the full build then passed.
