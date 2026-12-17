@@ -1,5 +1,5 @@
 use super::{db_err, Database};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Read, path::Path};
 use tauri::State;
@@ -217,11 +217,63 @@ pub fn batch_metadata(
     collection: Option<i64>,
     db: State<'_, Database>,
 ) -> Result<(), String> {
+    let mut c = db.0.lock().map_err(db_err)?;
+    batch_metadata_with(&mut c, &ids, favorite, tag, collection)
+}
+fn batch_metadata_with(
+    c: &mut Connection,
+    ids: &[i64],
+    favorite: Option<bool>,
+    tag: Option<i64>,
+    collection: Option<i64>,
+) -> Result<(), String> {
     if ids.is_empty() || ids.len() > 1000 {
         return Err("Select 1–1000 models".into());
     }
-    let mut c = db.0.lock().map_err(db_err)?;
+    if favorite.is_none() && tag.is_none() && collection.is_none() {
+        return Err("Choose at least one metadata change".into());
+    }
+    let mut unique = std::collections::HashSet::with_capacity(ids.len());
+    if ids.iter().any(|id| *id <= 0 || !unique.insert(*id)) {
+        return Err("Model selection contains an invalid or repeated ID".into());
+    }
     let tx = c.transaction().map_err(db_err)?;
+    for id in ids {
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM assets WHERE id=?1)",
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(db_err)?;
+        if !exists {
+            return Err("One or more selected models no longer exist".into());
+        }
+    }
+    if let Some(tag_id) = tag {
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM tags WHERE id=?1)",
+                [tag_id],
+                |row| row.get(0),
+            )
+            .map_err(db_err)?;
+        if !exists {
+            return Err("Selected tag no longer exists".into());
+        }
+    }
+    if let Some(collection_id) = collection {
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM collections WHERE id=?1)",
+                [collection_id],
+                |row| row.get(0),
+            )
+            .map_err(db_err)?;
+        if !exists {
+            return Err("Selected collection no longer exists".into());
+        }
+    }
     for id in ids {
         if let Some(v) = favorite {
             tx.execute("UPDATE assets SET favorite=?1 WHERE id=?2", params![v, id])
@@ -244,6 +296,86 @@ pub fn batch_metadata(
     }
     tx.commit().map_err(db_err)
 }
+
+#[cfg(test)]
+mod batch_metadata_tests {
+    use super::batch_metadata_with;
+    use rusqlite::Connection;
+
+    fn connection() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "PRAGMA foreign_keys=ON;
+             CREATE TABLE assets(id INTEGER PRIMARY KEY, favorite INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE tags(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+             CREATE TABLE asset_tags(asset_id INTEGER NOT NULL REFERENCES assets(id), tag_id INTEGER NOT NULL REFERENCES tags(id), PRIMARY KEY(asset_id,tag_id));
+             CREATE TABLE collections(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+             CREATE TABLE collection_items(collection_id INTEGER NOT NULL REFERENCES collections(id), asset_id INTEGER NOT NULL REFERENCES assets(id), PRIMARY KEY(collection_id,asset_id));
+             INSERT INTO assets(id) VALUES(1),(2);
+             INSERT INTO tags(id,name) VALUES(5,'tag');
+             INSERT INTO collections(id,name) VALUES(7,'collection');",
+        )
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn applies_favorite_tag_and_collection_to_all_selected_models() {
+        let mut c = connection();
+        batch_metadata_with(&mut c, &[1, 2], Some(true), Some(5), Some(7)).unwrap();
+
+        let favorites: i64 = c
+            .query_row("SELECT count(*) FROM assets WHERE favorite=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        let tags: i64 = c
+            .query_row("SELECT count(*) FROM asset_tags", [], |row| row.get(0))
+            .unwrap();
+        let collection_items: i64 = c
+            .query_row("SELECT count(*) FROM collection_items", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!((favorites, tags, collection_items), (2, 2, 2));
+    }
+
+    #[test]
+    fn missing_selected_model_rolls_back_the_whole_batch() {
+        let mut c = connection();
+        let error = batch_metadata_with(&mut c, &[1, 99], Some(true), None, None).unwrap_err();
+
+        let favorites: i64 = c
+            .query_row("SELECT count(*) FROM assets WHERE favorite=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(error, "One or more selected models no longer exist");
+        assert_eq!(favorites, 0);
+    }
+
+    #[test]
+    fn stale_group_reference_or_invalid_selection_makes_no_changes() {
+        let mut c = connection();
+        let error = batch_metadata_with(&mut c, &[1, 2], Some(true), Some(404), None).unwrap_err();
+        assert_eq!(error, "Selected tag no longer exists");
+
+        let duplicate_error =
+            batch_metadata_with(&mut c, &[1, 1], Some(true), None, None).unwrap_err();
+        assert_eq!(
+            duplicate_error,
+            "Model selection contains an invalid or repeated ID"
+        );
+
+        let favorites: i64 = c
+            .query_row("SELECT count(*) FROM assets WHERE favorite=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(favorites, 0);
+    }
+}
+
 #[tauri::command]
 pub fn library_statistics(db: State<'_, Database>) -> Result<Vec<(String, i64, i64)>, String> {
     let c = db.0.lock().map_err(db_err)?;
