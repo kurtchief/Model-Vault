@@ -5,6 +5,15 @@ type GltfDocument = {
   extensionsRequired?: string[];
 };
 
+export type GltfThumbnailDeferralReason = 'external-resources' | 'basis-texture-transcoding';
+
+export class DeferredGltfThumbnailError extends Error {
+  constructor(readonly reason: GltfThumbnailDeferralReason) {
+    super(`glTF background thumbnail deferred: ${reason}`);
+    this.name = 'DeferredGltfThumbnailError';
+  }
+}
+
 // Read the JSON chunk without changing the GLB binary payload.
 export function gltfDocument(raw: ArrayBuffer, format: 'gltf' | 'glb'): GltfDocument {
   let json: string;
@@ -44,8 +53,7 @@ export function gltfResourceUris(raw: ArrayBuffer, format: 'gltf' | 'glb', docum
 }
 
 /** Background workers without a catalog resource reader may only load self-contained geometry. */
-export function glbBackgroundUnsupportedReason(raw: ArrayBuffer): 'external-resources' | 'basis-texture-transcoding' | undefined {
-  const format = 'glb';
+export function gltfBackgroundUnsupportedReason(raw: ArrayBuffer, format: 'gltf' | 'glb'): GltfThumbnailDeferralReason | undefined {
   const document = gltfDocument(raw, format);
   for (const resource of [...(document.buffers ?? []), ...(document.images ?? [])]) {
     if (!resource || typeof resource !== 'object' || resource.uri === undefined) continue;

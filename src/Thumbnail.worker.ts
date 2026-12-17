@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {DeferredGltfThumbnailError} from './GltfResources';
 import {parseModelForWorker} from './Formats';
 self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
  let obj:THREE.Object3D|undefined;
@@ -19,5 +20,5 @@ self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
   });
   if(!meshes.length)throw Error('Empty thumbnail geometry');
   self.postMessage({meshes},{transfer});
- }catch(e){self.postMessage({error:String(e)})}
+ }catch(e){if(e instanceof DeferredGltfThumbnailError)self.postMessage({deferred:e.reason});else self.postMessage({error:String(e)})}
 };

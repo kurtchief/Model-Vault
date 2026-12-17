@@ -15,7 +15,7 @@ import dracoWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url
 import basisJs from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import basisWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import {parseObjWithMaterials} from './ObjMaterials';
-import {gltfDocument,gltfResourceUris} from './GltfResources';
+import {DeferredGltfThumbnailError,gltfBackgroundUnsupportedReason,gltfDocument,gltfResourceUris} from './GltfResources';
 import {fbxTextures} from './FbxResources';
 import {readArchiveCompanions,type ArchiveModelReference} from './ArchiveCompanions';
 import {prepareAmfData} from './SafeAmf';
@@ -47,9 +47,14 @@ export async function loadModel(id:number,format:string,locationId:number):Promi
  const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});return parseModel(raw,format,id,undefined,locationId);
 }
 export function parseModelForWorker(raw:ArrayBuffer,format:string):Promise<THREE.Object3D>{
- if(format.toLowerCase()==='amf')return Promise.resolve(parseAmfGeometry(raw));
- if(format.toLowerCase()==='3mf')return Promise.resolve(parseThreeMfGeometry(raw));
- return parseModel(raw,format.toLowerCase());
+ const normalized=format.toLowerCase();
+ if(normalized==='gltf'||normalized==='glb'){
+  const deferred=gltfBackgroundUnsupportedReason(raw,normalized);
+  if(deferred)throw new DeferredGltfThumbnailError(deferred);
+ }
+ if(normalized==='amf')return Promise.resolve(parseAmfGeometry(raw));
+ if(normalized==='3mf')return Promise.resolve(parseThreeMfGeometry(raw));
+ return parseModel(raw,normalized);
 }
 export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:ArchiveModelReference,locationId?:number):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
  const companion=(relative:string)=>{if(!Number.isSafeInteger(locationId)||!locationId)throw Error('A selected model location is required for filesystem companions');return invoke<ArrayBuffer>('model_companion',{id,locationId,relative})};

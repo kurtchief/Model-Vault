@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { invoke } from '@tauri-apps/api/core';
 import { parseModel, parseModelForWorker } from './Formats';
+import { DeferredGltfThumbnailError } from './GltfResources';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -40,6 +41,17 @@ function triangleGlb(): ArrayBuffer {
   return raw;
 }
 
+function triangleGltf(): ArrayBuffer {
+  return new TextEncoder().encode(JSON.stringify({
+    asset: { version: '2.0' },
+    buffers: [{ uri: 'data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA', byteLength: 36 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
+  })).buffer as ArrayBuffer;
+}
+
 describe('glTF companion loading', () => {
   afterEach(() => vi.unstubAllGlobals());
   it('parses self-contained GLB geometry in the worker-safe loader', async () => {
@@ -48,6 +60,30 @@ describe('glTF companion loading', () => {
     const mesh = scene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
     expect(mesh.geometry.getAttribute('position').count).toBe(3);
     expect(mesh.geometry.getAttribute('position').getX(1)).toBe(1);
+  });
+
+  it('parses data-embedded glTF geometry in the worker-safe loader', async () => {
+    vi.stubGlobal('ProgressEvent', class extends Event {});
+    const scene = await parseModelForWorker(triangleGltf(), 'gltf');
+    const mesh = scene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
+    expect(mesh.geometry.getAttribute('position').count).toBe(3);
+    expect(mesh.geometry.getAttribute('position').getX(1)).toBe(1);
+  });
+
+  it('classifies external GLB and glTF resources as deferred before loader access', async () => {
+    await expect(async () => parseModelForWorker(container({ buffers: [{ uri: 'mesh.bin' }] }), 'glb'))
+      .rejects.toMatchObject<Partial<DeferredGltfThumbnailError>>({
+        name: 'DeferredGltfThumbnailError',
+        reason: 'external-resources',
+      });
+    await expect(async () => parseModelForWorker(
+      new TextEncoder().encode(JSON.stringify({ images: [{ uri: 'textures/color.png' }] })).buffer as ArrayBuffer,
+      'gltf',
+    )).rejects.toMatchObject<Partial<DeferredGltfThumbnailError>>({
+      name: 'DeferredGltfThumbnailError',
+      reason: 'external-resources',
+    });
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it('loads an external binary buffer for a GLB scene', async () => {

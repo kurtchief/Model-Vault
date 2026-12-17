@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { glbBackgroundUnsupportedReason, gltfResourceUris } from './GltfResources';
+import { DeferredGltfThumbnailError, gltfBackgroundUnsupportedReason, gltfResourceUris } from './GltfResources';
 
 function glb(document: object): ArrayBuffer {
   const json = new TextEncoder().encode(JSON.stringify(document));
@@ -30,18 +30,32 @@ describe('glTF resource discovery', () => {
   });
 
   it('allows background use only when GLB buffers and images are embedded', () => {
-    expect(glbBackgroundUnsupportedReason(glb({
+    expect(gltfBackgroundUnsupportedReason(glb({
       buffers: [{}],
       images: [{ bufferView: 0 }, { uri: 'data:image/png;base64,AA==' }],
-    }))).toBeUndefined();
-    expect(glbBackgroundUnsupportedReason(glb({
+    }), 'glb')).toBeUndefined();
+    expect(gltfBackgroundUnsupportedReason(glb({
       buffers: [{ uri: 'mesh.bin' }],
-    }))).toBe('external-resources');
-    expect(glbBackgroundUnsupportedReason(glb({
+    }), 'glb')).toBe('external-resources');
+    expect(gltfBackgroundUnsupportedReason(glb({
       images: [{ uri: 'https://example.invalid/image.png' }],
-    }))).toBe('external-resources');
-    expect(glbBackgroundUnsupportedReason(glb({ extensionsUsed: ['KHR_texture_basisu'] })))
+    }), 'glb')).toBe('external-resources');
+    expect(gltfBackgroundUnsupportedReason(glb({ extensionsUsed: ['KHR_texture_basisu'] }), 'glb'))
       .toBe('basis-texture-transcoding');
-    expect(() => glbBackgroundUnsupportedReason(new ArrayBuffer(12))).toThrow('Invalid GLB header');
+    expect(gltfBackgroundUnsupportedReason(new TextEncoder().encode(JSON.stringify({
+      buffers: [{ uri: 'data:application/octet-stream;base64,AA==' }],
+    })).buffer as ArrayBuffer, 'gltf')).toBeUndefined();
+    expect(gltfBackgroundUnsupportedReason(new TextEncoder().encode(JSON.stringify({
+      buffers: [{ uri: 'mesh.bin' }],
+    })).buffer as ArrayBuffer, 'gltf')).toBe('external-resources');
+    expect(() => gltfBackgroundUnsupportedReason(new ArrayBuffer(12), 'glb')).toThrow('Invalid GLB header');
+  });
+
+  it('retains a typed deferral reason across the worker boundary', () => {
+    const error = new DeferredGltfThumbnailError('external-resources');
+    expect(new DeferredGltfThumbnailError(error.reason)).toMatchObject({
+      name: 'DeferredGltfThumbnailError',
+      reason: 'external-resources',
+    });
   });
 });

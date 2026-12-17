@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {parseModelForWorker} from './Formats';
+import {DeferredGltfThumbnailError} from './GltfResources';
 import {sceneFor} from './ThumbnailScene';
 self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
  let renderer:THREE.WebGLRenderer|undefined;
@@ -15,6 +16,6 @@ self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
   const blob=await canvas.convertToBlob({type:'image/webp',quality:0.88});
   const bytesOut=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytesOut.length;i+=8192)binary+=String.fromCharCode(...bytesOut.subarray(i,i+8192));const data='data:'+blob.type+';base64,'+btoa(binary);
   self.postMessage({data});
- }catch(e){self.postMessage({error:String(e)})}
+ }catch(e){if(e instanceof DeferredGltfThumbnailError)self.postMessage({deferred:e.reason});else self.postMessage({error:String(e)})}
  finally{renderer?.dispose()}
 };
