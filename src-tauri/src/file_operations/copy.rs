@@ -487,6 +487,15 @@ fn copy_journals(c: &Connection) -> Result<Vec<CopyJournal>, String> {
 }
 
 fn review(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, String> {
+    review_with(db, id, asset, || Ok(()))
+}
+
+fn review_with(
+    db: &Mutex<Connection>,
+    id: i64,
+    asset: i64,
+    before_record: impl FnOnce() -> Result<(), String>,
+) -> Result<CopyJournal, String> {
     let _guard = COPY_LOCK
         .try_lock()
         .map_err(|_| "Another copy operation is active")?;
@@ -500,6 +509,7 @@ fn review(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, St
         return Err("Item does not need recovery".into());
     }
     let dest = destination_path(&journal, item, false)?;
+    let _directory_handles = hold_destination_ancestors(&dest)?;
     let source = Path::new(&item.source_path);
     let source_meta = super::super::file_safety::regular(source)?;
     if super::super::scanner::stable_hash(source, &source_meta)? != item.source_sha256 {
@@ -511,6 +521,7 @@ fn review(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, St
             "Output differs from the reviewed content; preserve and inspect it manually".into(),
         );
     }
+    before_record()?;
     record_completed(db, id, item)?;
     finish_status(db, id)
 }
@@ -630,6 +641,7 @@ fn undo_with(
     }
     let source = Path::new(&item.source_path);
     let dest = destination_path(&journal, item, false)?;
+    let _directory_handles = hold_destination_ancestors(&dest)?;
     let resuming_durable_undo = item.status == "undoing" && item.undo_phase.is_some();
     if !resuming_durable_undo {
         let source_meta = super::super::file_safety::regular(source)?;
@@ -676,6 +688,9 @@ fn undo_with(
 
     let recovery = recovery.ok_or("Undo recovery journal is missing its recovery path")?;
     let phase = phase.ok_or("Undo recovery journal is missing its phase")?;
+    if recovery.parent().map(normalized) != dest.parent().map(normalized) {
+        return Err("Undo recovery file is outside the reviewed destination folder".into());
+    }
 
     if phase == "verified" {
         match fs::symlink_metadata(&recovery) {
@@ -1368,6 +1383,90 @@ mod tests {
         drop(held);
         fs::rename(&f.dest, &moved).unwrap();
         fs::rename(&moved, &f.dest).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn verified_review_holds_destination_ancestors_until_catalog_update() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let output = f.dest.join("model.stl");
+        fs::write(&output, b"original").unwrap();
+        set_item(&f.db, journal.id, 1, "review", None).unwrap();
+        let moved = f.root.join("destination-during-review");
+
+        let result = review_with(&f.db, journal.id, 1, || {
+            assert!(fs::rename(&f.dest, &moved).is_err());
+            Ok(())
+        })
+        .unwrap();
+
+        assert_eq!(result.items[0].status, "complete");
+        fs::rename(&f.dest, &moved).unwrap();
+        fs::rename(&moved, &f.dest).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn undo_holds_destination_ancestors_through_quarantine_and_removal() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let moved = f.root.join("destination-during-undo");
+
+        let result = undo_with(&f.db, journal.id, 1, |checkpoint, _, _| {
+            if checkpoint == UndoCheckpoint::BeforeQuarantine {
+                assert!(fs::rename(&f.dest, &moved).is_err());
+            }
+            Ok(())
+        })
+        .unwrap();
+
+        assert_eq!(result.status, "undone");
+        assert!(!f.dest.join("model.stl").exists());
+        fs::rename(&f.dest, &moved).unwrap();
+        fs::rename(&moved, &f.dest).unwrap();
+    }
+    #[test]
+    fn undo_refuses_recovery_path_outside_reviewed_destination_folder() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let interrupted = undo_with(&f.db, journal.id, 1, |checkpoint, _, _| {
+            if checkpoint == UndoCheckpoint::AfterQuarantine {
+                return Err("injected interruption".into());
+            }
+            Ok(())
+        });
+        assert!(interrupted.is_err());
+        let recovery: String = f
+            .db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT undo_recovery_path FROM file_copy_items WHERE plan_id=?1 AND asset_id=1",
+                [journal.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(Path::new(&recovery).exists());
+
+        let unrelated = f.root.join("unrelated-recovery-file");
+        fs::write(&unrelated, b"preserve this file").unwrap();
+        f.db.lock()
+            .unwrap()
+            .execute(
+                "UPDATE file_copy_items SET undo_recovery_path=?3 WHERE plan_id=?1 AND asset_id=?2",
+                params![journal.id, 1, unrelated.to_string_lossy()],
+            )
+            .unwrap();
+
+        let error = undo(&f.db, journal.id, 1).unwrap_err();
+        assert!(error.contains("outside the reviewed destination folder"));
+        assert_eq!(fs::read(&unrelated).unwrap(), b"preserve this file");
+        assert!(Path::new(&recovery).exists());
+        assert!(!f.dest.join("model.stl").exists());
     }
     #[cfg(windows)]
     #[test]
