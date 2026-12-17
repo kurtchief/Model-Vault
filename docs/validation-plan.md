@@ -1452,3 +1452,11 @@ With `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`, the following comma
 - `npm.cmd run tauri -- build --no-bundle` passed the TypeScript and Vite build and optimized Windows Tauri link. It produced a 24,446,464-byte version 1.2.0 executable with SHA-256 `0C2685811196E0814B496E68325865BC0765A4A381CE918BBEC53D3C7FA37FC2`. Authenticode reports `NotSigned`, and no installer was produced.
 
 Known Vite warnings about OpenCascade browser externalization and large chunks remain. The network fixture directory was unavailable in this execution shell, so opt-in share tests were not run. Node 22 CI, installer, runtime, actual disk-full and real share-outage gates remain open.
+
+### Bounded exact-duplicate hash candidate processing, 2026-12-16
+
+At source/test commit `a1a1d8c9f8ca2ab68cbdc9929298dfda1ffcf2be`, `hash_duplicates` captures the maximum location ID before starting, builds a temporary indexed snapshot of duplicate file sizes once, and pages eligible catalog locations in ordered batches of at most 256. Candidate memory is bounded, later rows wait for the next invocation, and a hash is only saved when the original catalog path, size, timestamp and availability are unchanged. Tests verify 520 eligible candidates span pages of 256, 256 and 6, exclude a previously hashed row and an unavailable row, exclude a newly inserted row above the captured ceiling, and reject a result after the catalog path changes.
+
+With `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`, the full locked offline all-target Windows Rust suite passed 149 tests with five opt-in diagnostics ignored. All-target Cargo check, Clippy, Rust formatting and `git diff --check` passed. Clippy reported six existing warnings, with the prior style warning in the edited hashing function resolved.
+
+`npm.cmd run tauri -- build --no-bundle` passed and produced the current-source version 1.2.0 Windows executable, 24,445,952 bytes with SHA-256 `BEC0BA9DAEEDC5525CB0812C870A9E8A19BEEE64FF8DA61AC944492824DA0CDD`. Authenticode reports `NotSigned`. No installer or current-run large-library hashing benchmark was produced. Frontend and Studio service source did not change. The approved network test directory remained unavailable from this shell.

@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`ee797e1c8be5a51923b325c628a4eba113c80dbb` (`test: recover interrupted partial copies safely`). The local branch has
-232 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 233 commits,
+`a1a1d8c9f8ca2ab68cbdc9929298dfda1ffcf2be` (`perf: snapshot duplicate sizes for hash batches`). The local branch has
+235 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 236 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 163
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -45,7 +45,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 233 local commits through this documentation
+outstanding review range will be 236 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
@@ -55,7 +55,7 @@ route it through another API. All commits remain local.
 
 ## Sensitive-data screening
 
-The added-line scan found two expected pattern hits. The recent copy regressions and build evidence were screened and omit the user-provided private fixture location. One is the literal
+The added-line scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence were screened and omit the user-provided private fixture location. One is the literal
 `<session-token>` placeholder in the API documentation and the other is a
 Python `@pytest.fixture` decorator. Neither is a credential or personal
 address. A separate scan of `docs/IMPLEMENTATION-AUDIT.md` found zero matches.
