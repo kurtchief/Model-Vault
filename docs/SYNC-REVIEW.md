@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`bb83d37dc522b26d4dae694dfdf79c735eeaa1c8` (`fix: clarify duplicate hash completion progress`). The local branch has
-241 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 242 commits,
+`bc7e8ebc5fddf9bfb6da303c1c06490fd3064621` (`test: verify duplicate hash worker cancellation progress`). The local branch has
+243 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 244 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 165
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -45,7 +45,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 242 local commits through this documentation
+outstanding review range will be 244 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
