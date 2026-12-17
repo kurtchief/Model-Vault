@@ -291,6 +291,14 @@ mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
 
+    struct RemoveDirectoryOnDrop(std::path::PathBuf);
+
+    impl Drop for RemoveDirectoryOnDrop {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     fn candidate_database() -> Connection {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(
@@ -426,6 +434,92 @@ mod tests {
 
         eprintln!(
             "synthetic 500k duplicate-hash catalog: insert={insert_elapsed:?}, ceiling={ceiling_elapsed:?}, size_snapshot={snapshot_elapsed:?}, candidate_count={count_elapsed:?}, page_iteration={paging_elapsed:?}, candidates={candidates}, pages={pages}"
+        );
+    }
+
+    #[test]
+    #[ignore = "opt-in synthetic local-file worker performance diagnostic"]
+    fn benchmark_duplicate_hash_worker_on_64_mib_of_synthetic_files() {
+        const FILES: usize = 256;
+        const BYTES_PER_FILE: usize = 256 * 1024;
+        const MIB: f64 = 1024.0 * 1024.0;
+
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-hash-throughput-{}-{nonce}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let _cleanup = RemoveDirectoryOnDrop(root.clone());
+
+        let data = vec![0x5a; BYTES_PER_FILE];
+        let fixture_started = std::time::Instant::now();
+        let mut db = candidate_database();
+        let transaction = db.transaction().unwrap();
+        {
+            let mut insert = transaction
+                .prepare(
+                    "INSERT INTO file_locations(id,path,size_bytes,modified_at,available,source_id) VALUES(?1,?2,?3,?4,1,1)",
+                )
+                .unwrap();
+            for index in 0..FILES {
+                let path = root.join(format!("synthetic-{index:04}.stl"));
+                std::fs::write(&path, &data).unwrap();
+                let metadata = std::fs::metadata(&path).unwrap();
+                let modified = metadata
+                    .modified()
+                    .ok()
+                    .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+                insert
+                    .execute(params![
+                        index as i64 + 1,
+                        path.to_string_lossy(),
+                        metadata.len() as i64,
+                        modified,
+                    ])
+                    .unwrap();
+            }
+        }
+        transaction.commit().unwrap();
+        let fixture_elapsed = fixture_started.elapsed();
+
+        let ceiling = hash_candidate_ceiling(&db).unwrap();
+        create_duplicate_size_snapshot(&db).unwrap();
+        let total = usize::try_from(hash_candidate_count(&db, ceiling).unwrap()).unwrap();
+        assert_eq!(total, FILES);
+
+        let cancelled = AtomicBool::new(false);
+        let mut final_progress = None;
+        let hashing_started = std::time::Instant::now();
+        let report = hash_duplicate_candidates_with(
+            &std::sync::Mutex::new(db),
+            ceiling,
+            total,
+            &cancelled,
+            |progress| final_progress = Some(progress.clone()),
+            hash_file,
+        )
+        .unwrap();
+        let hashing_elapsed = hashing_started.elapsed();
+
+        assert_eq!(report.hashed, FILES);
+        assert!(report.errors.is_empty());
+        assert!(!report.cancelled);
+        let progress = final_progress.expect("worker should publish final progress");
+        assert_eq!(progress.processed, FILES);
+        assert_eq!(progress.total, FILES);
+        assert_eq!(progress.hashed, FILES);
+        assert_eq!(progress.failed, 0);
+        assert!(progress.complete);
+        assert!(!progress.cancelled);
+
+        let bytes = FILES * BYTES_PER_FILE;
+        let mib_per_second = bytes as f64 / MIB / hashing_elapsed.as_secs_f64();
+        eprintln!(
+            "synthetic local duplicate-hash worker: files={FILES}, bytes={bytes}, fixture_setup={fixture_elapsed:?}, worker_hashing={hashing_elapsed:?}, throughput={mib_per_second:.2} MiB/s"
         );
     }
 
