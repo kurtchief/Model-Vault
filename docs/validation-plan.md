@@ -1610,3 +1610,27 @@ approved network fixture location was inaccessible in this shell, so no
 network paths were read or modified. Next, run actual approved network-root
 and live desktop progress/cancellation checks when reachable, then continue
 A2/A3/A4 implementation.
+
+### A2 stable source handle during hashing, 2026-12-16
+
+At source/test commit `0b29a0644de860752a8491449ccd89f25c65ffbc`, the
+Windows stable hasher opens source files with read sharing and denies
+write/delete sharing until the hash completes. This blocks concurrent source
+mutation or replacement during the byte read. The focused Windows regression
+passed and confirmed both a write open and file removal are denied while the
+reader is active, then allowed after it closes. The same-metadata archive
+reconnection regression passed through the stable read path.
+
+The locked offline all-target Windows suite passed 154 unit tests, with eight
+opt-in diagnostics ignored, plus one Tauri MockRuntime integration test.
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, all-target
+`cargo check` and all-target Clippy passed. Clippy retained six existing
+warnings. `npm.cmd run tauri -- build --no-bundle` passed and produced an
+unsigned 24,424,960-byte v1.2.0 executable with SHA-256
+`F557860C2E265F40BB4A5363EAE0576D59B45B03CEC6EC4551B5E6662A7A59C8`.
+TypeScript and Vite passed within the Tauri build. Existing OpenCascade and
+large-chunk warnings remain. Frontend Vitest and Studio service tests were
+not rerun because those sources did not change. The approved network fixture
+folder is not available in this shell. Next, run network-root mutation and
+offline/reconnect acceptance when reachable, then continue remaining A2/A3/A4
+work.

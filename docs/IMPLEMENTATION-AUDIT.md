@@ -3,7 +3,7 @@
 ## Snapshot
 
 - Audited: 2026-12-14 (America/Chicago).
-- Latest checkpoint: branch `codex/meshory-development`, source/test commit `2a6b90e5e5a78fef454bdc37de5e6e33e2539916`. The locked offline all-target Windows suite passed 153 unit tests with eight ignored diagnostics plus one Tauri MockRuntime integration test. Formatting, all-target Cargo check and Clippy passed, with six existing Clippy warnings. The exact-hash worker now avoids two repeated path-safety metadata walks per candidate while retaining stable read checks. Two optimized local synthetic runs measured 26.89–27.98 MiB/s on 256 small files and 182.50–187.18 MiB/s on two 32 MiB files. The no-bundle Windows build produced unsigned v1.2.0, 24,428,544 bytes, SHA-256 `51E9E9EB47E360DF912E14B2064031452CE2847870044AFA1745B27B97CDCF72`. The approved network fixture location was inaccessible in this shell. See [progress](PROGRESS.md) for the current test commands and next tasks.
+- Latest checkpoint: branch `codex/meshory-development`, source/test commit `0b29a0644de860752a8491449ccd89f25c65ffbc`. The locked offline all-target Windows suite passed 154 unit tests with eight ignored diagnostics plus one Tauri MockRuntime integration test. Formatting, all-target Cargo check and Clippy passed, with six existing Clippy warnings. The exact-hash worker reuses the catalog-validated metadata baseline, reducing repeated path-safety walks from five to three. Its Windows source handle allows read sharing while denying write/delete sharing until hashing completes. The full suite includes a regression for those sharing restrictions. Two optimized local synthetic runs measured 26.89–27.98 MiB/s on 256 small files and 182.50–187.18 MiB/s on two 32 MiB files. The no-bundle Windows build produced unsigned v1.2.0, 24,424,960 bytes, SHA-256 `F557860C2E265F40BB4A5363EAE0576D59B45B03CEC6EC4551B5E6662A7A59C8`. The approved network fixture location was inaccessible in this shell. See [progress](PROGRESS.md) for the current test commands and next tasks.
 - Previous detailed implementation and test snapshot: 2026-12-16, source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621`. The latest local frontend run passed 93 tests across 29 files. That checkpoint's Rust suite passed 152 tests with five opt-in diagnostics ignored; its Cargo check, Clippy, and formatting passed. IPC/CSP checks, CAD smoke checks and offline npm audit passed. The Studio service suite most recently passed 47 tests with its project-local Python 3.12.16 interpreter. Exact duplicate hashing emits throttled accessible progress with a start-time candidate denominator and explicit completion state. The worker loop now has regression coverage for cancellation initiated while a candidate hash callback is active. A 32 MiB unchanged archive verification took 1.543 seconds in the Windows test profile. Archive previews cover glTF/FBX companions and on-demand viewer-supported formats. Malformed ZIP scans retain neighboring library models without publishing partial index state. Cancellation preserves unvisited catalog locations. Reconnected unavailable models are rehashed for same-metadata content changes, which invalidates geometry and thumbnail caches; unchanged content clears prior thumbnail failures after a catalog-unavailable interval. Injected unreadable-directory handling preserves the catalog during a partial scan. An interrupted thumbnail candidate remains available after a database reopen. Earlier authorized synthetic network tests covered archive invalidation, reconnect, copy recovery and permission retry. The authorized disposable network location was not mapped in that shell, so no network-root tests ran in that increment. Installer generation, Node 22 branch CI, real ACL/offline roots, worker/UI runtime recovery, hardware and broader network-share gates remain open.
 - Upstream: `https://github.com/kurtchief/Model-Vault`, default `main` resolved with `git ls-remote` to `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`.
 - Starting tree: clean `main`; dedicated branch created as `codex/meshory-development` from that exact commit.
@@ -111,7 +111,7 @@ Test-only commit `7a6fa95` adds database-level coverage for the existing reconne
 
 ## Risk and issue register
 
-1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 93 tests across 29 files, plus 152 Rust tests in the latest locked offline all-target Windows run passed. The 47-test Studio service suite passed with a repository-local disposable pytest base after system-temp failures. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with six existing warnings and no new findings. The current-source no-bundle Tauri build produced a 24,416,768-byte version 1.2.0 executable with SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
+1. **Installers and runtime gates remain open:** npm, Rust/Cargo, MSVC and the project-local Studio Python runtime are available. The current frontend build and 93 tests across 29 files, plus 154 unit tests and one integration test in the latest locked offline all-target Windows run passed. The 47-test Studio service suite passed with a repository-local disposable pytest base after system-temp failures. Formatting and all-target Cargo check pass with low-debug settings. All-target Clippy passed with six existing warnings and no new findings. The current-source no-bundle Tauri build produced a 24,424,960-byte version 1.2.0 executable with SHA-256 `F557860C2E265F40BB4A5363EAE0576D59B45B03CEC6EC4551B5E6662A7A59C8`. Authenticode is `NotSigned`. NSIS and WiX are absent, so installer generation, clean installation and upgrade checks remain open.
 2. **Dependency audit warnings:** npm and Cargo lockfiles are tracked and the local frontend and Rust commands use locked dependency resolution. Audit reported six Rust warnings on the historical CI head (see release checklist). Re-run audits against the development locks, identify viable upgrades, or document target-specific limitations.
 3. **Geometry evidence:** existing signatures and similarity are heuristic. The initial mirrored, degenerate, subdivided, transformed, unrelated, and cross-format fixtures pass in CI. Add broader retessellation cases and measure candidate precision on representative fixtures. Never merge automatically.
 4. **Physical copy external validation remains:** A3 copies only by explicit approval and verifies copied data before committing journal state. The latest junction-swap and synthetic share-to-local cross-volume copy/recovery tests passed. Interrupted-output recovery also passed after reopening the persistent catalog. A deterministic local race regression now verifies that a competing writer after catalog validation is preserved and journaled for review. New local tests detect source changes after approval despite identical size and timestamp, and preserve/reject a partial destination after persistent journal reopen before safe retry and undo. The earlier mapped-share permission-denial and recovery regression passed. Its new network-writer extension could not run in this environment because Windows denied access while creating the unique test folder. Whole-share loss, blocked reads, network-writer behavior and real disk-full validation remain open.
@@ -226,7 +226,7 @@ warm-cache or variable-latency affected.
 
 The latest 32 MiB archive regression measured 1.543 seconds for unchanged-content verification in the Windows test profile. Worker-level active cancellation and progress completion now have regression coverage. Next verify exact-hash timing and cancellation through the desktop event bus under A2, then reachable network-root/offline, Windows ACL, background worker startup and broader organization acceptance. The approved network fixture folder is not mapped in this shell, and an ACL probe could not enforce unreadability on its test process, so deterministic permission injection is the available unreadable-path evidence. Continue remaining feasible A3/A4 work, establish the provisional A5 baseline only when core regressions are resolved, then resume Stage B in order. Keep production and release gates open until actual evidence is collected.
 
-## Latest local Windows build, 2026-12-16
+## Previous local Windows build checkpoint, 2026-12-16
 
 At source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621`, `npm.cmd run tauri -- build --no-bundle` completed with Node.js 26.15.0 and Rust/Cargo 1.100.1. It produced version 1.2.0 `src-tauri/target/release/modelvault.exe` (24,416,768 bytes, SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`). ProductVersion and FileVersion both report 1.2.0. Authenticode reports `NotSigned`. This is a build check only. Installer packaging, clean install, upgrade, rollback, updater verification and runtime checks remain open. NSIS and WiX are unavailable in this environment.
 
@@ -281,6 +281,29 @@ Windows suite passed 152 unit tests with seven ignored opt-in diagnostics and
 one integration test. Formatting and Clippy passed; Clippy retained six
 pre-existing warnings. No product source changed, so the latest no-bundle
 artifact remains the version 1.2.0 executable recorded above.
+
+## A2 stable source handle during hashing, 2026-12-16
+
+Source/test commit `0b29a0644de860752a8491449ccd89f25c65ffbc` adds a Windows
+stable-read helper for the cancellable SHA-256 path. Its file handle shares
+read access while excluding write and delete sharing for the duration of the
+hash. This prevents a concurrent writer or replacement from changing the
+bytes represented by a stable digest. A Windows regression confirms write
+and removal attempts fail while the handle is open and work after it closes.
+The existing same-size/same-timestamp archive reconnect test also passed.
+
+The full locked offline all-target Windows suite passed 154 unit tests with
+eight opt-in diagnostics ignored and one Tauri MockRuntime integration test.
+Formatting, all-target Cargo check and Clippy passed, with six pre-existing
+warnings. `npm.cmd run tauri -- build --no-bundle` passed its TypeScript/Vite
+production build and optimized Windows Rust build. The unsigned v1.2.0
+executable is 24,424,960 bytes with SHA-256
+`F557860C2E265F40BB4A5363EAE0576D59B45B03CEC6EC4551B5E6662A7A59C8`.
+Existing OpenCascade externalization and large-chunk warnings remain. The
+frontend and Studio suites were not rerun because their sources did not
+change. The approved network fixture folder is not mapped in this shell, so
+no network tests ran. Continue with network-root validation when reachable,
+then proceed through remaining A2/A3 acceptance.
 
 ## A2 exact-hash metadata-walk reduction and repeated throughput, 2026-12-16
 
