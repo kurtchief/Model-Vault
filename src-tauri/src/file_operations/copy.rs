@@ -415,6 +415,26 @@ fn finish_status(db: &Mutex<Connection>, id: i64) -> Result<CopyJournal, String>
     read_journal(&c, id)
 }
 
+fn copy_journals(c: &Connection) -> Result<Vec<CopyJournal>, String> {
+    let ids = {
+        let mut statement = c
+            .prepare(
+                "WITH recent AS (SELECT id FROM file_copy_plans ORDER BY id DESC LIMIT 20)
+                 SELECT p.id FROM file_copy_plans p
+                 WHERE p.status IN ('prepared','running','review')
+                    OR p.id IN (SELECT id FROM recent)
+                    OR EXISTS(SELECT 1 FROM file_copy_items i WHERE i.plan_id=p.id AND i.status='undoing')
+                 ORDER BY p.id DESC",
+            )
+            .map_err(db_err)?;
+        let rows = statement
+            .query_map([], |row| row.get::<_, i64>(0))
+            .map_err(db_err)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)?
+    };
+    ids.into_iter().map(|id| read_journal(c, id)).collect()
+}
+
 fn review(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, String> {
     let _guard = COPY_LOCK
         .try_lock()
@@ -699,14 +719,7 @@ pub async fn execute_file_copies(
 #[tauri::command]
 pub fn file_copy_journal(db: State<'_, Database>) -> Result<Vec<CopyJournal>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let ids = {
-        let mut s = c
-            .prepare("SELECT id FROM file_copy_plans ORDER BY id DESC LIMIT 20")
-            .map_err(db_err)?;
-        let rows = s.query_map([], |r| r.get::<_, i64>(0)).map_err(db_err)?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(db_err)?
-    };
-    ids.into_iter().map(|id| read_journal(&c, id)).collect()
+    copy_journals(&c)
 }
 
 #[tauri::command]
@@ -1439,6 +1452,37 @@ mod tests {
         let resumed = undo(&f.db, journal.id, 1).unwrap();
         assert_eq!(resumed.items[0].status, "undone");
         assert!(!f.dest.join("model.stl").exists());
+    }
+    #[test]
+    fn unresolved_undo_journal_remains_visible_after_recent_history_limit() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let error = undo_with(&f.db, journal.id, 1, |checkpoint, _, _| {
+            if checkpoint == UndoCheckpoint::AfterQuarantine {
+                return Err("injected interruption".into());
+            }
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(error, "injected interruption");
+
+        {
+            let c = f.db.lock().unwrap();
+            for _ in 0..21 {
+                c.execute(
+                    "INSERT INTO file_copy_plans(destination_root,folder_rule,status) VALUES(?1,'flat','complete')",
+                    [f.dest.to_string_lossy().as_ref()],
+                )
+                .unwrap();
+            }
+        }
+        let history = copy_journals(&f.db.lock().unwrap()).unwrap();
+        assert!(history.iter().any(|entry| entry.id == journal.id));
+        assert!(history.len() >= 21);
+        let resumed = undo(&f.db, journal.id, 1).unwrap();
+        assert_eq!(resumed.items[0].status, "undone");
     }
     #[test]
     fn reviewed_rules_determine_safe_destination() {
