@@ -4,12 +4,11 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. The two-commit
-  local publication range starts at source commit
-  `3a38914f52aac06bd65cc0719b2ef83a813d4b38` after remote head
-  `13ceb9f0e319cc0168d709b5664e52fdf417b461`. This status checkpoint follows
-  the source increment. The range brings the branch to 379 commits beyond
-  `main`. Reconciliation preserved the three
+- Branch `codex/meshory-development`, package version 1.2.0. The synchronized
+  local and remote head is `ebf701953be630f2be551850bdba08fbfc420de5`, 379
+  commits beyond `main`. The reviewed publication advanced the remote from
+  `13ceb9f0e319cc0168d709b5664e52fdf417b461` after fetching and verifying that
+  it was an ancestor of local HEAD. Reconciliation preserved the three
   previously remote-only commits without rewriting history. The reviewed
   outgoing inventory has 210 paths, with 208 UTF-8 text files and two icon
   assets. A recovery ref and verified local Git bundle preserve history.
@@ -51,14 +50,13 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- Draft PR #1 remains open against `main` at the last synchronized head
-  `13ceb9f0e319cc0168d709b5664e52fdf417b461`. Dependency audit #76 passed.
-  Windows validation #81 failed because the expected test path retained a
-  Windows 8.3 alias while production canonicalized the destination root. Test
-  commit `3a38914` now derives its expectation with that same canonical root
-  resolver. The focused regression and full locked Cargo suite pass locally.
-  A new hosted validation is pending publication. The denied `create_blob`
-  operation was not retried. Manual
+- Draft PR #1 remains open and draft against `main` at synchronized head
+  `ebf701953be630f2be551850bdba08fbfc420de5`. Windows validation #82 and
+  Dependency audit #77 both passed. Windows validation #81 had failed because
+  its expected path retained an 8.3 alias while production canonicalized the
+  destination root. Test commit `3a38914` now derives its expectation through
+  that canonical root resolver, and hosted run #82 passed. The denied
+  `create_blob` operation was not retried. Manual
   preview and external acceptance, plus WiX/VBScript setup if MSI packaging is
   required, remain external gates.
 
@@ -66,15 +64,15 @@
 
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
-the three formerly remote-only commits as ancestors. The remote branch was
-last confirmed at `13ceb9f0e319cc0168d709b5664e52fdf417b461`. The unpublished
-range contains source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38` and
-this status checkpoint. Draft PR #1 remains open at the prior head.
-Dependency audit #76 passed
-and Windows validation #81 failed on the path-alias assertion now corrected
-locally. A fresh publication request will use the standard command-specific
-approval mechanism. See `docs/SYNC-REVIEW.md` for the outgoing review. Recovery
-refs and the existing verified Git bundle remain preserved.
+the three formerly remote-only commits as ancestors. A fresh command-specific
+approval request was permitted for the reviewed Git push. The remote was
+fetched, confirmed as an ancestor, and advanced by fast-forward from
+`13ceb9f0e319cc0168d709b5664e52fdf417b461` to
+`ebf701953be630f2be551850bdba08fbfc420de5`. The local and remote development
+refs now match with zero unsynchronized commits. Draft PR #1 was updated and
+remains open in draft state. Windows validation #82 and Dependency audit #77
+passed on the synchronized head. See `docs/SYNC-REVIEW.md` for the outgoing
+review. Recovery refs and the verified local Git bundle remain preserved.
 
 ### Completion estimates and evidence
 
@@ -172,15 +170,17 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-The last confirmed GitHub publication is `13ceb9f0e319cc0168d709b5664e52fdf417b461`.
-The tested source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38` and this
-status checkpoint await a fresh command-specific publication approval. The
-earlier denied blob action was not retried. A manual preview launch, reachable
+The synchronized GitHub publication is
+`ebf701953be630f2be551850bdba08fbfc420de5`. The fresh command-specific push
+approval succeeded for the reviewed outgoing commits. The earlier denied blob
+action was not retried and remains a separate unresolved review decision. A
+manual preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
-Ordinary local implementation does not require further user approval.
-Publication awaits the supported command-specific review. System-wide tool
-installation and external deployment require the user's involvement.
+Ordinary local implementation requires no further user approval. Future pushes
+require their own command-specific approval when the platform requests it.
+System-wide tool installation and external deployment require the user's
+involvement.
 
 Repeated A3 path and junction auditing consumed disproportionate time. The
 full local Rust suite now passes its permitted junction tests. Do not repeat
@@ -207,19 +207,19 @@ waits.
 
 ### Current task and exact resume point
 
-The latest source increment is `3a38914f52aac06bd65cc0719b2ef83a813d4b38`.
+The latest implementation commit is `3a38914f52aac06bd65cc0719b2ef83a813d4b38`.
 It adds independently bounded CUDA lanes for TripoSR, reserves provider and
 GPU resources together while local provider affinity is unknown, exposes
 capacity in health, and corrects the Windows canonical-path fixture. The full
 Studio suite passed 97 tests in 131.16 seconds. The full locked Rust suite
 passed 195 library tests, with eight diagnostics ignored, plus one MockRuntime
-event test. Rust formatting and Python byte-compilation passed. The source
-commit begins the unpublished range, followed by this progress checkpoint.
-After synchronization and hosted CI,
-resume with residual A2 format, sidecar and library gaps, then advance A3 and
-feasible A4/A5 gates. Real inference, GPU memory behavior, power-loss,
-disk-full, installer packaging, desktop launch and production acceptance
-remain open.
+event test. Rust formatting and Python byte-compilation passed. Status commit
+`ebf701953be630f2be551850bdba08fbfc420de5` was fast-forward synchronized after
+explicit command-specific approval. Windows validation #82 and Dependency
+audit #77 passed, and draft PR #1 was updated. Resume with residual A2 format,
+sidecar and library gaps, then advance A3 and feasible A4/A5 gates. Real
+inference, GPU memory behavior, power-loss, disk-full, installer packaging,
+desktop launch and production acceptance remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

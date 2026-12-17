@@ -3,24 +3,27 @@
 ## Current branch and remote
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The last confirmed remote head is
-`13ceb9f0e319cc0168d709b5664e52fdf417b461`, based on
+`codex/meshory-development`. The synchronized local and remote head is
+`ebf701953be630f2be551850bdba08fbfc420de5`, based on
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
 `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` preserves the three formerly
 remote-only commits. The source increment is
 `3a38914f52aac06bd65cc0719b2ef83a813d4b38`. The branch had 378 commits beyond
 `main` at that source checkpoint. The full outgoing tree still has 210 paths.
-This increment changes eight existing tracked paths and adds no generated
-files. A following status checkpoint accompanies the source increment.
+That source increment changed eight existing tracked paths. Status commit
+`ebf7019` accompanies it. The pair advanced the remote by fast-forward from
+`13ceb9f0e319cc0168d709b5664e52fdf417b461`; the branch is now 379 commits
+beyond `main`, with zero local commits awaiting synchronization.
 
 A GitHub connector lookup confirmed open draft PR #1 targets `main` from
 `codex/meshory-development` at head
-`13ceb9f0e319cc0168d709b5664e52fdf417b461`. Dependency audit #76 passed.
-Windows validation #81 failed because the expected destination retained an
+`ebf701953be630f2be551850bdba08fbfc420de5`. The draft was updated after
+publication. Dependency audit #77 and Windows validation #82 both passed.
+Windows validation #81 had failed because the expected destination retained an
 8.3 Windows directory alias while production canonicalized the destination
 root. The local test now derives the expected path through the same canonical
 root resolver. Its focused Rust regression and the full locked Cargo suite pass.
-The new increment awaits command-specific publication approval and hosted CI.
+The branch publication and hosted validation are complete for this increment.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -30,18 +33,18 @@ Local recovery refs `codex/meshory-recovery-2026-12-17`,
 checkpoints. A verified local all-refs bundle is also kept outside tracked
 source files under `artifacts/recovery/`.
 
-## Publication hold
+## Previous denied operation and review scope
 
 A previous Auto-review denied a GitHub `create_blob` operation for
 `docs/IMPLEMENTATION-AUDIT.md`. The repository owner authorized publication of
 reviewed project files and changed the permission mode to “Ask for approval.”
 There is no separate appeal endpoint in the connected GitHub tools. A fresh
-reviewed Git publication can be submitted through the command-specific approval
-mechanism. The earlier `create_blob` action was not retried. This new request
-does not clear the earlier denial for that content, and it will proceed only
-if the command-level request is explicitly permitted. The earlier denial had
-no reason code or content finding in the available session record, so its
-trigger remains unknown.
+reviewed Git publication was submitted through the command-specific approval
+mechanism and explicitly permitted. The fetch and ancestry check preceded the
+fast-forward push. The earlier `create_blob` action was not retried. Approval
+applied to this Git push and does not clear the earlier denial for that content.
+The earlier denial had no reason code or content finding in the available
+session record, so its trigger remains unknown.
 
 The current content review covered all 210 outgoing paths, including 208 UTF-8
 text files and two icon assets, plus 61,488 added lines across local commits at
@@ -68,11 +71,12 @@ private infrastructure addresses, personal data, private paths, or model
 library content. The untracked preview, recovery bundle, virtual environment,
 and test output under `artifacts/` are excluded from staging and publication.
 
-The last confirmed synchronized branch head remains
-`13ceb9f0e319cc0168d709b5664e52fdf417b461`. Draft PR #1 remains open and points
-at that head. The new local source and status commits await command-specific
-publication approval. The previous A3 path-test failure is corrected and the
-full local Rust suite passes.
+The synchronized branch head is
+`ebf701953be630f2be551850bdba08fbfc420de5`. Draft PR #1 remains open and points
+at that head. There are no unpublished commits. The prior A3 path-test failure
+is corrected. Windows validation #82 and Dependency audit #77 passed on this
+head. Approval for this push did not resolve the separate previous
+`create_blob` denial.
 
 ## Public-safe scan
 

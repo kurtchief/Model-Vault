@@ -2724,4 +2724,22 @@ MockRuntime event test. `cargo fmt --manifest-path src-tauri/Cargo.toml --all --
 passed. The hosted Windows run #81 had failed because the expected fixture
 retained a short Windows directory alias while the production resolver returned
 the canonical long path. The fixture now derives its expected path through the
-same destination-root resolver. A new hosted result is pending publication.
+same destination-root resolver. Hosted validation of the corrected test had
+not yet run when this checkpoint was written. It completed successfully in the
+checkpoint below.
+
+## Hosted validation after reviewed synchronization, 2026-12-17
+
+The owner authorized publication to `codex/meshory-development`. A fresh
+command-specific request for the reviewed two-commit outgoing range was
+explicitly permitted. The remote was fetched and confirmed as an ancestor of
+local HEAD before a fast-forward push advanced it from
+`13ceb9f0e319cc0168d709b5664e52fdf417b461` to
+`ebf701953be630f2be551850bdba08fbfc420de5`. No force push or history rewrite
+was used. Draft PR #1 was updated to the synchronized head.
+
+On that exact head, Windows validation run #82 completed successfully,
+including frontend, backend, and Studio service jobs. Dependency audit run #77
+also completed successfully. This hosted result covers commit
+`ebf701953be630f2be551850bdba08fbfc420de5`. The separate earlier
+`create_blob` denial was not retried or cleared by this push approval.

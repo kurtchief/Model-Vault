@@ -5,16 +5,16 @@ Studio has an opt-in local workspace, a durable service, STL workflows and print
 checks, and a TripoSR adapter awaiting real inference validation. See
 [Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
 
-Live checkpoint `36058d5ca38a83c3073b46c09e78e8961f340d06` on
-`codex/meshory-development` adds a bounded 1–4 worker CPU lane and a serialized
-provider lane that can overlap CPU work. The full Studio suite passed 94 tests
-and Python byte-compilation passed. The frontend suite remains at 139 tests,
-and the latest locked all-target Rust suite passed 194 unit tests with eight
-opt-in diagnostics ignored plus one MockRuntime event test. Linux deployment
-has not been run. The isolated Windows preview build passes with SHA-256
-`A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
-Current branch, synchronization, estimates, full validation results, and
-remaining work are kept in [progress](PROGRESS.md).
+Live implementation checkpoint `3a38914f52aac06bd65cc0719b2ef83a813d4b38`
+and synchronized status checkpoint `ebf701953be630f2be551850bdba08fbfc420de5`
+on `codex/meshory-development`. The Studio service suite passed 97 tests,
+Python byte-compilation passed, and the locked all-target Rust suite passed 195
+unit tests with eight opt-in diagnostics ignored plus one MockRuntime event
+test. Vitest remains at 139 tests across 40 files. Hosted Windows validation
+#82 and Dependency audit #77 passed. The remote is fast-forward synchronized,
+and draft PR #1 is current. Linux deployment and real GPU inference have not
+been run. The isolated Windows preview has no installer. Current estimates,
+full validation results, and remaining work are kept in [progress](PROGRESS.md).
 
 ## Development execution order
 
@@ -26,11 +26,13 @@ P3 covers optional refinement and polish. P2 and P3 work must not hold up an
 independent P0 or P1 increment. An unavailable acceptance check stays open in
 the [external checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
 
-The active local branch and all existing commits are preserved. Recovery refs
-provide committed checkpoints. Before any authorized synchronization, retain
-the public-safe outgoing inventory, obtain supported clearance for the earlier
-GitHub blob-write denial, and review the three cached remote-only commits. No
-alternate publication path is allowed while that denial is unresolved.
+The active development branch and all existing commits are preserved. Recovery
+refs provide committed checkpoints. The three previously remote-only commits
+were reviewed and reconciled without rewriting history. A fresh
+command-specific approval permitted a reviewed fast-forward Git push to the
+authorized development branch. This approval applied to that push and did not
+clear the earlier denied `create_blob` operation. Keep the outgoing inventory
+reviewed and use the supported approval mechanism for each new publication.
 
 Implementation work favors shared engines and processing capabilities that
 unlock multiple workflows, while preserving all verified reference templates,
@@ -98,7 +100,7 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 ### Stage A validation gates
 
-The latest local gate results are summarized in [PROGRESS.md](PROGRESS.md). The Studio service suite passed 94 tests at commit `36058d5ca38a83c3073b46c09e78e8961f340d06`, including resource-lane coverage. Vitest passed 139 tests across 40 files. The latest locked Windows Cargo run passed 195 unit tests, with eight optional diagnostics ignored, plus one MockRuntime event test. It includes a subprocess test that exits during an uncommitted first-install restore and verifies recovery from the staged backup on the next startup. TypeScript/Vite, preview compilation, IPC/CSP and argument checks, CAD fixture smoke tests, Cargo formatting/check and the cached offline npm audit passed at their recorded checkpoints. Clippy completed with six existing warnings. No installer was generated from the current source. Systemd installation, cold-server outage, real power-loss and disk-full restore, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
+The latest local and hosted gate results are summarized in [PROGRESS.md](PROGRESS.md). At source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38`, the Studio suite passed 97 tests and Python byte-compilation passed. Vitest passed 139 tests across 40 files. The locked Windows Cargo suite passed 195 unit tests, with eight optional diagnostics ignored, plus one MockRuntime event test. It includes a subprocess test that exits during an uncommitted first-install restore and verifies recovery from the staged backup on the next startup. Hosted Windows validation #82 and Dependency audit #77 passed on synchronized head `ebf701953be630f2be551850bdba08fbfc420de5`. TypeScript/Vite, preview compilation, IPC/CSP and argument checks, CAD fixture smoke tests, Cargo formatting/check and the cached offline npm audit passed at their recorded checkpoints. Clippy completed with six existing warnings. No installer was generated. Systemd installation, cold-server outage, real power-loss and disk-full restore, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
 
 ## Stage B — integrated Meshory AI Studio
 
