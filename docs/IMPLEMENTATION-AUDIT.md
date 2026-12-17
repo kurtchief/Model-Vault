@@ -2,6 +2,15 @@
 
 ## Snapshot
 
+- A2 3MF metadata bounds, 2026-12-17: source/test commit
+  `0da46ed2fde4994f2700efd521249ad8484943dc` applies the shared package
+  validator before inspector metadata parsing. ZIP metadata expansion is
+  restricted to one canonical model part capped at 8 MiB. Missing relationship
+  parts, unrelated model entries and oversized metadata have synthetic tests.
+  Focused 3MF tests passed 5/5, full Vitest passed 122 tests across 36 files,
+  and the production frontend build passed with existing externalization and
+  chunk-size warnings.
+
 - A2 filesystem sidecar checkpoint, 2026-12-17: test commit `a64ba2d` builds on
   the unchanged-OBJ/changed-MTL regression from `69724b7`. Repeated parses of
   identical GLB bytes reread same-length changed buffer content and produce

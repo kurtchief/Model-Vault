@@ -1,5 +1,19 @@
 # Post-implementation validation plan
 
+## A2 bounded 3MF metadata inspection, 2026-12-17
+
+Source/test commit `0da46ed2fde4994f2700efd521249ad8484943dc` runs the shared
+`validate3mfArchive` checks before metadata inspection. The metadata path then
+extracts only the canonical `3D/3dmodel.model` part, rejects duplicate
+canonical entries and refuses model XML larger than 8 MiB. Other `.model`
+entries are not expanded by the metadata reader.
+
+The focused `ThreeMfMetadata` and `ThreeMfLoader` suites passed 5/5. Full
+Vitest passed 122 tests across 36 files. `npm.cmd run build` passed with
+existing OpenCascade externalization and large-chunk warnings. The malformed,
+canonical-selection and expanded-size cases use synthetic ZIP archives. Rust
+and Studio-service checks were not rerun for this frontend-only increment.
+
 ## A2 filesystem OBJ sidecar freshness, 2026-12-17
 
 Test commits `69724b7` and `a64ba2d` cover changed companions for unchanged OBJ,
