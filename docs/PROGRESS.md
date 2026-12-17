@@ -1,6 +1,6 @@
 # Development progress
 
-**Current checkpoint, 2026-12-16.** Branch `codex/meshory-development`, latest source/test commit `31a5b6f8d7c62c3dff4c421f834677184e787ee8`. All 98 Vitest tests across 31 files passed at the previous source checkpoint, and the latest Tauri build reran the TypeScript/Vite production build. IPC/CSP and argument checks, CAD smoke test, and offline npm audit passed at the previous source checkpoint. The locked offline all-target Rust suite now passes 166 tests with eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test. Cargo formatting and all-target check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows no-bundle Tauri build passed and produced unsigned v1.2.0 `modelvault.exe`, 24,421,888 bytes, SHA-256 `051C7F13F920098A7FA06936E6ACFA993E0A5616BC39DCEE106CEBB88098F2D2`. Archive inspector requests now reuse the content-verified member index and preserve thumbnails while content remains unchanged. Same-metadata content changes still rebuild and invalidate caches. Existing OpenCascade externalization and large-chunk warnings remain. The authorized disposable network fixture share is not mounted in this shell. Network-root acceptance, live WebView2 progress/cancellation, Node 22 CI, installer generation/signing and remaining A2/A3/A4 gates remain open. GitHub synchronization remains blocked by the earlier Auto-review denial. All work remains local. See `validation-plan.md` for exact commands and results.
+**Current checkpoint, 2026-12-16.** Branch `codex/meshory-development`, latest source/test commit `6934a58945ba15ae7c5a1135a678a5875efd9843`. All 99 Vitest tests across 32 files passed. The TypeScript/Vite production build, static IPC/CSP and argument checks, STEP/IGES CAD smoke tests, and offline npm audit passed. IPC checks reported 172 registered commands, 145 literal frontend commands, 204 literal payloads, and five dynamic helper groups for manual review. The locked offline all-target Rust suite passed 169 tests, with eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test. Formatting and all-target Cargo check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows no-bundle Tauri build passed and produced unsigned v1.2.0 `modelvault.exe`, 24,479,232 bytes, SHA-256 `B45FC1D65F3087AB76C8A1784915B00842EEBEBBACE00A983DD551FA60298E13`. Archive duplicate hashing now supports request-scoped cancellation during streamed ZIP reads, external 7-Zip work, and before transaction publication. Existing OpenCascade externalization and large-chunk warnings remain. The authorized disposable network fixture share is unavailable in this shell. Network-root acceptance, live WebView2 progress/cancellation, Node 22 CI, installer generation/signing and remaining A2/A3/A4 gates remain open. GitHub synchronization remains blocked by the earlier Auto-review denial. All work remains local. See `validation-plan.md` for exact commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2531,3 +2531,32 @@ archive, including streamed ZIP member reads and external 7-Zip processing.
 Preserve transaction rollback on cancellation and cover the current review
 workflow with a regression. Then continue A2 background/recovery and A3
 physical file management requirements.
+
+## A2 archive duplicate hashing cancellation, 2026-12-16
+
+Source commit `6934a58945ba15ae7c5a1135a678a5875efd9843` adds request-scoped
+cancellation to archive duplicate analysis. ZIP member content is hashed in
+64 KiB reads with cancellation checks. Archive digest verification, member
+index checks, and external 7-Zip listing and extraction receive the cancellation
+signal. Results remain buffered until content verification and transactional
+publication. The review UI cancels the current archive, stops the remaining
+loop and cancels on unmount. Completed archive batches remain usable.
+
+Focused tests passed 3/3 Rust regressions and 1/1 UI regression. The full locked
+offline Rust suite passed 169 tests with eight opt-in diagnostics ignored and
+one MockRuntime integration test. All 99 frontend tests passed across 32
+files. Cargo formatting, all-target check and Clippy passed. Clippy retains six
+existing warnings without correctness findings. The frontend build, IPC/CSP
+and argument checks, CAD smoke test and offline npm audit passed. IPC checking
+reported 172 registered commands, 145 literal frontend commands, 204 literal
+payloads and five dynamic helper groups requiring manual review. The Windows
+Tauri no-bundle build passed and produced an unsigned v1.2.0 `modelvault.exe`
+of 24,479,232 bytes with SHA-256
+`B45FC1D65F3087AB76C8A1784915B00842EEBEBBACE00A983DD551FA60298E13`.
+Existing OpenCascade externalization and large-chunk warnings remain. The
+network fixture was unavailable in this shell. Installer generation, WebView2,
+Node 22 CI and signing were not verified.
+
+Next, add an archive duplicate worker limit and an end-to-end backend
+cancellation regression that proves a cancelled active archive does not add
+partial hash rows. Then continue A2 background recovery and A3 acceptance.

@@ -1798,3 +1798,38 @@ OpenCascade externalization and large-chunk warnings remain. Vitest, IPC/CSP,
 CAD and npm audit were not rerun for this Rust-only increment. The network
 fixture was not mounted, and installer generation remains blocked by missing
 NSIS/WiX tools.
+
+### A2 cancellable archive duplicate hashing
+
+Source/test commit `6934a58945ba15ae7c5a1135a678a5875efd9843` adds request IDs
+to archive-member hashing, a cancellation command, streamed ZIP cancellation,
+and cancellation of external 7-Zip operations. Validation commands were:
+
+    npm.cmd test -- src/ArchiveDuplicateReview.test.tsx
+    npm.cmd test
+    npm.cmd run build
+    npm.cmd run check:ipc
+    npm.cmd run test:cad
+    npm.cmd audit --offline --audit-level=high
+    cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --lib archive_duplicates::archive_duplicate_cancellation_tests -- --test-threads=2
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+    cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+    cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness
+    npm.cmd run tauri -- build --no-bundle
+
+The focused UI suite passed one test. The full frontend suite passed 99 tests
+across 32 files. TypeScript/Vite production build, static CSP/capability and
+IPC argument checks passed. IPC checks reported 172 registered commands, 145
+literal frontend commands, 204 literal payloads and five dynamic helper groups
+for manual review. The CAD smoke script loaded one STEP mesh and one IGES mesh.
+The offline npm audit reported zero vulnerabilities in its local advisory
+cache. Rust passed 169 unit tests with eight opt-in diagnostics ignored and one
+Tauri MockRuntime integration test. Formatting, all-target check and Clippy
+passed. Clippy retained six pre-existing warnings and no correctness findings.
+The optimized Windows no-bundle build passed and produced an unsigned v1.2.0
+executable of 24,479,232 bytes with SHA-256
+`B45FC1D65F3087AB76C8A1784915B00842EEBEBBACE00A983DD551FA60298E13`.
+OpenCascade externalization and large-chunk warnings remain. The approved
+network fixture share was unavailable in this shell. The Tauri no-bundle build
+does not generate an installer. Authenticode reports `NotSigned`.

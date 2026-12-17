@@ -423,3 +423,31 @@ that cancelling a queued request releases its registration without taking a
 slot. The change does not configure a global worker count for unrelated scan
 or file-operation workers. The complete Rust suite, all-target check, Clippy,
 formatting and Windows no-bundle build passed.
+
+## A2 cancellable archive duplicate hashing, 2026-12-16
+
+Source commit `6934a58945ba15ae7c5a1135a678a5875efd9843` adds a request
+registry and cancel command for the archive-member duplicate review. ZIP
+member digests now stream through a 64 KiB buffer and check cancellation at
+each read boundary. Archive snapshots and member indexes receive the same
+cancellation signal. External 7-Zip listing and extraction are cancellable,
+including termination of the child process. Hash results remain buffered until
+the source archive is reverified and are published together in a transaction.
+The review UI cancels its active archive immediately, stops subsequent
+archives, and reports that completed archives remain available. Unmount cleanup
+also cancels active work.
+
+Regressions cover cancellation after a streamed read, request-ID validation and
+cleanup, member size and limit checks, and UI cancellation IPC plus completion
+feedback. The full locked offline all-target Rust suite passed 169 tests with
+eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test.
+All 99 frontend tests passed across 32 files. Formatting, all-target Cargo
+check, Clippy, TypeScript/Vite production build, IPC/CSP and argument checks,
+STEP/IGES CAD smoke tests, offline npm audit and the Windows Tauri no-bundle
+build passed. Clippy retained six pre-existing warnings and no correctness
+findings. The unsigned v1.2.0 executable is 24,479,232 bytes with SHA-256
+`B45FC1D65F3087AB76C8A1784915B00842EEBEBBACE00A983DD551FA60298E13`.
+OpenCascade externalization and large-chunk warnings remain. The mapped
+network fixture was unavailable, so live UNC cancellation and performance were
+not validated. Installer generation, live WebView2, Node 22 CI and signing
+remain open.
