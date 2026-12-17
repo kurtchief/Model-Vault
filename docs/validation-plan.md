@@ -2386,3 +2386,14 @@ Set-Location studio-service
 ~~~
 
 The focused run passed four tests. It checked age and count cleanup, preservation of queued/running/cancellation-requested/interrupted jobs, retry-parent preservation, removal of events with deleted jobs, the 100-event cap and published health settings. The full Python 3.12.16 service suite passed 64 tests in 118.43 seconds. `compileall` passed. The repository-local temporary directory was removed. These checks did not involve GPU inference, native builds or external network fixtures.
+
+## B2 authenticated diagnostics validation, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_queue_history.py tests/test_service.py -k 'diagnostics' --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+Two focused diagnostics tests passed. They cover authentication, omission of data-directory paths and tokens, aggregate queue/storage state, and accurate queued-wait and worker-idle timings. The full Python 3.12.16 suite passed 66 tests in 121.77 seconds. Byte-compilation and `git diff --check` passed. The short temporary directory was removed. No remote or GPU worker was available for live telemetry checks.

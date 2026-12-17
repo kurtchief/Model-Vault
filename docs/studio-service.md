@@ -183,6 +183,7 @@ provenance under the configured data directory.
 | Method and path | Behavior |
 |---|---|
 | `GET /v1/health` | Worker readiness, CPU device, supported operations, per-file size and total artifact quota |
+| `GET /v1/diagnostics` | Authenticated job counts, oldest queue wait and worker idle ages, storage capacity and retention status without exposing local paths |
 | `PUT /v1/artifacts/{sha256}` | Upload raw bytes, verifying the lowercase SHA-256 digest, up to 64 MiB |
 | `GET /v1/artifacts/{sha256}` | Download bytes with the checksum in `X-Content-SHA256` |
 | `POST /v1/jobs` | Submit `operation`, `sha256`, optional positive `scale` and three-value `translation` |

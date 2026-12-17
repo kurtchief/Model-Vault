@@ -92,3 +92,7 @@ The Studio service now has a configurable 10 GiB default quota for content-addre
 ## B2 durable job-history retention
 
 At source/test commit `d6e1d13`, the service prunes terminal jobs beyond a configurable 90-day age and 10,000-job target. Active and interrupted jobs remain available. Parent records remain while retry children exist. Events are limited to the latest 100 per job, and deleted jobs lose their event rows in the same cleanup. Startup and hourly maintenance report results through health. Artifacts and recipes remain untouched. Three focused history tests and the full 64-test Python service suite passed. SQLite frees rows for page reuse but this change does not shrink an already allocated database file.
+
+## B2 authenticated service diagnostics
+
+At source/test commit `54f47b2`, `GET /v1/diagnostics` reports worker liveness, job counts by status, oldest queued wait, running idle age, queue capacity, artifact usage and history-maintenance status. It requires authentication and does not expose local paths or tokens. Two focused diagnostics tests and the full 66-test Python suite passed. The route has not been tested against a live remote or GPU worker.

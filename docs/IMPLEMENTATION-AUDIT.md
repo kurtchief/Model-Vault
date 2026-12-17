@@ -615,3 +615,7 @@ The service now accounts for existing artifacts, in-flight upload reservations a
 ## B2 bounded job and event history, 2026-12-17
 
 Source/test commit `d6e1d13` adds age/count retention for terminal job rows, defaulting to 90 days and a 10,000-row target. The positive integer settings are configurable. Active and interrupted work remains. Retry parents are retained while descendants reference them. Each job retains its latest 100 events. Cleanup runs on startup and hourly, removes events with deleted rows, and leaves artifacts and recipes untouched. Health exposes limits and cleanup outcome. Three focused regressions passed, and the full Python 3.12.16 suite passed 64 tests in 118.43 seconds. `compileall` and `git diff --check` passed. Event and job cleanup is transactional at row level. It does not shrink a SQLite file to reclaim existing high-water disk allocation.
+
+## B2 authenticated diagnostics route, 2026-12-17
+
+Source/test commit `54f47b2` adds authenticated aggregate service diagnostics. Queue statuses and ages, worker thread state, storage quota and cleanup state can be reviewed without paths or credentials. The running-age field is idle time since a persistent job update. Two focused checks passed, and the complete Python 3.12.16 suite passed 66 tests in 121.77 seconds. `compileall` and diff checks passed. Remote worker, GPU telemetry and live T4 tests remain external.
