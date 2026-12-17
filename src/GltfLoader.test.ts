@@ -38,4 +38,29 @@ describe('glTF companion loading', () => {
     expect(positions).toBe(3);
     expect(invoke).toHaveBeenCalledWith('model_companion', { id: 7, locationId: 11, relative: 'triangle.bin' });
   });
+
+  it('uses changed companion bytes when unchanged glTF is reopened', async () => {
+    vi.stubGlobal('ProgressEvent', class extends Event {});
+    const first = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const second = new Float32Array([2, 0, 0, 1, 0, 0, 0, 1, 0]);
+    let reads = 0;
+    vi.mocked(invoke).mockImplementation(async () => (reads++ === 0 ? first : second).buffer);
+    const document = {
+      asset: { version: '2.0' }, buffers: [{ uri: 'triangle.bin', byteLength: first.byteLength }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: first.byteLength }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [2, 1, 0] }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
+    };
+    const unchangedModel = container(document);
+    const firstScene = await parseModel(unchangedModel, 'glb', 7, undefined, 11);
+    const secondScene = await parseModel(unchangedModel, 'glb', 7, undefined, 11);
+    const firstMesh = firstScene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
+    const secondMesh = secondScene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
+
+    expect(firstMesh.geometry.getAttribute('position').getX(0)).toBe(0);
+    expect(secondMesh.geometry.getAttribute('position').getX(0)).toBe(2);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(first.byteLength).toBe(second.byteLength);
+  });
 });
