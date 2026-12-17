@@ -7,6 +7,43 @@ const HASH_CANDIDATE_BATCH: i64 = 256;
 
 type HashCandidate = (i64, String, Option<i64>, Option<String>);
 
+const DUPLICATE_SIZE_SNAPSHOT: &str = "modelvault_hash_duplicate_sizes";
+
+fn create_duplicate_size_snapshot(c: &Connection) -> Result<(), String> {
+    drop_duplicate_size_snapshot(c)?;
+    c.execute_batch(&format!(
+        "CREATE TEMP TABLE {DUPLICATE_SIZE_SNAPSHOT}(size_bytes INTEGER PRIMARY KEY) WITHOUT ROWID"
+    ))
+    .map_err(db_err)?;
+    if let Err(error) = c.execute(
+        &format!(
+            "INSERT INTO temp.{DUPLICATE_SIZE_SNAPSHOT}(size_bytes) SELECT size_bytes FROM file_locations WHERE available=1 AND source_id IS NOT NULL AND size_bytes IS NOT NULL GROUP BY size_bytes HAVING count(*)>1"
+        ),
+        [],
+    ) {
+        let _ = drop_duplicate_size_snapshot(c);
+        return Err(db_err(error));
+    }
+    Ok(())
+}
+
+fn drop_duplicate_size_snapshot(c: &Connection) -> Result<(), String> {
+    c.execute_batch(&format!(
+        "DROP TABLE IF EXISTS temp.{DUPLICATE_SIZE_SNAPSHOT}"
+    ))
+    .map_err(db_err)
+}
+
+struct DuplicateSizeSnapshot<'a>(&'a std::sync::Mutex<Connection>);
+
+impl Drop for DuplicateSizeSnapshot<'_> {
+    fn drop(&mut self) {
+        if let Ok(c) = self.0.lock() {
+            let _ = drop_duplicate_size_snapshot(&c);
+        }
+    }
+}
+
 fn hash_candidate_ceiling(c: &Connection) -> Result<i64, String> {
     c.query_row(
         "SELECT COALESCE(max(id),0) FROM file_locations WHERE source_id IS NOT NULL",
@@ -22,7 +59,7 @@ fn hash_candidate_batch(
     through_id: i64,
 ) -> Result<Vec<HashCandidate>, String> {
     let mut s = c
-        .prepare("SELECT id,path,size_bytes,modified_at FROM file_locations WHERE id>?1 AND id<=?2 AND available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM file_locations WHERE available=1 AND source_id IS NOT NULL GROUP BY size_bytes HAVING count(*)>1) ORDER BY id LIMIT ?3")
+        .prepare("SELECT id,path,size_bytes,modified_at FROM file_locations WHERE id>?1 AND id<=?2 AND available=1 AND source_id IS NOT NULL AND sha256 IS NULL AND size_bytes IN (SELECT size_bytes FROM temp.modelvault_hash_duplicate_sizes) ORDER BY id LIMIT ?3")
         .map_err(db_err)?;
     let rows = s
         .query_map(params![after_id, through_id, HASH_CANDIDATE_BATCH], |row| {
@@ -83,9 +120,12 @@ pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
         let _reset = Reset(&state.running);
         state.cancel.store(false, Ordering::SeqCst);
         let db = app.state::<Database>();
+        let _size_snapshot = DuplicateSizeSnapshot(&db.0);
         let through_id = {
             let c = db.0.lock().map_err(db_err)?;
-            hash_candidate_ceiling(&c)?
+            let ceiling = hash_candidate_ceiling(&c)?;
+            create_duplicate_size_snapshot(&c)?;
+            ceiling
         };
         let mut report = HashReport {
             hashed: 0,
@@ -219,6 +259,7 @@ mod tests {
         }
 
         let ceiling = hash_candidate_ceiling(&db).unwrap();
+        create_duplicate_size_snapshot(&db).unwrap();
         db.execute(
             "INSERT INTO file_locations(id,path,size_bytes,available,source_id) VALUES(521,'later.stl',64,1,1)",
             [],
@@ -247,6 +288,7 @@ mod tests {
         assert!(!ids.contains(&3));
         assert!(!ids.contains(&4));
         assert!(!ids.contains(&521));
+        drop_duplicate_size_snapshot(&db).unwrap();
     }
 
     #[test]
