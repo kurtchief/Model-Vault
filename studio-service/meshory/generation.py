@@ -15,10 +15,11 @@ DEVICE_IDS = ("cpu", "cuda:0", "cuda:1")
 
 
 class TripoAdapter:
-    def __init__(self, python: Path, weights: Path, devices: list[dict]):
+    def __init__(self, python: Path, weights: Path, devices: list[dict], torch_version: str | None = None):
         self.python = python
         self.weights = weights
         self.devices = devices
+        self.torch_version = torch_version
 
     @classmethod
     def from_environment(cls):
@@ -32,9 +33,15 @@ class TripoAdapter:
         try:
             result = subprocess.run([str(python), "-I", str(RUNNER), "--probe"], capture_output=True,
                                     timeout=60, env=cls.environment(), check=True)
-            devices = json.loads(result.stdout)["devices"]
+            probe = json.loads(result.stdout)
+            devices = probe["devices"]
             devices = [d for d in devices if d.get("id") in DEVICE_IDS]
-            return cls(python, weights, devices) if devices else None
+            torch_version = probe.get("torch_version")
+            if not isinstance(torch_version, str) or not 1 <= len(torch_version) <= 64 or any(
+                    character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.+-_"
+                    for character in torch_version):
+                torch_version = None
+            return cls(python, weights, devices, torch_version) if devices else None
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             return None
 

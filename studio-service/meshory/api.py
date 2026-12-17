@@ -16,6 +16,7 @@ from .mesh import MAX_BYTES
 from .artifact_store import ArtifactDigestError, ArtifactQuotaError, ArtifactSizeError
 from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue, QueueCapacityError
+from .models import registry as provider_registry
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
 from .print_primitives import Primitive
 from .image_tools import ImageRecipe
@@ -229,6 +230,10 @@ def create_app(root: Path | None = None, token: str | None = None,
     @app.get("/v1/diagnostics")
     def diagnostics():
         return {"api_version": 1, "service_version": "0.1.0", **queue.diagnostics()}
+
+    @app.get("/v1/models")
+    def models():
+        return provider_registry(generator, background_remover, text_provider)
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):
