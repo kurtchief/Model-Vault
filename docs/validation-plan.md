@@ -1634,3 +1634,26 @@ not rerun because those sources did not change. The approved network fixture
 folder is not available in this shell. Next, run network-root mutation and
 offline/reconnect acceptance when reachable, then continue remaining A2/A3/A4
 work.
+
+### A2 batch metadata validation and rollback, 2026-12-16
+
+At source/test commit `8fdcd44a1b2f939906b1b5aad625e345af119427`, the
+`batch_metadata` command validates a unique 1–1000 asset selection, at least
+one requested change, and all selected assets and referenced tags/collections
+inside its transaction. Stale selections now fail without partially applying
+favorite, tag or collection changes. The three focused tests passed for a
+successful multi-model update, missing-asset rollback, and stale-group or
+duplicate-selection rejection.
+
+The locked offline all-target Windows suite passed 157 unit tests with eight
+opt-in diagnostics ignored and one integration test. `cargo fmt --manifest-path
+src-tauri/Cargo.toml -- --check`, all-target `cargo check` and Clippy passed.
+Clippy retained six existing warnings. The Tauri no-bundle build passed
+TypeScript/Vite and optimized Windows Rust compilation. It produced an
+unsigned v1.2.0 executable of 24,416,768 bytes with SHA-256
+`BAE214622B554220813540FCFA4813387BC05876D21743088691F708F96929AF`.
+OpenCascade externalization and large-chunk warnings remain. Frontend Vitest
+and Studio service tests were not rerun because their sources did not change.
+The approved network fixture location was inaccessible in this shell. Next,
+run the archive mutation/offline-reconnect acceptance there when reachable,
+then continue the remaining A2/A3/A4 work.
