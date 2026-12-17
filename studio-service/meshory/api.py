@@ -215,7 +215,8 @@ def create_app(root: Path | None = None, token: str | None = None,
     def health():
         return {"api_version": 1, "service_version": "0.1.0", "worker_ready": queue.worker_ready(),
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
-                           ([d for d in generator.devices if d["id"] != "cpu"] if generator else []),
+                           ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
+                             for d in generator.devices if d["id"] != "cpu"] if generator else []),
                 "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "image_edit", "image_relief"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,

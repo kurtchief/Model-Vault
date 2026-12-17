@@ -46,6 +46,7 @@ def test_model_registry_reports_disabled_providers_without_paths(tmp_path, monke
 
 
 def test_model_registry_lists_only_verified_synthetic_provider_capabilities(tmp_path, monkeypatch):
+    monkeypatch.setenv("MESHORY_CPU_WORKERS", "2")
     class FakeMesh:
         devices = [
             {"id": "cpu", "kind": "cpu"},
@@ -69,6 +70,7 @@ def test_model_registry_lists_only_verified_synthetic_provider_capabilities(tmp_
     monkeypatch.setattr(BackgroundRemover, "from_environment", lambda: FakeRemoval())
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         inventory = client.get("/v1/models", headers=AUTH).json()
+        health = client.get("/v1/health", headers=AUTH).json()
 
     providers = {provider["id"]: provider for provider in inventory["providers"]}
     assert {provider["status"] for provider in providers.values()} == {"available"}
@@ -86,6 +88,11 @@ def test_model_registry_lists_only_verified_synthetic_provider_capabilities(tmp_
     assert "unsafe-checkpoint" not in str(inventory)
     assert all(model["license_status"] == "unverified" for model in inventory["models"])
     assert next(model for model in inventory["models"] if model["provider_id"] == "comfyui")["selected"]
+    assert {device["id"]: device["concurrency"] for device in health["devices"]} == {
+        "cpu": 2, "cuda:0": 1, "cuda:1": 1,
+    }
+    assert health["worker_capacity"]["cuda:0"] == {"limit": 1, "running": 0}
+    assert health["worker_capacity"]["cuda:1"] == {"limit": 1, "running": 0}
 
 
 def test_model_registry_sanitizes_device_details_and_cuda_runtime(tmp_path, monkeypatch):

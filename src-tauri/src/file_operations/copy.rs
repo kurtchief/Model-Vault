@@ -1728,11 +1728,14 @@ mod tests {
             }),
         )
         .unwrap();
-        let expected_destination = f.dest.join("stl").join("1_model.stl");
+        let expected_destination = resolve_destination_root(&f.dest.to_string_lossy())
+            .unwrap()
+            .join("stl")
+            .join("1_model.stl");
         assert_eq!(
             normalized(Path::new(&journal.items[0].destination_path)),
             normalized(&expected_destination),
-            "destination should match after normalizing Windows path prefixes"
+            "destination should match under the canonical destination root"
         );
         assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
         assert!(f.dest.join("stl").join("1_model.stl").exists());

@@ -57,7 +57,7 @@ class Queue:
     MAX_EVENTS_PER_JOB = 100
     MAX_CPU_WORKERS = 4
     PROVIDER_OPERATIONS = {
-        "image_to_3d", "text_to_image", "text_to_3d", "image_inpaint", "image_transform",
+        "text_to_image", "image_inpaint", "image_transform",
     }
     DEFAULT_JOB_RETENTION_DAYS = 90
     DEFAULT_MAX_JOB_HISTORY = 10_000
@@ -83,6 +83,16 @@ class Queue:
         self.max_job_history = self.positive_setting(
             max_job_history, "MESHORY_MAX_JOB_HISTORY", self.DEFAULT_MAX_JOB_HISTORY)
         self.cpu_workers = self.cpu_worker_setting(cpu_workers)
+        self.cuda_devices = tuple(dict.fromkeys(
+            device.get("id") for device in getattr(generator, "devices", ())
+            if isinstance(device, dict) and device.get("kind") == "cuda"
+            and device.get("id") in ("cuda:0", "cuda:1")
+        ))
+        self.resource_limits = {
+            "cpu": self.cpu_workers,
+            "provider": 1,
+            **{device: 1 for device in self.cuda_devices},
+        }
         self.database = root / "jobs.sqlite3"
         self.generator = generator
         self.background_remover = background_remover
@@ -93,7 +103,7 @@ class Queue:
         self.worker = None
         self.processing_workers = []
         self.processing_queues = {}
-        self.active_resources = {"cpu": 0, "provider": 0}
+        self.active_resources = {resource: 0 for resource in self.resource_limits}
         self.resource_lock = threading.Lock()
         self.last_history_maintenance = 0
         self.history_cleanup_result = {"deleted_jobs": 0, "pruned_events": 0, "retained_parents": 0,
@@ -179,10 +189,9 @@ class Queue:
             self.stop_event.clear()
             self.wake.clear()
             self.processing_queues = {
-                "cpu": thread_queue.Queue(),
-                "provider": thread_queue.Queue(),
+                resource: thread_queue.Queue() for resource in self.resource_limits
             }
-            self.active_resources = {"cpu": 0, "provider": 0}
+            self.active_resources = {resource: 0 for resource in self.resource_limits}
             self.processing_workers = [
                 threading.Thread(target=self.process_jobs, args=("cpu",), daemon=True,
                                  name=f"meshory-cpu-{index + 1}")
@@ -191,6 +200,11 @@ class Queue:
             self.processing_workers.append(
                 threading.Thread(target=self.process_jobs, args=("provider",), daemon=True,
                                  name="meshory-provider")
+            )
+            self.processing_workers.extend(
+                threading.Thread(target=self.process_jobs, args=(device,), daemon=True,
+                                 name=f"meshory-{device.replace(':', '-')}")
+                for device in self.cuda_devices
             )
             for worker in self.processing_workers:
                 worker.start()
@@ -207,8 +221,7 @@ class Queue:
             self.worker.join()
         if self.processing_workers:
             for resource, work_queue in self.processing_queues.items():
-                count = self.cpu_workers if resource == "cpu" else 1
-                for _ in range(count):
+                for _ in range(self.resource_limits[resource]):
                     work_queue.put(None)
             for worker in self.processing_workers:
                 worker.join()
@@ -291,30 +304,37 @@ class Queue:
 
     def worker_ready(self):
         return bool(self.worker and self.worker.is_alive()
-                    and len(self.processing_workers) == self.cpu_workers + 1
+                    and len(self.processing_workers) == self.cpu_workers + 1 + len(self.cuda_devices)
                     and all(worker.is_alive() for worker in self.processing_workers))
 
-    @classmethod
-    def resource_group(cls, request):
+    def resource_claims(self, request):
         operation = request.get("operation")
-        if operation in cls.PROVIDER_OPERATIONS:
-            return "provider"
+        provider_resources = ("provider", *self.cuda_devices)
+        if operation == "image_to_3d":
+            device = request.get("device", "cpu")
+            if device in self.cuda_devices:
+                return (device,)
+            return ("cpu",)
+        if operation == "text_to_3d":
+            device = request.get("recipe", {}).get("device", "cpu")
+            compute = device if device in self.cuda_devices else "cpu"
+            return tuple(dict.fromkeys((compute, *provider_resources)))
+        if operation in self.PROVIDER_OPERATIONS:
+            return provider_resources
         if operation in ("image_edit", "image_relief") and request.get("recipe", {}).get("operation") == "remove_background":
-            return "provider"
-        return "cpu"
+            return provider_resources
+        return ("cpu",)
 
     def worker_capacity(self):
         with self.resource_lock:
             active = dict(self.active_resources)
-        return {
-            "cpu": {"limit": self.cpu_workers, "running": active["cpu"]},
-            "provider": {"limit": 1, "running": active["provider"]},
-        }
+        return {resource: {"limit": limit, "running": active[resource]}
+                for resource, limit in self.resource_limits.items()}
 
     def resource_available(self, resource):
-        limit = self.cpu_workers if resource == "cpu" else 1
+        limit = self.resource_limits.get(resource, 0)
         with self.resource_lock:
-            return self.active_resources[resource] < limit
+            return resource in self.active_resources and self.active_resources[resource] < limit
 
     def change_active_resource(self, resource, delta):
         with self.resource_lock:
@@ -327,11 +347,12 @@ class Queue:
             if task is None:
                 work_queue.task_done()
                 return
-            job_id, request = task
+            job_id, request, resources = task
             try:
                 self.execute(job_id, request)
             finally:
-                self.change_active_resource(resource, -1)
+                for claimed_resource in resources:
+                    self.change_active_resource(claimed_resource, -1)
                 work_queue.task_done()
                 self.wake.set()
 
@@ -547,20 +568,21 @@ class Queue:
                               (self.MAX_ACTIVE_JOBS,)).fetchall()
             for row in rows:
                 request = json.loads(row[1])
-                resource = self.resource_group(request)
-                if not self.resource_available(resource):
+                resources = self.resource_claims(request)
+                if not all(self.resource_available(resource) for resource in resources):
                     continue
                 changed = db.execute("UPDATE jobs SET status='running',updated=? WHERE id=? AND status='queued'",
                                      (time.time(), row[0])).rowcount
                 if changed:
                     self.event(db, row[0], "running")
-                    selected = (resource, row[0], request)
+                    selected = (resources[0], row[0], request, resources)
                     break
         if selected is None:
             return False
-        resource, job_id, request = selected
-        self.change_active_resource(resource, 1)
-        self.processing_queues[resource].put((job_id, request))
+        resource, job_id, request, resources = selected
+        for claimed_resource in resources:
+            self.change_active_resource(claimed_resource, 1)
+        self.processing_queues[resource].put((job_id, request, resources))
         return True
 
     def execute(self, job_id, request):
