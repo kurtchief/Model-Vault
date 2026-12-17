@@ -4,10 +4,10 @@
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
 `codex/meshory-development`. The latest implementation checkpoint is
-0d72f60289db300bb113bc3dc559b872c6a39a1a, based on
-18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c. It has 365 commits beyond main and
-361 local commits beyond cached `origin/codex/meshory-development`. Three
-remote-only commits remain absent locally. The outgoing path inventory has 209
+36058d5ca38a83c3073b46c09e78e8961f340d06, based on
+18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c. It has 367 commits beyond main and
+363 local commits beyond cached `origin/codex/meshory-development`. Three
+remote-only commits remain absent locally. The outgoing path inventory has 210
 entries.
 
 A read-only GitHub connector lookup of open draft PR #1 confirmed the remote
@@ -18,7 +18,8 @@ review clearance. Do not rewrite the local branch.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
-`codex/meshory-recovery-2026-12-17-deployment` preserve earlier and current
+`codex/meshory-recovery-2026-12-17-deployment`, and
+`codex/meshory-recovery-2026-12-17-resource-lanes` preserve earlier and current
 checkpoints.
 
 ## Publication hold
@@ -34,7 +35,7 @@ before any authorized synchronization.
 
 ## Public-safe scan
 
-A fresh pattern scan covered all 207 outgoing UTF-8 text files and found no
+A fresh pattern scan covered all 208 outgoing UTF-8 text files and found no
 matches for home-directory paths, private IPv4 addresses, email addresses,
 private-key headers, likely credential assignments, or the approved test
 share path. The outgoing tree contains two non-text assets. This scan does
@@ -249,6 +250,7 @@ paths are excluded from repository documentation.
 - studio-service/tests/test_model_registry.py
 - studio-service/tests/test_multicolor_sign.py
 - studio-service/tests/test_queue_history.py
+- studio-service/tests/test_queue_resources.py
 - studio-service/tests/test_layered_relief.py
 - studio-service/tests/test_service.py
 - studio-service/tests/test_systemd_deployment.py

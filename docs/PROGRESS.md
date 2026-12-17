@@ -4,15 +4,14 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. The latest
-  implementation checkpoint is `0d72f60289db300bb113bc3dc559b872c6a39a1a`
-  (`Prepare isolated preview and Linux service deployment`). At this checkpoint
-  the branch has 365 commits beyond
-  `main` and 361 local commits ahead of cached
-  `origin/codex/meshory-development`. Three cached remote-only commits remain.
-  The outgoing inventory has 209 paths. A new local recovery ref preserves
-  this checkpoint. Publication remains on hold under the prior Auto-review
-  denial. No alternate route was used.
+- Branch `codex/meshory-development`, package version 1.2.0. Latest tested
+  implementation commit `36058d5ca38a83c3073b46c09e78e8961f340d06` adds
+  bounded Studio resource lanes. At that checkpoint the branch has 367 commits
+  beyond `main` and 363 commits ahead of cached
+  `origin/codex/meshory-development`; three cached remote-only commits remain.
+  The 210-path outgoing inventory has 208 UTF-8 text files and two binary
+  files. A recovery ref preserves this checkpoint. Publication is on hold
+  under the previous Auto-review denial, with no alternate route used.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -22,22 +21,23 @@
   additional templates. Three optional AI provider adapters are cataloged for
   TripoSR, ComfyUI, and rembg. None has completed real inference or hardware
   acceptance. X07 is an additional deterministic image-to-3MF engine.
-- Latest full local gates passed 194 Rust unit tests with eight opt-in
-  diagnostics ignored, plus one MockRuntime event test. The Studio service
-  suite passed 91 tests, including static Linux systemd deployment contracts,
-  and Python byte-compilation passed. The eight focused X07 tests passed.
-  Vitest passed 139 tests across 40 files. Rust formatting, all-target checking, Python
-  byte-compilation, and TypeScript/Vite production builds passed. Clippy
-  completed with six existing warnings.
+- The latest applicable Studio service run passed 94 tests in 135.06 seconds,
+  including resource-lane concurrency and health-capacity checks. Python
+  byte-compilation and `git diff --check` passed. The latest frontend gate
+  remains 139 Vitest tests across 40 files. The latest locked Rust gate remains
+  194 unit tests with eight opt-in diagnostics ignored plus one MockRuntime
+  event test. Rust formatting, all-target checking, and TypeScript/Vite builds
+  passed at their recorded checkpoints. Clippy reported six existing warnings.
 - The isolated Windows no-bundle preview rebuilt successfully at
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
   It is unsigned and has no installer. MSI/NSIS packaging was not generated.
-- The B2 systemd deployment increment and isolated-preview guide are committed.
-  The unit and lifecycle script have static contract coverage only. Linux
-  execution remains open. Next, advance the residual A2 format/sidecar and
-  search requirements, continue A3 recovery, then close feasible A4 gates and
-  return to reusable B2 provider/model and remote-worker foundations.
+- B2 now has a configurable 1–4 worker CPU lane and a serialized provider
+  lane that can overlap CPU work. Per-GPU scheduling and memory reservation
+  remain open. Current task is P0 restore/rollback failure injection, then
+  residual A2/A3 functionality and reusable B2 provider, model, and remote
+  worker foundations. The preview and systemd deployment increment remain
+  committed, with Linux execution still open.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
@@ -58,9 +58,10 @@ The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. A read-only GitHub connector
 lookup of open draft PR #1 confirmed remote head
 `beb21ca0ded1e99951225e97080851b2c167c492`. Direct `git ls-remote` could not
-resolve GitHub from this shell. Recovery refs preserve commits `6c39c17`,
-`16c32c4`, and the current deployment checkpoint. The previous Auto-review denial concerned a GitHub blob write for
-the implementation audit. Synchronization needs supported manual security
+resolve GitHub from this shell. Recovery refs preserve earlier checkpoints and
+the resource-lane checkpoint `36058d5`. The previous Auto-review denial
+concerned a GitHub blob write for the implementation audit. Synchronization
+needs supported manual security
 review or explicit clearance, followed by fetching and reconciling the three
 remote-only commits. See `docs/SYNC-REVIEW.md` for the public-safe outgoing
 inventory and precise review status. Local commits are preserved.
@@ -93,7 +94,7 @@ workflows. Production release readiness remains provisional.
 | A5 | Partial | Isolated development preview is built. Core implementation and external release gates are still open. |
 | B0 | Partial | Public reference research and per-template catalog exist. Engine, license, and acceptance evidence needs completion. |
 | B1 | Partial | Integrated optional Studio workspace and local connection exist. Broader lineage, accessibility, and review workflows remain. |
-| B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, and provider inventory exist. A fixed-path systemd unit and Linux lifecycle script have static tests only. Model installation, actual Linux deployment, GPU scheduling, and T4 validation remain. |
+| B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, provider inventory, configurable CPU workers, and a serialized provider lane exist. The systemd unit and Linux lifecycle script have static tests only. Model installation, per-GPU scheduling, actual Linux deployment, and T4 validation remain. |
 | B3 | Partial | Optional TripoSR and ComfyUI paths exist. Real inference, multi-view, sketch, refinement, and hardware validation remain. |
 | B4 | Partial | Workflow/gallery schemas and selected executable print presets exist. Most templates and complete history/rerun flows remain. |
 | B5 | Partial | Bounded STL editing, segmentation, transforms, and repair primitives exist. Broad format conversion and retopology remain. |
@@ -127,11 +128,12 @@ implementation from real inference and external acceptance.
 
 ### Latest actual validation
 
-- The full Python 3.12.16 Studio suite passed 91 tests in 133.34 seconds using
+- The full Python 3.12.16 Studio suite passed 94 tests in 135.06 seconds using
   the existing `studio-service/.venv` and a short repository-local pytest temp
-  directory. Python byte-compilation passed. The four new systemd checks are
-  static contract tests. No shell parser or Linux systemd validator is
-  available here, so install, update, status, and uninstall were not executed.
+  directory. Python byte-compilation passed. The suite includes static
+  systemd checks and CPU/provider lane concurrency and health tests. No shell
+  parser or Linux systemd validator is available here, so deployment lifecycle
+  commands were not executed.
 - Vitest last passed 139 tests across 40 files. The production frontend build
   passed with existing OpenCascade externalization and large-chunk warnings.
   Neither frontend source nor Rust source changed in the current deployment
@@ -174,16 +176,15 @@ unchanged junction checks. Keep blocked network-share and installer acceptance
 in the external checklist while advancing independent P1 implementation.
 
 Next major tasks:
-1. Complete remaining A1/A2 functional gaps, starting with the format,
-   sidecar, search, and full-library requirements that remain partial.
-2. Continue A3 reviewed file management and locally executable recovery cases
-   while preserving original files and explicit approval.
-3. Close feasible A4 regression gates and establish the provisional A5 preview
-   baseline. Keep installer and manual desktop checks open.
-4. Resume reusable B2 provider/model configuration and remote-worker,
-   CPU/GPU, scheduling, artifact, and provenance foundations.
-5. Implement verified B3–B16 tools and all 77 reference plus 15 extra
-   templates with per-entry implementation and acceptance state.
+1. Add abrupt interruption and rollback failure-injection coverage to the
+   first-install restore path while verifying the staged backup stays intact.
+2. Close residual A2 format, sidecar, search, and full-library functionality.
+3. Continue locally executable A3 recovery cases, then establish the
+   provisional A5 preview baseline and close feasible A4 gates.
+4. Extend B2 with provider/model setup, remote-worker lifecycle, and
+   resource-aware CPU/GPU scheduling foundations.
+5. Build reusable B3–B8 processing engines, then implement all verified
+   reference and extra templates with per-entry evidence.
 
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
 4–8 engineer-months for Stage B. This broad estimate assumes one experienced

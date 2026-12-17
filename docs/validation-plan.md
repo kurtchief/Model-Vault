@@ -2635,3 +2635,22 @@ passed TypeScript, Vite, and Windows release compilation and refreshed the
 isolated executable. No installer was generated, and the preview was not
 launched interactively. Real disk-full and abrupt process termination remain
 unverified.
+
+## B2 bounded CPU and provider lanes, 2026-12-17
+
+Source commit `36058d5ca38a83c3073b46c09e78e8961f340d06` adds a configurable
+CPU worker lane bounded from one through four workers and a separate serialized
+provider lane. CPU processing may overlap one provider operation. Health and
+diagnostics report each lane's active and maximum counts. Provider work is not
+assigned per GPU, and the service does not reserve GPU memory per device.
+
+From the repository root,
+`studio-service/.venv/Scripts/python.exe -m pytest -q studio-service/tests --basetemp=.pytest-tmp-resources-full`
+passed all 94 tests in 135.06 seconds. New checks cover worker-limit
+validation, provider-operation classification, CPU/provider overlap, provider
+serialization, health capacity, and diagnostics. The command
+`studio-service/.venv/Scripts/python.exe -m compileall -q studio-service/meshory studio-service/tests`
+and `git diff --check` passed. The temporary pytest directories were removed
+after confirming their paths were inside the repository. No GPU or real AI
+inference was available or run. Frontend, Rust, installer, and external-host
+checks were unchanged and were not rerun for this Python-only increment.
