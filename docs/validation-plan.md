@@ -1936,3 +1936,22 @@ npm.cmd run tauri -- build --no-bundle
 The focused geometry and AMF tests passed 15/15. The full frontend suite passed 103 tests across 32 files. The frontend build passed with existing OpenCascade externalization and large-chunk warnings. IPC/CSP and argument checks passed with 172 registered commands, 145 literal frontend commands, 200 payloads, and five dynamic helper groups left for manual mapping review. STEP and IGES each loaded one mesh. The offline npm audit reported zero vulnerabilities from cached advisory data. The all-target Rust suite passed 174 tests, eight opt-in diagnostics were ignored, and the MockRuntime integration test passed. Formatting, all-target Cargo check and Clippy's correctness gate passed. Six existing non-correctness Clippy warnings remain. The no-bundle Windows build produced the unsigned v1.2.0 executable at 24,369,664 bytes with SHA-256 `A1C2DBCBB69CF56593E070F97F827C3846B0AD42A5F6295D027B6C5DA73F31CA`; Authenticode is `NotSigned`. No installer was generated.
 
 The authorized disposable network share is not mapped into this execution shell. Its opt-in archive, scanner and file-copy tests did not run. No files were created or read there. The next implementation task is the A2 background-thumbnail format audit. Node 22 CI and live WebView2 validation remain open.
+
+
+## A2 bounded AMF preview verification, 2026-12-17
+
+Source/test commit `b9dcbe11b09ac4d81c780e94db6bcb9b210af084` was validated with:
+
+~~~powershell
+npm.cmd test -- src/SafeAmf.test.ts src/AmfLoader.test.ts src/ThumbnailGeometry.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused AMF and thumbnail test set passed 9/9. The full frontend suite passed 108 tests across 33 files. The frontend production build, IPC/CSP and argument checks, STEP/IGES smoke tests, and offline npm audit passed. IPC still leaves five dynamic helper groups for manual mapping review. The no-bundle build produced unsigned v1.2.0 `modelvault.exe`, 24,373,760 bytes, SHA-256 `6E6EBC914755B611B8AD1564959986F13BD615E6A64A73FC99DF98AAC28903EE`; Authenticode is `NotSigned`. Build warnings include the existing OpenCascade externalization and oversized chunks. No installer was generated. Rust source was unchanged and its latest full tests, formatting, check and Clippy gates passed at `e41af46`.
+
+The AMF ZIP preparer bounds input size, entry count and aggregate expanded content, accepts exactly one model member and rejects document-type declarations. Network share tests were not run because the authorized fixture root does not resolve in this shell. The registry DNS failure prevented installing an XML ponyfill, so background AMF thumbnail generation remains explicitly deferred.
