@@ -22,8 +22,9 @@ Remote access needs a separately reviewed TLS and authentication configuration.
 | `POST /v1/jobs/{id}/retry` | Create a child of an unsuccessful job |
 
 `GET /v1/models` is read-only. Provider state is `available`, `disabled` or
-`unavailable`. Discovered checkpoint names are limited to safe filenames and
-the response omits local model paths. License status is `unverified` until
+`unavailable`. Discovered and selected checkpoint names are limited to safe
+filenames. Path-like names are omitted and excluded from the checkpoint count.
+The response omits local model paths. License status is `unverified` until
 catalog research is recorded. Model installation, updates and weight downloads
 are not supported by this route.
 

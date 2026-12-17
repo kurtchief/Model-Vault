@@ -119,3 +119,7 @@ The schema-v1 `/v1/models` route inventories TripoSR, ComfyUI and rembg readines
 ## B2 offline database compaction, 2026-12-17
 
 Source/test commit `938f9d3` provides a service-lock-protected SQLite maintenance command. It validates, WAL-checkpoints, vacuums and revalidates the job database without deleting artifacts. It refuses to run against an active service. Four targeted tests and the full 73-test service suite passed. Before operating on real data, provide a verified backup and confirm adequate free disk space. Low-space and network-filesystem behavior remain open validation.
+
+## B2 provider inventory privacy, 2026-12-17
+
+Source/test commit `ff18ee4` rejects path-like selected and discovered checkpoint names at the authenticated inventory boundary. The model list and provider summary use the same filtered name set. A targeted API regression and the full 74-test Python service suite passed. No engine or model installation was performed.

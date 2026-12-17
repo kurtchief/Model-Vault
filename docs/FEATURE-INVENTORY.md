@@ -105,6 +105,10 @@ At source/test commit `91fb484`, authenticated `GET /v1/models` provides schema-
 
 At source/test commit `938f9d3`, `python -m meshory.maintenance compact --data-dir <service-data>` acquires the service lock, checks database integrity, truncates the WAL, vacuums the job database and verifies integrity again. It refuses to run while the service owns the data directory lock. It leaves artifacts untouched and emits only sanitized status and size data. Four focused tests and the full 73-test Python service suite passed. Operator backup and free-disk-space checks remain necessary before maintenance.
 
+## B2 provider inventory privacy, 2026-12-17
+
+Source/test commit `ff18ee4` filters both discovered and selected ComfyUI checkpoint names through the same safe-filename validator. Path-like names are omitted from model rows and checkpoint counts, and are never returned as the selected model. A synthetic path-like provider response regression passed. The full Python service suite passed 74 tests. Model license states remain unverified.
+
 ## B2 local provider and model inventory
 
 At source/test commit `91fb484`, authenticated `GET /v1/models` provides schema-v1 states for TripoSR, ComfyUI and rembg. It distinguishes disabled, unavailable and ready providers, and lists verified capabilities and configured model/checkpoint names without local paths. Torch version, device IDs and the verified rembg digest are reported when known. Model licensing remains unverified. The inventory cannot install, update or download engines or weights. Three synthetic-provider tests and the full 69-test Python service suite passed.

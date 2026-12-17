@@ -2420,3 +2420,14 @@ Set-Location studio-service
 
 Four focused tests passed. They verify database size reduction on a 4.9 MB synthetic database, retained artifacts, active-service refusal, lock release after an injected VACUUM failure, and refusal when no database exists. The complete Python 3.12.16 suite passed 73 tests in 120.33 seconds. The focused suite was rerun after the final WAL checkpoint assertion and passed four tests in 2.74 seconds. Byte-compilation and `git diff --check` passed. The repository-local pytest temporary directory was removed. No production database or network-mounted data directory was used.
 The direct CLI smoke check created and compacted a disposable SQLite database, then verified a missing-database failure response did not reveal the supplied directory path. Both checks passed. The first smoke harness left its setup connection open and failed its own temporary-folder cleanup. After closing that connection, both checks passed and no fixture remained.
+
+## B2 model inventory checkpoint-name filtering, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_model_registry.py --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+The new synthetic regression passed. It supplies a path-like selected checkpoint and a mixed safe/path-like discovered list. The API omitted the selected value, excluded the unsafe row, and counted only the safe filename. The focused provider-registry and compaction suites passed eight tests in 4.90 seconds. The complete Python 3.12.16 service suite passed 74 tests in 122.68 seconds. `compileall` and `git diff --check` passed. No provider engine or weights were installed or downloaded.

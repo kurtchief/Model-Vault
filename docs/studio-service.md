@@ -184,7 +184,7 @@ provenance under the configured data directory.
 |---|---|
 | `GET /v1/health` | Worker readiness, CPU device, supported operations, per-file size and total artifact quota |
 | `GET /v1/diagnostics` | Authenticated job counts, oldest queue wait and worker idle ages, storage capacity and retention status without exposing local paths |
-| `GET /v1/models` | Read-only configured provider states, capabilities and discovered model/checkpoint names |
+| `GET /v1/models` | Read-only provider states and capabilities with discovered and selected checkpoint names filtered to safe filenames |
 | `PUT /v1/artifacts/{sha256}` | Upload raw bytes, verifying the lowercase SHA-256 digest, up to 64 MiB |
 | `GET /v1/artifacts/{sha256}` | Download bytes with the checksum in `X-Content-SHA256` |
 | `POST /v1/jobs` | Submit `operation`, `sha256`, optional positive `scale` and three-value `translation` |
@@ -227,7 +227,8 @@ batch scheduling and the reference generation templates remain in development.
 The default loopback setup is intended for a trusted local machine. Remote use
 requires a separately administered TLS reverse proxy, access controls and storage
 quotas. Never expose plain HTTP or share the token in logs. GPU scheduling,
-cloud providers, retention automation and remote deployment remain unimplemented.
+cloud providers and remote deployment remain unimplemented. Job and event
+retention is active with configurable age/count limits and bounded events.
 
 ## Optional TripoSR engine
 
