@@ -2220,3 +2220,27 @@ The Studio service environment reported Python 3.12.16. Pytest passed 49 tests a
 `npm.cmd run tauri -- build` completed the optimized Windows executable build but returned failure during NSIS bundling. Tauri could not resolve the GitHub host to download the NSIS bundle tool. The produced unsigned `modelvault.exe` is 24,414,720 bytes with SHA-256 `39B289695885522BF9FABE08500783DF82CF4FE46C983C54285B434C29C9B424`. Authenticode reports `NotSigned`. No installer was generated. NSIS and WiX commands were absent from the shell command lookup. No retry or alternate download route was used.
 
 This verifies local automated gates on Node 26.15.0/npm 11.21.3 and Rust/Cargo 1.100.1. Node 22 CI, live WebView2 events, network-root outage/ACL/throughput behavior, installer generation/install/upgrade/rollback, representative-corpus geometry precision and signing remain open. GitHub synchronization remains paused under the previous Auto-review denial.
+
+## X06 diffuser panel and authorized network regression rerun, 2026-12-17
+
+Source/test commit `c0158e2` implements the X06 grayscale diffuser panel through the optional Studio service. Its output has a closed mesh with bounded resolution, deterministic STL/3MF bytes, source preservation, dimensions and perimeter-border fit report. The UI and job result disclose the separate enclosure and lighting hardware. Housing, electrical, mounting and slicer fit are not claimed.
+
+~~~powershell
+npm.cmd test -- --run
+npm.cmd run build
+npm.cmd run check:ipc
+Push-Location studio-service
+.\.venv\Scripts\python.exe -m pytest --basetemp .pytest-x06-full -q
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+Pop-Location
+~~~
+
+Vitest passed 132 tests across 36 files. The production build passed with the existing OpenCascade browser externalization and oversized-chunk warnings. IPC/CSP and argument checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls. The full Python 3.12.16 service suite passed 52 tests in 141.15 seconds. Python compileall and `git diff --check` passed. The repository-local pytest base directory was removed after the run. No Rust source changed for X06.
+
+The user-approved synthetic network test root was reachable. These ignored Windows tests each created and removed their own uniquely named fixture folder, without listing or reading existing model-library files:
+
+- `cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_archive_index_rechecks_content_and_recovers_from_unavailable_paths -- --ignored --nocapture --test-threads=1` passed. It replaced a 32 MiB archive while preserving size and timestamp, changed both member content and name, verified stale member-hash and thumbnail invalidation, tested unavailable-path recovery, and confirmed interrupted publication remained unpublished. The test printed 7.629 seconds, but its timer includes replacement ZIP construction and writing as well as reindexing. This is not a pure indexing duration.
+- `cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_source_scan_preserves_catalog_during_unavailability_and_reconnects -- --ignored --nocapture --test-threads=1` passed with an 8 MiB synthetic model. Its scan portion took 0.881 seconds.
+- `cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib network_share_copy_journal_recovers_interrupted_operations_and_undoes_safely -- --ignored --nocapture --test-threads=1` passed a 16 MiB copy with unavailable-source handling, interrupted partial output, verified retry, source preservation and undo. Copy and verification took 5.065 seconds.
+
+A separate disposable 33,554,552-byte ZIP was read three times at each SHA-256 buffer size. Warm medians were 359.31 MiB/s at 64 KiB, 361.06 MiB/s at 256 KiB, 311.28 MiB/s at 1 MiB and 317.04 MiB/s at 4 MiB. The first 64 KiB read took 0.556 seconds and the next two were about 0.09 seconds. This supports retaining the 64 KiB buffer but does not characterize cold server performance. A4 still needs current-source full Rust validation, cold/warm release-profile timing and genuine server-disconnect behavior.

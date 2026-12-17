@@ -80,3 +80,21 @@ release-profile application benchmark. The full archive digest is still read
 to verify cache identity, preserving same-size/same-timestamp change
 detection. Optimizing that read without weakening content verification
 remains open.
+
+On 2026-12-17, a fresh 33,554,552-byte synthetic ZIP in the authorized test
+folder was hashed three times at each buffer size. The warm medians were
+359.31 MiB/s with 64 KiB reads, 361.06 MiB/s with 256 KiB reads, 311.28 MiB/s
+with 1 MiB reads, and 317.04 MiB/s with 4 MiB reads. The first 64 KiB read
+took 0.556 seconds, followed by two reads near 0.09 seconds, showing the
+effect of caching. The 256 KiB result is effectively tied with 64 KiB and the
+larger buffers were slower, so the cancellable application hash buffer stays
+at 64 KiB. This is a short synthetic sample, not a cold-server throughput
+claim.
+
+The same-date 32 MiB network archive replacement regression passed again on
+2026-12-17, including changed members, cache invalidation, source unavailability
+and interrupted publication. Its then-current timer started before the
+replacement ZIP was constructed and written, so the reported 7.629 seconds
+includes setup as well as reindexing. It is not a pure indexing measurement.
+The test timer boundary is being corrected before treating this value as
+application performance evidence.
