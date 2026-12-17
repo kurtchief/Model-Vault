@@ -4,12 +4,13 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`6387b8f` (`fix: validate 3MF packages before preview`). The branch has
-290 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
-286 commits ahead of cached `origin/codex/meshory-development`. That cached ref
+`836a19b` (`feat: enable worker-safe AMF and 3MF geometry`). The branch has
+292 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
+288 commits ahead of cached `origin/codex/meshory-development`. That cached ref
 contains three commits absent locally. This documentation checkpoint will make
-the branch 291 commits beyond `main` and 287 commits ahead of the cached ref.
-The net change inventory contains 174 repository paths.
+the branch 293 commits beyond `main` and 289 commits ahead of the cached ref.
+The net change inventory contains 180 repository paths.
+The AMF/3MF worker parser commit `836a19b` changes six paths in the previous inventory, including four new bounded parser and test files plus two existing workers. It parses AMF/3MF geometry without DOMParser, and worker thumbnails omit embedded material and texture colors.
 The 3MF source/test commit `6387b8f` changes four paths already present in the inventory. The local implementation and documentation changes were reviewed for credentials, personal paths, private network details and unrelated environment data. No network fixture path or contents are included. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
@@ -44,8 +45,8 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact pending local range against the cached development ref is
-`origin/codex/meshory-development..HEAD`, 285 commits after this documentation
-checkpoint. It has a 174-path net inventory against `main`. The cached ref has
+`origin/codex/meshory-development..HEAD`, 289 commits after this documentation
+checkpoint. It has a 180-path net inventory against `main`. The cached ref has
 three commits not in the local branch, so any future synchronization requires
 review and reconciliation without history rewriting. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
@@ -69,41 +70,41 @@ range.
 - .github/workflows/publish-candidate.yml
 - .github/workflows/windows-validation.yml
 - .gitignore
-- docs/advanced-duplicates.md
 - docs/AI-STUDIO-ARCHITECTURE.md
 - docs/AI-STUDIO-REQUIREMENTS.md
-- docs/archive-cache.md
-- docs/deployment.md
 - docs/FEATURE-INVENTORY.md
-- docs/file-organization.md
 - docs/IMPLEMENTATION-AUDIT.md
 - docs/MASTER-ROADMAP.md
-- docs/model-sidecars.md
 - docs/PROGRESS.md
 - docs/RELEASE-CHECKLIST.md
+- docs/SYNC-REVIEW.md
+- docs/TEMPLATE-CATALOG.md
+- docs/advanced-duplicates.md
+- docs/archive-cache.md
+- docs/deployment.md
+- docs/file-organization.md
+- docs/model-sidecars.md
 - docs/studio-api.md
 - docs/studio-mcp.md
 - docs/studio-service.md
-- docs/SYNC-REVIEW.md
-- docs/TEMPLATE-CATALOG.md
 - docs/validation-plan.md
 - package-lock.json
 - package.json
+- scripts/Build-Windows.ps1
+- scripts/New-Icon.ps1
+- scripts/Studio-Service.ps1
 - scripts/benchmark_archive_hash.py
 - scripts/benchmark_catalog.mjs
 - scripts/benchmark_catalog.py
-- scripts/Build-Windows.ps1
 - scripts/check-cad-engine.cjs
 - scripts/check-ipc-arguments.mjs
 - scripts/check-ipc.mjs
-- scripts/New-Icon.ps1
-- scripts/Studio-Service.ps1
 - scripts/studio-service.sh
 - scripts/test_benchmark_archive_hash.py
-- src-tauri/build.rs
-- src-tauri/capabilities/main.json
 - src-tauri/Cargo.lock
 - src-tauri/Cargo.toml
+- src-tauri/build.rs
+- src-tauri/capabilities/main.json
 - src-tauri/icons/icon.ico
 - src-tauri/icons/source.png
 - src-tauri/migrations/022_geometry_content_hash.sql
@@ -146,10 +147,15 @@ range.
 - src/Advanced.tsx
 - src/AiConsent.test.ts
 - src/AiConsent.ts
+- src/AmfGeometry.test.ts
+- src/AmfGeometry.ts
 - src/AmfLoader.test.ts
 - src/ArchiveCompanions.test.ts
 - src/ArchiveCompanions.ts
+- src/ArchiveDuplicateReview.test.tsx
+- src/ArchiveDuplicateReview.tsx
 - src/ArchiveFormat.test.ts
+- src/ArchivePreview.test.tsx
 - src/ArchivePreview.tsx
 - src/ArchivePreviewModel.test.ts
 - src/ArchivePreviewModel.ts
@@ -176,7 +182,6 @@ range.
 - src/GltfResources.test.ts
 - src/GltfResources.ts
 - src/Library.tsx
-- src/main.tsx
 - src/ObjMaterials.test.ts
 - src/ObjMaterials.ts
 - src/Organization.tsx
@@ -185,25 +190,30 @@ range.
 - src/PrintDetails.tsx
 - src/Printing.tsx
 - src/RelocationReview.tsx
+- src/Safe3mf.ts
 - src/SafeAmf.test.ts
 - src/SafeAmf.ts
-- src/Safe3mf.ts
 - src/SemanticIndexProgress.test.tsx
 - src/SemanticIndexProgress.tsx
 - src/StudioLineage.tsx
 - src/StudioWorkspace.test.tsx
 - src/StudioWorkspace.tsx
+- src/ThreeMfGeometry.test.ts
+- src/ThreeMfGeometry.ts
 - src/ThreeMfLoader.test.ts
+- src/Thumbnail.worker.ts
 - src/ThumbnailCacheKey.test.ts
 - src/ThumbnailCacheKey.ts
 - src/ThumbnailDescription.test.ts
 - src/ThumbnailDescription.ts
 - src/ThumbnailGeometry.test.ts
 - src/ThumbnailGeometry.ts
+- src/ThumbnailRender.worker.ts
 - src/ThumbnailRenderPolicy.test.ts
 - src/ThumbnailRenderPolicy.ts
 - src/WorkflowEditor.test.ts
 - src/WorkflowEditor.tsx
+- src/main.tsx
 - studio-engines/rembg/pyproject.toml
 - studio-engines/rembg/uv.lock
 - studio-service/meshory/__init__.py
@@ -215,8 +225,8 @@ range.
 - studio-service/meshory/generation.py
 - studio-service/meshory/image_tools.py
 - studio-service/meshory/mcp_bridge.py
-- studio-service/meshory/mesh_edit.py
 - studio-service/meshory/mesh.py
+- studio-service/meshory/mesh_edit.py
 - studio-service/meshory/nameplate.py
 - studio-service/meshory/phone_stand.py
 - studio-service/meshory/print_3mf.py
@@ -237,7 +247,6 @@ range.
 - studio-service/uv.lock
 - vite.config.ts
 
-The latest local source commit is `b9dcbe11b09ac4d81c780e94db6bcb9b210af084`; the branch contains 288 commits beyond `main` and 174 outgoing repository paths. The documentation checkpoint will bring the branch to 289 commits beyond `main` and 285 commits ahead of the cached development ref. New text records only source-derived implementation facts and sanitized test outcomes. The prior Auto-review decision specifically denied the GitHub `create_blob` upload. No sync attempt or alternate publication mechanism was used. Manual/security review must clear that decision before synchronization is considered.
-The added-line review for this checkpoint found no private fixture address, credentials, local user path, personal information, unrelated environment detail or files from another repository. Test results describe synthetic fixtures and repository source only. The old Auto-review rejection still requires explicit review clearance.
+The current source/test commit is `836a19b431bd58274250d7b1de6d7eb67df5d80d` on `codex/meshory-development`. The branch is 292 commits beyond `main` and 288 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. This documentation checkpoint will produce 293 commits beyond `main` and 289 commits ahead of the cached development ref. The outgoing tree contains 180 repository paths, enumerated above.
 
-The A2 bounded AMF preview source/test commit `b9dcbe1` adds two paths, bringing the outgoing inventory to 174. The branch contains 288 commits beyond `main`, 284 commits ahead of the cached development ref and three remote-only commits remain. This documentation checkpoint will bring the branch to 289 commits beyond `main` and 285 ahead of the cached ref. No remote operation was attempted. Publication remains gated by explicit review of the prior Auto-review denial.
+A source and documentation screening pass found no private fixture address, credential, local user path, personal information, unrelated environment detail or content from another repository. The authorized fixture location is omitted. The previous Auto-review decision denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. No synchronization attempt or alternate publication mechanism was made. Publication requires explicit security-review clearance of that denial and review/reconciliation of the three remote-only commits. All commits remain local.

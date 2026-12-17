@@ -1,5 +1,29 @@
 # Post-implementation validation plan
 
+## A1/A2 worker-safe AMF and 3MF geometry, 2026-12-17
+
+Source/test commit `836a19b431bd58274250d7b1de6d7eb67df5d80d` was validated with:
+
+~~~powershell
+npm.cmd test -- src/ThreeMfGeometry.test.ts src/AmfGeometry.test.ts src/ThreeMfLoader.test.ts src/AmfLoader.test.ts src/ThumbnailGeometry.test.ts src/GeometryFingerprint.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+npm.cmd ls --depth=0 --offline
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused frontend suite passed 27 tests across six files. Full Vitest passed 116 tests across 35 files. The build, IPC/CSP and argument checks, STEP/IGES smoke tests, and cached offline npm audit passed. IPC covered 172 registered commands, 145 literal commands, 200 literal payloads and five dynamic helper groups for manual review. Rust tests passed 174 cases with eight opt-in diagnostics ignored and one Tauri MockRuntime event integration test. Formatting, all-target Cargo check and the Clippy correctness gate passed. Six existing non-correctness Clippy warnings remain. The Windows no-bundle build produced unsigned v1.2.0 `modelvault.exe`, 24,410,624 bytes, SHA-256 `E9625B00AD86E8263265EA6AE59E4D3E2F57EB7570A4DD9B0ABE66609558C6BA`; Authenticode is `NotSigned`. OpenCascade externalization and large-chunk warnings remain. No installer was generated.
+
+AMF and 3MF worker parsers use Saxes with bounds on compressed input, expanded XML, element depth/count, vertices, triangles, component instances and output geometry. Regression tests cover plain and ZIP AMF, 3MF relationships, transforms, cross-format fingerprints, DTD and malformed XML rejection, invalid indexes, cycles, missing references and memory limits. Worker previews use default materials and do not apply embedded material or texture colors. Saxes 6.0.0 (ISC) and xmlchars 2.2.0 (MIT) were already locked as transitive jsdom dependencies and are now direct production dependencies. The offline npm cache lacked metadata for a fresh registry install (`ENOTCACHED`), so no package was fetched.
+
+
 ## A2 shared 3MF package validation, 2026-12-17
 
 Source/test commit `6387b8fd374b0222ac11f727630c4bbada0e9f19` was validated with:
