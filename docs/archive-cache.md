@@ -74,7 +74,7 @@ SMB throughput, so the existing 64 KiB read buffer remains unchanged. A
 representative cold/warm UNC application measurement remains a release gate.
 
 The Windows `large_archive_is_streamed_and_unchanged_index_is_reused` Rust
-regression measured 1.483 seconds for a 32 MiB unchanged-archive verification
+regression measured 1.543 seconds for a 32 MiB unchanged-archive verification
 in the test profile. This is a correctness fixture measurement, not a
 release-profile application benchmark. The full archive digest is still read
 to verify cache identity, preserving same-size/same-timestamp change

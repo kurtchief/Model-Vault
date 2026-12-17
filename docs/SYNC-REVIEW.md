@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`456f8a83d5e472ef18423fc3502432b301016653` (`feat: report exact duplicate hashing progress`). The local branch has
-239 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 240 commits,
+`bb83d37dc522b26d4dae694dfdf79c735eeaa1c8` (`fix: clarify duplicate hash completion progress`). The local branch has
+241 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 242 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 165
 repository paths. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -26,7 +26,7 @@ inventoried `src-tauri/src/power.rs`. The `13aef58` thumbnail/cache increment
 changes five existing paths: `src-tauri/src/scanner.rs`,
 `src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
 `src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
-contains 163 paths, including the new archive preview helper and its regression test. The exact-hash progress increment adds `src/DuplicateHashProgress.tsx` and its regression test, bringing the outgoing inventory to 165 paths.
+contains 163 paths, including the new archive preview helper and its regression test. The exact-hash progress increment adds `src/DuplicateHashProgress.tsx` and its regression test, bringing the outgoing inventory to 165 paths. The follow-up completion-state commit changes already inventoried source and test files.
 The recent application and documentation changes were
 screened and contain no private test-share path, credentials, or unrelated
 environment information.
@@ -45,7 +45,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 240 local commits through this documentation
+outstanding review range will be 242 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three

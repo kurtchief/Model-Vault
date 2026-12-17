@@ -1463,6 +1463,16 @@ With `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`, the full locked off
 
 Test-only commit `e236c98d2fe58dfaafd79edc2408d5f4b5bef0fb` adds a cleanup-scope regression for the temporary duplicate-size snapshot. The full locked offline all-target Windows Rust suite passed 150 tests with five opt-in diagnostics ignored. All-target Clippy, formatting and whitespace checks passed with six pre-existing warnings. Application source did not change after the no-bundle build recorded above.
 
+### Exact-hash completion contract and archive timing, 2026-12-16
+
+At source/test commit `bb83d37dc522b26d4dae694dfdf79c735eeaa1c8`, progress events now carry `complete` alongside the start-time candidate denominator, processed, hashed, failed and cancelled fields. The UI explicitly says the candidate total was counted at run start because concurrent catalog changes can make the final processed count lower. The Rust serialization contract regression and all three frontend progress-view regressions passed.
+
+With `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`, the full locked offline all-target Windows test run passed 151 tests with five opt-in diagnostics ignored. The matching Cargo check and Clippy passed. Rust formatting, frontend build, 93 Vitest tests across 29 files, IPC/CSP, CAD smoke checks, offline npm audit and whitespace checks passed. Clippy retained six existing warnings.
+
+The focused command `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets archive_catalog::content_tests::large_archive_is_streamed_and_unchanged_index_is_reused -- --exact --nocapture` passed. It printed `32 MiB archive verification took 1.5431914s`. This measures the fixture verification phase in the Windows test profile. It is not a release build benchmark, app UI timing or network throughput measurement.
+
+`npm.cmd run tauri -- build --no-bundle` passed and produced the version 1.2.0 executable, 24,363,520 bytes with SHA-256 `72B8B05AD096AE7A7D9B2571207B7A894EDD703B39894796BC2259B69BF88C17`. Authenticode reports `NotSigned`; no installer was generated. Node 22 CI, large-library exact-hash timing and active-cancellation runtime checks, network-root acceptance, WebView2 runtime, hardware and release signing remain open.
+
 ### Exact duplicate hashing progress, 2026-12-16
 
 At source/test commit `456f8a83d5e472ef18423fc3502432b301016653`, exact duplicate hashing reports a stable candidate count and throttled progress through the Tauri event `duplicate-hash-progress`. The React panel shows processed, saved, failed and cancelled counts with accessible status text and a bounded progress element. The database regression confirms the count uses the same available, unhashed duplicate-size candidates as page reads and respects the captured ID ceiling. Three Vitest regressions cover labeling, accessible rendering, cancellation state and progress clamping.
