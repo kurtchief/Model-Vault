@@ -1427,3 +1427,14 @@ this increment. Continue with offline/unreadable roots and worker recovery.
 lock and local advisory cache and returned `found 0 vulnerabilities`. No package
 or lockfile changes were needed. The Windows workflow still pins Node.js 22,
 so its current-branch install, audit, build and test jobs remain a CI gate.
+
+
+### Frontend and Studio service verification, 2026-12-16
+
+At test commit `5c18a52`, `npm.cmd test -- --reporter=dot` passed 90 tests across 28 files. The Tauri no-bundle command in the preceding record also passed TypeScript and Vite production builds.
+
+The system `python.exe` resolved to an inaccessible Windows Store launcher. The project virtual environment was available and required no installation.
+
+- `studio-service/.venv/Scripts/python.exe --version` reported Python 3.12.16.
+- `studio-service/.venv/Scripts/python.exe -m pytest studio-service/tests -q --basetemp=studio-service/.pytest-tmp` passed 47 tests in 89.69 seconds.
+- The pytest temporary directory created for this run was removed after verification.
