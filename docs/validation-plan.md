@@ -2547,3 +2547,20 @@ Rust test passed. It moves only the synthetic fixture's destination folder,
 confirms failed undo leaves source and copied output intact, restores the
 folder, and confirms an explicit retry completes. This test-only follow-up did
 not rerun the full suite or native release build.
+
+## B2 CUDA capability discovery, 2026-12-17
+
+From the Studio service directory, the focused model registry command
+python -m pytest tests/test_model_registry.py -q passed 6 tests. The complete
+Python 3.12.16 service command
+python -m pytest -q --basetemp .pytest-b2-capability-checkpoint passed 79 tests
+in 125.69 seconds. The same checkpoint ran
+python -m compileall -q meshory tests successfully. The temporary test
+directory was removed after checking its resolved path remained inside the
+service checkout.
+
+The synthetic provider tests represent two independently addressable CUDA
+devices and validate sanitized compute capability and VRAM metadata. No CUDA
+device, NVIDIA driver, TripoSR model, or real inference was available or
+executed. Frontend, Rust, installer, remote-worker, and production release
+gates were unaffected by this Python-only increment.

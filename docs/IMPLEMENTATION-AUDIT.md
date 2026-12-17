@@ -674,3 +674,9 @@ Python byte-compilation passed. The 139-test frontend suite, TypeScript/Vite
 production build, IPC/CSP/payload checks, CAD smoke tests, and offline npm audit
 passed. The current Windows preview build also completed with the dedicated
 preview identifier. Slicer and physical-print acceptance remain open.
+
+## B2 CUDA runtime and device capability reporting, 2026-12-17
+
+The opt-in TripoSR probe now reports the PyTorch version, validated CUDA runtime version, CPU fallback, and up to two separately identified CUDA devices. GPU metadata includes a sanitized display name, compute capability, and total VRAM. Probe normalization rejects duplicate or unsupported device IDs, invalid kinds, malformed names or capabilities, and invalid memory values. The authenticated model inventory returns only the validated metadata. It does not include local model paths or current free VRAM.
+
+Synthetic tests cover two independently addressable 16 GiB T4-like devices, CPU retention, malformed capability/version data, unsafe device names, duplicate and unsupported device IDs, and invalid memory values. The complete service suite passed 79 tests in 125.69 seconds, and Python byte-compilation passed. These tests do not run the optional TripoSR probe, CUDA, real inference, or T4 hardware. Driver compatibility, model fit, live utilization, GPU scheduling, and OOM recovery remain open.

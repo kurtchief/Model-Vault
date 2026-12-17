@@ -5,9 +5,14 @@
 The optional [Studio service](studio-service.md) provides a persistent CPU queue,
 versioned STL workflows, print topology checks and an opt-in TripoSR adapter.
 The desktop uses a fixed loopback bridge and stores imported model provenance
-in catalog schema 25. TripoSR inference and hardware compatibility remain
-unverified. Other providers, remote transport and the remaining studios are
-planned in the sections below.
+in catalog schema 25. Its authenticated model inventory reports the probed
+PyTorch and CUDA runtime versions and lists CPU plus up to two CUDA devices as
+separate entries. GPU entries include sanitized device name, compute
+capability, and total VRAM. This is startup capability discovery rather than
+live utilization telemetry. Synthetic tests cover the device metadata path,
+but TripoSR inference and hardware compatibility remain unverified. Other
+providers, remote transport and the remaining studios are planned in the
+sections below.
 
 The sections below describe the target architecture. Baseline Model-Vault remains
 a local Tauri/React app with Rust commands and SQLite. It must remain useful when
@@ -62,3 +67,10 @@ Feature availability should distinguish installed, reachable, compatible, licens
 ## Deployment and GPU validation
 
 Provide reproducible install, update, health-check, backup, uninstall and rollback scripts for Windows local service and Linux VM/LXC as supported. Document firewall/TLS/auth and data retention. Do not deploy to live Proxmox from this repository task. For the two Tesla T4 cards, record driver/CUDA/PyTorch/model revisions and benchmark each device independently, then test concurrent queues without assuming shared VRAM. Exercise CPU fallback only when the adapter supports it, plus OOM recovery and service restart.
+
+The current TripoSR probe retains CPU as an available device and reports at
+most cuda:0 and cuda:1 independently. Device identity, compute capability,
+total VRAM, PyTorch version, and CUDA runtime version are capability metadata.
+They do not prove a model fits, report current free VRAM, or establish driver
+compatibility. The T4 matrix, actual driver version, inference benchmarks,
+concurrency behavior, and OOM recovery remain external acceptance work.

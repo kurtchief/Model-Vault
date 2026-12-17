@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 import uuid
@@ -12,14 +13,48 @@ from .mesh import MAX_BYTES, Cancelled
 
 RUNNER = Path(__file__).with_name("triposr_runner.py")
 DEVICE_IDS = ("cpu", "cuda:0", "cuda:1")
+_CUDA_VERSION = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?\Z")
+_DEVICE_NAME = re.compile(r"[^A-Za-z0-9 ._()+-]")
+_WHITESPACE = re.compile(r"\s+")
+_COMPUTE_CAPABILITY = re.compile(r"[0-9]{1,2}\.[0-9]{1,2}\Z")
+
+
+def _normalize_probe_devices(values):
+    devices = [{"id": "cpu", "kind": "cpu"}]
+    seen = {"cpu"}
+    if not isinstance(values, list):
+        return devices
+    for value in values:
+        if not isinstance(value, dict):
+            continue
+        identifier = value.get("id")
+        if identifier not in DEVICE_IDS[1:] or identifier in seen or value.get("kind") != "cuda":
+            continue
+        device = {"id": identifier, "kind": "cuda"}
+        name = value.get("name")
+        if isinstance(name, str):
+            safe_name = _WHITESPACE.sub(" ", _DEVICE_NAME.sub(" ", name)).strip()[:96]
+            if safe_name:
+                device["name"] = safe_name
+        capability = value.get("compute_capability")
+        if isinstance(capability, str) and _COMPUTE_CAPABILITY.fullmatch(capability):
+            device["compute_capability"] = capability
+        memory = value.get("memory_bytes")
+        if isinstance(memory, int) and not isinstance(memory, bool) and 0 < memory <= 2**63 - 1:
+            device["memory_bytes"] = memory
+        devices.append(device)
+        seen.add(identifier)
+    return devices
 
 
 class TripoAdapter:
-    def __init__(self, python: Path, weights: Path, devices: list[dict], torch_version: str | None = None):
+    def __init__(self, python: Path, weights: Path, devices: list[dict], torch_version: str | None = None,
+                 cuda_version: str | None = None):
         self.python = python
         self.weights = weights
-        self.devices = devices
+        self.devices = _normalize_probe_devices(devices)
         self.torch_version = torch_version
+        self.cuda_version = cuda_version
 
     @classmethod
     def from_environment(cls):
@@ -34,14 +69,18 @@ class TripoAdapter:
             result = subprocess.run([str(python), "-I", str(RUNNER), "--probe"], capture_output=True,
                                     timeout=60, env=cls.environment(), check=True)
             probe = json.loads(result.stdout)
-            devices = probe["devices"]
-            devices = [d for d in devices if d.get("id") in DEVICE_IDS]
+            if not isinstance(probe, dict):
+                return None
+            devices = _normalize_probe_devices(probe.get("devices"))
             torch_version = probe.get("torch_version")
             if not isinstance(torch_version, str) or not 1 <= len(torch_version) <= 64 or any(
                     character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.+-_"
                     for character in torch_version):
                 torch_version = None
-            return cls(python, weights, devices, torch_version) if devices else None
+            cuda_version = probe.get("cuda_runtime_version")
+            if not isinstance(cuda_version, str) or not _CUDA_VERSION.fullmatch(cuda_version):
+                cuda_version = None
+            return cls(python, weights, devices, torch_version, cuda_version) if devices else None
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             return None
 

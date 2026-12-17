@@ -4,6 +4,10 @@ import os
 import re
 
 _CHECKPOINT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,120}\.safetensors\Z")
+_DEVICE_NAME = re.compile(r"[^A-Za-z0-9 ._()+-]")
+_WHITESPACE = re.compile(r"\s+")
+_COMPUTE_CAPABILITY = re.compile(r"[0-9]{1,2}\.[0-9]{1,2}\Z")
+_CUDA_VERSION = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?\Z")
 
 
 def _availability(flag, instance):
@@ -14,16 +18,29 @@ def _availability(flag, instance):
 
 def _device_summary(devices):
     summary = []
+    seen = set()
     for device in devices or []:
+        if not isinstance(device, dict):
+            continue
         identifier = device.get("id")
         kind = device.get("kind")
-        if not isinstance(identifier, str) or not isinstance(kind, str):
+        if (identifier not in ("cpu", "cuda:0", "cuda:1") or identifier in seen
+                or kind != ("cpu" if identifier == "cpu" else "cuda")):
             continue
         record = {"id": identifier, "kind": kind}
         memory = device.get("memory_bytes")
-        if isinstance(memory, int) and not isinstance(memory, bool) and memory >= 0:
+        if isinstance(memory, int) and not isinstance(memory, bool) and 0 < memory <= 2**63 - 1:
             record["memory_bytes"] = memory
+        name = device.get("name")
+        if isinstance(name, str):
+            safe_name = _WHITESPACE.sub(" ", _DEVICE_NAME.sub(" ", name)).strip()[:96]
+            if safe_name:
+                record["name"] = safe_name
+        capability = device.get("compute_capability")
+        if isinstance(capability, str) and _COMPUTE_CAPABILITY.fullmatch(capability):
+            record["compute_capability"] = capability
         summary.append(record)
+        seen.add(identifier)
     return summary
 
 
@@ -55,6 +72,9 @@ def registry(generator=None, background_remover=None, text_provider=None):
             "capabilities": ["image_to_3d"] if generator else [],
             "devices": _device_summary(generator.devices) if generator else [],
             "torch_version": getattr(generator, "torch_version", None) if generator else None,
+            "cuda_runtime_version": (getattr(generator, "cuda_version", None)
+                                     if generator and isinstance(getattr(generator, "cuda_version", None), str)
+                                     and _CUDA_VERSION.fullmatch(generator.cuda_version) else None),
         },
         {
             "id": "comfyui",

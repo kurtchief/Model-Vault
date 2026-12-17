@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import struct
 import sys
 import warnings
@@ -25,12 +26,28 @@ def main():
 
     if args.probe:
         devices = [{"id": "cpu", "kind": "cpu"}]
+        cuda_version = torch.version.cuda
+        version_pattern = r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?"
+        if not isinstance(cuda_version, str) or not re.fullmatch(version_pattern, cuda_version):
+            cuda_version = None
         if torch.cuda.is_available():
             for i in range(min(torch.cuda.device_count(), 2)):
-                props = torch.cuda.get_device_properties(i)
-                devices.append({"id": f"cuda:{i}", "kind": "cuda", "name": props.name,
-                                "memory_bytes": props.total_memory})
-        print(json.dumps({"devices": devices, "torch_version": torch.__version__}))
+                try:
+                    props = torch.cuda.get_device_properties(i)
+                    name = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 ._()+-]", " ", str(props.name))).strip()[:96]
+                    capability = f"{props.major}.{props.minor}"
+                    device = {"id": f"cuda:{i}", "kind": "cuda"}
+                    if name:
+                        device["name"] = name
+                    if re.fullmatch(r"[0-9]{1,2}\.[0-9]{1,2}", capability):
+                        device["compute_capability"] = capability
+                    if isinstance(props.total_memory, int) and props.total_memory > 0:
+                        device["memory_bytes"] = props.total_memory
+                    devices.append(device)
+                except (RuntimeError, ValueError, TypeError):
+                    continue
+        print(json.dumps({"devices": devices, "torch_version": torch.__version__,
+                          "cuda_runtime_version": cuda_version}))
         return 0
     if not all((args.image, args.weights, args.output)):
         return 2
