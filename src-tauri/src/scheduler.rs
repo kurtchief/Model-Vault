@@ -188,21 +188,69 @@ pub fn scan_error_details(
 
 #[derive(serde::Serialize)]
 pub struct Activity {
+    active_scan_count: i64,
+    active_scans: Vec<(i64, String, String, String)>,
     scans: Vec<(i64, String, String, String)>,
     schedules: Vec<(String, i64, i64)>,
     events: Vec<(String, String, String)>,
     thumbnail_failures: i64,
     last_backup: Option<String>,
 }
-#[tauri::command]
-pub fn background_activity(db: State<'_, Database>) -> Result<Activity, String> {
-    let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT j.id,coalesce(s.path,'Removed source'),j.status,j.created_at FROM scan_jobs j LEFT JOIN sources s ON s.id=j.source_id ORDER BY j.id DESC LIMIT 20").map_err(db_err)?;
-    let scans = s
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+
+const ACTIVITY_SCAN_DETAIL_LIMIT: i64 = 100;
+const ACTIVITY_RECENT_SCAN_LIMIT: i64 = 20;
+
+type ActivityScanRow = (i64, String, String, String);
+
+struct ScanActivity {
+    active_count: i64,
+    active_scans: Vec<ActivityScanRow>,
+    recent_scans: Vec<ActivityScanRow>,
+}
+
+fn activity_scans(c: &Connection) -> Result<ScanActivity, String> {
+    let active_count = c
+        .query_row(
+            "SELECT count(*) FROM scan_jobs WHERE status IN ('running','cancelling')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    let mut active = c
+        .prepare(
+            "SELECT j.id,coalesce(s.path,'Removed source'),j.status,j.created_at FROM scan_jobs j LEFT JOIN sources s ON s.id=j.source_id WHERE j.status IN ('running','cancelling') ORDER BY j.id DESC LIMIT ?1",
+        )
+        .map_err(db_err)?;
+    let active_scans = active
+        .query_map([ACTIVITY_SCAN_DETAIL_LIMIT], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
         .map_err(db_err)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_err)?;
+    let mut recent = c
+        .prepare(
+            "SELECT j.id,coalesce(s.path,'Removed source'),j.status,j.created_at FROM scan_jobs j LEFT JOIN sources s ON s.id=j.source_id WHERE j.status NOT IN ('running','cancelling') ORDER BY j.id DESC LIMIT ?1",
+        )
+        .map_err(db_err)?;
+    let recent_scans = recent
+        .query_map([ACTIVITY_RECENT_SCAN_LIMIT], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .map_err(db_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_err)?;
+    Ok(ScanActivity {
+        active_count,
+        active_scans,
+        recent_scans,
+    })
+}
+
+#[tauri::command]
+pub fn background_activity(db: State<'_, Database>) -> Result<Activity, String> {
+    let c = db.0.lock().map_err(db_err)?;
+    let scan_activity = activity_scans(&c)?;
     let mut s=c.prepare("SELECT s.path,q.interval_minutes,q.next_at FROM scan_schedules q JOIN sources s ON s.id=q.source_id WHERE s.enabled=1 ORDER BY q.next_at LIMIT 100").map_err(db_err)?;
     let schedules = s
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
@@ -227,7 +275,9 @@ pub fn background_activity(db: State<'_, Database>) -> Result<Activity, String> 
         .optional()
         .map_err(db_err)?;
     Ok(Activity {
-        scans,
+        active_scan_count: scan_activity.active_count,
+        active_scans: scan_activity.active_scans,
+        scans: scan_activity.recent_scans,
         schedules,
         events,
         thumbnail_failures,
@@ -248,6 +298,64 @@ mod tests {
         )
         .unwrap();
         c
+    }
+
+    fn activity_db() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE sources(id INTEGER PRIMARY KEY,path TEXT NOT NULL);
+             CREATE TABLE scan_jobs(id INTEGER PRIMARY KEY,source_id INTEGER,status TEXT NOT NULL,created_at TEXT NOT NULL);
+             INSERT INTO sources VALUES(1,'Library');",
+        )
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn activity_keeps_old_active_scans_visible_outside_recent_history_window() {
+        let c = activity_db();
+        for id in 1..=25 {
+            let status = if id == 1 { "running" } else { "completed" };
+            c.execute(
+                "INSERT INTO scan_jobs(id,source_id,status,created_at) VALUES(?1,1,?2,'time')",
+                params![id, status],
+            )
+            .unwrap();
+        }
+
+        let activity = activity_scans(&c).unwrap();
+        assert_eq!(activity.active_count, 1);
+        assert_eq!(
+            activity.active_scans,
+            vec![(1, "Library".into(), "running".into(), "time".into())]
+        );
+        assert_eq!(
+            activity.recent_scans.len(),
+            ACTIVITY_RECENT_SCAN_LIMIT as usize
+        );
+        assert_eq!(activity.recent_scans.first().unwrap().0, 25);
+        assert_eq!(activity.recent_scans.last().unwrap().0, 6);
+        assert!(activity.recent_scans.iter().all(|scan| scan.0 != 1));
+    }
+
+    #[test]
+    fn activity_counts_all_active_scans_and_bounds_detail_rows() {
+        let c = activity_db();
+        for id in 1..=105 {
+            c.execute(
+                "INSERT INTO scan_jobs(id,source_id,status,created_at) VALUES(?1,1,'running','time')",
+                [id],
+            )
+            .unwrap();
+        }
+
+        let activity = activity_scans(&c).unwrap();
+        assert_eq!(activity.active_count, 105);
+        assert_eq!(
+            activity.active_scans.len(),
+            ACTIVITY_SCAN_DETAIL_LIMIT as usize
+        );
+        assert!(activity.recent_scans.is_empty());
     }
 
     #[test]
