@@ -4,9 +4,9 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`ed4fe3a` (`test: measure repeated-shape geometry false candidates`). The local branch has
-276 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 277 commits,
+`a7c7bcf` (`fix: bind previews to selected model locations`). The local branch has
+278 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
+This documentation checkpoint will bring the outgoing range to 279 commits,
 with three commits on the cached remote-tracking branch absent locally. The
 net change inventory contains 172 repository paths. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
@@ -14,7 +14,7 @@ thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
 The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
 The A3 writer-race and A2 portability source commits change already inventoried paths. The relocation-review source increment added `src/RelocationReview.tsx` to the outgoing path inventory.
-The thumbnail cache-policy source increment changes three paths already in the
+The selected-location preview/sidecar increment changes seven paths already in the outgoing inventory. It adds no new code paths. The thumbnail cache-policy source increment changes three paths already in the
 outgoing inventory. The OBJ background-job increment adds
 `src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. Migration 027
 adds `src-tauri/migrations/027_thumbnail_revisions.sql`, bringing the total to
@@ -26,7 +26,7 @@ changes five existing paths: `src-tauri/src/scanner.rs`,
 `src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
 `src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
 contains 163 paths, including the new archive preview helper and its regression test. The exact-hash progress increment adds `src/DuplicateHashProgress.tsx` and its regression test, bringing the outgoing inventory to 165 paths. The follow-up completion-state commit changes already inventoried source and test files.
-The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f`, `ed4fe3a` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
+The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f`, `ed4fe3a`, `a7c7bcf` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The A2 selected-location regression uses synthetic model and MTL bytes and contains no user files. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -42,7 +42,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact
-outstanding review range will be 270 local commits through this documentation
+outstanding review range is 279 local commits through this documentation
 checkpoint beyond
 `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
 source and documentation files. After explicit clearance, reconcile the three
@@ -232,3 +232,6 @@ range.
 - studio-service/tests/test_service.py
 - studio-service/uv.lock
 - vite.config.ts
+
+The latest local source commit is `a7c7bcffd598bc0fe472db0b9f66fac3ffdebc3a`; the branch contains 278 commits beyond the common base and 172 outgoing repository paths. The documentation checkpoint will bring the range to 279 commits without adding new paths. New text records only source-derived implementation facts and sanitized test outcomes. The prior Auto-review decision specifically denied the GitHub `create_blob` upload. No sync attempt or alternate publication mechanism was used. Manual/security review must clear that decision before synchronization is considered.
+The added-line review for this checkpoint found no private fixture address, credentials, local user path, personal information, unrelated environment detail or files from another repository. Test results describe synthetic fixtures and repository source only. The old Auto-review rejection still requires explicit review clearance.

@@ -1875,3 +1875,23 @@ At source commit `3394808`, the full frontend suite passed 100 tests across 32 f
 ## A1 repeated-component hard-negative measurement, 2026-12-17
 
 `npm.cmd test -- src/GeometryFingerprint.test.ts --reporter=verbose` passed 12 tests. The new repeated-component fixture reported similarity 0.921808658495187 for two box assemblies with 5% spacing difference, above the 80% review threshold. The full `npm.cmd test` run passed 101 tests across 32 files. Production build, IPC/CSP and argument checks, STEP/IGES smoke tests, and offline npm audit passed. Five dynamic IPC helper groups remain for manual source review. This commit changes only a test, so the no-bundle build from production source `417900f` remains applicable and produced the unsigned 24,434,688-byte executable recorded in the preceding A1 checkpoint.
+
+## A2 selected-location preview checkpoint, 2026-12-17
+
+Source/test commit `a7c7bcffd598bc0fe472db0b9f66fac3ffdebc3a` was validated with:
+
+```powershell
+npm.cmd test -- src/FilesystemObjThumbnail.test.ts src/GltfLoader.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- -D clippy::correctness
+npm.cmd run tauri -- build --no-bundle
+```
+
+Focused frontend tests passed 2/2 and the full frontend suite passed 101 tests across 32 files. The production build passed with existing OpenCascade browser externalization and large-chunk warnings. IPC checks reported 172 registered commands, 145 literal frontend calls, 200 literal payloads and five dynamic helper groups requiring manual review. STEP and IGES smoke checks each loaded one mesh. Offline npm audit reported zero vulnerabilities in its cached advisory data. The Rust suite passed 174 tests with eight opt-in diagnostics ignored and one MockRuntime event integration test. Rust formatting, all-target check and Clippy passed with six existing warnings and no correctness findings. The Windows no-bundle build produced unsigned v1.2.0 `modelvault.exe` (24,391,680 bytes, SHA-256 `7378013739A1559A67C39497C1CD83574CC70AECA7BC538868CB565906D5E493`). Authenticode reports `NotSigned`. The approved disposable network fixture folder is unavailable in this shell. Installer generation, upgrade/rollback, live WebView2 and signing were not verified.
