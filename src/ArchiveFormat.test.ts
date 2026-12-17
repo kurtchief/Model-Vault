@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { DeferredObjThumbnailError } from './ObjMaterials';
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
@@ -24,10 +25,12 @@ describe('archived model format dispatch', () => {
     invokeMock.mockResolvedValue(framed([
       new TextEncoder().encode('newmtl red\nKd 1 0 0'),
     ]));
-    const { parseModel } = await import('./Formats');
+    const { parseModel, parseModelForWorker } = await import('./Formats');
     const source = new TextEncoder().encode(
       'mtllib materials/red.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl red\nf 1 2 3',
     ).buffer;
+    await expect(parseModelForWorker(source, 'obj')).rejects.toBeInstanceOf(DeferredObjThumbnailError);
+    expect(invokeMock).not.toHaveBeenCalled();
     const model = await parseModel(source, 'obj', 12, {
       id: 12, index: 4, sourceSha256: 'b'.repeat(64),
     });

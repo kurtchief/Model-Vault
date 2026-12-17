@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { backgroundThumbnailSupported } from './ThumbnailGeometry';
 
 describe('background thumbnail worker eligibility', () => {
-  it('defers filesystem and archive OBJ previews to sidecar-aware on-demand rendering', () => {
-    expect(backgroundThumbnailSupported('obj')).toBe(false);
-    expect(backgroundThumbnailSupported('OBJ')).toBe(false);
+  it('supports geometry-only OBJ files in background workers', () => {
+    expect(backgroundThumbnailSupported('obj')).toBe(true);
+    expect(backgroundThumbnailSupported('OBJ')).toBe(true);
   });
 
   it('retains worker-backed previews for supported mesh formats', () => {

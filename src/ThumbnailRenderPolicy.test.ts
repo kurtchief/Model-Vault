@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   shouldRenderFilesystemWithSidecars,
   shouldReuseCachedThumbnail,
+  shouldUseThumbnailWorker,
 } from './ThumbnailRenderPolicy';
 
 describe('filesystem sidecar thumbnail rendering', () => {
@@ -30,6 +31,14 @@ describe('filesystem sidecar thumbnail rendering', () => {
       expect(shouldRenderFilesystemWithSidecars(format, 3, true)).toBe(false);
       expect(shouldReuseCachedThumbnail(format, 3, true)).toBe(true);
     }
+  });
+
+  it('uses companion-aware visible loaders for archived sidecar formats', () => {
+    for (const format of ['obj', 'gltf', 'glb', 'fbx']) {
+      expect(shouldUseThumbnailWorker(format, 3, true)).toBe(false);
+      expect(shouldUseThumbnailWorker(format, 3, false)).toBe(true);
+    }
+    expect(shouldUseThumbnailWorker('obj', undefined, true)).toBe(true);
   });
 
   it('does not affect other formats', () => {

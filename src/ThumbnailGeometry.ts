@@ -3,8 +3,9 @@ import {invoke} from '@tauri-apps/api/core';
 import type {PreviewModel} from './Preview';
 import {DeferredFbxThumbnailError} from './FbxResources';
 import {DeferredGltfThumbnailError} from './GltfResources';
+import {DeferredObjThumbnailError} from './ObjMaterials';
 type Mesh={kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number};
-export const workerFormats=['stl','ply','off','3mf','amf','glb','gltf','fbx'];
+export const workerFormats=['stl','obj','ply','off','3mf','amf','glb','gltf','fbx'];
 export function backgroundThumbnailSupported(format:string){
  return workerFormats.includes(format.toLowerCase());
 }
@@ -19,7 +20,7 @@ export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
  const meshes=await new Promise<Mesh[]>((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};
   const timer=setTimeout(()=>{finish();reject(Error('Thumbnail parsing timed out'))},60000);
-  worker.onmessage=e=>{finish();if(e.data.deferred==='external-textures')reject(new DeferredFbxThumbnailError());else if(e.data.deferred)reject(new DeferredGltfThumbnailError(e.data.deferred));else if(e.data.error)reject(Error(e.data.error));else resolve(e.data.meshes)};
+  worker.onmessage=e=>{finish();if(e.data.deferred==='external-textures')reject(new DeferredFbxThumbnailError());else if(e.data.deferred==='external-materials')reject(new DeferredObjThumbnailError());else if(e.data.deferred)reject(new DeferredGltfThumbnailError(e.data.deferred));else if(e.data.error)reject(Error(e.data.error));else resolve(e.data.meshes)};
   worker.onerror=e=>{finish();reject(Error(e.message||'Thumbnail worker failed'))};
   worker.onmessageerror=()=>{finish();reject(Error('Thumbnail worker message failed'))};
   try{worker.postMessage({raw,format:m.format},[raw])}catch(e){finish();reject(e)}
@@ -45,7 +46,7 @@ export async function workerRender(m:PreviewModel):Promise<string|undefined>{
  return new Promise((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};
   const timer=setTimeout(()=>{finish();reject(Error('Thumbnail rendering timed out'))},60000);
-  worker.onmessage=e=>{finish();if(e.data.unsupported){offscreenUnavailable=true;resolve(undefined)}else if(e.data.deferred==='external-textures')reject(new DeferredFbxThumbnailError());else if(e.data.deferred)reject(new DeferredGltfThumbnailError(e.data.deferred));else if(e.data.error)reject(Error(e.data.error));else resolve(e.data.data)};
+  worker.onmessage=e=>{finish();if(e.data.unsupported){offscreenUnavailable=true;resolve(undefined)}else if(e.data.deferred==='external-textures')reject(new DeferredFbxThumbnailError());else if(e.data.deferred==='external-materials')reject(new DeferredObjThumbnailError());else if(e.data.deferred)reject(new DeferredGltfThumbnailError(e.data.deferred));else if(e.data.error)reject(Error(e.data.error));else resolve(e.data.data)};
   worker.onerror=()=>{finish();offscreenUnavailable=true;resolve(undefined)};
   worker.onmessageerror=()=>{finish();offscreenUnavailable=true;resolve(undefined)};
   try{worker.postMessage({raw,format:m.format},[raw])}catch(e){finish();reject(e)}

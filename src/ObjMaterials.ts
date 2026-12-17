@@ -7,6 +7,19 @@ const imageTypes: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp',
 };
 
+export class DeferredObjThumbnailError extends Error {
+  constructor() {
+    super('OBJ background thumbnail deferred because referenced material libraries require a companion reader');
+    this.name = 'DeferredObjThumbnailError';
+  }
+}
+
+export function objMaterialLibraries(source: string): string[] {
+  return [...source.matchAll(/^[\t ]*mtllib[\t ]+([^\r\n]+)$/gim)]
+    .map(match => match[1].trim())
+    .filter(Boolean);
+}
+
 // Resolve paths within the model folder. The native reader independently checks
 // the resolved path and rejects links and reparse points.
 export function companionPath(directory: string, reference: string): string {
@@ -29,7 +42,7 @@ export async function parseObjWithMaterials(
   read: (path: string) => Promise<ArrayBuffer>,
   readBatch?: (paths: string[]) => Promise<Map<string, ArrayBuffer>>,
 ): Promise<THREE.Object3D> {
-  const libraries = [...source.matchAll(/^\s*mtllib\s+([^\r\n]+)$/gim)].map(m => m[1].trim());
+  const libraries = objMaterialLibraries(source);
   if (!libraries.length) return new OBJLoader().parse(source);
   if (libraries.length > 8) throw Error('OBJ material library limit exceeded');
   const urls = new Map<string, string>();
