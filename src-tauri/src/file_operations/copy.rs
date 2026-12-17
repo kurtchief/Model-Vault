@@ -234,6 +234,50 @@ impl DurableWriter for fs::File {
     }
 }
 
+fn hold_destination_ancestors(destination: &Path) -> Result<Vec<fs::File>, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+        const FILE_SHARE_READ: u32 = 0x0000_0001;
+        const FILE_SHARE_WRITE: u32 = 0x0000_0002;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+
+        let mut directories = destination
+            .parent()
+            .ok_or_else(|| "Destination has no parent folder".to_string())?
+            .ancestors()
+            .collect::<Vec<_>>();
+        directories.reverse();
+        let mut handles = Vec::with_capacity(directories.len());
+        for directory in directories {
+            let handle = fs::OpenOptions::new()
+                .read(true)
+                // Withholding FILE_SHARE_DELETE prevents an ancestor directory from
+                // being renamed or replaced while the output is being created.
+                .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+                .open(directory)
+                .map_err(|error| format!("Cannot hold destination folder safely: {error}"))?;
+            let metadata = handle
+                .metadata()
+                .map_err(|error| format!("Cannot verify destination folder: {error}"))?;
+            if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            {
+                return Err("Destination folder cannot contain reparse points".into());
+            }
+            handles.push(handle);
+        }
+        Ok(handles)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = destination;
+        Ok(Vec::new())
+    }
+}
+
 fn copy_one_with(
     db: &Mutex<Connection>,
     journal: &CopyJournal,
@@ -285,8 +329,15 @@ fn copy_one_with_writer<W: DurableWriter>(
         return Err("Source changed while opening".into());
     }
     before_create()?;
+    let confirmed_destination = destination_path(journal, item, false)?;
+    if normalized(&confirmed_destination) != normalized(&destination) {
+        return Err("Destination changed while preparing the copy".into());
+    }
+    // Hold the checked directory chain through the write so a Windows junction
+    // cannot redirect the path after the final revalidation.
+    let _directory_handles = hold_destination_ancestors(&confirmed_destination)?;
     // create_new prevents overwrites, including races with other programs.
-    let mut output = create_output(&destination)?;
+    let mut output = create_output(&confirmed_destination)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 65536];
     let mut size = 0u64;
@@ -1264,6 +1315,59 @@ mod tests {
         assert_eq!(fs::read(&f.source).unwrap(), b"original");
         assert!(!redirected_destination.join("model.stl").exists());
         fs::remove_dir(&f.dest).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn destination_junction_swap_before_output_creation_is_rejected() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let original_destination = f.root.join("destination-before-copy-swap");
+        let redirected_destination = f.root.join("redirected-before-copy");
+        fs::create_dir(&redirected_destination).unwrap();
+        let mut fixture_error = None;
+
+        let result = execute_with(&f.db, journal.id, |db, journal, item| {
+            copy_one_with(db, journal, item, || {
+                fs::rename(&f.dest, &original_destination).map_err(db_err)?;
+                if let Err(error) = create_directory_junction(&f.dest, &redirected_destination) {
+                    fs::rename(&original_destination, &f.dest).map_err(db_err)?;
+                    fixture_error = Some(error.clone());
+                    return Err(error);
+                }
+                Ok(())
+            })
+        })
+        .unwrap();
+
+        if let Some(error) = fixture_error {
+            if error.to_ascii_lowercase().contains("access is denied")
+                || error.to_ascii_lowercase().contains("access denied")
+            {
+                eprintln!(
+                    "SKIPPED: Windows denied creation of the disposable destination junction"
+                );
+                return;
+            }
+            panic!("Could not create a disposable destination junction: {error}");
+        }
+        assert_eq!(result.items[0].status, "failed");
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
+        assert!(!redirected_destination.join("model.stl").exists());
+        fs::remove_dir(&f.dest).unwrap();
+        fs::rename(&original_destination, &f.dest).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn destination_ancestor_handles_prevent_directory_replacement() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let held = hold_destination_ancestors(&f.dest.join("model.stl")).unwrap();
+        let moved = f.root.join("destination-after-release");
+        assert!(fs::rename(&f.dest, &moved).is_err());
+        drop(held);
+        fs::rename(&f.dest, &moved).unwrap();
+        fs::rename(&moved, &f.dest).unwrap();
     }
     #[cfg(windows)]
     #[test]
