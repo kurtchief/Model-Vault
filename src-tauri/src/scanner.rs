@@ -345,7 +345,7 @@ fn stable_hash_with_cancel_check(
     if !super::file_safety::unchanged(meta, &safe_before) {
         return Err("File changed before hashing".into());
     }
-    let mut file = fs::File::open(path).map_err(db_err)?;
+    let mut file = super::file_safety::open_stable_read(path).map_err(db_err)?;
     let before = file.metadata().map_err(db_err)?;
     if !super::file_safety::unchanged(&safe_before, &before) {
         return Err("File changed before hashing".into());

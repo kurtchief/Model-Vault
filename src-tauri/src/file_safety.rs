@@ -51,6 +51,21 @@ pub fn regular(path: &Path) -> Result<fs::Metadata, String> {
 pub fn unchanged(a: &fs::Metadata, b: &fs::Metadata) -> bool {
     a.len() == b.len() && a.modified().ok() == b.modified().ok()
 }
+pub(crate) fn open_stable_read(path: &Path) -> std::io::Result<fs::File> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 0x0000_0001;
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(path)
+    }
+    #[cfg(not(windows))]
+    {
+        fs::File::open(path)
+    }
+}
 pub(crate) fn write_new_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     write_new_file_with(path, |file| file.write_all(bytes))
 }
@@ -102,6 +117,22 @@ mod tests {
         RemoveOnDrop::new(path.clone()).disarm();
         assert!(path.exists());
         fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stable_read_handle_blocks_writes_and_replacement_until_closed() {
+        let path = temp_path();
+        let _cleanup = RemoveOnDrop::new(path.clone());
+        fs::write(&path, b"stable fixture").unwrap();
+        let file = open_stable_read(&path).unwrap();
+
+        assert!(fs::OpenOptions::new().write(true).open(&path).is_err());
+        assert!(fs::remove_file(&path).is_err());
+
+        drop(file);
+        assert!(fs::OpenOptions::new().write(true).open(&path).is_ok());
+        fs::remove_file(&path).unwrap();
     }
 
     #[test]
