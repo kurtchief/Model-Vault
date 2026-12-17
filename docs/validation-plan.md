@@ -2274,3 +2274,15 @@ npm.cmd run check:ipc
 ~~~
 
 The focused race regression passed. The full Vitest suite passed 133 tests across 37 files. The TypeScript/Vite build passed with existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP and argument checks passed with 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls. The test mocks a backend stale-write rejection and verifies the old image is not displayed while the current revision is. The separate Rust regression `scanner::tests::late_thumbnail_worker_result_cannot_restore_cache_after_content_invalidation` covers persisted cache-write rejection. Rust and Python source were unchanged.
+
+## A2 geometry-only OBJ background thumbnails, 2026-12-17
+
+~~~powershell
+npm.cmd test -- src/ObjWorker.test.ts src/ArchiveFormat.test.ts src/ThumbnailGeometry.test.ts src/ThumbnailRenderPolicy.test.ts --reporter=dot
+npm.cmd test -- --run
+npm.cmd run build
+npm.cmd run check:ipc
+git diff --check
+~~~
+
+The first focused run exposed a regular-expression issue where `\s` consumed line breaks and treated a following OBJ vertex as a material-library path. The matcher now limits indentation and directive separation to horizontal whitespace. The rerun passed 13 tests across four files. Tests cover geometry-only OBJ parsing, comment/blank-line classification, typed deferral for raw and archived `mtllib` references, archive companion loading and visible archive worker selection. The complete frontend suite passed 137 tests across 38 files on Node.js 26.15.0/npm 11.21.3. The production build passed with the existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP and payload checks passed with 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. `git diff --check` passed. Rust and Python sources did not change, so no Cargo or Studio service commands were run for this frontend-only increment.

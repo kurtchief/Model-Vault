@@ -19,10 +19,12 @@ reader. Visible filesystem glTF, GLB and FBX gallery cards also render on
 demand because their material and texture files can change independently of
 the main model. These sidecar-aware results are not persisted. Cache-policy
 tests cover visible filesystem OBJ, glTF, GLB and FBX, archive members and
-other formats. Background filesystem thumbnail candidates include STL, PLY,
-OFF, 3MF and AMF. Archive previews
-continue to use the archive-content hash, which covers the model and its
-companions. AMF and 3MF geometry workers use bounded Saxes parsing because the
+other formats. Background thumbnail workers also parse OBJ files with no
+material-library reference. Any OBJ containing an `mtllib` reference is
+deferred without a failed-job retry. Visible filesystem and archive OBJ
+previews use the existing companion-aware reader. Archive previews continue
+to use the archive-content hash, which covers the model and its companions.
+AMF and 3MF geometry workers use bounded Saxes parsing because the
 Three.js XML loaders depend on DOMParser, which is unavailable in Web Workers.
 The worker paths preserve mesh geometry and 3MF build/component transforms,
 but use a default material and omit embedded model colors and textures. The
@@ -32,7 +34,9 @@ consume them. glTF and GLB Basis textures use
 the bundled transcoder and WebGL capability detection. Actual GPU transcoding
 and FBX texture rendering in WebView2 remain unverified.
 
-Tests cover material colors, path resolution, rejected external references,
+Tests cover worker parsing for raw geometry-only OBJ input, deferral for
+material-referencing raw and archived members, and visible archive companion
+loading. Material tests cover colors, path resolution and rejected external references,
 FBX binary and ASCII reference discovery, and native file access restrictions.
 A React regression now completes a pre-rescan worker result after a
 same-size/same-timestamp rescan advances the thumbnail revision. Its IPC mock

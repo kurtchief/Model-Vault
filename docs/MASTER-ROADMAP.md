@@ -73,3 +73,7 @@ Background thumbnails now include FBX geometry without external image references
 ## A2 thumbnail revision checkpoint, 2026-12-17
 
 Test commit `949a98e` adds a mounted-card regression for a worker result that completes after a same-size/same-timestamp rescan advances the thumbnail revision. The stale IPC write is mocked as rejected, and the old image is never displayed. A separate Rust scanner regression verifies persisted stale writes against the production cache guard. The full frontend suite now passes 133 tests across 37 files, the production build and IPC checks pass, and details are recorded in `PROGRESS.md`. The next code increment should extend background thumbnails to geometry-only OBJ files while deferring OBJ files with external MTL references to their companion-aware preview path.
+
+## A2 geometry-only OBJ checkpoint, 2026-12-17
+
+Source/test commit `d412ba6` adds geometry-only OBJ background thumbnails. `mtllib` references are deferred by the worker without consuming retries, while visible filesystem and archive previews use the bounded companion-aware loaders. Raw OBJ, archived sidecar, archive companion and preview-policy regressions pass. The full frontend suite passed 137 tests across 38 files. The build and IPC/CSP checks passed. WebView2 worker behavior and broader A2 runtime acceptance remain open.

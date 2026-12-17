@@ -261,3 +261,9 @@ The timing-test and sanitized results were screened. They contain no fixture add
 The latest source/test commit is `949a98e` on `codex/meshory-development`. Before this documentation checkpoint, the branch was 319 commits beyond `main` and 315 ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The net outgoing path inventory is 182 paths. This checkpoint changes existing documentation paths only and is expected to produce 320 commits beyond `main` and 316 ahead of the cached development ref, with three remote-only commits and 182 paths.
 
 The updated progress, audit, roadmap and validation notes were screened. They omit the private fixture address, credentials, local user paths, personal information and unrelated environment details. The prior Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote operation or alternate publication route was attempted. All local commits remain preserved.
+
+## A2 geometry-only OBJ checkpoint, 2026-12-17
+
+The source/test commit is `d412ba6` on `codex/meshory-development`. Before this documentation commit, the branch is 321 commits beyond `main` and 317 commits ahead of the cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 183 paths. This documentation increment changes existing paths only and is expected to produce 322 commits beyond `main` and 318 commits ahead of the cached development ref, retaining three remote-only commits and 183 paths.
+
+The implementation and documentation changes were screened for credentials, the private fixture address, local user paths, personal information and unrelated environment content. The prior Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote synchronization or alternate publication route was attempted. All commits remain local.
