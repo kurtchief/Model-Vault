@@ -1551,3 +1551,30 @@ BE9500C0A9D30605DF691B5EF18F38FB5D75672408B2E10E39318B4D002E01A0. Vite
 reported the existing OpenCascade path/crypto externalization and large-chunk
 warnings. No installer was produced. The frontend Vitest suite and Studio
 service suite were not rerun because their source did not change.
+
+### A2 exact-hash worker throughput, 2026-12-16
+
+At test commit bd89e8a, an opt-in regression created 256 synthetic local
+files, each 256 KiB, then ran the production duplicate-candidate worker and
+cancellable SHA-256 path over 64 MiB. No existing model data was read. The
+test verified 256 saved hashes, no failures, and completed progress.
+
+The unoptimized Windows test-profile diagnostic passed with:
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --lib benchmark_duplicate_hash_worker_on_64_mib_of_synthetic_files -- --ignored --nocapture --test-threads=1
+It recorded fixture setup at 641 ms and worker hashing at 6.198 seconds,
+about 10.33 MiB/s.
+
+The optimized diagnostic passed with:
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --release --lib benchmark_duplicate_hash_worker_on_64_mib_of_synthetic_files -- --ignored --nocapture --test-threads=1
+It recorded fixture setup at 862 ms and worker hashing at 3.878 seconds,
+about 16.50 MiB/s. This was a single local-file run. The OS file cache may
+affect reads. No cold-disk, network-share, WebView2 or production-binary
+throughput claim is made.
+
+With CARGO_PROFILE_TEST_DEBUG=0 and CARGO_INCREMENTAL=0, the locked offline
+all-target Windows suite passed 152 unit tests with seven opt-in diagnostics
+ignored and one integration test. Cargo Clippy passed with six existing
+warnings. Rust formatting and git diff --check passed. This increment adds
+only test code, so the previous no-bundle production build remains valid.
+Next, validate cold local and authorized network performance if the fixture
+location is visible, and continue remaining A2/A3 acceptance.

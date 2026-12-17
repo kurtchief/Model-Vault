@@ -263,3 +263,20 @@ The no-bundle Tauri build passed the TypeScript/Vite and optimized Windows
 build. It produced an unsigned 24,416,768-byte version 1.2.0 executable with
 SHA-256 BE9500C0A9D30605DF691B5EF18F38FB5D75672408B2E10E39318B4D002E01A0.
 No installer was generated.
+
+## A2 exact-hash worker throughput, 2026-12-16
+
+Test commit bd89e8a adds an opt-in diagnostic that creates 256 synthetic
+256 KiB model files and runs the production duplicate-candidate worker over
+64 MiB total. The Windows release test profile completed worker hashing in
+3.878 seconds, approximately 16.50 MiB/s. The unoptimized test profile took
+6.198 seconds, approximately 10.33 MiB/s. Setup took 862 ms in the optimized
+run. The regression validates saved digests and final completion progress.
+
+These single-run local-file readings may be served partly from the Windows
+file cache. They are not cold-disk, WebView2, large-library scheduling or
+network-share throughput evidence. The regular locked offline all-target
+Windows suite passed 152 unit tests with seven ignored opt-in diagnostics and
+one integration test. Formatting and Clippy passed; Clippy retained six
+pre-existing warnings. No product source changed, so the latest no-bundle
+artifact remains the version 1.2.0 executable recorded above.
