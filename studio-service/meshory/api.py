@@ -405,6 +405,8 @@ def create_app(root: Path | None = None, token: str | None = None,
 
     @app.post("/v1/print/primitives", status_code=201)
     def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
+        if body.shape == "multicolor_sign" and output_format != "3mf":
+            raise HTTPException(422, "Multicolor signs require 3MF output")
         recipe = body.model_dump(mode="json")
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()

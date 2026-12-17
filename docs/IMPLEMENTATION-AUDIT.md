@@ -658,3 +658,19 @@ fixtures. Network-share acceptance remains unavailable in this shell.
 Follow-up commit 794f74d79960206deec0f69900da29b88d6460c8 retains all prepared, running, review and undoing plans in the file-copy history response, even if more than 20 newer completed plans exist. The regression confirms an older interrupted undo remains discoverable and resumes successfully. The current all-target Rust suite passed 182 unit tests with eight diagnostics ignored, plus the MockRuntime event test. Formatting, check and Clippy passed with six existing warnings.
 
 A no-bundle Windows release build completed against this source. It produced an unsigned version 1.2.0 executable at 24,474,624 bytes with SHA-256 F97B82AE4AA4560C22296627D0F92C44D8B4BABEEA04AC10A2DB3C09CC4328E6. Authenticode reports NotSigned. The build retained the existing OpenCascade externalization and large-chunk warnings. MSI remains unavailable because the earlier bundler attempt could not resolve GitHub to fetch WiX.
+
+## B12 X04 multicolor wall sign, 2026-12-17
+
+The sign schema, gallery entry, API route, worker, and Printing Studio editor
+now create a bounded millimeter mesh with separate 3MF facet material
+assignments for the body and raised text. STL requests are rejected for this
+template. The output uses actual mesh facet properties rather than a texture
+claim and includes dimensions, thickness, color, and template provenance.
+Tests parse the generated 3MF, check both material indices, verify closed
+consistent winding, reject invalid parameters, and confirm cancellation before
+publication. The first complete service run found one outdated gallery-ID
+assertion. After updating the expected set, all 77 Studio service tests and
+Python byte-compilation passed. The 139-test frontend suite, TypeScript/Vite
+production build, IPC/CSP/payload checks, CAD smoke tests, and offline npm audit
+passed. The current Windows preview build also completed with the dedicated
+preview identifier. Slicer and physical-print acceptance remain open.

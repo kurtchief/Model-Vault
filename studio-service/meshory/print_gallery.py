@@ -4,6 +4,7 @@ from .decorative_insert import DecorativeInsert
 from .image_tools import ImageRecipe
 from .nameplate import Nameplate
 from .phone_stand import PhoneStand
+from .multicolor_sign import MulticolorSign
 from .print_primitives import Coaster, Keychain, Spacer
 
 
@@ -15,6 +16,7 @@ def print_gallery(cutter_schema):
         ("P31", "Instant cookie cutter maker", "svg", "Convex SVG outline with a tapered wall.", cutter_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
         ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),
+        ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),
         ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
         ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance.", Spacer.model_json_schema()),
         ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),

@@ -8,7 +8,6 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from .mesh import Cancelled
 from .mesh_edit import normal
-from .mesh_edit import normal
 from .print_primitives import primitive_triangles
 
 NS = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
@@ -69,6 +68,83 @@ def create_material_3mf(recipe: dict, destination: Path, progress, cancelled):
             package.writestr(entry, data)
     progress(1)
     return {"format": "3mf", "units": "mm", "material_layers": 2}
+
+
+def create_material_mesh_3mf(triangles, destination: Path, materials, progress, cancelled):
+    """Write a bounded closed mesh with material assignments on its facets."""
+    if not materials or len(materials) > 16:
+        raise ValueError("3MF mesh requires between one and sixteen materials")
+    vertices, indices, faces, edges = [], {}, [], {}
+    material_counts = [0] * len(materials)
+    for index, (points, material) in enumerate(triangles):
+        if index % 512 == 0:
+            if cancelled():
+                raise Cancelled()
+            progress(0.5 * index / max(1, len(triangles)))
+        if material < 0 or material >= len(materials):
+            raise ValueError("3MF mesh references an unknown material")
+        if len(points) != 3 or not all(math.isfinite(value) for point in points for value in point):
+            raise ValueError("3MF mesh contains invalid coordinates")
+        normal(points)
+        face = []
+        for point in points:
+            point = tuple(point)
+            if point not in indices:
+                indices[point] = len(vertices)
+                vertices.append(point)
+            face.append(indices[point])
+        if len(set(face)) != 3:
+            raise ValueError("3MF mesh contains a degenerate face")
+        for a, b in ((face[0], face[1]), (face[1], face[2]), (face[2], face[0])):
+            key = (min(a, b), max(a, b))
+            count, winding = edges.get(key, (0, 0))
+            edges[key] = (count + 1, winding + (1 if a < b else -1))
+        faces.append((face, material))
+        material_counts[material] += 1
+    if not faces or any(count != 2 or winding != 0 for count, winding in edges.values()):
+        raise ValueError("3MF material mesh must be closed and consistently wound")
+    if any(count == 0 for count in material_counts):
+        raise ValueError("Each 3MF mesh material must be used by at least one facet")
+
+    model = ET.Element("model", {"xmlns": NS, "unit": "millimeter", "xml:lang": "en-US"})
+    resources = ET.SubElement(model, "resources")
+    palette = ET.SubElement(resources, "basematerials", {"id": "1"})
+    for name, color in materials:
+        if len(color) != 7 or color[0] != "#":
+            raise ValueError("3MF material colors must use #RRGGBB notation")
+        ET.SubElement(palette, "base", {"name": name, "displaycolor": color.upper() + "FF"})
+    obj = ET.SubElement(resources, "object", {"id": "2", "type": "model", "pid": "1", "pindex": "0"})
+    mesh = ET.SubElement(obj, "mesh")
+    vertex_element = ET.SubElement(mesh, "vertices")
+    triangle_element = ET.SubElement(mesh, "triangles")
+    if cancelled():
+        raise Cancelled()
+    with ZipFile(destination, "x", compression=ZIP_DEFLATED) as package:
+        for name, data in (("[Content_Types].xml", CONTENT_TYPES), ("_rels/.rels", RELATIONSHIPS)):
+            entry = ZipInfo(name, (2000, 1, 1, 0, 0, 0))
+            entry.compress_type = ZIP_DEFLATED
+            package.writestr(entry, data)
+        entry = ZipInfo("3D/3dmodel.model", (2000, 1, 1, 0, 0, 0))
+        entry.compress_type = ZIP_DEFLATED
+        with package.open(entry, "w") as stream:
+            stream.write(ET.tostring(model, encoding="utf-8", xml_declaration=True).split(b"<vertices", 1)[0])
+            stream.write(b"<vertices>")
+            for index, (x, y, z) in enumerate(vertices):
+                if index % 1024 == 0 and cancelled():
+                    raise Cancelled()
+                stream.write(f'<vertex x="{x!r}" y="{y!r}" z="{z!r}"/>'.encode())
+            stream.write(b"</vertices><triangles>")
+            for index, (face, material) in enumerate(faces):
+                if index % 1024 == 0:
+                    if cancelled():
+                        raise Cancelled()
+                    progress(0.5 + 0.5 * index / len(faces))
+                stream.write(
+                    f'<triangle v1="{face[0]}" v2="{face[1]}" v3="{face[2]}" pid="1" p1="{material}"/>'.encode()
+                )
+            stream.write(b"</triangles></mesh></object></resources><build><item objectid=\"2\"/></build></model>")
+    progress(1)
+    return {"format": "3mf", "units": "mm", "triangles": len(faces), "materials": len(materials)}
 
 
 def stl_to_3mf(source: Path, destination: Path, progress, cancelled):
