@@ -4,9 +4,9 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. The latest
-  synchronized checkpoint is `95bad8035147ee6d50824ef3b01cbcd69b69f413`.
-  The branch has 375 commits beyond `main` and the published ref matches that
+- Branch `codex/meshory-development`, package version 1.2.0. Local and remote
+  HEAD are both `73730f21069f4cd3fe5182ee6da9cf31e7c96072`. The branch has 376
+  commits beyond `main` and the published ref matches the local branch.
   tracking ref. Reconciliation preserved the three previously remote-only
   commits without rewriting history. The reviewed outgoing inventory had 210
   paths, with 208 UTF-8 text files and two icon assets. A recovery ref and
@@ -50,12 +50,12 @@
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
 - Draft PR #1 remains open against `main`, with its head updated to
-  `95bad8035147ee6d50824ef3b01cbcd69b69f413`. The reviewed fast-forward push
-  completed through the current approval workflow. Dependency audit run #74
-  passed. Windows validation run #79 failed in an A3 path-comparison test.
-  The local fix now uses the existing Windows path normalizer and passes its
-  focused regression. The previous denied `create_blob` operation was not
-  retried. Manual
+  `73730f21069f4cd3fe5182ee6da9cf31e7c96072`. The reviewed fast-forward push
+  completed through the current approval workflow. Windows validation #80 and
+  Dependency audit #75 are running. Earlier audit #74 passed. Windows run #79
+  exposed an A3 Windows path-comparison assertion, now corrected using the
+  existing path normalizer. The correction passes the full local Rust suite.
+  The previous denied `create_blob` operation was not retried. Manual
   preview and external acceptance, plus WiX/VBScript setup if MSI packaging is
   required, remain external gates.
 
@@ -166,8 +166,8 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-GitHub publication is synchronized at the last published checkpoint. A manual
-preview launch, reachable
+GitHub publication is synchronized at `73730f21069f4cd3fe5182ee6da9cf31e7c96072`.
+A manual preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
 Ordinary local implementation does not require further user approval.

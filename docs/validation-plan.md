@@ -2672,7 +2672,11 @@ Windows validation #79 failed in `reviewed_rules_determine_safe_destination`
 because the fixture compared raw Windows paths instead of normalized paths;
 the panic poisoned the shared fixture lock and caused secondary failures. The
 local regression now compares the paths using the existing Windows-aware
-normalizer. The fix is being validated before its next publication.
+normalizer. The correction was committed and published at
+`73730f21069f4cd3fe5182ee6da9cf31e7c96072`. The full local Cargo suite then
+passed 195 unit tests, with 8 optional diagnostics ignored, plus 1 MockRuntime
+event test. Current-head Windows validation #80 and Dependency audit #75 are
+in progress.
 
 ## A2 abrupt first-install restore interruption regression, 2026-12-17
 
