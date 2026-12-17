@@ -1,5 +1,8 @@
 # Release checklist
 
+Latest local build checkpoint, 2026-12-17. At source commit `6387b8fd374b0222ac11f727630c4bbada0e9f19`, the Windows no-bundle Tauri build completed. The unsigned v1.2.0 executable is 24,373,760 bytes with SHA-256 `2A46E689367D08D65094DE4036BC47692CE2DE6E8D35CB0EFC99701B50C456F3`; Authenticode reports `NotSigned`. This does not satisfy installer, clean-install, upgrade, rollback, WebView2 or signing checks.
+
+
 Current release posture: **implementation candidate only; not production-ready**. Version 1.2.0 source exists; no signed or runtime-validated installer was produced in this work session.
 
 | Gate | Evidence required | Status / next action |

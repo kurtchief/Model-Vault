@@ -1,5 +1,24 @@
 # Post-implementation validation plan
 
+## A2 shared 3MF package validation, 2026-12-17
+
+Source/test commit `6387b8fd374b0222ac11f727630c4bbada0e9f19` was validated with:
+
+~~~powershell
+npm.cmd test -- src/ThreeMfLoader.test.ts src/GeometryFingerprint.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused tests passed 15/15. The full frontend suite passed 109 tests across 33 files. The build, IPC/CSP and argument checks, STEP/IGES smoke tests and cached offline npm audit passed. IPC checks reported 172 registered commands, 145 literal calls, 200 literal payloads and five dynamic helper groups for manual review. The no-bundle Windows build produced unsigned v1.2.0 `modelvault.exe`, 24,373,760 bytes, SHA-256 `2A46E689367D08D65094DE4036BC47692CE2DE6E8D35CB0EFC99701B50C456F3`; Authenticode is `NotSigned`. Rust source did not change; the latest verified locked offline suite at `e41af46` passed 174 tests with eight ignored diagnostics and one MockRuntime event test. Formatting, all-target check and Clippy correctness checks passed there with six existing warnings. Existing OpenCascade externalization and large-chunk warnings remain. No installer was generated.
+
+`validate3mfArchive` now runs from the shared `parseModel` path, covering interactive preview as well as geometry analysis. The regression confirms a package missing required parts is rejected before ThreeMFLoader parsing. The authorized network fixture directory is unavailable in this execution shell, so network-root tests remain unrun here.
+
+
 Revision: 2026-12-16. This remains an open acceptance plan. The Windows tools
 are available in the development environment. See the execution record below
 and [implementation audit](IMPLEMENTATION-AUDIT.md). Earlier launch failures

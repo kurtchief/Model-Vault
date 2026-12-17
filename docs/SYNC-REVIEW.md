@@ -4,12 +4,13 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`b9dcbe1` (`feat: bound AMF archive preview parsing`). The branch has
-288 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
-284 commits ahead of cached `origin/codex/meshory-development`. That cached ref
+`6387b8f` (`fix: validate 3MF packages before preview`). The branch has
+290 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
+286 commits ahead of cached `origin/codex/meshory-development`. That cached ref
 contains three commits absent locally. This documentation checkpoint will make
-the branch 289 commits beyond `main` and 285 commits ahead of the cached ref.
-The net change inventory contains 174 repository paths. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
+the branch 291 commits beyond `main` and 287 commits ahead of the cached ref.
+The net change inventory contains 174 repository paths.
+The 3MF source/test commit `6387b8f` changes four paths already present in the inventory. The local implementation and documentation changes were reviewed for credentials, personal paths, private network details and unrelated environment data. No network fixture path or contents are included. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
