@@ -7,13 +7,11 @@ describe('background thumbnail worker eligibility', () => {
     expect(backgroundThumbnailSupported('OBJ')).toBe(false);
   });
 
-  it('retains worker-backed previews for supported non-XML formats', () => {
+  it('retains worker-backed previews for supported mesh formats', () => {
     expect(backgroundThumbnailSupported('stl')).toBe(true);
     expect(backgroundThumbnailSupported('off')).toBe(true);
     expect(backgroundThumbnailSupported('PLY')).toBe(true);
-  });
-
-  it('defers DOMParser-dependent AMF loading from the parser worker', () => {
-    expect(backgroundThumbnailSupported('amf')).toBe(false);
+    expect(backgroundThumbnailSupported('3mf')).toBe(true);
+    expect(backgroundThumbnailSupported('amf')).toBe(true);
   });
 });

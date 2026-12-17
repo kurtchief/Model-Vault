@@ -21,6 +21,8 @@ import {fbxTextures} from './FbxResources';
 import {readArchiveCompanions,type ArchiveModelReference} from './ArchiveCompanions';
 import {prepareAmfData} from './SafeAmf';
 import {validate3mfArchive} from './Safe3mf';
+import {parseAmfGeometry} from './AmfGeometry';
+import {parseThreeMfGeometry} from './ThreeMfGeometry';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -44,6 +46,11 @@ async function cad(raw:ArrayBuffer,format:string){
 export async function loadModel(id:number,format:string,locationId:number):Promise<THREE.Object3D>{
  if(!Number.isSafeInteger(locationId)||locationId<=0)throw Error('A selected model location is required');
  const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});return parseModel(raw,format,id,undefined,locationId);
+}
+export function parseModelForWorker(raw:ArrayBuffer,format:string):Promise<THREE.Object3D>{
+ if(format.toLowerCase()==='amf')return Promise.resolve(parseAmfGeometry(raw));
+ if(format.toLowerCase()==='3mf')return Promise.resolve(parseThreeMfGeometry(raw));
+ return parseModel(raw,format.toLowerCase());
 }
 export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:ArchiveModelReference,locationId?:number):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
  const companion=(relative:string)=>{if(!Number.isSafeInteger(locationId)||!locationId)throw Error('A selected model location is required for filesystem companions');return invoke<ArrayBuffer>('model_companion',{id,locationId,relative})};

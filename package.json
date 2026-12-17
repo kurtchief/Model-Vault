@@ -19,6 +19,7 @@
     "occt-import-js": "^0.0.23",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "saxes": "6.0.0",
     "three": "^0.170.0"
   },
   "devDependencies": {

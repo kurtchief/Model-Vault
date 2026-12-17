@@ -1,12 +1,14 @@
 import {unzipSync} from 'fflate';
 
 const maxExpandedBytes=128*1024*1024;
+const maxSourceBytes=64*1024*1024;
 const maxEntries=4096;
 
 // ThreeMFLoader expands the package itself. Inspect ZIP metadata first so
 // malformed or highly-compressed packages cannot expand without a bound in any
 // preview or analysis path.
 export function validate3mfArchive(raw:ArrayBuffer,expandedLimit=maxExpandedBytes,entryLimit=maxEntries):void{
+ if(raw.byteLength===0||raw.byteLength>maxSourceBytes)throw Error('3MF source size limit exceeded');
  let entries=0,expanded=0,hasRelationships=false,hasModel=false;
  unzipSync(new Uint8Array(raw),{filter:file=>{
   entries++;

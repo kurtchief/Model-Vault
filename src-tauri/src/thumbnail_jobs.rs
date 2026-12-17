@@ -23,7 +23,7 @@ pub(crate) fn thumbnail_candidates_query(
     c: &Connection,
     after: i64,
 ) -> Result<Vec<Candidate>, String> {
-    let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) AS cache_key FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND coalesce(f.size_bytes,0)<=67108864 AND f.format IN ('stl','ply','off') AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision)) AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 24").map_err(db_err)?;
+    let mut s=c.prepare("SELECT a.id,a.display_name,f.format,f.available,f.size_bytes,f.modified_at,f.id,json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) AS cache_key FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id>?1 AND src.enabled=1 AND f.available=1 AND coalesce(f.size_bytes,0)<=67108864 AND f.format IN ('stl','ply','off','3mf','amf') AND NOT EXISTS(SELECT 1 FROM generated_thumbnails g WHERE g.asset_id=a.id AND g.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision)) AND NOT EXISTS(SELECT 1 FROM thumbnail_failures j WHERE j.location_id=f.id AND j.cache_key=json_array('filesystem-v3',f.id,a.id,f.format,f.modified_at,f.size_bytes,f.thumbnail_revision) AND (j.attempts>=3 OR j.retry_at>unixepoch())) ORDER BY f.id LIMIT 24").map_err(db_err)?;
     let rows = s
         .query_map([after], |r| {
             Ok(Candidate {
@@ -185,6 +185,8 @@ mod tests {
             (5, "fbx"),
             (6, "ply"),
             (7, "off"),
+            (8, "amf"),
+            (9, "3mf"),
         ] {
             c.execute(
                 "INSERT INTO assets(id,display_name) VALUES(?1,?2)",
@@ -200,7 +202,7 @@ mod tests {
                 .iter()
                 .map(|row| row.format.as_str())
                 .collect::<Vec<_>>(),
-            ["stl", "ply", "off"]
+            ["stl", "ply", "off", "amf", "3mf"]
         );
 
         drop(c);

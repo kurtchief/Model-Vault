@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {invoke} from '@tauri-apps/api/core';
 import type {PreviewModel} from './Preview';
 type Mesh={kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number};
-export const workerFormats=['stl','ply','off'];
+export const workerFormats=['stl','ply','off','3mf','amf'];
 export function backgroundThumbnailSupported(format:string){
  return workerFormats.includes(format.toLowerCase());
 }
