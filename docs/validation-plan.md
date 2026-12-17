@@ -1,14 +1,13 @@
 # Post-implementation validation plan
 
-## A4 manual review of dynamic IPC helpers, 2026-12-17
+## A4 dynamic IPC helper validation, 2026-12-17
 
-`npm.cmd run check:ipc` reports five dynamic-call groups because the React
-helpers accept closed TypeScript command unions. Source review traced every
-call site in `Advanced.tsx`, `Power.tsx`, `PrintDetails.tsx`, and `Printing.tsx`
-to the fixed Tauri command handler and Rust signature. No helper accepts a
-command from user data, persisted configuration, or a network response. The
-checker remains intentionally conservative and continues to report these
-groups until it learns the helper-to-payload mapping.
+The five dynamic-call warnings were reviewed against the UI call sites and
+registered Rust handlers. `scripts/check-ipc-arguments.mjs` now uses the
+TypeScript program to resolve closed command unions at helper call sites and
+checks each object payload against the parsed Rust signature. A helper that
+cannot be fully resolved remains a manual-review warning. No helper accepts a
+command from user data, persisted configuration, or a network response.
 
 - `PortabilityCommand` maps `export_portable` to `{path}` and
   `import_portable` to `{path, apply, fromPrefix, toPrefix}`. Restore staging
@@ -36,11 +35,14 @@ groups until it learns the helper-to-payload mapping.
   ranges, and the configured executable before launching. Archive member
   extraction is performed by the registered archive handler.
 
-The review covers command selection and payload correspondence. It does not
-replace Tauri runtime integration tests or the IPC checker's static validation.
-The latest checker run reported 172 registered commands, 145 literal frontend
-commands, 200 literal payloads, and these five manually reviewed helper
-groups. No additional issue was found in this source review.
+The latest `npm.cmd run check:ipc` passed with 172 registered commands, 145
+literal frontend commands, 200 literal IPC payloads and 26 typed-helper
+payloads. It reported no unresolved dynamic calls. A negative regression
+temporarily changed the portable-export helper payload to an incorrect key.
+The checker rejected it with both an unexpected-key and missing-key error,
+after which the fixture edit was restored. This check covers command/payload
+correspondence. It does not replace Tauri runtime integration tests or broader
+IPC, filesystem and capability validation.
 
 ## B12 X05 raised-rim coaster, 2026-12-17
 

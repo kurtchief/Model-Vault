@@ -3,15 +3,14 @@
 ## Snapshot
 
 - A4 dynamic IPC follow-up, 2026-12-17: the five conservative helper warnings
-  from `check:ipc` were manually traced from closed TypeScript command unions
-  and UI payload call sites to registered Rust handlers. The reviewed groups
-  cover portability, backup/export, companion/thumbnail/version operations,
-  print-history corrections, and printer/print actions. Argument mappings,
-  file bounds, state checks, profile and settings validation, and slicer path
-  checks are recorded in `validation-plan.md`. The checker still emits the
-  five warnings because it does not resolve these helper unions. No mapping
-  discrepancy was identified. This source review does not close runtime IPC,
-  sandbox, or broader A4 acceptance.
+  from `check:ipc` were traced from closed TypeScript command unions and UI
+  payload call sites to registered Rust handlers. The checker now resolves
+  those typed helpers, validates 26 helper payloads against Rust signatures,
+  and reports no unresolved dynamic calls. A negative test verified that an
+  invalid payload key fails validation. The reviewed groups cover
+  portability, backup/export, companion/thumbnail/version operations,
+  print-history corrections, and printer/print actions. This does not close
+  runtime IPC, sandbox, or broader A4 acceptance.
 
 - Latest source checkpoint: `72a5315b81c8659706021db7792e2ad3fd587f63`, B12 X05 raised-rim coaster after the A1/A2 worker-safe AMF/3MF increment. Bounded SAX parsers now replace DOMParser-dependent Three.js XML loading in geometry and thumbnail workers. 3MF build/component transforms are included. Worker output uses a default material and omits embedded material and texture colors. The frontend suite passed 116 tests across 35 files, including 27 focused AMF/3MF and geometry-worker tests. All-target Rust tests passed 174 tests with eight opt-in diagnostics ignored and one MockRuntime event test. Formatting, Cargo check, Clippy correctness, production build, IPC/CSP and argument checks, CAD smoke tests and cached offline npm audit passed. The Windows no-bundle build produced unsigned v1.2.0 `modelvault.exe`, 24,410,624 bytes, SHA-256 `1F1CD3B0310D1EB5E35661692CDE2ABD8E1682AF5571137A325A4951DD952846`. See `validation-plan.md` and `PROGRESS.md` for exact evidence and open gates.
 

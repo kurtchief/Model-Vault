@@ -1,22 +1,24 @@
 # Development progress
 
-**A4 IPC source review, 2026-12-17.** Manually traced all five dynamic IPC
-helper groups reported by `npm.cmd run check:ipc` to fixed frontend command
-unions, concrete UI payloads, and registered Rust handlers. Reviewed the
-portability/restore, catalog backup/export, companion/thumbnail/version,
-print-history correction, and print-profile/job/slicer mappings. No
-command-to-payload mismatch was found. Backend bounds and state checks are
-noted in `validation-plan.md`. The checker still reports the five groups
-because its static pass does not resolve these helpers. This source review
-does not substitute for runtime security validation. No source files changed.
-The checker's broad static gates continue to pass. The exact current branch
-and commit remain available from Git status. Next, continue an outstanding
-Model-Vault implementation or regression task, then keep Meshory template
-work moving. Network-library validation is unavailable because the approved
-synthetic test root is not mapped in this execution environment. GitHub
-synchronization remains blocked by the previous Auto-review decision.
+**A4 typed IPC helper checks, 2026-12-17.** After manually tracing the five
+dynamic IPC helper groups to their Rust handlers, extended
+`scripts/check-ipc-arguments.mjs` to resolve closed TypeScript command unions
+and validate helper call-site payloads. `npm.cmd run check:ipc` passed with
+172 registered commands, 145 literal calls, 200 literal payloads, 26
+typed-helper payloads, and zero unresolved dynamic calls. A negative test
+changed a portable export payload to an invalid key and confirmed that the
+checker reports both the unexpected and missing key, then restored the file.
+The checker still has no Tauri runtime coverage. Application source/test
+commit is `72a5315`; validation-tooling commit is
+`2fd6d096d1e5107a6334314edbb281b7288bcc14`. The preceding documentation
+checkpoint was `52bac4e`. Next,
+continue the remaining feasible A2/A3/A4 implementation and regression gates,
+then advance Meshory template and processing work. Network-library validation
+is unavailable because the approved synthetic test root is not mapped in
+this execution environment. GitHub synchronization remains blocked by the
+previous Auto-review decision.
 
-**Current checkpoint, 2026-12-17.** Branch `codex/meshory-development`, latest source/test commit `72a5315b81c8659706021db7792e2ad3fd587f63`. B12 X05 now has a bounded parametric raised-rim coaster preset with STL/3MF output and provenance fields. Focused coaster service checks passed 2 tests, the workspace preset-filter suite passed 3 tests, and the complete frontend suite passed 116 tests across 35 files on Node 26.15.0/npm 11.21.3. The Python 3.12.16 service suite passed 48 tests when run with a short repository-local pytest base directory. A first run using the sandbox's long default temporary path passed 43 tests and failed 4 artifact renames with Windows path errors. Python `compileall` passed. Ruff and Black are not installed. `npm.cmd run build`, `npm.cmd run check:ipc`, `npm.cmd run test:cad`, and `npm.cmd run tauri -- build --no-bundle` passed. The IPC checker reported 172 registered commands, 145 literal frontend calls, 200 literal payloads, and five dynamic helper groups for manual review. The build retains known OpenCascade browser-externalization and oversized-chunk warnings. The unsigned v1.2.0 `modelvault.exe` is 24,410,624 bytes with SHA-256 `1F1CD3B0310D1EB5E35661692CDE2ABD8E1682AF5571137A325A4951DD952846`; Authenticode reports `NotSigned`. No installer was generated. Rust source has not changed since the latest verified locked offline suite at `836a19b`, which passed 174 cases with eight opt-in diagnostics ignored and one MockRuntime event integration test, along with formatting, Cargo check and Clippy correctness checks. Six pre-existing non-correctness Clippy warnings remain. The approved synthetic network root is not mapped in this shell, and no fixture files were accessed or created. Node 22 CI, live WebView2, installer/signing, physical slicer and network-share validation remain open. GitHub synchronization remains blocked by the previous Auto-review denial, and all commits remain local. X05 remains partial because artwork/text embossing and physical slicer/fit acceptance are not implemented. Next, continue the remaining Model-Vault A2/A3/A4 requirements and keep the Studio catalog statuses evidence-based. See `validation-plan.md` for exact commands and results.
+**Current application checkpoint, 2026-12-17.** Branch `codex/meshory-development`, latest application source/test commit `72a5315b81c8659706021db7792e2ad3fd587f63`, with validation-tooling commit `2fd6d096d1e5107a6334314edbb281b7288bcc14`. B12 X05 now has a bounded parametric raised-rim coaster preset with STL/3MF output and provenance fields. Focused coaster service checks passed 2 tests, the workspace preset-filter suite passed 3 tests, and the complete frontend suite passed 116 tests across 35 files on Node 26.15.0/npm 11.21.3. The Python 3.12.16 service suite passed 48 tests when run with a short repository-local pytest base directory. A first run using the sandbox's long default temporary path passed 43 tests and failed 4 artifact renames with Windows path errors. Python `compileall` passed. Ruff and Black are not installed. `npm.cmd run build`, `npm.cmd run check:ipc`, `npm.cmd run test:cad`, and `npm.cmd run tauri -- build --no-bundle` passed. The updated IPC checker validated 172 registered commands, 145 literal frontend calls, 200 literal payloads, and 26 typed-helper payloads with zero unresolved dynamic calls. A negative helper-payload check rejected the deliberate mismatch. The build retains known OpenCascade browser-externalization and oversized-chunk warnings. The unsigned v1.2.0 `modelvault.exe` is 24,410,624 bytes with SHA-256 `1F1CD3B0310D1EB5E35661692CDE2ABD8E1682AF5571137A325A4951DD952846`; Authenticode reports `NotSigned`. No installer was generated. Rust source has not changed since the latest verified locked offline suite at `836a19b`, which passed 174 cases with eight opt-in diagnostics ignored and one MockRuntime event integration test, along with formatting, Cargo check and Clippy correctness checks. Six pre-existing non-correctness Clippy warnings remain. The approved synthetic network root is not mapped in this shell, and no fixture files were accessed or created. Node 22 CI, live WebView2, installer/signing, physical slicer and network-share validation remain open. GitHub synchronization remains blocked by the previous Auto-review denial, and all commits remain local. X05 remains partial because artwork/text embossing and physical slicer/fit acceptance are not implemented. Next, continue the remaining Model-Vault A2/A3/A4 requirements and keep the Studio catalog statuses evidence-based. See `validation-plan.md` for exact commands and results.
 
 ## B12 X05 raised-rim coaster, 2026-12-17
 
