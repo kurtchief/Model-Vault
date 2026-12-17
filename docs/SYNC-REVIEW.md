@@ -255,3 +255,9 @@ The X06 implementation and sanitized validation notes were screened. They contai
 The latest local source/test commit is `f53c550`, following X06 commit `c0158e2`. Before this documentation checkpoint, the branch was 317 commits beyond `main` and 313 ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The net outgoing path inventory remains 181 paths. This checkpoint updates existing documentation paths only and is expected to bring the counts to 318 and 314, respectively, with the same 181 paths.
 
 The timing-test and sanitized results were screened. They contain no fixture address, user path, credentials, personal information or unrelated environment details. The previous Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote operation or alternate publication path was attempted. All branch commits remain local.
+
+## A2 thumbnail race documentation checkpoint, 2026-12-17
+
+The latest source/test commit is `949a98e` on `codex/meshory-development`. Before this documentation checkpoint, the branch was 319 commits beyond `main` and 315 ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The net outgoing path inventory is 182 paths. This checkpoint changes existing documentation paths only and is expected to produce 320 commits beyond `main` and 316 ahead of the cached development ref, with three remote-only commits and 182 paths.
+
+The updated progress, audit, roadmap and validation notes were screened. They omit the private fixture address, credentials, local user paths, personal information and unrelated environment details. The prior Auto-review denial for a GitHub `create_blob` operation remains unresolved. No remote operation or alternate publication route was attempted. All local commits remain preserved.

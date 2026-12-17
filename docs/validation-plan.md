@@ -2261,3 +2261,16 @@ cargo.exe test --release --locked --offline --manifest-path src-tauri/Cargo.toml
 Rust formatting passed. The complete locked offline all-target suite passed 174 tests, with eight ignored diagnostics, plus one Tauri MockRuntime event test. In the debug test profile, the 32 MiB replacement write took 0.533 seconds, changed-content reindex took 6.829 seconds, and unchanged-content verification/cache reuse took 3.124 seconds. In the optimized release test profile, the same steps took 0.570 seconds, 1.691 seconds and 0.228 seconds. The release-profile archive regression preserved same-size/same-timestamp replacement, changed-member detection, stale cache invalidation, unavailable-path recovery and cancellation checks. The network destination permission-denial test passed and restored permissions on its own synthetic folder before cleanup.
 
 The repeat-buffer SHA-256 sample did not support raising the 64 KiB buffer: the 64 KiB and 256 KiB warm medians were effectively tied, while 1 MiB and 4 MiB were slower. The first 64 KiB pass was a 0.556-second cold-ish read, followed by warm passes near 0.09 seconds. These timings came from synthetic network fixtures and optimized unit-test code. They do not characterize cold physical-server latency or a blocked operating-system read. No hash algorithm or application read buffer was changed.
+
+## A2 stale thumbnail result after rescan, 2026-12-17
+
+Frontend test commit `949a98e` verifies the thumbnail card lifecycle when a worker remains pending across a same-size/same-timestamp rescan and the catalog advances its thumbnail revision.
+
+~~~powershell
+npm.cmd test -- src/ThumbnailStaleResult.test.tsx --reporter=verbose
+npm.cmd test -- --run
+npm.cmd run build
+npm.cmd run check:ipc
+~~~
+
+The focused race regression passed. The full Vitest suite passed 133 tests across 37 files. The TypeScript/Vite build passed with existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP and argument checks passed with 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls. The test mocks a backend stale-write rejection and verifies the old image is not displayed while the current revision is. The separate Rust regression `scanner::tests::late_thumbnail_worker_result_cannot_restore_cache_after_content_invalidation` covers persisted cache-write rejection. Rust and Python source were unchanged.

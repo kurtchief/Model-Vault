@@ -34,10 +34,13 @@ and FBX texture rendering in WebView2 remain unverified.
 
 Tests cover material colors, path resolution, rejected external references,
 FBX binary and ASCII reference discovery, and native file access restrictions.
-Visible card reloading is tested through the preview loader, but WebView2
-worker timing and a stale worker result that completes after a same-metadata
-file change and rescan remain unverified. Broader network-library behavior
-still requires runtime validation.
+A React regression now completes a pre-rescan worker result after a
+same-size/same-timestamp rescan advances the thumbnail revision. Its IPC mock
+rejects the stale cache write, and the mounted card renders only the current
+revision. A separate Rust regression verifies that the real cache writer
+rejects an old worker after content invalidation. WebView2 worker timing, GPU
+texture rendering and broader network-library behavior still require runtime
+validation.
 
 Archive gallery thumbnails include glTF and FBX and load companions through the
 same bounded, archive-hash-verified readers. Automatic archive thumbnails can
