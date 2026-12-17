@@ -57,6 +57,19 @@ def test_authentication_and_validation(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "extra": True}).status_code == 422
 
 
+def test_diagnostics_require_auth_and_omit_local_paths(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/diagnostics").status_code == 401
+        response = client.get("/v1/diagnostics", headers=AUTH)
+        assert response.status_code == 200
+        diagnostics = response.json()
+        assert diagnostics["api_version"] == 1 and diagnostics["service_version"] == "0.1.0"
+        assert diagnostics["worker_alive"] is True
+        assert diagnostics["jobs_by_status"] == {}
+        assert str(tmp_path) not in response.text
+        assert TOKEN not in response.text
+
+
 def test_artifact_quota_rejects_growth_and_retains_failed_job_provenance(tmp_path):
     source = b"full quota fixture"
     digest = hashlib.sha256(source).hexdigest()

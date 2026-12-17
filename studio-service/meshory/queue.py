@@ -222,6 +222,24 @@ class Queue:
             **self.history_cleanup_result,
         }
 
+    def diagnostics(self, now=None):
+        now = time.time() if now is None else now
+        with self.connect() as db:
+            counts = {row[0]: row[1] for row in db.execute(
+                "SELECT status,COUNT(*) FROM jobs GROUP BY status")}
+            oldest_queued = db.execute("SELECT MIN(created) FROM jobs WHERE status='queued'").fetchone()[0]
+            oldest_running = db.execute(
+                "SELECT MIN(updated) FROM jobs WHERE status IN ('running','cancel_requested')").fetchone()[0]
+        return {
+            "worker_alive": bool(self.worker and self.worker.is_alive()),
+            "jobs_by_status": counts,
+            "oldest_queued_seconds": max(0.0, now - oldest_queued) if oldest_queued is not None else 0.0,
+            "oldest_running_idle_seconds": max(0.0, now - oldest_running) if oldest_running is not None else 0.0,
+            "queue_capacity": self.capacity(),
+            "artifact_capacity": self.artifact_store.capacity(),
+            "history_retention": self.history_status(),
+        }
+
     def create(self, request: dict, parent=None, batch_id=None, schedule_id=None):
         job_id, now = uuid.uuid4().hex, time.time()
         with self.connect() as db:

@@ -77,3 +77,22 @@ def test_event_history_keeps_only_the_latest_per_job_limit(tmp_path):
     assert events[0] == "event 5"
     assert events[-1] == "event 104"
 
+
+def test_diagnostics_report_queue_age_and_status_counts(tmp_path):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    request = {"operation": "analyze_stl", "sha256": "0" * 64}
+    queued = queue.create(request)
+    running = queue.create(request)
+    with queue.connect() as db:
+        db.execute("UPDATE jobs SET status='queued',created=100 WHERE id=?", (queued["id"],))
+        db.execute("UPDATE jobs SET status='running',updated=150 WHERE id=?", (running["id"],))
+
+    diagnostics = queue.diagnostics(now=500)
+    assert diagnostics["worker_alive"] is False
+    assert diagnostics["jobs_by_status"] == {"queued": 1, "running": 1}
+    assert diagnostics["oldest_queued_seconds"] == 400
+    assert diagnostics["oldest_running_idle_seconds"] == 350
+    assert diagnostics["queue_capacity"] == {"active": 2, "max_active": 100}
+

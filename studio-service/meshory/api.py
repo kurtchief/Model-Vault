@@ -226,6 +226,10 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "artifact_capacity": queue.artifact_store.capacity(),
                 "history_retention": queue.history_status()}
 
+    @app.get("/v1/diagnostics")
+    def diagnostics():
+        return {"api_version": 1, "service_version": "0.1.0", **queue.diagnostics()}
+
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):
         length = request.headers.get("content-length")
