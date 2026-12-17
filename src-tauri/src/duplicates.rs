@@ -127,6 +127,98 @@ fn hash_file(path: &str, cancelled: &AtomicBool) -> Result<String, String> {
     let meta = super::file_safety::regular(path)?;
     super::scanner::stable_hash_cancellable(path, &meta, cancelled)
 }
+
+fn hash_duplicate_candidates_with(
+    db: &std::sync::Mutex<Connection>,
+    through_id: i64,
+    total: usize,
+    cancelled: &AtomicBool,
+    mut publish: impl FnMut(&HashProgress),
+    mut hash: impl FnMut(&str, &AtomicBool) -> Result<String, String>,
+) -> Result<HashReport, String> {
+    let mut report = HashReport {
+        hashed: 0,
+        errors: vec![],
+        cancelled: false,
+    };
+    let mut progress = HashProgress {
+        processed: 0,
+        total,
+        hashed: 0,
+        failed: 0,
+        cancelled: false,
+        complete: false,
+    };
+    let mut last_progress = std::time::Instant::now();
+    publish(&progress);
+    let mut after_id = 0;
+    'batches: loop {
+        if cancelled.load(Ordering::SeqCst) {
+            report.cancelled = true;
+            break;
+        }
+        let rows = {
+            let c = db.lock().map_err(db_err)?;
+            hash_candidate_batch(&c, after_id, through_id)?
+        };
+        if rows.is_empty() {
+            break;
+        }
+        for (id, path, size, modified) in rows {
+            after_id = id;
+            if cancelled.load(Ordering::SeqCst) {
+                report.cancelled = true;
+                break 'batches;
+            }
+            let result = (|| -> Result<(), String> {
+                let before = super::file_safety::regular(std::path::Path::new(&path))?;
+                let stamp = before
+                    .modified()
+                    .ok()
+                    .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+                if Some(i64::try_from(before.len()).map_err(db_err)?) != size || stamp != modified {
+                    return Err("File changed; rescan source".into());
+                }
+                let digest = hash(&path, cancelled)?;
+                let after = super::file_safety::regular(std::path::Path::new(&path))?;
+                if !super::file_safety::unchanged(&before, &after) {
+                    return Err("File changed during hashing".into());
+                }
+                let c = db.lock().map_err(db_err)?;
+                persist_duplicate_hash(&c, id, &path, size, modified.as_deref(), &digest)
+            })();
+            match result {
+                Ok(()) => {
+                    report.hashed += 1;
+                    progress.hashed += 1;
+                    progress.processed += 1;
+                }
+                Err(error) => {
+                    if cancelled.load(Ordering::SeqCst) {
+                        report.cancelled = true;
+                        break 'batches;
+                    }
+                    progress.failed += 1;
+                    progress.processed += 1;
+                    if report.errors.len() < 100 {
+                        report.errors.push(format!("{path}: {error}"));
+                    }
+                }
+            }
+            if last_progress.elapsed() >= std::time::Duration::from_millis(150)
+                || progress.processed == progress.total
+            {
+                publish(&progress);
+                last_progress = std::time::Instant::now();
+            }
+        }
+    }
+    progress.cancelled = report.cancelled;
+    progress.complete = true;
+    publish(&progress);
+    Ok(report)
+}
+
 struct Reset<'a>(&'a AtomicBool);
 impl Drop for Reset<'_> {
     fn drop(&mut self) {
@@ -151,89 +243,14 @@ pub async fn hash_duplicates(app: AppHandle) -> Result<HashReport, String> {
             let total = hash_candidate_count(&c, ceiling)?;
             (ceiling, usize::try_from(total).map_err(db_err)?)
         };
-        let mut report = HashReport {
-            hashed: 0,
-            errors: vec![],
-            cancelled: false,
-        };
-        let mut progress = HashProgress {
-            processed: 0,
+        hash_duplicate_candidates_with(
+            &db.0,
+            through_id,
             total,
-            hashed: 0,
-            failed: 0,
-            cancelled: false,
-            complete: false,
-        };
-        let mut last_progress = std::time::Instant::now();
-        emit_hash_progress(&app, &progress);
-        let mut after_id = 0;
-        'batches: loop {
-            if state.cancel.load(Ordering::SeqCst) {
-                report.cancelled = true;
-                break;
-            }
-            let rows = {
-                let c = db.0.lock().map_err(db_err)?;
-                hash_candidate_batch(&c, after_id, through_id)?
-            };
-            if rows.is_empty() {
-                break;
-            }
-            for (id, path, size, modified) in rows {
-                after_id = id;
-                if state.cancel.load(Ordering::SeqCst) {
-                    report.cancelled = true;
-                    break 'batches;
-                }
-                let result = (|| -> Result<(), String> {
-                    let before = super::file_safety::regular(std::path::Path::new(&path))?;
-                    let stamp = before
-                        .modified()
-                        .ok()
-                        .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
-                    if Some(i64::try_from(before.len()).map_err(db_err)?) != size
-                        || stamp != modified
-                    {
-                        return Err("File changed; rescan source".into());
-                    }
-                    let hash = hash_file(&path, &state.cancel)?;
-                    let after = super::file_safety::regular(std::path::Path::new(&path))?;
-                    if !super::file_safety::unchanged(&before, &after) {
-                        return Err("File changed during hashing".into());
-                    }
-                    let c = db.0.lock().map_err(db_err)?;
-                    persist_duplicate_hash(&c, id, &path, size, modified.as_deref(), &hash)
-                })();
-                match result {
-                    Ok(()) => {
-                        report.hashed += 1;
-                        progress.hashed += 1;
-                        progress.processed += 1;
-                    }
-                    Err(error) => {
-                        if state.cancel.load(Ordering::SeqCst) {
-                            report.cancelled = true;
-                            break 'batches;
-                        }
-                        progress.failed += 1;
-                        progress.processed += 1;
-                        if report.errors.len() < 100 {
-                            report.errors.push(format!("{path}: {error}"));
-                        }
-                    }
-                }
-                if last_progress.elapsed() >= std::time::Duration::from_millis(150)
-                    || progress.processed == progress.total
-                {
-                    emit_hash_progress(&app, &progress);
-                    last_progress = std::time::Instant::now();
-                }
-            }
-        }
-        progress.cancelled = report.cancelled;
-        progress.complete = true;
-        emit_hash_progress(&app, &progress);
-        Ok(report)
+            &state.cancel,
+            |progress| emit_hash_progress(&app, progress),
+            hash_file,
+        )
     })
     .await
     .map_err(db_err)?
@@ -363,6 +380,77 @@ mod tests {
                 "complete": true
             })
         );
+    }
+
+    #[test]
+    fn duplicate_hash_worker_reports_active_cancellation_without_counting_a_partial_file() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-duplicate-cancel-{}-{nonce}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let paths = [root.join("one.stl"), root.join("two.stl")];
+        for path in &paths {
+            std::fs::write(path, b"equal-size").unwrap();
+        }
+
+        let db = std::sync::Mutex::new(candidate_database());
+        for (index, path) in paths.iter().enumerate() {
+            let metadata = std::fs::metadata(path).unwrap();
+            let modified = metadata
+                .modified()
+                .ok()
+                .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+            db.lock()
+                .unwrap()
+                .execute(
+                    "INSERT INTO file_locations(id,path,size_bytes,modified_at,available,source_id) VALUES(?1,?2,?3,?4,1,1)",
+                    params![index as i64 + 1, path.to_string_lossy(), metadata.len() as i64, modified],
+                )
+                .unwrap();
+        }
+
+        let _snapshot = DuplicateSizeSnapshot(&db);
+        let (ceiling, total) = {
+            let connection = db.lock().unwrap();
+            let ceiling = hash_candidate_ceiling(&connection).unwrap();
+            create_duplicate_size_snapshot(&connection).unwrap();
+            (
+                ceiling,
+                usize::try_from(hash_candidate_count(&connection, ceiling).unwrap()).unwrap(),
+            )
+        };
+        let cancellation = AtomicBool::new(false);
+        let mut events = Vec::new();
+        let report = hash_duplicate_candidates_with(
+            &db,
+            ceiling,
+            total,
+            &cancellation,
+            |progress| events.push(progress.clone()),
+            |_, cancel| {
+                cancel.store(true, Ordering::SeqCst);
+                Err("Hashing cancelled".into())
+            },
+        )
+        .unwrap();
+
+        assert!(report.cancelled);
+        assert_eq!(report.hashed, 0);
+        assert!(report.errors.is_empty());
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].total, 2);
+        assert!(!events[0].complete);
+        assert_eq!(events[1].processed, 0);
+        assert!(events[1].cancelled);
+        assert!(events[1].complete);
+        drop(_snapshot);
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
