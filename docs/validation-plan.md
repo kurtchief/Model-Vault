@@ -8,6 +8,73 @@ output and commit in [progress](PROGRESS.md).
 
 ## Execution record
 
+### A2 reconnect cache invalidation, 2026-12-16
+
+At source/test commit `8ed0a9eed89b6b27e83613c58f17229a7f482eab`, scanner
+content verification no longer excludes same-metadata model locations solely
+because the catalog marks them unavailable. Reconnected known models are
+rehashed, so byte changes with identical size and modification time invalidate
+geometry fingerprints, analysis failures, thumbnails and thumbnail failures.
+For unchanged content, a successful scan clears prior thumbnail failures when
+the catalog had marked that location unavailable, so background generation
+can retry.
+
+The focused regressions passed with
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib same_metadata_content_replacement_after_unavailability_invalidates_derived_caches -- --nocapture`
+and
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib unchanged_reconnected_model_clears_transient_thumbnail_failure -- --nocapture`.
+The full
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --lib -- --test-threads=1`
+passed 143 tests with five opt-in diagnostics ignored. All-target Cargo check,
+all-target Clippy, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`,
+and `git diff --check` passed. Clippy retained seven existing warnings.
+
+The user-approved network fixture location was not mapped in this shell. Only
+the local system volume was visible, and the network path availability check
+returned false. No network fixtures were created or accessed. These local
+tests do not replace a reachable network-share acceptance run. The change is
+Rust-only, so frontend and Studio service tests were not rerun. The current
+unsigned no-bundle executable remains the build from `f5c232d`.
+
+### A2 unreadable scan and thumbnail restart recovery, 2026-12-16
+
+At test commits `647996f` and `5c18a52`, injecting a permission-denied result
+for a nested source directory records a scan error, marks the job partial and
+preserves the previously indexed model's available state. A Windows ACL probe
+did not enforce unreadability for the elevated test process, so it was
+discarded as evidence and the deterministic injected failure was used. Real
+filesystem ACL behavior remains unverified.
+
+A thumbnail candidate with no persisted cache or failure result remains
+eligible after the SQLite catalog is closed and reopened. The desktop mounts
+the background thumbnail service on startup and begins a new sweep. This
+database test does not simulate abrupt process termination or a WebView2
+worker restart.
+
+The following checks passed on Windows with Rust/Cargo 1.100.1, locked
+dependencies and offline Cargo mode.
+
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=1` passed 145 tests, with five opt-in diagnostics ignored. The binary target contained no tests.
+- `cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets` passed.
+- `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets` passed with seven existing warnings.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed.
+- `git diff --check` passed.
+
+The user-approved network fixture location was not mapped into this execution
+environment, so no network fixture was created or read. Frontend and Studio
+service suites were not rerun because the increment changed Rust tests only.
+
+At test commit `5c18a52`,
+`npm.cmd run tauri -- build --no-bundle` passed. The command ran TypeScript and
+Vite production builds, then completed the optimized Windows Rust build. Node
+26.15.0 and Rust/Cargo 1.100.1 were used. The artifact is
+`src-tauri/target/release/modelvault.exe`, version 1.2.0, 24,446,464 bytes,
+SHA-256 `1825eebe68a53859164a2f57da6f4cfef774c227a34314b4f0fe299c7a8ee9dc`.
+ProductVersion and FileVersion both read 1.2.0. Authenticode is `NotSigned`.
+The build emitted the known OpenCascade `path`/`crypto` externalization and
+large-chunk warnings. No installer was produced, and this does not verify
+runtime or installation behavior.
+
 ### Frontend gate rerun, 2026-12-16
 
 At documentation HEAD `7e0ccbc`, with Node.js 26.15.0 and npm 11.21.3,

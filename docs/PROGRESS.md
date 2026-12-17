@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source/test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture now loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite passes 90 tests across 28 files. TypeScript/Vite production build, IPC/CSP checks, STEP/IGES smoke checks and the no-bundle Windows Tauri build passed in the preceding implementation increment. The executable is unsigned, version 1.2.0, 24,454,144 bytes, SHA-256 `254868616d50af4a88bc2b0b051d3c972c00224776cae06674fe99bc71bab10b`. The most recent full Rust suite passed 142 tests with five opt-in diagnostics ignored. The 47-test Studio service result is from a prior increment. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The approved network fixture folder was unavailable in this shell, so no network-root tests ran in the recent increments. `npm.cmd audit --offline --audit-level=high` returned `found 0 vulnerabilities` against the locked frontend dependencies. Installer packaging, Node 22 current-branch CI, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
+**Branch** `codex/meshory-development`, latest source/test commit `5c18a5209fbc16423c3ea796b3453920badc787e`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite last passed 90 tests across 28 files. The current `npm.cmd run tauri -- build --no-bundle` passed, including the TypeScript/Vite production build. IPC/CSP checks and STEP/IGES smoke checks passed in the preceding frontend increment. The unsigned v1.2.0 executable is 24,446,464 bytes with SHA-256 `1825eebe68a53859164a2f57da6f4cfef774c227a34314b4f0fe299c7a8ee9dc`. The latest all-target Rust suite passed 145 tests with five opt-in diagnostics ignored; all-target Cargo check, Clippy, formatting and whitespace checks passed. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The user-approved network fixture folder was not mapped in this shell, so no network-root tests ran in the latest increment. `npm.cmd audit --offline --audit-level=high` returned `found 0 vulnerabilities` against the locked frontend dependencies. Installer packaging, Node 22 current-branch CI, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2228,20 +2228,6 @@ target Cargo check and Clippy passed. Clippy reported seven pre-existing
 warnings. This increment changed tests only, so the production binary remains
 the unsigned version 1.2.0 build from `f5c232d`. The next A2 task remains
 offline/unreadable library acceptance and background worker recovery.
-### Cancelled scans preserve unvisited catalog locations, 2026-12-16
-
-Test commit `4e440bbaea6520b4f0e8e7514f311f68a8e232b0` adds a scan job
-already marked cancelling, an existing available catalog entry that the scan
-has not visited, and a new model file. The scan finishes as cancelled, leaves
-the prior entry available and does not index the unvisited file. This protects
-the catalog from interpreting cancellation as a complete scan.
-
-The focused regression passed. The full locked offline all-target Rust suite
-passed 142 tests, with five opt-in diagnostics ignored. Rust formatting, all-
-target Cargo check and Clippy passed. Clippy reported seven pre-existing
-warnings. This increment changed tests only, so the production binary remains
-the unsigned version 1.2.0 build from `f5c232d`. The next A2 task remains
-offline/unreadable library acceptance and background worker recovery.
 ### Current frontend dependency advisory check, 2026-12-16
 
 `npm.cmd audit --offline --audit-level=high` ran against the checked-in lock
@@ -2249,3 +2235,60 @@ and local advisory cache and returned `found 0 vulnerabilities`. No package
 files changed. This does not replace the Node 22 GitHub Actions validation,
 which cannot be run from the local branch while synchronization remains
 blocked.
+
+### Reconnect cache invalidation and thumbnail retry, 2026-12-16
+
+Source/test commit `8ed0a9eed89b6b27e83613c58f17229a7f482eab` removes an
+availability-state filter from same-metadata content verification. A model
+that reappears after being marked unavailable is rehashed before derived
+geometry and thumbnail caches are reused. If its bytes changed while size and
+timestamp remained the same, the source digest changes and stale fingerprints,
+analysis failures, thumbnails and thumbnail retry records are invalidated.
+When the catalog had marked the location unavailable and the bytes are
+unchanged, a successful re-observation clears prior thumbnail failures so
+bounded background work can try again.
+
+The two focused scanner regressions passed. The full locked offline Windows
+Rust library suite passed 143 tests with five opt-in diagnostics ignored.
+All-target Cargo check, Clippy, Rust formatting and whitespace validation
+passed. Clippy reports seven existing warnings. No frontend or Studio service
+code changed, and those suites were not rerun. The user-approved network test
+folder was not mapped in this execution shell, so no network fixture was
+created or read. The latest no-bundle executable remains the unsigned
+version 1.2.0 build from `f5c232d`.
+
+Next continue A2 with unreadable nested-directory and background-thumbnail
+restart/retry acceptance. Then proceed through remaining A3 and A4 work,
+keeping A5 provisional and Stage B incomplete until its prerequisites and
+per-tool acceptance evidence are met.
+
+### A2 unreadable scan and thumbnail restart recovery, 2026-12-16
+
+Test commit `647996fb73edbe57b2d40c97f37877b12c6afd17` injects a
+`PermissionDenied` result at the nested-directory read boundary. The scan
+records an error, ends as partial, and preserves the previously indexed model
+as available. A Windows ACL probe was not treated as evidence because the
+running process could still enumerate the test directory after the deny rule
+was applied. The regression uses deterministic I/O injection instead. Real
+filesystem ACL enforcement remains unverified.
+
+Test commit `5c18a5209fbc16423c3ea796b3453920badc787e` verifies that thumbnail
+work with no persisted result remains eligible after closing and reopening the
+catalog database. The desktop mounts the background thumbnail service on
+startup, so its sweep can rediscover the candidate. This verifies catalog
+eligibility, while abrupt app termination and actual WebView worker restart
+remain runtime checks.
+
+The full locked offline all-target Windows Rust suite passed 145 tests, with
+five opt-in diagnostics ignored and no tests in the binary target. All-target
+Cargo check, Clippy, rustfmt and whitespace validation passed. Seven existing
+Clippy warnings remain. No frontend or service source changed. A subsequent
+no-bundle build at test commit `5c18a52` passed and produced the unsigned
+v1.2.0 executable at `src-tauri/target/release/modelvault.exe`, 24,446,464
+bytes, SHA-256 `1825eebe68a53859164a2f57da6f4cfef774c227a34314b4f0fe299c7a8ee9dc`.
+Authenticode reports `NotSigned`, and no installer was produced.
+
+Next A2 work is real network-root and whole-share outage acceptance on the
+approved fixture location when it is mapped in the execution environment,
+followed by remaining A3/A4 gates. The latest execution shell exposed only
+the local filesystem volume, so this increment used no network fixture.
