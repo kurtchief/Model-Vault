@@ -208,6 +208,21 @@ mod tests {
     }
 
     #[test]
+    fn abandoned_thumbnail_work_is_available_after_catalog_reopen() {
+        let (root, c) = test_catalog();
+        let abandoned = thumbnail_candidates_query(&c, 0).unwrap().remove(0);
+        drop(c);
+
+        let reopened = crate::initialize_db(&root.join("catalog.db")).unwrap();
+        let resumed = thumbnail_candidates_query(&reopened, 0).unwrap().remove(0);
+        assert_eq!(resumed.location_id, abandoned.location_id);
+        assert_eq!(resumed.cache_key, abandoned.cache_key);
+
+        drop(reopened);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn thumbnail_failures_retry_three_times_and_reject_stale_worker_results() {
         let (root, c) = test_catalog();
         let first = thumbnail_candidates_query(&c, 0).unwrap().remove(0);
