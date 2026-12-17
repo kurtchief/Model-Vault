@@ -1,7 +1,11 @@
 use super::{db_err, Database};
 use rusqlite::{params, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Read, path::Path};
+use std::{
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
 use tauri::State;
 #[derive(Serialize, Deserialize, Clone)]
 struct Record {
@@ -839,6 +843,52 @@ mod restore_tests {
             .to_string_lossy()
             .starts_with("restore-failed-")));
     }
+
+    #[test]
+    fn failed_first_restore_removes_partial_catalog_and_retains_staged_backup() {
+        let dir = Directory::new();
+        let current = dir.0.join("catalog.db");
+        let pending = dir.catalog("restore-pending.db", "replacement");
+
+        let result = apply_pending_with(&current, |_, dest| {
+            dest.execute_batch(
+                "CREATE TABLE partial_restore(value TEXT); INSERT INTO partial_restore VALUES('partial');",
+            )
+            .unwrap();
+            for suffix in ["-wal", "-shm", "-journal"] {
+                fs::write(database_sidecar(&current, suffix), b"partial restore state").unwrap();
+            }
+            Err("injected first-restore failure".into())
+        });
+
+        let error = result.unwrap_err();
+        assert!(error.contains("injected first-restore failure"));
+        assert!(error.contains("staged backup retained"));
+        assert!(!current.exists());
+        assert!(pending.exists());
+        assert_eq!(asset(&pending), "replacement");
+        for suffix in ["-wal", "-shm", "-journal"] {
+            assert!(!database_sidecar(&current, suffix).exists());
+        }
+    }
+
+    #[test]
+    fn missing_catalog_with_orphaned_sidecar_is_left_for_manual_recovery() {
+        let dir = Directory::new();
+        let current = dir.0.join("catalog.db");
+        let pending = dir.catalog("restore-pending.db", "replacement");
+        let wal = database_sidecar(&current, "-wal");
+        fs::write(&wal, b"preserve recovery material").unwrap();
+
+        let result = apply_pending_with(&current, copy_database);
+
+        let error = result.unwrap_err();
+        assert!(error.contains("preserve them for review"));
+        assert!(!current.exists());
+        assert!(pending.exists());
+        assert_eq!(fs::read(wal).unwrap(), b"preserve recovery material");
+    }
+
     #[test]
     fn failed_restore_rollback_retains_valid_safety_copy_and_staged_backup() {
         let dir = Directory::new();
@@ -976,6 +1026,40 @@ fn copy_database(source: &Connection, dest: &mut Connection) -> Result<(), Strin
         .run_to_completion(128, std::time::Duration::from_millis(20), None)
         .map_err(db_err)
 }
+
+struct NewDatabaseCleanup {
+    path: PathBuf,
+    active: bool,
+}
+
+impl NewDatabaseCleanup {
+    fn new(path: PathBuf) -> Self {
+        Self { path, active: true }
+    }
+
+    fn disarm(&mut self) {
+        self.active = false;
+    }
+}
+
+impl Drop for NewDatabaseCleanup {
+    fn drop(&mut self) {
+        if !self.active {
+            return;
+        }
+        let _ = fs::remove_file(&self.path);
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let _ = fs::remove_file(database_sidecar(&self.path, suffix));
+        }
+    }
+}
+
+fn database_sidecar(path: &Path, suffix: &str) -> PathBuf {
+    let mut sidecar = path.as_os_str().to_os_string();
+    sidecar.push(suffix);
+    PathBuf::from(sidecar)
+}
+
 pub fn apply_pending(path: &Path) -> Result<Option<String>, String> {
     apply_pending_with(path, copy_database)
 }
@@ -1017,6 +1101,33 @@ fn apply_pending_with_recovery(
         }
     };
     let existed = path.exists();
+    let mut new_database_cleanup = if existed {
+        None
+    } else {
+        if ["-wal", "-shm", "-journal"]
+            .iter()
+            .any(|suffix| database_sidecar(path, suffix).exists())
+        {
+            return Err(
+                "Catalog recovery sidecars exist without the catalog; preserve them for review"
+                    .into(),
+            );
+        }
+        // Claim the absent catalog path exclusively. A concurrent file creation
+        // must not be mistaken for a database created by this restore attempt.
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::AlreadyExists {
+                    "Catalog appeared while restore was being prepared".to_string()
+                } else {
+                    db_err(error)
+                }
+            })?;
+        Some(NewDatabaseCleanup::new(path.to_path_buf()))
+    };
     let mut dest = Connection::open(path).map_err(db_err)?;
     dest.busy_timeout(std::time::Duration::from_secs(5))
         .map_err(db_err)?;
@@ -1051,6 +1162,9 @@ fn apply_pending_with_recovery(
         return Ok(Some(format!(
             "Restore failed; original catalog recovered: {e}"
         )));
+    }
+    if let Some(cleanup) = new_database_cleanup.as_mut() {
+        cleanup.disarm();
     }
     let applied = path.with_file_name(format!("restore-applied-{stamp}.db"));
     fs::rename(pending, applied).map_err(db_err)?;
