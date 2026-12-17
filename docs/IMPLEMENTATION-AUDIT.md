@@ -702,3 +702,15 @@ Synthetic tests cover two independently addressable 16 GiB T4-like devices, CPU 
 ## A2 first-install restore failure recovery, 2026-12-17
 
 Source commit `ebcd457c7e664f3fc3e5894014e1fb4bb197269b` removes the partial catalog and SQLite sidecars created by a failed restore when no prior catalog existed. The staged backup remains available for retry. If a catalog is absent but orphaned WAL, SHM, or journal files already exist, restore stops and preserves them for manual review. Seven focused restore tests passed. The locked all-target Rust suite passed 192 tests with eight opt-in diagnostics ignored and one MockRuntime event test. Formatting, all-target checking, and the isolated Windows preview build passed. Clippy completed with six existing warnings. Abrupt process termination and real disk-full restore recovery remain open external validation.
+
+## A2 abrupt first-install restore interruption regression, 2026-12-17
+
+The restore suite now launches its own test binary as a child process and exits
+while the child holds an uncommitted SQLite write transaction on a newly claimed
+catalog path. The parent confirms the hot rollback journal and validated
+`restore-pending.db` remain after process termination. A subsequent normal
+restore recovers the database, validates the replacement catalog, and moves
+the staged file to the applied archive name. The focused test and complete
+locked all-target suite pass. This verifies process-exit recovery in the local
+Windows test environment. It does not simulate machine power loss, device
+failure, or actual disk exhaustion, which remain release acceptance gates.

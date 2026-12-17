@@ -1728,9 +1728,12 @@ mod tests {
             }),
         )
         .unwrap();
-        let actual_destination = Path::new(&journal.items[0].destination_path).to_string_lossy();
         let expected_destination = f.dest.join("stl").join("1_model.stl");
-        assert!(actual_destination.eq_ignore_ascii_case(&expected_destination.to_string_lossy()));
+        assert_eq!(
+            normalized(Path::new(&journal.items[0].destination_path)),
+            normalized(&expected_destination),
+            "destination should match after normalizing Windows path prefixes"
+        );
         assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
         assert!(f.dest.join("stl").join("1_model.stl").exists());
         assert!(prepare(

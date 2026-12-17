@@ -2665,6 +2665,30 @@ merge commit `bdc119b3b992939c7b8cef4c88ea9b4d06db0907`. Conflict resolution
 kept the newer local files, which already contain the remote dependency-path
 diagnostics, CI findings, and an expanded geometry negative set. The remote
 commits remain merge parents. `npm.cmd test -- --run
-src/GeometryFingerprint.test.ts` passed 13 tests. No push has been made yet.
-The existing draft pull request and successful remote checks remain at the
-fetched head. A separate reviewed push request is pending.
+src/GeometryFingerprint.test.ts` passed 13 tests. The reviewed branch was
+published through the approved fast-forward workflow. Draft PR #1 now points
+at `95bad8035147ee6d50824ef3b01cbcd69b69f413`. Dependency audit #74 passed.
+Windows validation #79 failed in `reviewed_rules_determine_safe_destination`
+because the fixture compared raw Windows paths instead of normalized paths;
+the panic poisoned the shared fixture lock and caused secondary failures. The
+local regression now compares the paths using the existing Windows-aware
+normalizer. The fix is being validated before its next publication.
+
+## A2 abrupt first-install restore interruption regression, 2026-12-17
+
+Added `portability::restore_tests::interrupted_first_restore_recovers_from_staged_backup_on_next_start`.
+The parent test launches the same Rust test binary as a subprocess. The child
+begins a write transaction during a first-install restore and exits before
+SQLite or Rust destructors run. The parent verifies that the hot rollback
+journal and validated staged backup remain, then reruns normal startup restore
+and confirms that the catalog is valid and the staged file is retained under
+the applied-backup name.
+
+The focused command
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --lib portability::restore_tests -- --test-threads=1`
+passed all 8 tests. The full command
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
+passed 195 unit tests, with 8 opt-in diagnostics ignored, and 1 MockRuntime
+event test. `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check`
+passed. This is deterministic process-exit injection, not machine power-loss
+or disk-full testing. Those remain external acceptance gates.

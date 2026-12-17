@@ -4,9 +4,9 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. Current HEAD and
-  published remote head are both `681bc802a8b5d5f0effcd6458e97221693eab753`.
-  The branch has 374 commits beyond `main` and is synchronized with its remote
+- Branch `codex/meshory-development`, package version 1.2.0. The latest
+  synchronized checkpoint is `95bad8035147ee6d50824ef3b01cbcd69b69f413`.
+  The branch has 375 commits beyond `main` and the published ref matches that
   tracking ref. Reconciliation preserved the three previously remote-only
   commits without rewriting history. The reviewed outgoing inventory had 210
   paths, with 208 UTF-8 text files and two icon assets. A recovery ref and
@@ -24,9 +24,11 @@
   including resource-lane concurrency and health-capacity checks. Python
   byte-compilation and `git diff --check` passed. The latest frontend gate
   remains 139 Vitest tests across 40 files. The focused geometry suite passed
-  13 tests after remote-history reconciliation. The latest locked Rust gate remains
-  194 unit tests with eight opt-in diagnostics ignored plus one MockRuntime
-  event test. Rust formatting, all-target checking, and TypeScript/Vite builds
+  13 tests after remote-history reconciliation. The latest locked Rust gate
+  passed 195 unit tests with eight opt-in diagnostics ignored plus one
+  MockRuntime event test. It includes a subprocess crash-recovery regression
+  for first-install restore. Rust formatting, all-target checking, and
+  TypeScript/Vite builds
   passed at their recorded checkpoints. Clippy reported six existing warnings.
 - The isolated Windows no-bundle preview rebuilt successfully at
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
@@ -34,10 +36,10 @@
   It is unsigned and has no installer. MSI/NSIS packaging was not generated.
 - B2 now has a configurable 1–4 worker CPU lane and a serialized provider
   lane that can overlap CPU work. Per-GPU scheduling and memory reservation
-  remain open. Current task is P0 restore/rollback failure injection, then
-  residual A2/A3 functionality and reusable B2 provider, model, and remote
-  worker foundations. The preview and systemd deployment increment remain
-  committed, with Linux execution still open.
+  remain open. The first-install restore crash-recovery P0 is covered by a
+  subprocess regression. Continue with residual A2 functionality, then A3 and
+  reusable B2 provider, model, and remote worker foundations. The preview and
+  systemd deployment increment remain committed, with Linux execution open.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
@@ -48,10 +50,12 @@
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
 - Draft PR #1 remains open against `main`, with its head updated to
-  `681bc802a8b5d5f0effcd6458e97221693eab753`. The reviewed fast-forward push
-  completed through the current approval workflow. GitHub Windows validation
-  run #78 and Dependency audit run #73 are in progress for the updated PR
-  head. The previous denied `create_blob` operation was not retried. Manual
+  `95bad8035147ee6d50824ef3b01cbcd69b69f413`. The reviewed fast-forward push
+  completed through the current approval workflow. Dependency audit run #74
+  passed. Windows validation run #79 failed in an A3 path-comparison test.
+  The local fix now uses the existing Windows path normalizer and passes its
+  focused regression. The previous denied `create_blob` operation was not
+  retried. Manual
   preview and external acceptance, plus WiX/VBScript setup if MSI packaging is
   required, remain external gates.
 
@@ -162,8 +166,8 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-GitHub publication needs explicit review clearance for the prior denial and
-reconciliation of remote-only commits. A manual preview launch, reachable
+GitHub publication is synchronized at the last published checkpoint. A manual
+preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
 Ordinary local implementation does not require further user approval.
@@ -176,15 +180,16 @@ unchanged junction checks. Keep blocked network-share and installer acceptance
 in the external checklist while advancing independent P1 implementation.
 
 Next major tasks:
-1. Add abrupt interruption and rollback failure-injection coverage to the
-   first-install restore path while verifying the staged backup stays intact.
-2. Close residual A2 format, sidecar, search, and full-library functionality.
-3. Continue locally executable A3 recovery cases, then establish the
-   provisional A5 preview baseline and close feasible A4 gates.
-4. Extend B2 with provider/model setup, remote-worker lifecycle, and
+1. Continue residual A2 format, sidecar, search, and full-library
+   functionality, prioritizing gaps with data-loss or indexing impact.
+2. Continue locally executable A3 recovery cases and finish the
+   provisional A5 preview baseline while closing feasible A4 gates.
+3. Extend B2 with provider/model setup, remote-worker lifecycle, and
    resource-aware CPU/GPU scheduling foundations.
-5. Build reusable B3–B8 processing engines, then implement all verified
+4. Build reusable B3–B8 processing engines, then implement all verified
    reference and extra templates with per-entry evidence.
+5. Re-run focused restore and archive cache gates after adjacent A2 changes,
+   without repeating unchanged external power-loss checks.
 
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
 4–8 engineer-months for Stage B. This broad estimate assumes one experienced
@@ -193,13 +198,15 @@ waits.
 
 ### Current task and exact resume point
 
-The application baseline `663c8df4afea9c445f645bb744685dcb73231910` adds X07
-layered filament relief. Commit `0d72f60289db300bb113bc3dc559b872c6a39a1a`
-adds a statically tested Linux systemd unit and lifecycle script, deployment
-documentation, and a Windows preview guide. The full Studio suite passes 91 tests. Linux host
-execution, desktop launch, slicer output, installer packaging, and production
-acceptance remain open. Continue with the A2 format and sidecar matrix, then
-advance A3 recovery and feasible A4/A5 gates.
+The current restore increment adds a subprocess failure-injection regression.
+`cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2`
+passed 195 unit tests, with eight ignored diagnostics, and one MockRuntime
+event test. The test terminates while a first-install restore holds an open
+SQLite transaction, confirms the hot journal and staged backup survive, then
+verifies the next startup restores the catalog. Real power-loss, disk-full,
+installer packaging, desktop launch and production acceptance remain open.
+Continue with the highest-impact residual A2 format, sidecar and library gaps,
+then advance A3 and feasible A4/A5 gates.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

@@ -873,6 +873,64 @@ mod restore_tests {
     }
 
     #[test]
+    fn interrupted_first_restore_recovers_from_staged_backup_on_next_start() {
+        const CHILD_CATALOG_ENV: &str = "MODELVAULT_RESTORE_CRASH_TEST_CATALOG";
+
+        if let Some(path) = std::env::var_os(CHILD_CATALOG_ENV) {
+            let current = PathBuf::from(path);
+            let _ = apply_pending_with(&current, |_, dest| {
+                dest.pragma_update(None, "journal_mode", "DELETE")
+                    .map_err(db_err)?;
+                dest.execute_batch(
+                    "BEGIN IMMEDIATE; CREATE TABLE interrupted_restore(value TEXT); INSERT INTO interrupted_restore VALUES('partial');",
+                )
+                .map_err(db_err)?;
+                std::process::exit(86);
+            });
+            panic!("child restore process should have exited during the transaction");
+        }
+
+        let dir = Directory::new();
+        let current = dir.0.join("catalog.db");
+        let pending = dir.catalog("restore-pending.db", "replacement");
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "portability::restore_tests::interrupted_first_restore_recovers_from_staged_backup_on_next_start",
+                "--nocapture",
+            ])
+            .env(CHILD_CATALOG_ENV, &current)
+            .output()
+            .unwrap();
+
+        assert_eq!(
+            output.status.code(),
+            Some(86),
+            "child did not exit at the injected interruption: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(current.exists());
+        assert!(database_sidecar(&current, "-journal").exists());
+        assert!(pending.exists());
+        assert_eq!(asset(&pending), "replacement");
+
+        let recovered = apply_pending(&current).unwrap().unwrap();
+        assert!(recovered.contains("successfully"));
+        assert_eq!(asset(&current), "replacement");
+        validate(&Connection::open_with_flags(&current, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap())
+            .unwrap();
+        assert!(!pending.exists());
+        assert!(!database_sidecar(&current, "-journal").exists());
+        assert!(fs::read_dir(&dir.0)
+            .unwrap()
+            .map(Result::unwrap)
+            .any(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("restore-applied-")));
+    }
+
+    #[test]
     fn missing_catalog_with_orphaned_sidecar_is_left_for_manual_recovery() {
         let dir = Directory::new();
         let current = dir.0.join("catalog.db");

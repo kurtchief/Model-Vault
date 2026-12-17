@@ -3,22 +3,26 @@
 ## Current branch and remote
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The current local and remote branch head is
-`681bc802a8b5d5f0effcd6458e97221693eab753`, based on
+`codex/meshory-development`. The latest synchronized local and remote branch
+head is `95bad8035147ee6d50824ef3b01cbcd69b69f413`, based on
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
 `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` merges the three formerly
-remote-only commits while preserving both histories. The branch has 374
-commits beyond `main` and is synchronized with its remote-tracking ref. The
-reviewed outgoing path inventory had 210 entries.
+remote-only commits while preserving both histories. The branch has 375
+commits beyond `main` and the published ref matches that checkpoint. The
+reviewed outgoing path inventory had 210 entries before the current local
+restore-regression and Windows path-test increment.
 
 A GitHub connector lookup confirmed open draft PR #1 targets `main` from
 `codex/meshory-development` at head
-`681bc802a8b5d5f0effcd6458e97221693eab753`. It remains a draft. The prior
+`95bad8035147ee6d50824ef3b01cbcd69b69f413`. It remains a draft. The prior
 Dependency audit run #72 and Windows validation run #77 passed on the earlier
 head. After fresh review through the current approval workflow, a fast-forward
-push advanced the branch from `beb21ca0ded1e99951225e97080851b2c167c492` to
-`681bc802a8b5d5f0effcd6458e97221693eab753`. GitHub Windows validation #78 and
-Dependency audit #73 are now running for the updated PR head.
+pushes advanced the branch from `beb21ca0ded1e99951225e97080851b2c167c492` to
+`95bad8035147ee6d50824ef3b01cbcd69b69f413`. Dependency audit #74 passed.
+Windows validation #79 failed on an A3 test comparing raw expected and
+normalized Windows paths. A local test correction uses the existing Windows
+path normalizer and the full locked Rust suite now passes. The corrected
+increment is awaiting its next reviewed push and CI result.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -58,10 +62,11 @@ address. The sanitized audit contains repository findings and no unrelated
 library or infrastructure data. The denied operation's specific trigger
 remains unknown because its reason was not supplied in the session.
 
-The branch is synchronized at `681bc802a8b5d5f0effcd6458e97221693eab753`.
-Draft PR #1 points at the same head and remains open as a draft. Monitor Windows
-validation #78 and Dependency audit #73. Record any failure and address it in a
-coherent local fix before requesting its reviewed publication.
+The branch is synchronized at `95bad8035147ee6d50824ef3b01cbcd69b69f413`.
+Draft PR #1 points at the same head and remains open as a draft. Dependency
+audit #74 passed. Windows validation #79 failed on the path-comparison
+assertion described above. The root cause is corrected locally and will be
+verified by the next branch workflow run.
 
 ## Public-safe scan
 
