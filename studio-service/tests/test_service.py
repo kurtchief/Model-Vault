@@ -996,9 +996,72 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X10","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X10","X11","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
+
+
+def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
+    import io
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        body = {
+            "shape": "gridfinity",
+            "cells_x": 2,
+            "cells_y": 2,
+            "height_units": 2,
+            "compartments_x": 2,
+            "compartments_y": 2,
+            "wall_mm": 1.2,
+            "floor_mm": 0.8,
+        }
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=body)
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X11"
+        assert job["result"]["format"] == "3mf"
+        assert job["result"]["units"] == "mm"
+        report = job["result"]["fit_report"]
+        assert report["grid_pitch_mm"] == 42
+        assert report["footprint_mm"] == [83.5, 83.5]
+        assert report["height_mm"] == 14
+        assert report["compartments"] == [2, 2]
+        assert report["mating_feet"] is False
+        assert report["stacking_lip"] is False
+        assert report["magnet_and_screw_recesses"] is False
+
+        package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
+        assert package.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+            model = ET.fromstring(archive.read("3D/3dmodel.model"))
+        assert model.attrib["unit"] == "millimeter"
+        mesh = model.find(".//{*}mesh")
+        assert mesh is not None
+        assert len(mesh.findall("{*}triangles/{*}triangle")) > 0
+
+
+def test_gridfinity_template_rejects_invalid_compartment_counts(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for body in (
+            {"shape": "gridfinity", "cells_x": 1, "cells_y": 1,
+             "compartments_x": 2},
+            {"shape": "gridfinity", "cells_x": 3, "cells_y": 2},
+        ):
+            response = client.post("/v1/print/primitives", headers=AUTH, json=body)
+            assert response.status_code == 422
+
+
+def test_gridfinity_generator_honors_cancellation_before_publication(tmp_path):
+    from meshory.gridfinity import GridfinityBin, create_gridfinity
+
+    destination = tmp_path / "cancelled-gridfinity.stl"
+    recipe = GridfinityBin(shape="gridfinity").model_dump(mode="json")
+    with pytest.raises(Cancelled):
+        create_gridfinity(recipe, destination, lambda _: None, lambda: True)
+    assert not destination.exists()
 
 
 def test_recessed_nameplate_inverts_text_and_preserves_base(tmp_path):

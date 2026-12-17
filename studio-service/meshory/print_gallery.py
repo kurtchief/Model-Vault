@@ -6,6 +6,7 @@ from .nameplate import Nameplate
 from .phone_stand import PhoneStand
 from .multicolor_sign import MulticolorSign
 from .print_primitives import Coaster, Keychain, Spacer
+from .gridfinity import GridfinityBin
 
 
 def print_gallery(cutter_schema):
@@ -20,6 +21,7 @@ def print_gallery(cutter_schema):
         ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),
         ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
         ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance.", Spacer.model_json_schema()),
+        ("X11", "Gridfinity organizer", "gridfinity", "42 mm pitch and 7 mm height-unit organizer prototype with an explicit fit report. Mating feet, a stacking lip, and magnet/screw recesses are not included.", GridfinityBin.model_json_schema()),
         ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),
         ("X15", "Decorative insert", "decorative_insert", "Patterned insert with per-side clearance.", DecorativeInsert.model_json_schema()),
     ]
