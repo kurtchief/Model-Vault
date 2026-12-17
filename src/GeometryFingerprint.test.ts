@@ -36,6 +36,20 @@ describe('geometry candidate fingerprint',()=>{
   expect(b.fingerprint).toBe(a.fingerprint);
   expect(geometrySimilarityScore(a.descriptor,b.descriptor)).toBeCloseTo(1,12);
  });
+ it('measures a repeated-component hard negative as a review candidate',async()=>{
+  const assembly=(spacing:number)=>{
+   const root=new THREE.Group();
+   for(const x of [-spacing/2,spacing/2]){const part=new THREE.Mesh(new THREE.BoxGeometry(2,2,2));part.position.x=x;root.add(part)}
+   return root;
+  };
+  const compact=await fingerprintGeometry(assembly(2));
+  const spread=await fingerprintGeometry(assembly(2.1));
+  const score=geometrySimilarityScore(compact.descriptor,spread.descriptor)!;
+  // Triangle-edge signatures discard component spacing, so this remains a review candidate.
+  expect(compact.fingerprint).toBe(spread.fingerprint);
+  expect(score).toBeGreaterThanOrEqual(.8);
+  expect(score).toBeLessThan(1);
+ });
  it('distinguishes different box proportions',async()=>{
  const a=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));
  const b=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,8)));
