@@ -23,6 +23,10 @@ describe('geometry candidate fingerprint',()=>{
  expect(x.algorithm).toBe(geometryAlgorithm);expect(y.algorithm).toBe(geometryAlgorithm);
  expect(x.fingerprint).toBe(y.fingerprint);expect(x.triangleCount).toBe(12);
   expect(geometrySimilarityScore(x.descriptor,y.descriptor)).toBeCloseTo(1,12);
+  const distant=a.clone();distant.position.set(1e9,-1e9,1e9);
+  const far=await fingerprintGeometry(distant);
+  expect(far.fingerprint).toBe(x.fingerprint);
+  expect(geometrySimilarityScore(x.descriptor,far.descriptor)).toBeCloseTo(1,10);
  });
  it('can share an approximate signature with a mirrored model',async()=>{
   const original=new THREE.Mesh(new THREE.BoxGeometry(2,3,4));

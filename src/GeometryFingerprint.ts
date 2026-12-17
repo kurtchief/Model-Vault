@@ -24,11 +24,17 @@ export async function fingerprintGeometry(root: THREE.Object3D): Promise<Geometr
   let totalArea = 0;
   const firstMoment = [0, 0, 0];
   const secondMoment = [0, 0, 0, 0, 0, 0];
+  const origin = new THREE.Vector3();
+  let hasOrigin = false;
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
   const u = new THREE.Vector3();
   const v = new THREE.Vector3();
+  const relativeA = new THREE.Vector3();
+  const relativeB = new THREE.Vector3();
+  const relativeC = new THREE.Vector3();
+  const relativePoints = [relativeA, relativeB, relativeC];
 
   root.traverse(obj => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -54,15 +60,23 @@ export async function fingerprintGeometry(root: THREE.Object3D): Promise<Geometr
       count++;
       totalArea += area;
 
-      const points = [a, b, c];
+      // The covariance is translation invariant. Subtracting an input point
+      // before accumulation avoids catastrophic cancellation for distant meshes.
+      if (!hasOrigin) {
+        origin.copy(a);
+        hasOrigin = true;
+      }
+      relativeA.subVectors(a, origin);
+      relativeB.subVectors(b, origin);
+      relativeC.subVectors(c, origin);
       for (let axis = 0; axis < 3; axis++) {
-        firstMoment[axis] += area * (a.getComponent(axis) + b.getComponent(axis) + c.getComponent(axis)) / 3;
+        firstMoment[axis] += area * (relativeA.getComponent(axis) + relativeB.getComponent(axis) + relativeC.getComponent(axis)) / 3;
       }
       for (let row = 0; row < 3; row++) {
-        const rowSum = a.getComponent(row) + b.getComponent(row) + c.getComponent(row);
+        const rowSum = relativeA.getComponent(row) + relativeB.getComponent(row) + relativeC.getComponent(row);
         for (let column = row; column < 3; column++) {
-          const columnSum = a.getComponent(column) + b.getComponent(column) + c.getComponent(column);
-          const diagonal = points.reduce((sum, point) => sum + point.getComponent(row) * point.getComponent(column), 0);
+          const columnSum = relativeA.getComponent(column) + relativeB.getComponent(column) + relativeC.getComponent(column);
+          const diagonal = relativePoints.reduce((sum, point) => sum + point.getComponent(row) * point.getComponent(column), 0);
           const moment = area * (rowSum * columnSum + diagonal) / 12;
           const slot = row === 0 ? column : row === 1 ? column + 2 : 5;
           secondMoment[slot] += moment;
