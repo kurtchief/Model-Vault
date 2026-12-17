@@ -61,6 +61,21 @@ class Disc(BaseModel):
         return self
 
 
+class Coaster(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["coaster"]
+    diameter: Annotated[float, Field(ge=50, le=150)]
+    height: Annotated[float, Field(ge=2, le=8)]
+    rim_height: Annotated[float, Field(ge=0, le=3)] = 1.2
+    rim_width: Annotated[float, Field(ge=1, le=12)] = 2.5
+
+    @model_validator(mode="after")
+    def rim_fits(self):
+        if self.height + self.rim_height > 10 or self.rim_width * 2 >= self.diameter:
+            raise ValueError("Coaster rim and total height exceed the supported bounds")
+        return self
+
+
 class Keychain(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     shape: Literal["keychain"]
@@ -93,7 +108,7 @@ class Spacer(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | PhoneStand | Nameplate | Keychain | Spacer | DecorativeInsert, Field(discriminator="shape")]
+Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | DecorativeInsert, Field(discriminator="shape")]
 
 
 def keychain_triangles(recipe):
@@ -131,6 +146,35 @@ def keychain_triangles(recipe):
         yield ob,ib,ij
 
 
+def coaster_triangles(recipe):
+    count = 96
+    radius = recipe["diameter"] / 2
+    floor_z = recipe["height"]
+    rim_z = floor_z + recipe["rim_height"]
+    inner_radius = radius - recipe["rim_width"] if recipe["rim_height"] else radius
+
+    def ring(r, z):
+        return [(r * math.cos(math.tau * i / count),
+                 r * math.sin(math.tau * i / count), z) for i in range(count)]
+
+    outer_bottom, outer_top = ring(radius, 0), ring(radius, rim_z)
+    inner_floor = ring(inner_radius, floor_z)
+    inner_rim_top = ring(inner_radius, rim_z)
+    bottom_center = (0, 0, 0)
+    floor_center = (0, 0, floor_z)
+    for i in range(count):
+        j = (i + 1) % count
+        yield bottom_center, outer_bottom[j], outer_bottom[i]
+        yield outer_bottom[i], outer_bottom[j], outer_top[j]
+        yield outer_bottom[i], outer_top[j], outer_top[i]
+        yield floor_center, inner_floor[i], inner_floor[j]
+        if recipe["rim_height"]:
+            yield inner_floor[i], inner_rim_top[i], inner_rim_top[j]
+            yield inner_floor[i], inner_rim_top[j], inner_floor[j]
+            yield inner_rim_top[i], outer_top[i], outer_top[j]
+            yield inner_rim_top[i], outer_top[j], inner_rim_top[j]
+
+
 def primitive_triangles(recipe):
     if recipe["shape"] == "spacer":
         yield from primitive_triangles({"shape":"disc", "diameter":recipe["outer_diameter"],
@@ -139,6 +183,9 @@ def primitive_triangles(recipe):
         return
     if recipe["shape"] == "keychain":
         yield from keychain_triangles(recipe)
+        return
+    if recipe["shape"] == "coaster":
+        yield from coaster_triangles(recipe)
         return
     if recipe["shape"] == "phone_stand":
         yield from stand_triangles(recipe)
@@ -192,6 +239,10 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     details = {}
     if recipe["shape"] == "keychain":
         details = {"template":"X02"}
+    elif recipe["shape"] == "coaster":
+        details = {"template":"X05", "fit_report":{
+            "diameter_mm":recipe["diameter"], "body_thickness_mm":recipe["height"],
+            "rim_height_mm":recipe["rim_height"], "rim_width_mm":recipe["rim_width"]}}
     elif recipe["shape"] == "spacer":
         bore = recipe["nominal_bore"] + recipe["clearance"]
         details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,

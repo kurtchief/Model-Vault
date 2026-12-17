@@ -571,6 +571,8 @@ def test_single_material_3mf_exports_are_closed_and_reproducible(tmp_path):
         hashes = [check_package(client, client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe))
                   for _ in range(2)]
         assert hashes[0] == hashes[1]
+        coaster = {"shape":"coaster", "diameter":100, "height":4, "rim_height":1.2, "rim_width":2.5}
+        check_package(client, client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=coaster))
         svg = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
         check_package(client, client.post("/v1/print/cookie-cutter?format=3mf", headers=AUTH,
                                           json={"sha256":svg,"width_mm":30,"height_mm":15,"wall_mm":1.5,"tip_mm":0.5}))
@@ -636,6 +638,33 @@ def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_coaster_template_has_bounded_rim_and_closed_mesh(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        templates = client.get("/v1/templates", headers=AUTH).json()["print_templates"]
+        coaster = next(template for template in templates if template["id"] == "X05")
+        assert coaster["editor"] == "coaster"
+        assert coaster["parameter_schema"]["properties"]["diameter"]["maximum"] == 150
+
+        recipe = {"shape":"coaster", "diameter":100, "height":4,
+                  "rim_height":1.2, "rim_width":2.5}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X05"
+        assert job["result"]["fit_report"] == pytest.approx({
+            "diameter_mm":100, "body_thickness_mm":4, "rim_height_mm":1.2, "rim_width_mm":2.5})
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([100,100,5.2])
+
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"rim_width":50}).status_code == 422
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"height":8,"rim_height":3}).status_code == 422
+
+
 def test_decorative_insert_respects_opening_and_pattern(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"decorative_insert","opening_width":40,"opening_depth":30,
@@ -692,7 +721,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X10","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X05","X10","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
 

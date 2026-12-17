@@ -93,12 +93,14 @@ export function StudioWorkspace(){
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
- const [shape,setShape]=useState<'plate'|'disc'|'phone_stand'|'nameplate'|'keychain'|'spacer'|'decorative_insert'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'keychain'|'spacer'|'decorative_insert'>('plate');
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
  const [diameter,setDiameter]=useState(30);
  const [hole,setHole]=useState(0);
+ const [coasterRimHeight,setCoasterRimHeight]=useState(1.2);
+ const [coasterRimWidth,setCoasterRimWidth]=useState(2.5);
  const [keyHole,setKeyHole]=useState(4);
  const [keyEdge,setKeyEdge]=useState(2);
  const [outerDiameter,setOuterDiameter]=useState(12);
@@ -279,7 +281,8 @@ export function StudioWorkspace(){
  async function createPrint(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
-   const recipe=shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
+   const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth}:
+    shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
     shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed}:
@@ -305,6 +308,7 @@ export function StudioWorkspace(){
    case 'magnet':setImageOperation('magnet');setReliefWidth(60);setBaseMm(2);setReliefMm(1.5);setGrid(96);setInvert(false);setSection('Image Studio');return;
    case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
+   case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
    case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
    case 'spacer':setShape('spacer');setHeight(8);break;
    case 'phone_stand':setShape('phone_stand');setWidth(60);setDepth(80);setHeight(55);break;
@@ -486,16 +490,19 @@ export function StudioWorkspace(){
        onClick={()=>favorite('print:'+t.id)}>{favorites.includes('print:'+t.id)?'★':'☆'}</button></article>)}
    </>}
   </section><section className="panel"><h3>Dimensioned print shapes</h3>
-   <p>Create a closed STL in millimeters. A disc with a hole can serve as a keychain blank.</p>
-    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option></select></label>
+   <p>Create a closed print shape in millimeters. The coaster preset includes an optional raised rim.</p>
+    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else{setHeight(3)}}}>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option></select></label>
     {shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
      {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>:
-     shape!=='disc'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='nameplate'||shape==='decorative_insert'?10:0.01} max={shape==='nameplate'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+     shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='nameplate'||shape==='decorative_insert'?10:0.01} max={shape==='nameplate'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>{shape==='decorative_insert'?'Opening depth':'Depth'} (mm)<input type="number" min={shape==='decorative_insert'?10:shape==='nameplate'?8:0.01} max={shape==='decorative_insert'?300:shape==='nameplate'?150:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
-    <><label>Diameter (mm)<input type="number" min="0.01" max="500" step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
-     <label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label></>}
-    {shape!=='nameplate'&&shape!=='decorative_insert'&&<label>Height (mm)<input type="number" min="0.01" max="100" step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
+    <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:0.01} max={shape==='coaster'?150:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
+     {shape==='disc'&&<label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label>}</>}
+    {shape!=='nameplate'&&shape!=='decorative_insert'&&<label>Height (mm)<input type="number" min={shape==='coaster'?2:0.01} max={shape==='coaster'?8:100} step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
+    {shape==='coaster'&&<><p>Rim width and rim height are bounded for a printable shallow lip. Check the finished diameter and total height before use.</p>
+     {([['Rim width (mm)',coasterRimWidth,setCoasterRimWidth,1,12],['Rim height (mm)',coasterRimHeight,setCoasterRimHeight,0,3]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    </>}
     {shape==='decorative_insert'&&<><p>Clearance is subtracted from each side of the measured opening.</p>
      {([['Clearance per side (mm)',insertClearance,setInsertClearance,0.1,2],['Base (mm)',insertBase,setInsertBase,1,20],['Relief (mm)',insertRelief,setInsertRelief,0.4,5],['Pattern repeats',insertRepeats,setInsertRepeats,2,10]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Pattern repeats'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
      <label>Pattern<select value={insertPattern} onChange={e=>setInsertPattern(e.target.value as typeof insertPattern)}><option value="diamond">Diamond</option><option value="ribs">Ribs</option></select></label></>}
