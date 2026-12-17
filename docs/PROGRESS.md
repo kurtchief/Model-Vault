@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source/test commit `5c18a5209fbc16423c3ea796b3453920badc787e`. Archive preview coverage includes glTF/FBX companion thumbnails and on-demand access to all viewer-supported archive formats. A verified archive glTF fixture loads its external buffer through the content-hash-checked companion command and produces one Three.js mesh. The frontend suite passed 90 tests across 28 files at the current test commit. The Studio service suite passed 47 tests with Python 3.12.16 from the project virtual environment. The current `npm.cmd run tauri -- build --no-bundle` passed, including the TypeScript/Vite production build. IPC/CSP checks and STEP/IGES smoke checks passed in the preceding frontend increment. The unsigned v1.2.0 executable is 24,446,464 bytes with SHA-256 `1825eebe68a53859164a2f57da6f4cfef774c227a34314b4f0fe299c7a8ee9dc`. The latest all-target Rust suite passed 145 tests with five opt-in diagnostics ignored; all-target Cargo check, Clippy, formatting and whitespace checks passed. Clippy retains seven existing warnings. Earlier authorized synthetic network tests passed archive invalidation, scanner reconnect, interrupted copy recovery and permission retry. The user-approved network fixture folder was not mapped in this shell, so no network-root tests ran in the latest increment. `npm.cmd audit --offline --audit-level=high` returned `found 0 vulnerabilities` against the locked frontend dependencies. Installer packaging, Node 22 current-branch CI, runtime behavior and wider A2/A3/A4 gates remain open. See [validation-plan.md](validation-plan.md) for commands and results.
+**Branch** `codex/meshory-development`, latest source/test commit `ee797e1c8be5a51923b325c628a4eba113c80dbb`. The current A3 increment adds regressions for source bytes changed after approval while size and timestamp remain identical, and for an interrupted partial destination recovered after reopening the persistent catalog. The full locked offline all-target Windows Rust suite passed 147 tests with five opt-in diagnostics ignored. All-target Cargo check, Clippy, formatting and whitespace checks passed. Clippy retains seven existing warnings. A current-source `npm.cmd run tauri -- build --no-bundle` passed its TypeScript/Vite and optimized Windows build. The unsigned v1.2.0 executable is 24,446,464 bytes with SHA-256 `0C2685811196E0814B496E68325865BC0765A4A381CE918BBEC53D3C7FA37FC2`. Frontend tests previously passed 90 tests across 28 files, and the Studio service passed 47 tests under the project Python 3.12.16 virtual environment. The user-approved network fixture directory was absent from this shell, so no network-root tests ran in this increment. Installer packaging, Node 22 current-branch CI, runtime behavior, remaining A2/A3/A4 gates and all Stage B acceptance remain open. See [validation-plan.md](validation-plan.md) for exact commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2299,3 +2299,28 @@ the local filesystem volume, so this increment used no network fixture.
 At test commit `5c18a52`, `npm.cmd test -- --reporter=dot` passed 90 tests across 28 files. The `studio-service/.venv/Scripts/python.exe` interpreter reported Python 3.12.16, and `studio-service/.venv/Scripts/python.exe -m pytest studio-service/tests -q --basetemp=studio-service/.pytest-tmp` passed all 47 tests in 89.69 seconds. The temporary pytest directory created for this run was removed.
 
 The shell-level `python.exe` resolves to an inaccessible Windows Store launcher. The project virtual environment works, so no installation was needed. The Tauri no-bundle command on the same commit also reran the TypeScript/Vite production build and completed the optimized Windows build. The frontend and service tests were executed separately.
+
+### A3 copy verification and interrupted recovery, 2026-12-16
+
+Source commit `aa1195cc428499517581c96d259d9b86afa621c6` adds a regression that changes source bytes after review and after the pre-copy verification read, while preserving both file size and modification timestamp. The streamed digest rejects the copied output and the journal leaves it in review. Commit `ee797e1c8be5a51923b325c628a4eba113c80dbb` adds a second regression that simulates process interruption after a partial destination write, reopens the persistent catalog, rejects the unverified output, then retries and undoes after that output is explicitly removed. Both tests use isolated disposable fixtures.
+
+The focused tests passed. The complete command
+`cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=1`
+passed 147 tests with five opt-in diagnostics ignored. It ran with
+`CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`. All-target Cargo check
+and Clippy passed with the same seven existing warnings. Rust formatting and
+`git diff --check` passed.
+
+The current-source `npm.cmd run tauri -- build --no-bundle` passed, including
+the TypeScript check, Vite production build and optimized Windows executable.
+The output is version 1.2.0, 24,446,464 bytes, SHA-256
+`0C2685811196E0814B496E68325865BC0765A4A381CE918BBEC53D3C7FA37FC2`, and
+Authenticode reports `NotSigned`. The known OpenCascade browser-externalization
+and large-chunk warnings remain. No installer was produced. The current
+execution shell does not expose the user-approved network fixture directory,
+so the opt-in network-root archive, scanner, and copy tests remained ignored.
+
+Next continue the remaining A2 operational and scale gates, then A3 network,
+permission, disk-full and broader organization acceptance. Keep A4/A5 open
+until release and runtime evidence is collected. Do not publish the local
+branch while the prior Auto-review denial remains unresolved.

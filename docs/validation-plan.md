@@ -1438,3 +1438,17 @@ The system `python.exe` resolved to an inaccessible Windows Store launcher. The 
 - `studio-service/.venv/Scripts/python.exe --version` reported Python 3.12.16.
 - `studio-service/.venv/Scripts/python.exe -m pytest studio-service/tests -q --basetemp=studio-service/.pytest-tmp` passed 47 tests in 89.69 seconds.
 - The pytest temporary directory created for this run was removed after verification.
+
+### A3 copy mutation and persistent interruption regressions, 2026-12-16
+
+At source/test commit `ee797e1c8be5a51923b325c628a4eba113c80dbb`, the copy journal regressions cover content replacement after approval while preserving file size and modification time, plus an interrupted partial destination that is reviewed after SQLite catalog reopen and safely retried only after explicit removal. Focused tests passed for both cases.
+
+With `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`, the following commands passed:
+
+- `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=1` passed 147 tests, with five opt-in diagnostics ignored and no binary tests.
+- `cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets` passed.
+- `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets` passed with seven pre-existing warnings.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and `git diff --check` passed.
+- `npm.cmd run tauri -- build --no-bundle` passed the TypeScript and Vite build and optimized Windows Tauri link. It produced a 24,446,464-byte version 1.2.0 executable with SHA-256 `0C2685811196E0814B496E68325865BC0765A4A381CE918BBEC53D3C7FA37FC2`. Authenticode reports `NotSigned`, and no installer was produced.
+
+Known Vite warnings about OpenCascade browser externalization and large chunks remain. The network fixture directory was unavailable in this execution shell, so opt-in share tests were not run. Node 22 CI, installer, runtime, actual disk-full and real share-outage gates remain open.
