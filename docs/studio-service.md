@@ -142,13 +142,19 @@ stop the service and remove the virtual environment. Retain or securely remove
 the data directory according to your retention policy. This service has no
 automatic deployment or system service registration.
 
-The repository also includes `scripts/Studio-Service.ps1` and
-`scripts/studio-service.sh`. Use `Install`, `Update`, `Test` or `Start` in
-PowerShell, and the lowercase equivalents with `sh` on Linux. These scripts
-manage the project virtual environment and bind to loopback. They can run in a
-VM or container with Python and uv installed. They do not provision a host,
-register a service or configure a reverse proxy. Stop the process before an
-update. Remove `.venv` after stopping to uninstall the runtime.
+The repository includes `scripts/Studio-Service.ps1` and
+`scripts/studio-service.sh`. Use `Install`, `Update`, `Test`, `Start` or
+`Uninstall` in PowerShell, and the lowercase equivalents on Linux. Install and
+update select Python 3.12 through uv. The scripts manage the project virtual
+environment and bind the API to loopback. They can run in a VM or container
+with Python and uv installed. They do not provision a host, register a service
+or configure a reverse proxy. Stop the process before updating or uninstalling.
+
+Uninstall removes only `studio-service/.venv`. PowerShell supports `-WhatIf`
+and uses confirmation. The Linux command requires typing `UNINSTALL`, while
+`uninstall --dry-run` displays the target. Both preserve the service data and
+artifacts. The user must decide separately whether to retain or remove those
+data files. Host-level Python and uv installations are never removed.
 
 ## API
 
@@ -278,3 +284,7 @@ text-to-image-to-3D sequence. Processing Center can save the intermediate PNG.
 Both settings and the checkpoint are recorded. The intermediate artifact is
 retained by checksum in service storage. The two generation stages run in
 sequence and can be cancelled through the job controls.
+
+## B2 local service uninstall checkpoint, 2026-12-17
+
+Source/test work adds guarded project virtual-environment removal to the Windows and Linux lifecycle scripts. It preserves `.data` and artifact files and refuses link/reparse-point targets. The Windows script offers `-WhatIf`; the shell script offers `--dry-run` and requires typed confirmation for removal. Install/update select Python 3.12. The Windows dry-run and parser passed. The Python service suite passed 52 tests using the repository-local short temporary root. Linux script parsing and dry-run remain unverified because the managed sandbox blocks Git Bash initialization. Actual Install, Update, Start and Uninstall were not run.

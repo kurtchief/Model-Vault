@@ -76,3 +76,7 @@ At source/test commit `c227624`, the activity center queries active scans separa
 ## A3 copy-loop storage failure
 
 At source/test commit `b65c18a`, a deterministic storage-exhaustion writer exercises the actual copy loop and leaves a partial output for explicit review. The regression verifies that the source is preserved, the partial output is rejected, and a verified retry and undo complete safely. This does not claim a real full-volume test. The copy module passed 11 tests with two share tests ignored, and the full locked offline Rust suite passed 176 tests with eight ignored diagnostics plus one event-bus integration test. Formatting, all-target checking, Clippy and the Windows no-bundle build passed. Real disk-full validation remains open.
+
+## B2 local service removal workflow, 2026-12-17
+
+The PowerShell service script now has an explicit `Uninstall` action with `ShouldProcess`, `-Confirm` and `-WhatIf`. The Linux script asks for a typed confirmation and supports `--dry-run`. Both are limited to the project `.venv`, preserve data and artifacts, and reject link/reparse-point environments. Install/update request Python 3.12 through uv. The PowerShell parser and dry-run checks passed. The 52-test Python service suite passed using a short repository-local temp root. Real uninstall and Linux script execution were not performed. The sandbox does not expose uv and denied Git Bash process initialization, so Install/Update/Start and Linux dry-run remain unverified in this shell.

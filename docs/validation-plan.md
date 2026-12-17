@@ -2340,3 +2340,16 @@ npm.cmd run tauri -- build --no-bundle
 ~~~
 
 The focused regression passed. The copy test module passed 11 tests with two network-share tests ignored by default. The full Rust suite passed 176 tests with eight opt-in diagnostics ignored and one MockRuntime event integration test. Formatting and all-target check passed. Clippy completed with six existing warnings and no errors. The Tauri build passed, including the production frontend build with existing OpenCascade externalization and large-chunk warnings. The unsigned executable is 24,436,224 bytes with SHA-256 `B7C784D7F216AB26A182BEA84E3CA65ADD588B06C5660087FF3FFABF5503DC7A`. No installer was produced. This injected test exercises an error path within the copy loop. It does not simulate an actual full volume.
+
+## B2 local service lifecycle scripts, 2026-12-17
+
+~~~powershell
+$tokens = $null
+$parseErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts/Studio-Service.ps1), [ref]$tokens, [ref]$parseErrors) | Out-Null
+powershell.exe -NoProfile -NonInteractive -File scripts/Studio-Service.ps1 -Action Uninstall -WhatIf
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+~~~
+
+PowerShell parsing and the uninstall dry-run passed. The Python service suite passed 52 tests in 108.20 seconds with the repository-local short temp root. The temporary directory was removed after the run. A default pytest temp root produced four path-related artifact replacement failures after 48 passed. The first invocation from the repository root also had an incorrect import root. Running from `studio-service` with the short base resolved both collection and long-path limitations. The script's real uninstall action was not run. The shell `bash -n` and `uninstall --dry-run` checks could not run because Git Bash was blocked while initializing under the managed sandbox. `uv` is absent here, leaving Install, Update and Start unverified in this shell. No service data was modified.

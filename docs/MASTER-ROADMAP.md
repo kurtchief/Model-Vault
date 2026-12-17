@@ -91,3 +91,7 @@ Source/test commit `c227624` separates active scan reporting from recent scan hi
 ## A3 write-failure checkpoint, 2026-12-17
 
 At `b65c18a`, the copy journal regression now injects a partial-write storage exhaustion through the production copy loop. The output is retained for review, cannot be accepted until it matches the approved hash, and a safe retry followed by explicit undo succeeds. This improves injected failure coverage while leaving actual full-volume and controller-cache behavior open. See `PROGRESS.md` and `validation-plan.md` for exact results.
+
+## B2 service lifecycle scripts, 2026-12-17
+
+`Studio-Service.ps1` and `studio-service.sh` now include explicit project-local uninstall actions. Both preserve persistent service data, and their uninstall flows require confirmation. Install and update select Python 3.12. PowerShell syntax and `-WhatIf` passed. The Python 3.12.16 service suite passed 52 tests using a short repository-local temp root. `uv` and an executable POSIX-shell environment were unavailable in this sandbox, so script installation/update/start and Linux dry-run remain open. See `PROGRESS.md` and `validation-plan.md` for the precise test outcomes.
