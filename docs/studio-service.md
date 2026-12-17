@@ -288,3 +288,7 @@ sequence and can be cancelled through the job controls.
 ## B2 local service uninstall checkpoint, 2026-12-17
 
 Source/test work adds guarded project virtual-environment removal to the Windows and Linux lifecycle scripts. It preserves `.data` and artifact files and refuses link/reparse-point targets. The Windows script offers `-WhatIf`; the shell script offers `--dry-run` and requires typed confirmation for removal. Install/update select Python 3.12. The Windows dry-run and parser passed. The Python service suite passed 52 tests using the repository-local short temporary root. Linux script parsing and dry-run remain unverified because the managed sandbox blocks Git Bash initialization. Actual Install, Update, Start and Uninstall were not run.
+
+## B2 queue capacity checkpoint, 2026-12-17
+
+The service health route now reports the active and maximum queue counts. `POST /v1/jobs`, workflow batches, retries and resume requests are constrained by an atomic limit of 100 active jobs, with batches capped at 32. A full queue returns HTTP 429. Scheduled work waits without losing its due time. The 56-test service suite passed, including four new capacity regressions. Historical rows and artifact storage remain unbounded.

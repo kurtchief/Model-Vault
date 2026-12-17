@@ -80,3 +80,7 @@ At source/test commit `b65c18a`, a deterministic storage-exhaustion writer exerc
 ## B2 local service removal workflow, 2026-12-17
 
 The PowerShell service script now has an explicit `Uninstall` action with `ShouldProcess`, `-Confirm` and `-WhatIf`. The Linux script asks for a typed confirmation and supports `--dry-run`. Both are limited to the project `.venv`, preserve data and artifacts, and reject link/reparse-point environments. Install/update request Python 3.12 through uv. The PowerShell parser and dry-run checks passed. The 52-test Python service suite passed using a short repository-local temp root. Real uninstall and Linux script execution were not performed. The sandbox does not expose uv and denied Git Bash process initialization, so Install/Update/Start and Linux dry-run remain unverified in this shell.
+
+## B2 bounded durable queue
+
+At source/test commit `14d1a6c`, the Studio service admits at most 100 active durable jobs and 32 jobs per batch. Queue count and insertion are atomic. Rejected batches leave no partial jobs, retry and resume respect capacity, and overdue schedules wait without advancing until a slot is free. Health reports current and maximum active jobs, and capacity errors return HTTP 429. Four focused regressions and the complete 56-test Python service suite passed. Artifact storage and job-history retention remain open resource limits.

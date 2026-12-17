@@ -2353,3 +2353,14 @@ Set-Location studio-service
 ~~~
 
 PowerShell parsing and the uninstall dry-run passed. The Python service suite passed 52 tests in 108.20 seconds with the repository-local short temp root. The temporary directory was removed after the run. A default pytest temp root produced four path-related artifact replacement failures after 48 passed. The first invocation from the repository root also had an incorrect import root. Running from `studio-service` with the short base resolved both collection and long-path limitations. The script's real uninstall action was not run. The shell `bash -n` and `uninstall --dry-run` checks could not run because Git Bash was blocked while initializing under the managed sandbox. `uv` is absent here, leaving Install, Update and Start unverified in this shell. No service data was modified.
+
+## B2 durable queue-capacity validation, 2026-12-17
+
+~~~powershell
+Set-Location studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k 'durable_queue_capacity or resume_checks_capacity or due_schedules_wait or queue_capacity_is_reported' --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest-tmp -o cache_dir=.pytest-tmp
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+~~~
+
+The focused capacity tests passed 4 tests. They verify atomic batch admission, queue saturation, a retryable resume after capacity opens, scheduled-job deferral and 429 API responses. The full service suite passed 56 tests in 111.17 seconds with Python 3.12.16. Byte-compilation passed. The repository-local temporary directory was removed after validation. No provider or GPU inference was run.

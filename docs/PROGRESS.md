@@ -2847,3 +2847,11 @@ Source commit `e264db1` adds guarded Windows and Linux uninstall actions. They r
 The A5 baseline remains provisional. The core local automated regression gates pass, while installer generation, release signing, WebView2, CI synchronization, the unavailable mapped-share fixture root and hardware/provider acceptance remain open. The current execution environment cannot run uv or Git Bash. No system-wide dependencies were installed, no network fixture was accessed, and no service data was removed.
 
 Next task: implement and test bounded admission for the durable Meshory job queue, covering individual submissions, batches and scheduled submissions. Preserve existing retry/resume semantics and return a documented capacity response. Continue B2 resource, diagnostics and hardware work after that increment.
+
+## B2 durable queue admission, 2026-12-17
+
+Source/test commit `14d1a6c` bounds the active durable queue at 100 jobs and batch submissions at 32. Individual submissions and batches count queued, running and cancellation-requested jobs inside an immediate SQLite transaction before insertion. A rejected batch inserts no partial jobs. Retry submissions and resume actions use the same capacity check. Due scheduled work stays due while capacity is full and is enqueued after a slot opens. Health reports active and maximum queue counts. Capacity rejection returns HTTP 429.
+
+The four focused admission tests passed. They cover atomic individual/batch limits, resume at capacity, scheduled deferral without advancing the due time, and 429 handling for both individual and batch endpoints. The full Python 3.12.16 service suite passed 56 tests in 111.17 seconds with the short repository-local pytest temporary root. `compileall` passed for `meshory` and `tests`. The temporary directory was removed. Artifact-store growth and historical job/event retention remain unbounded and are next in the B2 resource audit.
+
+Next task: implement a configurable total artifact-store quota with atomic admission, concurrent-upload safety and tests for duplicate content, full storage, interrupted upload cleanup and retained job provenance. Keep remote/GPU limits separate from local service limits.

@@ -95,3 +95,7 @@ At `b65c18a`, the copy journal regression now injects a partial-write storage ex
 ## B2 service lifecycle scripts, 2026-12-17
 
 `Studio-Service.ps1` and `studio-service.sh` now include explicit project-local uninstall actions. Both preserve persistent service data, and their uninstall flows require confirmation. Install and update select Python 3.12. PowerShell syntax and `-WhatIf` passed. The Python 3.12.16 service suite passed 52 tests using a short repository-local temp root. `uv` and an executable POSIX-shell environment were unavailable in this sandbox, so script installation/update/start and Linux dry-run remain open. See `PROGRESS.md` and `validation-plan.md` for the precise test outcomes.
+
+## B2 queue admission checkpoint, 2026-12-17
+
+At `14d1a6c`, durable submissions now share a transactional queue limit. Up to 100 jobs may be queued, running or awaiting cancellation. Batches are limited to 32 and are inserted atomically. Resume and retries respect capacity. Schedules remain due until a slot becomes available. Capacity is reported by health and rejected requests receive 429. The 56-test Python service suite and compileall passed. Remaining local B2 resource work includes artifact storage and history retention.

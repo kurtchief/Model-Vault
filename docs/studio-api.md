@@ -92,3 +92,5 @@ Recipe documents use schema version 1 and the same validated step connections
 as workflows. The service stores up to 100 recipes and 32 immutable versions
 per recipe. Automation Studio can copy documents as JSON and load them into
 the editor for review before saving or running.
+
+Queue admission is capped at 100 active jobs, where active includes queued, running and cancellation-requested work. Workflow batches admit up to 32 jobs. Capacity checks and insertions are serialized in SQLite, so concurrent requests cannot exceed the limit. Batches either enter as a whole or are rejected. Due schedules wait without advancing while full, and resume/retry use the same admission policy. Health reports `queue_capacity.active` and `queue_capacity.max_active`. An over-capacity submission returns HTTP 429. Historical jobs, event rows and total artifact storage are not currently bounded.

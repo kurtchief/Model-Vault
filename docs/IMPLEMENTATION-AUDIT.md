@@ -603,3 +603,7 @@ Source/test commit `c227624` fixes an activity-center query gap. Previously, the
 ## A3 copy-loop storage exhaustion, 2026-12-17
 
 Source/test commit `b65c18a` routes an injected storage-full write error through the production copy function after a partial write. The durable journal classifies the destination for review, incomplete content is not accepted, the original remains unchanged, and a later verified retry and undo succeed. The full-volume condition itself remains unverified. Focused copy tests passed 11 with two share tests ignored. The locked all-target Rust suite passed 176 tests with eight ignored diagnostics and one MockRuntime event test. Formatting, all-target check and Clippy passed, with six pre-existing Clippy warnings. The current Windows no-bundle executable built successfully and remains unsigned.
+
+## B2 queue resource admission, 2026-12-17
+
+Source/test commit `14d1a6c` adds atomic admission control to the durable SQLite job queue. It caps active work at 100, batches at 32, and routes single submissions, retry, resume and scheduled jobs through the same capacity policy. Batches are all-or-none. Scheduled work remains due while the queue is full. Health reports queue capacity and API rejection uses HTTP 429. Four focused capacity tests passed. The full Python 3.12.16 suite passed 56 tests and byte-compilation passed. Artifact storage and job/event history still need bounded retention.
