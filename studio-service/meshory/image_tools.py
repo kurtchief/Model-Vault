@@ -31,7 +31,8 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11", "X01"] | None = None
+    template_id: Literal["P11", "X01", "X06"] | None = None
+    border_mm: Annotated[float, Field(ge=3, le=20)] = 6
 
     @model_validator(mode="after")
     def texture_size(self):
@@ -49,6 +50,19 @@ class ImageRecipe(BaseModel):
             raise ValueError(
                 "Custom magnet requires a non-inverted relief up to 150 mm wide, "
                 "with a 1–10 mm base and no more than 5 mm relief"
+            )
+        if self.template_id == "X06" and (
+            self.operation != "relief"
+            or not self.invert
+            or not 80 <= self.width_mm <= 300
+            or not 1 <= self.base_mm <= 10
+            or not 0.2 <= self.relief_mm <= 3
+            or self.width_mm <= 2 * self.border_mm + 10
+            or self.resolution < 32
+        ):
+            raise ValueError(
+                "Lightbox panel requires inverted relief, 80–300 mm width, "
+                "a 1–10 mm base, up to 3 mm relief, and a fitting border"
             )
         return self
 
@@ -98,6 +112,75 @@ def relief_triangles(image, recipe):
         yield a,c,d
 
 
+def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
+    """Build a grayscale backlit panel with a continuous, thick perimeter."""
+    resolution = recipe["resolution"]
+    border_pixels = max(1, round(recipe["border_mm"] * resolution / recipe["width_mm"]))
+    photo_width = resolution - 2 * border_pixels
+    if photo_width < 8:
+        raise ValueError("Lightbox border leaves too little image area")
+
+    background = Image.new("RGBA", image.size, (255, 255, 255, 255))
+    background.alpha_composite(image.convert("RGBA"))
+    grayscale = background.convert("L")
+    photo_height = max(2, round(photo_width * image.height / image.width))
+    canvas_height = photo_height + 2 * border_pixels
+    if canvas_height > 96:
+        raise ValueError("Image aspect ratio exceeds the bounded lightbox panel height")
+    # The relief mesh spans resolution - 1 by canvas_height - 1 intervals.
+    # Use one physical pitch on both axes so the panel is not subtly stretched.
+    pixel_pitch_mm = recipe["width_mm"] / (resolution - 1)
+    height_mm = pixel_pitch_mm * (canvas_height - 1)
+    if height_mm > 300:
+        raise ValueError("Lightbox panel height exceeds 300 mm")
+
+    photo = grayscale.resize((photo_width, photo_height), Image.Resampling.LANCZOS)
+    field = Image.new("L", (resolution, canvas_height), 0)
+    field.paste(photo, (border_pixels, border_pixels))
+    panel_recipe = {
+        "resolution": resolution,
+        "max_rows": canvas_height,
+        "width_mm": recipe["width_mm"],
+        "depth_mm": height_mm,
+        "base_mm": recipe["base_mm"],
+        "relief_mm": recipe["relief_mm"],
+        "invert": True,
+    }
+    triangles = list(relief_triangles(field, panel_recipe))
+    with destination.open("xb") as output:
+        output.write(b"Meshory lightbox panel mm".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
+        for index, points in enumerate(triangles):
+            if index % 1024 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.8 * index / len(triangles))
+            output.write(struct.pack("<12fH", *normal(points), *(value for point in points for value in point), 0))
+    result = process_stl(destination, None, 1, (0, 0, 0), lambda value: progress(0.8 + 0.2 * value), cancelled)
+    if result["degenerate_triangles"]:
+        raise ValueError("Lightbox dimensions exceed STL precision")
+    border_actual = border_pixels * pixel_pitch_mm
+    return {
+        **result,
+        "format": "stl",
+        "units": "mm",
+        "template": "X06",
+        "fit_report": {
+            "width_mm": recipe["width_mm"],
+            "height_mm": height_mm,
+            "image_width_mm": (photo_width - 1) * pixel_pitch_mm,
+            "image_height_mm": (photo_height - 1) * pixel_pitch_mm,
+            "perimeter_border_mm": border_actual,
+            "minimum_thickness_mm": recipe["base_mm"],
+            "maximum_thickness_mm": recipe["base_mm"] + recipe["relief_mm"],
+        },
+        "limitations": [
+            "The output is a grayscale diffuser panel, not an enclosure",
+            "Light source, power supply, cable routing, and mounting hardware are not included",
+            "Verify the panel in the intended enclosure and with the intended light source",
+        ],
+    }
+
+
 def process_image(source: Path, destination: Path, recipe: dict, progress, cancelled):
     image = read_image(source)
     if cancelled():
@@ -106,6 +189,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
     if operation == "texture":
         return make_texture_package(image, destination, recipe["width"], recipe["normal_strength"], progress, cancelled)
     if operation == "relief":
+        if recipe.get("template_id") == "X06":
+            return lightbox_panel(image, destination, recipe, progress, cancelled)
         triangles = list(relief_triangles(image, recipe))
         with destination.open("xb") as output:
             output.write(b"Meshory image relief mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))

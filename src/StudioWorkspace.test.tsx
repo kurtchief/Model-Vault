@@ -9,10 +9,12 @@ describe('Studio workspace',()=>{
  it('filters print presets by name, ID and favorites',()=>{
   const presets=[{id:'X02',name:'Keychain',version:1,editor:'keychain',description:'Offset hole'},
    {id:'X03',name:'Nameplate',version:1,editor:'nameplate',description:'Embossed text'},
-   {id:'X05',name:'Coaster',version:1,editor:'coaster',description:'Raised rim'}];
+   {id:'X05',name:'Coaster',version:1,editor:'coaster',description:'Raised rim'},
+   {id:'X06',name:'Lightbox diffuser panel',version:1,editor:'lightbox',description:'Grayscale backlit diffuser'}];
   expect(filterPrintTemplates(presets,' x02 ',[],false)).toEqual([presets[0]]);
   expect(filterPrintTemplates(presets,'TEXT',[],false)).toEqual([presets[1]]);
   expect(filterPrintTemplates(presets,' x05 ',[],false)).toEqual([presets[2]]);
+  expect(filterPrintTemplates(presets,' lightbox ',[],false)).toEqual([presets[3]]);
   expect(filterPrintTemplates(presets,'',['print:X03'],true)).toEqual([presets[1]]);
  });
  it('starts disconnected and communicates unavailable generation',()=>{

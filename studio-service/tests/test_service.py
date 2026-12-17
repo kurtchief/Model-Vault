@@ -517,6 +517,135 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
                                json={"sha256":source,"recipe":invalid}).status_code == 422
 
 
+def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from PIL import Image
+
+    image = Image.new("RGBA", (4, 2), (20, 80, 160, 255))
+    image.putpixel((0, 0), (255, 0, 0, 0))
+    image.putpixel((3, 1), (250, 250, 250, 255))
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    source_bytes = encoded.getvalue()
+    recipe = {"operation":"relief", "template_id":"X06", "width_mm":120,
+              "base_mm":1.2, "relief_mm":1.8, "resolution":96,
+              "border_mm":6, "invert":True}
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, source_bytes)
+        stl_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/images/process?format=stl", headers=AUTH,
+                                   json={"sha256":source,"recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["template"] == "X06" and result["format"] == "stl"
+            assert result["limitations"] == [
+                "The output is a grayscale diffuser panel, not an enclosure",
+                "Light source, power supply, cable routing, and mounting hardware are not included",
+                "Verify the panel in the intended enclosure and with the intended light source",
+            ]
+            stl_hashes.append(result["sha256"])
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print","sha256":result["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            assert report["dimensions_mm"] == pytest.approx([120, 65.6842105263, 3])
+            assert result["fit_report"] == pytest.approx({
+                "width_mm":120, "height_mm":65.6842105263,
+                "image_width_mm":107.368421053, "image_height_mm":53.052631579,
+                "perimeter_border_mm":6.315789474,
+                "minimum_thickness_mm":1.2, "maximum_thickness_mm":3,
+            })
+        assert stl_hashes[0] == stl_hashes[1]
+
+        outputs = []
+        for _ in range(2):
+            response = client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                   json={"sha256":source,"recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["template"] == "X06" and result["format"] == "3mf"
+            package_bytes = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+            with ZipFile(io.BytesIO(package_bytes)) as package:
+                assert set(package.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+                model = ET.fromstring(package.read("3D/3dmodel.model"))
+                ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+                assert model.attrib["unit"] == "millimeter"
+                assert len(model.findall(".//m:triangle", ns)) > 4
+            outputs.append(result["sha256"])
+        assert outputs[0] == outputs[1]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
+
+        for invalid in (
+            {**recipe, "invert":False}, {**recipe, "width_mm":301},
+            {**recipe, "base_mm":0.9}, {**recipe, "relief_mm":3.1},
+            {**recipe, "resolution":31}, {**recipe, "border_mm":2},
+            {**recipe, "border_mm":21}, {**recipe, "operation":"resize"},
+        ):
+            assert client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":invalid}).status_code == 422
+
+
+def test_lightbox_large_source_has_bounded_mesh_size(tmp_path):
+    import io
+    from PIL import Image
+
+    encoded = io.BytesIO()
+    Image.new("L", (2048, 2048), 127).save(encoded, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":{
+                                   "operation":"relief", "template_id":"X06", "width_mm":120,
+                                   "base_mm":1.2, "relief_mm":1.8, "resolution":96,
+                                   "border_mm":6, "invert":True,
+                               }})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["triangles"] < 40_000
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
+
+
+def test_cancelled_lightbox_processing_leaves_no_partial_artifact(tmp_path, monkeypatch):
+    import io
+    import meshory.image_tools as image_tools
+    from PIL import Image
+
+    entered = threading.Event()
+
+    def wait_for_cancellation(image, destination, recipe, progress, cancelled):
+        entered.set()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not cancelled():
+            time.sleep(0.01)
+        if cancelled():
+            raise Cancelled()
+        raise AssertionError("Cancellation was not received")
+
+    monkeypatch.setattr(image_tools, "lightbox_panel", wait_for_cancellation)
+    encoded = io.BytesIO()
+    Image.new("L", (8, 4), 128).save(encoded, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH, json={"sha256":source,"recipe":{
+            "operation":"relief", "template_id":"X06", "width_mm":120,
+            "base_mm":1.2, "relief_mm":1.8, "resolution":96,
+            "border_mm":6, "invert":True,
+        }})
+        assert response.status_code == 201
+        assert entered.wait(5)
+        job_id = response.json()["id"]
+        assert client.post(f"/v1/jobs/{job_id}/cancel", headers=AUTH).status_code == 200
+        assert wait_for(client, job_id)["status"] == "cancelled"
+        artifact_files = list((tmp_path / "artifacts").iterdir())
+        assert [path.name for path in artifact_files] == [source]
+
+
 def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         square = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
@@ -736,7 +865,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X05","X10","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X05","X06","X10","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
 
