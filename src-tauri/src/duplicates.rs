@@ -321,6 +321,36 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_size_snapshot_is_removed_when_hash_worker_scope_ends() {
+        let db = std::sync::Mutex::new(candidate_database());
+        {
+            let c = db.lock().unwrap();
+            create_duplicate_size_snapshot(&c).unwrap();
+        }
+        {
+            let _snapshot = DuplicateSizeSnapshot(&db);
+            let c = db.lock().unwrap();
+            let exists: bool = c
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM temp.sqlite_master WHERE name=?1)",
+                    [DUPLICATE_SIZE_SNAPSHOT],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert!(exists);
+        }
+        let c = db.lock().unwrap();
+        let exists: bool = c
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM temp.sqlite_master WHERE name=?1)",
+                [DUPLICATE_SIZE_SNAPSHOT],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(!exists);
+    }
+
+    #[test]
     fn sha_known() {
         assert_eq!(
             format!("{:x}", Sha256::digest(b"abc")),
