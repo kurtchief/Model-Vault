@@ -2309,3 +2309,20 @@ cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-t
 ~~~
 
 Cargo and rustc were both 1.100.1. Formatting passed. The all-target Rust suite passed 174 tests with eight ignored opt-in diagnostics, plus the Tauri MockRuntime event test. All-target check passed. Clippy completed with six existing warnings and no errors. Studio Python tests were not rerun because no Python sources changed. The current Tauri Windows executable has not yet been rebuilt from the OBJ source commits.
+
+## A2 activity-center active scan reporting, 2026-12-17
+
+~~~powershell
+npm.cmd test -- src/BackgroundActivity.test.tsx --reporter=verbose
+npm.cmd test -- --run
+npm.cmd run build
+npm.cmd run check:ipc
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib scheduler::tests::activity_ -- --test-threads=1
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo.exe check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused scheduler and React tests passed. The backend tests cover an active scan older than 20 newer jobs, and confirm that the active row list is capped at 100 while the total count remains exact. The full Vitest suite passed 139 tests across 40 files. Build passed with the existing OpenCascade externalization and large-chunk warnings. IPC/CSP and payload checks passed with 172 registered commands, 145 literal calls, 200 literal payloads, 26 typed-helper payloads and zero unresolved dynamic calls. The locked all-target Cargo suite passed 176 tests, with eight ignored diagnostics and one MockRuntime event test. Formatting and all-target check passed. Clippy reported the same six pre-existing warnings and no new warning. The no-bundle Windows Tauri release build passed. Its unsigned executable is 24,443,392 bytes with SHA-256 `42B70E6FD494F0BEC18E3BB38E7153EBAAD120F2D44BA049E2B79FB77175C302`. No installer was generated. Rust runtime, WebView2 and system-tray interaction were not exercised by these automated checks.

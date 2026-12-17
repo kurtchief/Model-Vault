@@ -83,3 +83,7 @@ Test commit `951804b` verifies the background sweep does not cache or record a f
 ## Current local validation, 2026-12-17
 
 At local commit `45e82b3`, the full frontend suite passed 138 tests across 39 files, the TypeScript/Vite production build passed, and IPC/CSP and typed-payload checks passed. The locked offline Rust suite passed 174 tests with eight ignored diagnostics and one MockRuntime event test. Formatting and all-target check passed. Clippy completed with six existing warnings and no errors. Studio tests were not rerun because Python source was unchanged. The release executable has not yet been rebuilt from the current OBJ-thumbnail commits. Full outcomes are in [PROGRESS.md](PROGRESS.md) and [validation-plan.md](validation-plan.md).
+
+## A2 activity-center visibility checkpoint, 2026-12-17
+
+Source/test commit `c227624` separates active scan reporting from recent scan history. All active scan totals remain visible, active details are bounded to 100 rows, and the 20 most recent inactive scans are listed separately. Regression tests cover the older-active-job case and bounded response shape. The latest full frontend suite passed 139 tests across 40 files. The locked offline Rust suite passed 176 tests with eight ignored diagnostics and one MockRuntime event test. The no-bundle Windows Tauri build passed. Existing build warnings and runtime validation gates remain. See [PROGRESS.md](PROGRESS.md) and [validation-plan.md](validation-plan.md).

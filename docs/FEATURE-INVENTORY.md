@@ -68,3 +68,7 @@ Source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c` adds worker-backed
 At source/test commit `d412ba6`, the background thumbnail worker supports OBJ files without material-library references. Files with `mtllib` references return a typed deferral and do not consume failed-job retries. Visible filesystem and archive previews continue using their bounded companion-aware paths. Tests cover raw geometry-only and material-referencing inputs, archived OBJ deferral, archive companion loading and visible archive worker selection. The full frontend suite passed 137 tests across 38 files, and the production build and IPC/CSP checks passed. WebView2 worker behavior, large-library performance and remaining format/sidecar acceptance remain open.
 
 Test commit `951804b` adds a mounted background-settings regression for a deferred MTL-referencing OBJ. It verifies the sweep does not save a thumbnail or record a failed attempt and the failure counter remains zero. The updated full frontend suite passes 138 tests across 39 files.
+
+## A2 background activity scan visibility
+
+At source/test commit `c227624`, the activity center queries active scans separately from recent completed history. It reports the exact active total, lists up to 100 active rows and the 20 newest inactive rows. Tests cover an older active scan outside the recent history window, the bounded detail list and UI count display. Full frontend and locked offline Rust suites pass. WebView2 behavior and live tray activity remain unverified.

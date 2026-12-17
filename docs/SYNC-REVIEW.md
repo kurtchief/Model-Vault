@@ -2,49 +2,14 @@
 
 ## Branch state
 
-The intended destination is kurtchief/Model-Vault, branch
-`codex/meshory-development`. At application source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c`, background workers support self-contained GLB/glTF geometry and FBX without external texture resources. External-resource and BasisU cases are deferred. The frontend suite passed 132 tests across 36 files, and the production build passed with existing warnings. The regression inputs contain synthetic model bytes only. Before this validation documentation increment, the branch was 313 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and 309 commits ahead of cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits exist on the cached ref that are absent locally. This documentation commit will make the branch 314 commits beyond `main` and 310 commits ahead of the cached ref. The net change inventory contains 181 repository paths. The IPC checker update modifies an inventoried path and adds no new path.
-The AMF/3MF worker parser commit `836a19b` changes six paths in the previous inventory, including four new bounded parser and test files plus two existing workers. It parses AMF/3MF geometry without DOMParser, and worker thumbnails omit embedded material and texture colors.
-The 3MF source/test commit `6387b8f` changes four paths already present in the inventory. The local implementation and documentation changes were reviewed for credentials, personal paths, private network details and unrelated environment data. No network fixture path or contents are included. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
-`2b76fdd` each touched six paths already included in the inventory. The OBJ
-thumbnail increment `ef57427` touched 11 paths, three of which are new. The
-durable journal test `b3ada5b` touched six paths already in the inventory.
-The A4 IPC source/test checkpoint added three paths to the outgoing inventory.
-The A3 writer-race and A2 portability source commits change already inventoried paths. The relocation-review source increment added `src/RelocationReview.tsx` to the outgoing path inventory.
-The selected-location preview/sidecar increment changes seven paths already in the outgoing inventory. The geometry algorithm 3 increment changes three paths already inventoried. Neither increment adds new paths. The thumbnail cache-policy source increment changes three paths already in the
-outgoing inventory. The OBJ background-job increment adds
-`src/ThumbnailGeometry.test.ts`, bringing the total to 160 paths. Migration 027
-adds `src-tauri/migrations/027_thumbnail_revisions.sql`, bringing the total to
-161 paths. The thumbnail-worker revision and archive-retry increments change
-six already inventoried source paths. The model-version
-lifecycle and companion file-preservation increments change the already
-inventoried `src-tauri/src/power.rs`. The `13aef58` thumbnail/cache increment
-changes five existing paths: `src-tauri/src/scanner.rs`,
-`src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
-`src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
-contains 163 paths, including the new archive preview helper and its regression test. The exact-hash progress increment adds `src/DuplicateHashProgress.tsx` and its regression test, bringing the outgoing inventory to 165 paths. The follow-up completion-state commit changes already inventoried source and test files.
-The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f`, `ed4fe3a`, `a7c7bcf`, `3648359`, `e41af46`, `b9dcbe1` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The A2 selected-location regression uses synthetic model and MTL bytes and contains no user files. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
-Cached ref
-`origin/codex/meshory-development` remains at
-`beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
-resolve GitHub, so the cached comparison may be stale. No history rewrite or
-remote write was attempted.
+The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest implementation and test commit is `c22762434fd679438fde89024a74332fa98cd876`. The branch is 326 commits beyond `main` and 322 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The complete outgoing commit range relative to the cached ref is `beb21ca0ded1e99951225e97080851b2c167c492..c22762434fd679438fde89024a74332fa98cd876`. The net path inventory relative to `main` contains 186 paths and is listed below. No fresh remote query or write was attempted in this checkpoint, so the cached reference may be stale.
 
+The latest source increments add background OBJ previews only for geometry-only files and fix activity reporting so older active scans remain visible outside recent history. The current frontend, Rust, IPC and Windows no-bundle validations pass as detailed in `PROGRESS.md` and `validation-plan.md`. The Windows executable is unsigned, and no installer was generated.
 ## Publication status
 
-A previous Auto-review denied a GitHub `create_blob` operation for
-`docs/IMPLEMENTATION-AUDIT.md`. The user has authorized project development
-and public-safe publication, but that authorization does not clear the prior
-security decision. No alternative route was used and no remote write was
-attempted in this continuation. Before synchronization, an authorized
-repository/security reviewer or Auto-review must explicitly clear the
-sanitized audit document and complete outgoing local range. The source checkpoint range is `origin/codex/meshory-development..HEAD`, 309 commits ahead of the cached ref and 181 paths in the net inventory against `main`. This documentation checkpoint will add one local commit, bringing the range to 310 commits ahead and retaining the same 181 paths. The cached ref has
-three commits not in the local branch, so any future synchronization requires
-review and reconciliation without history rewriting. After explicit clearance, reconcile the three
-remote-only commits without rewriting history, review the resulting range,
-and only then consider synchronization. Do not retry the denied upload or
-route it through another API. All commits remain local.
+A previous Auto-review denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. The user has authorized normal development commits and public-safe project publication, but that authorization does not clear the prior security decision. No retry or alternate upload path was used. Before synchronization, an authorized repository/security reviewer or Auto-review must explicitly clear the denial for the sanitized audit and the complete outgoing branch range.
 
+The current local source range is `origin/codex/meshory-development..HEAD`, 322 commits ahead of the cached ref. The net outgoing tree relative to `main` contains 186 paths, listed below. The cached ref has three commits not present locally. Any future synchronization also requires review and reconciliation of those commits without history rewriting. All local commits are preserved. No remote operation was attempted.
 ## Sensitive-data screening
 
 The latest complete outgoing-range review found no credentials, user home paths, repository checkout paths or private network fixture address. A broad Windows-path pattern also identified sample paths in documentation and synthetic test fixtures. Those matches were reviewed as placeholders and test data, not user or infrastructure paths. An earlier credential-oriented scan found two expected pattern hits. The recent A3 copy regressions, A2 hashing changes, and current build evidence omit the user-provided private fixture location. One was the literal
@@ -58,6 +23,7 @@ and validation results contain no private network path or test fixture data.
 The sidecar and 3MF metadata regressions use synthetic byte arrays and ZIP archives and contain no actual model-library data. This screening aid does not replace human review of the complete outgoing
 range.
 ## Outgoing file inventory relative to main at `18679a9d`
+
 - .github/workflows/dependency-review.yml
 - .github/workflows/publish-candidate.yml
 - .github/workflows/windows-validation.yml
@@ -151,6 +117,9 @@ range.
 - src/ArchivePreview.tsx
 - src/ArchivePreviewModel.test.ts
 - src/ArchivePreviewModel.ts
+- src/BackgroundActivity.test.tsx
+- src/BackgroundActivity.tsx
+- src/BackgroundObjDeferral.test.tsx
 - src/BackgroundThumbnails.tsx
 - src/BatchText.test.tsx
 - src/BatchText.tsx
@@ -176,6 +145,7 @@ range.
 - src/Library.tsx
 - src/ObjMaterials.test.ts
 - src/ObjMaterials.ts
+- src/ObjWorker.test.ts
 - src/Organization.tsx
 - src/Power.tsx
 - src/Preview.tsx
@@ -204,6 +174,7 @@ range.
 - src/ThumbnailRender.worker.ts
 - src/ThumbnailRenderPolicy.test.ts
 - src/ThumbnailRenderPolicy.ts
+- src/ThumbnailStaleResult.test.tsx
 - src/WorkflowEditor.test.ts
 - src/WorkflowEditor.tsx
 - src/main.tsx
@@ -239,11 +210,7 @@ range.
 - studio-service/tests/test_service.py
 - studio-service/uv.lock
 - vite.config.ts
-
-The latest frontend implementation/test commit is `1a6d10c94af84f39f7cffbc6a8db695e54020f89`, sidecar regression commit is `a64ba2d9e1494db0a088f7936eb3d79195f41127`, application service source/test commit is `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`, and validation-tooling commit is `2fd6d096d1e5107a6334314edbb281b7288bcc14`, all on `codex/meshory-development`. Before this documentation checkpoint, the branch is 306 commits beyond `main` and 302 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. This documentation checkpoint will produce 307 commits beyond `main` and 303 commits ahead of the cached development ref. The outgoing tree contains 181 repository paths, enumerated above. The bounded 3MF XML validation, A2 metadata bounds, X05 coaster boundary, IPC checker, and sidecar tests change inventoried source, test and documentation paths.
-
-A source and documentation screening pass found no private fixture address, credential, local user path, personal information, unrelated environment detail or content from another repository. The authorized fixture location is omitted. The previous Auto-review decision denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. No synchronization attempt or alternate publication mechanism was made. Publication requires explicit security-review clearance of that denial and review/reconciliation of the three remote-only commits. All commits remain local.
-
+This complete list was regenerated from the current committed tree with `git diff --name-only main...HEAD`. It excludes ignored build artifacts. A screening pass over the current implementation and public-safe documentation found no credentials, private fixture path, personal information, machine-local path or unrelated environment data.
 ## Current local checkpoint, 2026-12-17
 
 The X06 source/test commit is `c0158e2` on `codex/meshory-development`. Before this documentation checkpoint, the branch was 315 commits beyond `main` and 311 commits ahead of the cached `origin/codex/meshory-development`; the cached ref contained three commits absent locally. The net outgoing path inventory remains 181 paths. This checkpoint changes only existing, inventoried documentation paths and is expected to produce 316 commits beyond `main` and 312 ahead of the cached development ref, still with three remote-only commits and 181 paths.
@@ -281,3 +248,9 @@ The test and sanitized documentation changes were screened for credentials, priv
 The validation source commit is `45e82b3` on `codex/meshory-development`. Before this documentation update, the branch is 324 commits beyond `main` and 320 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. The outgoing tree contains 184 paths. This checkpoint changes existing documentation only and is expected to produce 325 commits beyond `main` and 321 commits ahead of the cached development ref, with three remote-only commits and 184 paths.
 
 The sanitized validation record adds no machine-local paths, private fixture paths, credentials, personal information or unrelated environment data. The prior Auto-review denial remains unresolved. No synchronization attempt was made. All commits remain local.
+
+## Activity-center current checkpoint, 2026-12-17
+
+The latest source/test commit is `c22762434fd679438fde89024a74332fa98cd876` on `codex/meshory-development`. Before this documentation commit, the branch is 326 commits beyond `main` and 322 commits ahead of the cached development ref, with three cached remote-only commits and 186 outgoing paths. This documentation increment changes existing paths only and is expected to produce 327 commits beyond `main` and 323 commits ahead of the cached development ref, retaining the three remote-only commits and 186 paths.
+
+The activity-center source, tests, artifact record and inventory were screened for credentials, private network locations, local user paths, personal information and unrelated environment content. The earlier Auto-review denial for a GitHub `create_blob` operation remains unresolved. No synchronization or alternate publication route was attempted. All commits remain local.
