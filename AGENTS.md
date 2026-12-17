@@ -38,3 +38,21 @@ B16 Final verification: per-tool and per-template end-to-end acceptance, represe
 
 ## Definition of done
 Every original roadmap item and verified reference feature/template plus enhancements has an evidence-backed status; feasible implementations are functional, committed and tested; no known unresolved core regression; docs and resume state current; external blockers explicitly enumerated. Final report includes branch, base and final commit, milestones, tests/builds, artifact locations, limitations and remaining manual actions. Never stop merely because a plan was written.
+
+## Execution priorities and preview strategy
+Apply the following priority levels when choosing the next increment:
+
+- P0 covers data-loss risks, security vulnerabilities, critical defects, and broken essential functionality.
+- P1 covers missing core functionality and the requirements needed to implement the defined milestones.
+- P2 covers acceptance testing, external environment validation, and release readiness.
+- P3 covers noncritical refinement, optional optimization, and polish.
+
+Work P0 and P1 items first. An unavailable P2 environment or a P3 refinement must not indefinitely block independent functional implementation. Keep blocked acceptance work visible in `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`. Do not repeat an unchanged audit or retry an environmental operation already denied unless a concrete source, dependency, or capability change makes a new attempt useful.
+
+Batch related changes and regression tests. Use focused tests during implementation, then run broader suites at integration and milestone boundaries. Avoid repeated full builds when affected components have not changed. Keep progress concise and current, and preserve exact test commands and results without claiming unexecuted checks passed.
+
+Maintain the existing development branch and local recovery history. Before synchronization, preserve a public-safe outgoing inventory, respect any prior security denial, and reconcile cached remote-only commits without rewriting history. No alternate route may be used to bypass a denied publication operation.
+
+Prepare a separate Windows development preview with a distinct Tauri application identifier and data directory. Its database, service state, and test artifacts must remain isolated from a user's existing installation and model library. Provide its executable path, launch and service instructions, feature availability, limitations, and safe cleanup steps. Do not inspect or change an existing production catalog or model library as part of preview preparation.
+
+Use the top of `docs/PROGRESS.md` for a concise live checkpoint containing the branch and commit, synchronization state, Stage A and Stage B estimates, implementation and acceptance status, executable template and engine counts, latest actual test/build results, current task, next major tasks, and blockers requiring user involvement. Keep the full milestone matrix and detailed historical evidence in the existing roadmap, requirements, validation, and history documents.

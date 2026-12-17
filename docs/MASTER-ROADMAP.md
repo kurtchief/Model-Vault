@@ -57,6 +57,16 @@ Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREME
 5. Continue B0 and isolated B1/B2 design while external gates remain blocked; implement only behind explicit availability and feature controls.
 6. Work through B3–B16 with real engines, per-entry acceptance evidence and honest blocked states. Do not claim gallery cards as implementations.
 
+## Priority and execution policy, 2026-12-17
+
+Classify open tasks as P0 for data-loss, security, critical defects, or broken essential behavior; P1 for missing core functionality and milestone implementation; P2 for acceptance and release validation that requires external environments; and P3 for noncritical refinement. Resolve P0, then advance P1 work. A blocked P2 gate or P3 polish must not hold independent implementation work. Keep externally dependent acceptance cases in [the external acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md), and do not represent blocked cases as passed.
+
+Batch related implementation and regression tests. Use focused tests while developing and run broader suites at integration points and milestone boundaries. Re-audit unchanged code only when a concrete defect, dependency update, or related code change calls for it. Stop retrying environment operations that the current runner has denied when no capability has changed. Preserve local history and a public-safe synchronization inventory. The prior GitHub publication denial remains in effect until an authorized review or explicit clearance resolves it, and the three cached remote-only commits must be reconciled before synchronization.
+
+Maintain a separate Windows development preview using its own application identifier and application-data directory. Document the exact binary and support requirements, service launch, feature availability, known limitations, and cleanup steps. Do not read or modify a user's existing catalog or model-library contents during preview validation. A preview baseline may be identified as provisional when the essential core functionality and feasible local regression gates pass. Production release readiness remains open until every applicable A4/A5 external gate is completed.
+
+For Meshory implementation, prefer reusable, actually executable providers, processing nodes, artifact provenance, template schemas, and editors that serve multiple catalog entries. Keep one evidence-backed status per reference and additional template. Do not count a template as implemented because a catalog card or placeholder exists. Real inference, synthetic adapter tests, manual desktop validation, and external acceptance are separate evidence classes.
+
 
 ## A2 current format checkpoint
 
