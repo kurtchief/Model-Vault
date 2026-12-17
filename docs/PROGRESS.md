@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source/test commit `2f166a3`. Exact duplicate hashing emits throttled progress with a candidate total counted at start, processed/saved/failed counts, cancellation state and a completion marker. The accessible view labels the start-time denominator and clamps the progress indicator. The worker loop is isolated behind an injectable hash callback, with regression coverage for cancellation initiated while a candidate is being hashed and correct final progress state. The full locked offline all-target Windows Rust suite passed 152 tests with six opt-in diagnostics ignored. Cargo check, Clippy, formatting, frontend build, 93 Vitest tests across 29 files, IPC/CSP checks, CAD smoke checks and the offline npm audit passed. Clippy reports six existing warnings. `npm.cmd run tauri -- build --no-bundle` built version 1.2.0, unsigned, 24,416,768 bytes, SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`. Known OpenCascade externalization and large-chunk warnings remain. A focused large-archive regression passed and measured 1.543 seconds for unchanged 32 MiB archive verification in the Windows test profile. The Studio service source did not change and its last recorded suite result remains 47 passed under project Python 3.12.16. The authorized disposable network test location is unavailable from this shell, so no network-root tests ran in this increment. Node 22 CI, installer and runtime gates, remaining A2/A3/A4 items and Stage B acceptance remain open. See [validation-plan.md](validation-plan.md) for exact commands and results.
+**Branch** `codex/meshory-development`, latest source/test commit `f3534c8`. Exact duplicate hashing emits throttled progress with a candidate total counted at start, processed/saved/failed counts, cancellation state and a completion marker. The accessible view labels the start-time denominator and clamps the progress indicator. The worker loop is isolated behind an injectable hash callback, with regression coverage for cancellation initiated while a candidate is being hashed and correct final progress state. The full locked offline all-target Windows Rust suite passed 152 unit tests with six opt-in diagnostics ignored. The Tauri mock-runtime event-bus integration test passed. Cargo check, Clippy, formatting, frontend build, 93 Vitest tests across 29 files, IPC/CSP checks, CAD smoke checks and the offline npm audit passed. Clippy reports six existing warnings. `npm.cmd run tauri -- build --no-bundle` built version 1.2.0, unsigned, 24,416,768 bytes, SHA-256 `BE9500C0A9D30605DF691B5EF18F38FB5D75672408B2E10E39318B4D002E01A0`. Known OpenCascade externalization and large-chunk warnings remain. A focused large-archive regression passed and measured 1.543 seconds for unchanged 32 MiB archive verification in the Windows test profile. The Studio service source did not change and its last recorded suite result remains 47 passed under project Python 3.12.16. The authorized disposable network test location is unavailable from this shell, so no network-root tests ran in this increment. Node 22 CI, installer and runtime gates, remaining A2/A3/A4 items and Stage B acceptance remain open. See [validation-plan.md](validation-plan.md) for exact commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2386,3 +2386,29 @@ were accessed. A2 live desktop event-bus cancellation, actual large-library
 hash throughput, network outages, and remaining Windows runtime checks stay
 open. The next task is to verify the event publication path in a permitted
 desktop test environment, then continue outstanding A2/A3 failure cases.
+
+## A2 Tauri progress event-bus smoke test, 2026-12-16
+
+Source/test commit f3534c8 adds a Windows integration test using Tauri 2
+MockRuntime. A registered listener received a serialized application event.
+The production progress publisher is generic over Tauri Runtime, while its
+event payload contract and worker cancellation remain covered by the unit
+tests. This validates Tauri event dispatch in the test runtime. It does not
+exercise WebView2 rendering or a live desktop cancellation interaction.
+
+The first unit-test mock-runtime attempt terminated before the test runner
+started because that executable lacked the Common Controls v6 activation
+manifest required by linked tray dependencies. The smoke test now runs as an
+integration target with a manifest embedded only into Windows test targets.
+The production application manifest is unchanged.
+
+The full locked offline Windows suite passed 152 unit tests, with six ignored
+opt-in diagnostics, and one integration test. Cargo check, Clippy, formatting,
+and whitespace checks passed. Clippy retained six pre-existing warnings.
+The no-bundle Tauri build passed and produced an unsigned version 1.2.0
+executable, 24,416,768 bytes, SHA-256
+BE9500C0A9D30605DF691B5EF18F38FB5D75672408B2E10E39318B4D002E01A0.
+
+Next, measure actual exact-hash worker throughput on synthetic local files,
+then continue outstanding A2 and A3 acceptance. Actual WebView2 event
+rendering, network fixtures, installer and release checks remain open.

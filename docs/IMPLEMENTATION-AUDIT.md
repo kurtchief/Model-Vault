@@ -244,3 +244,22 @@ all-target suite passed 152 tests with six ignored. These timings do not cover
 file reads or hashing, disk-backed databases, a live desktop event bus or
 network libraries. The available test shell did not have the approved network
 fixture drive mapped.
+
+## A2 Tauri event-bus test runtime, 2026-12-16
+
+Test commit f3534c8 adds a Windows integration smoke test that constructs
+Tauri MockRuntime, subscribes to an event and verifies serialized payload
+delivery. Its focused test passed. The first attempt to instantiate MockRuntime
+from the library unit-test executable exited before the harness started
+because Tauri tray dependencies required Common Controls v6 activation. A
+Windows manifest is now embedded only into integration-test targets through
+the build script. The production app continues to use its existing manifest.
+The full locked offline Rust suite passed 152 unit tests with six ignored and
+one integration test. Cargo check, Clippy, rustfmt and whitespace checks
+passed, with six pre-existing Clippy warnings. This does not cover WebView2
+rendering or cancellation through a live window.
+
+The no-bundle Tauri build passed the TypeScript/Vite and optimized Windows
+build. It produced an unsigned 24,416,768-byte version 1.2.0 executable with
+SHA-256 BE9500C0A9D30605DF691B5EF18F38FB5D75672408B2E10E39318B4D002E01A0.
+No installer was generated.

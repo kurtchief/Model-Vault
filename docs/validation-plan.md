@@ -1524,3 +1524,30 @@ network paths were read or modified. Continue with the live desktop event-bus
 check and other feasible A2/A3 validation. The regular npm, Studio service,
 Cargo check, Clippy and Tauri build results remain those recorded for the
 preceding source increment because this commit adds only an ignored test.
+
+### A2 Tauri mock-runtime event delivery, 2026-12-16
+
+At test commit f3534c8, the new integration test
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --test event_bus_harness -- --nocapture --test-threads=1
+passed. It registered a Tauri event listener, emitted a serializable payload
+through MockRuntime and received the payload. The all-target run also passed
+152 unit tests with six opt-in diagnostics ignored and one integration test.
+Cargo check and Clippy passed with the test profile and all targets. Clippy
+reported six pre-existing warnings. Rust formatting and git diff --check
+passed.
+
+The first mock-runtime unit-test attempt exited before the test runner with
+STATUS_ENTRYPOINT_NOT_FOUND. Import inspection identified the linked
+Common Controls TaskDialog entrypoint requiring a version 6 activation
+context. The test moved to a separate integration target, and a Common
+Controls v6 manifest is embedded only in Windows test targets. The focused
+integration test and regular unit tests then passed. This does not simulate
+WebView2 or the actual application window.
+
+npm.cmd run tauri -- build --no-bundle passed. Its beforeBuildCommand ran
+TypeScript and Vite production builds. The executable is version 1.2.0,
+24,416,768 bytes, unsigned, with SHA-256
+BE9500C0A9D30605DF691B5EF18F38FB5D75672408B2E10E39318B4D002E01A0. Vite
+reported the existing OpenCascade path/crypto externalization and large-chunk
+warnings. No installer was produced. The frontend Vitest suite and Studio
+service suite were not rerun because their source did not change.
