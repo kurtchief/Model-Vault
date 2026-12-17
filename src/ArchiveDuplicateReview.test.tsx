@@ -12,7 +12,7 @@ vi.mock('@tauri-apps/api/event',()=>({listen:desktopEvents.listen}));
 describe('archive duplicate cancellation',()=>{
  let container:HTMLDivElement;
  let root:Root;
- let progressListener:(event:{payload:{request_id:string;completed_members:number;current_member:string;member_bytes:number;member_size:number}})=>void;
+ let progressListener:(event:{payload:{request_id:string;completed_members:number;current_member:string;member_bytes:number;member_size:number;member_complete:boolean}})=>void;
 
  beforeEach(async()=>{
   vi.clearAllMocks();
@@ -76,7 +76,7 @@ describe('archive duplicate cancellation',()=>{
 
   await act(async()=>{container.querySelector<HTMLButtonElement>('button')!.click();await Promise.resolve()});
   await act(async()=>progressListener({payload:{
-   request_id:'archive-member-hash-ui-001',completed_members:2,current_member:'part.stl',member_bytes:65536,member_size:131072,
+   request_id:'archive-member-hash-ui-001',completed_members:2,current_member:'part.stl',member_bytes:65536,member_size:131072,member_complete:false,
   }}));
 
   const progress=container.querySelector<HTMLProgressElement>('progress')!;
@@ -85,7 +85,7 @@ describe('archive duplicate cancellation',()=>{
   expect(container.textContent).toContain('65,536 / 131,072 bytes');
 
   await act(async()=>progressListener({payload:{
-   request_id:'older-archive-hash-request',completed_members:1,current_member:'stale.stl',member_bytes:10,member_size:20,
+   request_id:'older-archive-hash-request',completed_members:1,current_member:'stale.stl',member_bytes:10,member_size:20,member_complete:false,
   }}));
   expect(container.querySelector('progress')?.getAttribute('aria-label')).toBe('Hashing archive member part.stl');
  });

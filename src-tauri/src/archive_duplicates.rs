@@ -133,6 +133,7 @@ pub struct ArchiveDuplicateProgress {
     current_member: String,
     member_bytes: u64,
     member_size: u64,
+    member_complete: bool,
 }
 
 #[tauri::command]
@@ -288,6 +289,7 @@ fn hash_archive(
                         current_member: member_name.clone(),
                         member_bytes,
                         member_size: size,
+                        member_complete: false,
                     });
                     last_update = std::time::Instant::now();
                     last_reported_bytes = member_bytes;
@@ -296,7 +298,16 @@ fn hash_archive(
             let hash =
                 hash_member_stream(&mut entry, size, MEMBER_LIMIT, cancelled, &mut on_bytes)?;
             drop(on_bytes);
+            let verified_name = name.clone();
             pending.push((index as i64, name, size, hash));
+            progress(ArchiveDuplicateProgress {
+                request_id: request_id.to_owned(),
+                completed_members: pending.len().saturating_sub(1),
+                current_member: verified_name,
+                member_bytes: size,
+                member_size: size,
+                member_complete: true,
+            });
         }
     } else {
         let members =
@@ -329,6 +340,7 @@ fn hash_archive(
                 current_member: member.name.clone(),
                 member_bytes: 0,
                 member_size: member.size,
+                member_complete: false,
             });
             let bytes = super::archive_catalog::run_external_cancellable(
                 &[
@@ -355,10 +367,11 @@ fn hash_archive(
             ));
             progress(ArchiveDuplicateProgress {
                 request_id: request_id.to_owned(),
-                completed_members: pending.len(),
+                completed_members: pending.len().saturating_sub(1),
                 current_member: member.name.clone(),
                 member_bytes: member.size,
                 member_size: member.size,
+                member_complete: true,
             });
         }
     }
@@ -822,7 +835,7 @@ mod archive_duplicate_cancellation_tests {
             &cancelled,
             "archive-member-progress-test-001",
             |event| {
-                if event.current_member == "one.stl" && event.member_bytes >= event.member_size {
+                if event.current_member == "one.stl" && event.member_complete {
                     cancelled.store(true, Ordering::SeqCst);
                 }
                 progress_events.push(event);
@@ -834,6 +847,7 @@ mod archive_duplicate_cancellation_tests {
             event.request_id == "archive-member-progress-test-001"
                 && event.current_member == "one.stl"
                 && event.member_bytes == event.member_size
+                && event.member_complete
         }));
 
         let connection = db.lock().unwrap();
