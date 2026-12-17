@@ -510,6 +510,7 @@ pub fn run() {
                 initialize_db(&path).map_err(|e| format!("Database initialization failed: {e}"))?;
             app.manage(Database(Mutex::new(conn)));
             app.manage(duplicates::HashState::default());
+            app.manage(archive_catalog::ArchiveIndexState::default());
             scheduler::log(&app.state::<Database>(), "info", "ModelVault started");
             if let Some(message) = restore_event {
                 scheduler::log(&app.state::<Database>(), "info", &message);
@@ -623,6 +624,7 @@ pub fn run() {
             archives::launch_archive_model,
             archive_catalog::cached_archive_members,
             archive_catalog::index_archive,
+            archive_catalog::cancel_archive_index,
             archive_catalog::search_archive_members,
             archive_catalog::clear_extracted,
             printing::printing_workspace,

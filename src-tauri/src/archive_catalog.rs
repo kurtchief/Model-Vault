@@ -2,10 +2,15 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     fs,
     io::Read,
     path::Path,
     process::{Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
 };
 use tauri::{AppHandle, Manager, State};
 #[derive(Serialize, Deserialize)]
@@ -16,6 +21,101 @@ pub struct Member {
     pub(crate) safe: bool,
     pub(crate) model: bool,
     pub(crate) source_sha256: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct ArchiveIndexState {
+    jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+}
+
+pub(crate) struct ArchiveIndexGuard {
+    jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    request_id: String,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl Drop for ArchiveIndexGuard {
+    fn drop(&mut self) {
+        if let Ok(mut jobs) = self.jobs.lock() {
+            if jobs
+                .get(&self.request_id)
+                .is_some_and(|current| Arc::ptr_eq(current, &self.cancelled))
+            {
+                jobs.remove(&self.request_id);
+            }
+        }
+    }
+}
+
+impl ArchiveIndexState {
+    fn validate_request_id(request_id: &str) -> Result<(), String> {
+        if !(16..=128).contains(&request_id.len())
+            || !request_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err("Invalid archive indexing request ID".into());
+        }
+        Ok(())
+    }
+
+    fn begin(&self, request_id: &str) -> Result<(Arc<AtomicBool>, ArchiveIndexGuard), String> {
+        Self::validate_request_id(request_id)?;
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let mut jobs = self.jobs.lock().map_err(db_err)?;
+        if jobs.contains_key(request_id) {
+            return Err("Archive indexing request ID is already active".into());
+        }
+        jobs.insert(request_id.to_owned(), Arc::clone(&cancelled));
+        let guard = ArchiveIndexGuard {
+            jobs: Arc::clone(&self.jobs),
+            request_id: request_id.to_owned(),
+            cancelled: Arc::clone(&cancelled),
+        };
+        Ok((cancelled, guard))
+    }
+
+    fn cancel(&self, request_id: &str) -> Result<bool, String> {
+        Self::validate_request_id(request_id)?;
+        let cancelled = self.jobs.lock().map_err(db_err)?.get(request_id).cloned();
+        if let Some(cancelled) = cancelled {
+            cancelled.store(true, Ordering::SeqCst);
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+}
+
+#[cfg(test)]
+mod index_request_tests {
+    use super::ArchiveIndexState;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn cancellation_is_scoped_to_an_active_request_and_guard_cleans_it_up() {
+        let jobs = ArchiveIndexState::default();
+        let request_id = "archive-index-test-001";
+        let (cancelled, guard) = jobs.begin(request_id).unwrap();
+
+        assert!(jobs.begin(request_id).is_err());
+        assert!(jobs.cancel(request_id).unwrap());
+        assert!(cancelled.load(Ordering::SeqCst));
+        drop(guard);
+
+        assert!(!jobs.cancel(request_id).unwrap());
+        let (_, next_guard) = jobs.begin(request_id).unwrap();
+        drop(next_guard);
+    }
+
+    #[test]
+    fn cancellation_rejects_malformed_request_ids() {
+        let jobs = ArchiveIndexState::default();
+        assert!(jobs.begin("short").is_err());
+        assert!(jobs.begin("archive-index-invalid/value").is_err());
+        assert!(jobs.cancel("short").is_err());
+        assert!(!jobs.cancel("archive-index-missing-001").unwrap());
+    }
 }
 fn model(name: &str) -> bool {
     Path::new(name)
@@ -391,6 +491,7 @@ fn verify_snapshot_cancellable(
     Ok(())
 }
 
+#[cfg(test)]
 fn index_snapshot(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
@@ -456,6 +557,7 @@ fn index_snapshot_cancellable(
     Ok(members)
 }
 
+#[cfg(test)]
 pub(crate) fn index_sync(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
@@ -464,10 +566,18 @@ pub(crate) fn index_sync(
     index_snapshot(db, id, &snapshot)
 }
 #[tauri::command]
-pub async fn index_archive(id: i64, app: AppHandle) -> Result<Vec<Member>, String> {
+pub async fn index_archive(
+    id: i64,
+    request_id: String,
+    app: AppHandle,
+    jobs: State<'_, ArchiveIndexState>,
+) -> Result<Vec<Member>, String> {
+    let (cancelled, guard) = jobs.begin(&request_id)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
         let db = app.state::<Database>();
-        index_sync(&db.0, id)
+        let snapshot = snapshot_cancellable(&db.0, id, Some(&cancelled))?;
+        index_snapshot_cancellable(&db.0, id, &snapshot, Some(&cancelled))
     })
     .await
     .map_err(db_err)?
@@ -649,10 +759,20 @@ pub(crate) fn ensure_snapshot_cancellable(
 }
 
 #[tauri::command]
-pub async fn cached_archive_members(id: i64, app: AppHandle) -> Result<Vec<Member>, String> {
+pub async fn cached_archive_members(
+    id: i64,
+    request_id: String,
+    app: AppHandle,
+    jobs: State<'_, ArchiveIndexState>,
+) -> Result<Vec<Member>, String> {
+    let (cancelled, guard) = jobs.begin(&request_id)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
         let db = app.state::<Database>();
-        index_if_changed(&db.0, id)?;
+        index_if_changed_cancellable(&db.0, id, &cancelled)?;
+        if cancelled.load(Ordering::SeqCst) {
+            return Err("Archive indexing cancelled".into());
+        }
         let c = db.0.lock().map_err(db_err)?;
         let mut s = c.prepare("SELECT m.entry_index,m.name,m.size_bytes,m.safe,m.model,s.source_sha256 FROM archive_members m JOIN archive_index_state s ON s.asset_id=m.archive_id WHERE m.archive_id=?1 ORDER BY m.entry_index").map_err(db_err)?;
         let rows = s.query_map([id], |r| Ok(Member {
@@ -665,6 +785,14 @@ pub async fn cached_archive_members(id: i64, app: AppHandle) -> Result<Vec<Membe
         })).map_err(db_err)?;
         rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
     }).await.map_err(db_err)?
+}
+
+#[tauri::command]
+pub fn cancel_archive_index(
+    request_id: String,
+    jobs: State<'_, ArchiveIndexState>,
+) -> Result<bool, String> {
+    jobs.cancel(&request_id)
 }
 
 #[cfg(test)]
@@ -1059,6 +1187,42 @@ mod content_tests {
         assert!(index_snapshot_cancellable(&f.db, 1, &snapshot, Some(&cancelled)).is_err());
         assert_eq!(count(&f, "archive_index_state"), 0);
         assert_eq!(count(&f, "archive_members"), 0);
+    }
+
+    #[test]
+    fn cancelled_request_preserves_the_previous_archive_index() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        index_if_changed(&f.db, 1).unwrap();
+        let original_hash = snapshot(&f.db, 1).unwrap().sha256;
+        replace_preserving_time(&f, &zip_bytes("two.stl", b"BBBB"));
+
+        let jobs = ArchiveIndexState::default();
+        let request_id = "archive-index-cancel-test-001";
+        let (cancelled, guard) = jobs.begin(request_id).unwrap();
+        assert!(jobs.cancel(request_id).unwrap());
+        assert!(index_if_changed_cancellable(&f.db, 1, &cancelled).is_err());
+        drop(guard);
+
+        let stored_hash: String =
+            f.db.lock()
+                .unwrap()
+                .query_row(
+                    "SELECT source_sha256 FROM archive_index_state WHERE asset_id=1",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+        let stored_member: String =
+            f.db.lock()
+                .unwrap()
+                .query_row(
+                    "SELECT name FROM archive_members WHERE archive_id=1",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+        assert_eq!(stored_hash, original_hash);
+        assert_eq!(stored_member, "one.stl");
     }
     #[cfg(windows)]
     #[test]
