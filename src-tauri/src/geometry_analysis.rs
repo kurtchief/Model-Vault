@@ -3,7 +3,7 @@ use rusqlite::params;
 use serde::Serialize;
 use tauri::State;
 // Keep this version in sync with geometryAlgorithm in src/GeometryFingerprint.ts.
-const GEOMETRY_ALGORITHM: i64 = 2;
+const GEOMETRY_ALGORITHM: i64 = 3;
 #[derive(Serialize)]
 pub struct Candidate {
     location_id: i64,
@@ -150,7 +150,7 @@ pub async fn save_geometry(
         || source_sha256.len() != 64
         || source_sha256 != source_sha256.to_ascii_lowercase()
         || !source_sha256.bytes().all(|b| b.is_ascii_hexdigit())
-        || descriptor.len() != 35
+        || descriptor.len() != 36
         || descriptor
             .iter()
             .any(|v| !v.is_finite() || *v < 0.0 || *v > 1.0)

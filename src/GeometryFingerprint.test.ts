@@ -21,6 +21,7 @@ describe('geometry candidate fingerprint',()=>{
  b.rotation.set(.3,.7,1.2);b.position.set(10,-4,7);b.scale.setScalar(3);
  const x=await fingerprintGeometry(a),y=await fingerprintGeometry(b);
  expect(x.algorithm).toBe(geometryAlgorithm);expect(y.algorithm).toBe(geometryAlgorithm);
+  expect(x.descriptor.every(value=>value>=0&&value<=1)).toBe(true);
  expect(x.fingerprint).toBe(y.fingerprint);expect(x.triangleCount).toBe(12);
   expect(geometrySimilarityScore(x.descriptor,y.descriptor)).toBeCloseTo(1,12);
   const distant=a.clone();distant.position.set(1e9,-1e9,1e9);
@@ -36,7 +37,7 @@ describe('geometry candidate fingerprint',()=>{
   expect(b.fingerprint).toBe(a.fingerprint);
   expect(geometrySimilarityScore(a.descriptor,b.descriptor)).toBeCloseTo(1,12);
  });
- it('measures a repeated-component hard negative as a review candidate',async()=>{
+ it('uses component spacing to screen a repeated-shape hard negative',async()=>{
   const assembly=(spacing:number)=>{
    const root=new THREE.Group();
    for(const x of [-spacing/2,spacing/2]){const part=new THREE.Mesh(new THREE.BoxGeometry(2,2,2));part.position.x=x;root.add(part)}
@@ -45,10 +46,23 @@ describe('geometry candidate fingerprint',()=>{
   const compact=await fingerprintGeometry(assembly(2));
   const spread=await fingerprintGeometry(assembly(2.1));
   const score=geometrySimilarityScore(compact.descriptor,spread.descriptor)!;
-  // Triangle-edge signatures discard component spacing, so this remains a review candidate.
+  // The exact edge signature intentionally ignores layout, while surface moments include it.
   expect(compact.fingerprint).toBe(spread.fingerprint);
-  expect(score).toBeGreaterThanOrEqual(.8);
+  expect(score).toBeLessThan(.8);
   expect(score).toBeLessThan(1);
+ });
+ it('keeps component layout invariant to rigid transforms, scale, and retessellation',async()=>{
+  const assembly=(segments:number)=>{
+   const root=new THREE.Group();
+   for(const x of [-1.05,1.05]){const part=new THREE.Mesh(new THREE.BoxGeometry(2,2,2,segments,segments,segments));part.position.x=x;root.add(part)}
+   return root;
+  };
+  const original=assembly(1);
+  const transformed=original.clone();transformed.rotation.set(.4,.8,1.1);transformed.position.set(100,-30,8);transformed.scale.setScalar(2.5);
+  const retessellated=assembly(3);
+  const a=await fingerprintGeometry(original),b=await fingerprintGeometry(transformed),c=await fingerprintGeometry(retessellated);
+  expect(geometrySimilarityScore(a.descriptor,b.descriptor)).toBeCloseTo(1,7);
+  expect(geometrySimilarityScore(a.descriptor,c.descriptor)).toBeGreaterThanOrEqual(.8);
  });
  it('distinguishes different box proportions',async()=>{
  const a=await fingerprintGeometry(new THREE.Mesh(new THREE.BoxGeometry(2,3,4)));

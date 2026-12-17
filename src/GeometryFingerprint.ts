@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
 // Keep this version in sync with GEOMETRY_ALGORITHM in src-tauri/src/geometry_analysis.rs.
-export const geometryAlgorithm = 2;
+export const geometryAlgorithm = 3;
 const edgeBinCount = 32;
-const momentFeatureCount = 3;
+const momentFeatureCount = 4;
+const momentSensitivity = 10;
 const descriptorLength = edgeBinCount + momentFeatureCount;
 
 export type GeometryFingerprint = {
@@ -14,8 +15,8 @@ export type GeometryFingerprint = {
 };
 
 // Invariant triangle-edge signatures are exact candidates, not proof of congruence.
-// The descriptor adds surface covariance moments so uneven retessellation of the
-// same surface does not dominate its review score.
+// The descriptor adds surface covariance and radial fourth moments so uneven
+// retessellation of the same surface does not dominate its review score.
 export async function fingerprintGeometry(root: THREE.Object3D): Promise<GeometryFingerprint> {
   root.updateMatrixWorld(true);
   const edges: number[] = [];
@@ -96,7 +97,8 @@ export async function fingerprintGeometry(root: THREE.Object3D): Promise<Geometr
   signatures.sort();
   const bytes = new TextEncoder().encode(signatures.join(';'));
   const hash = await crypto.subtle.digest('SHA-256', bytes);
-  const descriptor = bins.map(value => value / (count * 3)).concat(surfaceMomentFeatures(totalArea, firstMoment, secondMoment));
+  const radialKurtosis = surfaceRadialKurtosis(root, origin, totalArea, firstMoment, secondMoment);
+  const descriptor = bins.map(value => value / (count * 3)).concat(surfaceMomentFeatures(totalArea, firstMoment, secondMoment, radialKurtosis));
   if (descriptor.length !== descriptorLength) throw Error('Invalid geometry descriptor');
   return {
     algorithm: geometryAlgorithm,
@@ -106,7 +108,66 @@ export async function fingerprintGeometry(root: THREE.Object3D): Promise<Geometr
   };
 }
 
-function surfaceMomentFeatures(area: number, first: number[], second: number[]): number[] {
+function surfaceRadialKurtosis(root: THREE.Object3D, origin: THREE.Vector3, area: number, first: number[], second: number[]): number {
+  const mean = first.map(value => value / area);
+  const covarianceTrace = (second[0] + second[3] + second[5]) / area - mean.reduce((sum, value) => sum + value * value, 0);
+  if (!Number.isFinite(covarianceTrace) || covarianceTrace <= 0) throw Error('Invalid geometry moments');
+
+  // Dunavant degree-4 quadrature integrates the radial fourth moment exactly
+  // over each planar triangle, independent of how that surface is retessellated.
+  const quadrature = [
+    [0.445948490915965, 0.445948490915965, 0.108103018168070, 0.223381589678011],
+    [0.445948490915965, 0.108103018168070, 0.445948490915965, 0.223381589678011],
+    [0.108103018168070, 0.445948490915965, 0.445948490915965, 0.223381589678011],
+    [0.091576213509771, 0.091576213509771, 0.816847572980459, 0.109951743655322],
+    [0.091576213509771, 0.816847572980459, 0.091576213509771, 0.109951743655322],
+    [0.816847572980459, 0.091576213509771, 0.091576213509771, 0.109951743655322],
+  ];
+  let fourthMoment = 0;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const relativeA = new THREE.Vector3();
+  const relativeB = new THREE.Vector3();
+  const relativeC = new THREE.Vector3();
+
+  root.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const geometry = obj.geometry as THREE.BufferGeometry;
+    const positions = geometry.getAttribute('position');
+    const indices = geometry.getIndex();
+    if (!positions) return;
+    const vertexCount = indices ? indices.count : positions.count;
+    for (let i = 0; i < vertexCount; i += 3) {
+      a.fromBufferAttribute(positions, indices ? indices.getX(i) : i).applyMatrix4(obj.matrixWorld);
+      b.fromBufferAttribute(positions, indices ? indices.getX(i + 1) : i + 1).applyMatrix4(obj.matrixWorld);
+      c.fromBufferAttribute(positions, indices ? indices.getX(i + 2) : i + 2).applyMatrix4(obj.matrixWorld);
+      const triangleArea = u.subVectors(b, a).cross(v.subVectors(c, a)).length() / 2;
+      if (!triangleArea) continue;
+      relativeA.subVectors(a, origin);
+      relativeB.subVectors(b, origin);
+      relativeC.subVectors(c, origin);
+      relativeA.x -= mean[0]; relativeA.y -= mean[1]; relativeA.z -= mean[2];
+      relativeB.x -= mean[0]; relativeB.y -= mean[1]; relativeB.z -= mean[2];
+      relativeC.x -= mean[0]; relativeC.y -= mean[1]; relativeC.z -= mean[2];
+      for (const [wa, wb, wc, weight] of quadrature) {
+        const x = wa * relativeA.x + wb * relativeB.x + wc * relativeC.x;
+        const y = wa * relativeA.y + wb * relativeB.y + wc * relativeC.y;
+        const z = wa * relativeA.z + wb * relativeB.z + wc * relativeC.z;
+        const radiusSquared = x * x + y * y + z * z;
+        fourthMoment += triangleArea * weight * radiusSquared * radiusSquared;
+      }
+    }
+  });
+
+  const kurtosis = fourthMoment / area / (covarianceTrace * covarianceTrace);
+  if (!Number.isFinite(kurtosis) || kurtosis <= 0) throw Error('Invalid geometry moments');
+  return kurtosis > 1 ? 1 / (1 + 1 / kurtosis) : kurtosis / (1 + kurtosis);
+}
+
+function surfaceMomentFeatures(area: number, first: number[], second: number[], radialKurtosis: number): number[] {
   const mean = first.map(value => value / area);
   const xx = second[0] / area - mean[0] * mean[0];
   const xy = second[1] / area - mean[0] * mean[1];
@@ -140,7 +201,7 @@ function surfaceMomentFeatures(area: number, first: number[], second: number[]):
   if (!Number.isFinite(sum) || sum <= 0) throw Error('Invalid geometry moments');
   const normalized = eigenvalues.map(value => Math.max(value / sum, 1e-6));
   const normalizedSum = normalized.reduce((total, value) => total + value, 0);
-  return normalized.map(value => value / normalizedSum);
+  return normalized.map(value => value / normalizedSum).concat(radialKurtosis);
 }
 
 export function geometrySimilarityScore(a: number[], b: number[]): number | undefined {
@@ -155,6 +216,6 @@ export function geometrySimilarityScore(a: number[], b: number[]): number | unde
   const momentsB = b.slice(edgeBinCount);
   if (momentsA.some(value => value <= 0) || momentsB.some(value => value <= 0)) return undefined;
   const distance = Math.sqrt(momentsA.reduce((sum, value, index) => sum + Math.log(value / momentsB[index]) ** 2, 0) / momentFeatureCount);
-  const momentScore = Math.exp(-3 * distance);
+  const momentScore = Math.exp(-momentSensitivity * distance);
   return Math.max(0, Math.min(1, .2 * edgeScore + .8 * momentScore));
 }
