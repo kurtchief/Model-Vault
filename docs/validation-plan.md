@@ -1,5 +1,47 @@
 # Post-implementation validation plan
 
+## A4 manual review of dynamic IPC helpers, 2026-12-17
+
+`npm.cmd run check:ipc` reports five dynamic-call groups because the React
+helpers accept closed TypeScript command unions. Source review traced every
+call site in `Advanced.tsx`, `Power.tsx`, `PrintDetails.tsx`, and `Printing.tsx`
+to the fixed Tauri command handler and Rust signature. No helper accepts a
+command from user data, persisted configuration, or a network response. The
+checker remains intentionally conservative and continues to report these
+groups until it learns the helper-to-payload mapping.
+
+- `PortabilityCommand` maps `export_portable` to `{path}` and
+  `import_portable` to `{path, apply, fromPrefix, toPrefix}`. Restore staging
+  receives `{path}` and cancellation receives `{}`. Rust bounds portable
+  documents at 64 MiB, requires a new output path for export, parses imports
+  before applying changes, validates a restore database read-only, blocks
+  staging while scans are active, and creates a safety copy before staging.
+- `ExportCommand` maps both catalog export commands to `{path}`. Backup
+  requires an absolute new `.db` path. Metadata export uses the shared
+  create-new file writer.
+- `ModelExtrasCommand` maps companion add/remove/rename, custom thumbnail
+  set/clear, and version link/unlink to their explicit payloads at each button.
+  Companion file types and labels are bounded, companion changes are scoped to
+  the selected asset, thumbnails are signature-checked and limited to 4 MiB,
+  and version labels are bounded with self-links rejected.
+- `PrintHistoryCommand` maps low-stock thresholds and print estimates to
+  finite bounded numbers. Estimate updates require an active print. Reconcile
+  calls carry the selected job, final status, minutes, material rows, and
+  correction reason to the transaction-backed Rust routine.
+- `PrintingAction` maps profile saves to `{printer}` or `{spool}`, profile
+  removal to a UI-selected `printer` or `spool` kind and ID, print creation to
+  a typed `job`, updates to the job fields, settings saves to asset ID and
+  settings, and slicer launches to the selected asset/archive member and
+  printer. Rust validates profile values, print quantities/statuses, settings
+  ranges, and the configured executable before launching. Archive member
+  extraction is performed by the registered archive handler.
+
+The review covers command selection and payload correspondence. It does not
+replace Tauri runtime integration tests or the IPC checker's static validation.
+The latest checker run reported 172 registered commands, 145 literal frontend
+commands, 200 literal payloads, and these five manually reviewed helper
+groups. No additional issue was found in this source review.
+
 ## B12 X05 raised-rim coaster, 2026-12-17
 
 Source/test commit `72a5315b81c8659706021db7792e2ad3fd587f63` was validated with:
