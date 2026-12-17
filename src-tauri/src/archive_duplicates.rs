@@ -2,8 +2,84 @@ use super::{db_err, Database};
 use rusqlite::params;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, io::Read, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    io::Read,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+};
 use tauri::{AppHandle, Manager, State};
+
+#[derive(Default)]
+pub(crate) struct ArchiveDuplicateHashState {
+    jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+}
+
+struct ArchiveDuplicateHashGuard {
+    jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    request_id: String,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl Drop for ArchiveDuplicateHashGuard {
+    fn drop(&mut self) {
+        if let Ok(mut jobs) = self.jobs.lock() {
+            if jobs
+                .get(&self.request_id)
+                .is_some_and(|current| Arc::ptr_eq(current, &self.cancelled))
+            {
+                jobs.remove(&self.request_id);
+            }
+        }
+    }
+}
+
+impl ArchiveDuplicateHashState {
+    fn validate_request_id(request_id: &str) -> Result<(), String> {
+        if !(16..=128).contains(&request_id.len())
+            || !request_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err("Invalid archive duplicate hashing request ID".into());
+        }
+        Ok(())
+    }
+
+    fn begin(
+        &self,
+        request_id: &str,
+    ) -> Result<(Arc<AtomicBool>, ArchiveDuplicateHashGuard), String> {
+        Self::validate_request_id(request_id)?;
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let mut jobs = self.jobs.lock().map_err(db_err)?;
+        if jobs.contains_key(request_id) {
+            return Err("Archive duplicate hashing request ID is already active".into());
+        }
+        jobs.insert(request_id.to_owned(), Arc::clone(&cancelled));
+        let guard = ArchiveDuplicateHashGuard {
+            jobs: Arc::clone(&self.jobs),
+            request_id: request_id.to_owned(),
+            cancelled: Arc::clone(&cancelled),
+        };
+        Ok((cancelled, guard))
+    }
+
+    fn cancel(&self, request_id: &str) -> Result<bool, String> {
+        Self::validate_request_id(request_id)?;
+        let job = self.jobs.lock().map_err(db_err)?.get(request_id).cloned();
+        if let Some(cancelled) = job {
+            cancelled.store(true, Ordering::SeqCst);
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct ArchiveReport {
     hashed: usize,
@@ -12,8 +88,15 @@ pub struct ArchiveReport {
     next_after: Option<i64>,
 }
 #[tauri::command]
-pub async fn hash_archive_members(after: i64, app: AppHandle) -> Result<ArchiveReport, String> {
+pub async fn hash_archive_members(
+    after: i64,
+    request_id: String,
+    app: AppHandle,
+    jobs: State<'_, ArchiveDuplicateHashState>,
+) -> Result<ArchiveReport, String> {
+    let (cancelled, guard) = jobs.begin(&request_id)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
         let db = app.state::<Database>();
         let row: Option<(i64, i64)> = {
             use rusqlite::OptionalExtension;
@@ -22,8 +105,11 @@ pub async fn hash_archive_members(after: i64, app: AppHandle) -> Result<ArchiveR
         };
         let mut report = ArchiveReport { hashed: 0, skipped: 0, errors: vec![], next_after: row.map(|r| r.0) };
         if let Some((location_id, asset_id)) = row {
-            let result = hash_archive(&db.0, asset_id, location_id, &mut report);
+            let result = hash_archive(&db.0, asset_id, location_id, &mut report, &cancelled);
             if let Err(error) = result {
+                if cancelled.load(Ordering::SeqCst) {
+                    return Err("Archive duplicate hashing cancelled".into());
+                }
                 report.errors.push(error);
             }
         }
@@ -31,17 +117,27 @@ pub async fn hash_archive_members(after: i64, app: AppHandle) -> Result<ArchiveR
     }).await.map_err(db_err)?
 }
 
+#[tauri::command]
+pub fn cancel_archive_member_hashes(
+    request_id: String,
+    jobs: State<'_, ArchiveDuplicateHashState>,
+) -> Result<bool, String> {
+    jobs.cancel(&request_id)
+}
+
 fn hash_archive(
     db: &std::sync::Mutex<rusqlite::Connection>,
     asset_id: i64,
     location_id: i64,
     report: &mut ArchiveReport,
+    cancelled: &AtomicBool,
 ) -> Result<(), String> {
-    let snapshot = super::archive_catalog::snapshot(db, asset_id)?;
+    check_hash_cancelled(cancelled)?;
+    let snapshot = super::archive_catalog::snapshot_cancellable(db, asset_id, Some(cancelled))?;
     if snapshot.location_id != location_id {
         return Err("Archive has multiple locations; use its primary location".into());
     }
-    super::archive_catalog::ensure_snapshot(db, asset_id, &snapshot)?;
+    super::archive_catalog::ensure_snapshot_cancellable(db, asset_id, &snapshot, Some(cancelled))?;
     let existing = {
         let c = db.lock().map_err(db_err)?;
         let mut s = c.prepare("SELECT entry_index FROM archive_member_hashes WHERE location_id=?1 AND archive_sha256=?2").map_err(db_err)?;
@@ -81,6 +177,7 @@ fn hash_archive(
     const MEMBER_LIMIT: u64 = 64 * 1024 * 1024;
     const PASS_LIMIT: u64 = 256 * 1024 * 1024;
     if snapshot.format == "zip" {
+        check_hash_cancelled(cancelled)?;
         let mut archive =
             zip::ZipArchive::new(std::fs::File::open(&snapshot.path).map_err(db_err)?)
                 .map_err(db_err)?;
@@ -88,6 +185,7 @@ fn hash_archive(
             return Err("Archive entry limit exceeded".into());
         }
         for index in 0..archive.len() {
+            check_hash_cancelled(cancelled)?;
             let mut entry = archive.by_index(index).map_err(db_err)?;
             let name = entry.name().map_err(db_err)?.into_owned();
             let size = entry.size();
@@ -109,20 +207,14 @@ fn hash_archive(
                 break;
             }
             budget += size;
-            let mut hasher = Sha256::new();
-            let copied = std::io::copy(
-                &mut (&mut entry).take(MEMBER_LIMIT + 1),
-                &mut HashWriter(&mut hasher),
-            )
-            .map_err(db_err)?;
-            if copied != size {
-                return Err("Archive member size mismatch".into());
-            }
-            pending.push((index as i64, name, size, format!("{:x}", hasher.finalize())));
+            let hash = hash_member_stream(&mut entry, size, MEMBER_LIMIT, cancelled)?;
+            pending.push((index as i64, name, size, hash));
         }
     } else {
-        let members = super::archive_catalog::list_external(&snapshot.path)?;
+        let members =
+            super::archive_catalog::list_external_cancellable(&snapshot.path, Some(cancelled))?;
         for member in &members {
+            check_hash_cancelled(cancelled)?;
             if !member.safe
                 || !member.model
                 || !eligible(&member.name)
@@ -143,7 +235,7 @@ fn hash_archive(
                 break;
             }
             budget += member.size;
-            let bytes = super::archive_catalog::run_external(
+            let bytes = super::archive_catalog::run_external_cancellable(
                 &[
                     "x",
                     "-so",
@@ -155,6 +247,7 @@ fn hash_archive(
                     &member.name,
                 ],
                 MEMBER_LIMIT as usize,
+                Some(cancelled),
             )?;
             if bytes.len() as u64 != member.size {
                 return Err("Archive member size mismatch".into());
@@ -168,7 +261,8 @@ fn hash_archive(
         }
     }
     // Publish a bounded batch only after the complete source has been reverified.
-    super::archive_catalog::verify_snapshot(&snapshot)?;
+    super::archive_catalog::verify_snapshot_cancellable(&snapshot, Some(cancelled))?;
+    check_hash_cancelled(cancelled)?;
     let mut c = db.lock().map_err(db_err)?;
     let tx = c.transaction().map_err(db_err)?;
     let current: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN archive_index_state s ON s.asset_id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id=?1 AND f.path=?2 AND f.available=1 AND src.enabled=1 AND s.source_sha256=?3)",params![location_id,snapshot.path,snapshot.sha256],|r|r.get(0)).map_err(db_err)?;
@@ -176,22 +270,51 @@ fn hash_archive(
         return Err("Archive catalog changed during hashing".into());
     }
     for (index, name, size, hash) in &pending {
+        check_hash_cancelled(cancelled)?;
         tx.execute("INSERT OR REPLACE INTO archive_member_hashes(location_id,entry_index,archive_size,archive_modified,name,size_bytes,sha256,archive_sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![location_id,index,snapshot.size,snapshot.modified,name,*size as i64,hash,snapshot.sha256]).map_err(db_err)?;
     }
+    check_hash_cancelled(cancelled)?;
     tx.commit().map_err(db_err)?;
     report.hashed += pending.len();
     Ok(())
 }
 
-struct HashWriter<'a>(&'a mut Sha256);
-impl std::io::Write for HashWriter<'_> {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.update(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
+fn check_hash_cancelled(cancelled: &AtomicBool) -> Result<(), String> {
+    if cancelled.load(Ordering::SeqCst) {
+        Err("Archive duplicate hashing cancelled".into())
+    } else {
         Ok(())
     }
+}
+
+fn hash_member_stream(
+    reader: &mut impl Read,
+    expected_size: u64,
+    maximum_size: u64,
+    cancelled: &AtomicBool,
+) -> Result<String, String> {
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        check_hash_cancelled(cancelled)?;
+        let read = reader.read(&mut buffer).map_err(db_err)?;
+        if read == 0 {
+            break;
+        }
+        total = total
+            .checked_add(read as u64)
+            .ok_or("Archive member size overflow")?;
+        if total > maximum_size {
+            return Err("Archive member size limit exceeded".into());
+        }
+        hasher.update(&buffer[..read]);
+    }
+    check_hash_cancelled(cancelled)?;
+    if total != expected_size {
+        return Err("Archive member size mismatch".into());
+    }
+    Ok(format!("{:x}", hasher.finalize()))
 }
 #[derive(Serialize)]
 pub struct ArchiveMatch {
@@ -309,6 +432,81 @@ pub fn compare_model_folders(
         matching,
         identical_indexed_models: lt > 0 && lt == rt && lh == lt && rh == rt && matching == lt,
     })
+}
+
+#[cfg(test)]
+mod archive_duplicate_cancellation_tests {
+    use super::*;
+    use std::io;
+
+    struct CancelAfterRead<'a> {
+        cancelled: &'a AtomicBool,
+        sent: bool,
+    }
+
+    impl Read for CancelAfterRead<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if self.sent {
+                return Ok(0);
+            }
+            self.sent = true;
+            let count = buffer.len().min(32 * 1024);
+            buffer[..count].fill(0x5a);
+            self.cancelled.store(true, Ordering::SeqCst);
+            Ok(count)
+        }
+    }
+
+    #[test]
+    fn streamed_member_hash_stops_after_cancellation_during_a_read() {
+        let cancelled = AtomicBool::new(false);
+        let mut reader = CancelAfterRead {
+            cancelled: &cancelled,
+            sent: false,
+        };
+
+        let error = hash_member_stream(&mut reader, 64 * 1024, 64 * 1024, &cancelled).unwrap_err();
+        assert_eq!(error, "Archive duplicate hashing cancelled");
+        assert!(cancelled.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn member_hash_requires_the_declared_size_and_enforces_the_limit() {
+        let cancelled = AtomicBool::new(false);
+        let mut reader = io::Cursor::new(b"mesh bytes");
+        assert_eq!(
+            hash_member_stream(&mut reader, 10, 10, &cancelled).unwrap(),
+            format!("{:x}", Sha256::digest(b"mesh bytes"))
+        );
+
+        let mut short = io::Cursor::new(b"mesh");
+        assert_eq!(
+            hash_member_stream(&mut short, 5, 10, &cancelled).unwrap_err(),
+            "Archive member size mismatch"
+        );
+        let mut oversized = io::Cursor::new(b"mesh bytes");
+        assert_eq!(
+            hash_member_stream(&mut oversized, 10, 4, &cancelled).unwrap_err(),
+            "Archive member size limit exceeded"
+        );
+    }
+
+    #[test]
+    fn archive_hash_cancellation_is_request_scoped_and_cleans_up() {
+        let state = ArchiveDuplicateHashState::default();
+        let request_id = "archive-member-hash-test-001";
+        let (cancelled, guard) = state.begin(request_id).unwrap();
+
+        assert!(state.begin(request_id).is_err());
+        assert!(state.cancel(request_id).unwrap());
+        assert!(cancelled.load(Ordering::SeqCst));
+        drop(guard);
+
+        assert!(!state.cancel(request_id).unwrap());
+        assert!(state.begin(request_id).is_ok());
+        assert!(state.begin("bad/id").is_err());
+        assert!(state.cancel("bad/id").is_err());
+    }
 }
 
 #[cfg(test)]

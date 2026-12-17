@@ -261,7 +261,7 @@ pub(crate) fn list_external(path: &str) -> Result<Vec<Member>, String> {
     list_external_cancellable(path, None)
 }
 
-fn list_external_cancellable(
+pub(crate) fn list_external_cancellable(
     path: &str,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<Vec<Member>, String> {
@@ -548,11 +548,7 @@ fn hash_archive(
     }
 }
 
-pub(crate) fn verify_snapshot(snapshot: &ArchiveSnapshot) -> Result<(), String> {
-    verify_snapshot_cancellable(snapshot, None)
-}
-
-fn verify_snapshot_cancellable(
+pub(crate) fn verify_snapshot_cancellable(
     snapshot: &ArchiveSnapshot,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<(), String> {

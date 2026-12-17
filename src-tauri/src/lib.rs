@@ -511,6 +511,7 @@ pub fn run() {
             app.manage(Database(Mutex::new(conn)));
             app.manage(duplicates::HashState::default());
             app.manage(archive_catalog::ArchiveIndexState::default());
+            app.manage(archive_duplicates::ArchiveDuplicateHashState::default());
             scheduler::log(&app.state::<Database>(), "info", "ModelVault started");
             if let Some(message) = restore_event {
                 scheduler::log(&app.state::<Database>(), "info", &message);
@@ -587,6 +588,7 @@ pub fn run() {
             organization::delete_group,
             organization::save_search,
             archive_duplicates::hash_archive_members,
+            archive_duplicates::cancel_archive_member_hashes,
             archive_duplicates::archive_duplicate_matches,
             archive_duplicates::compare_model_folders,
             geometry_analysis::geometry_candidates,
