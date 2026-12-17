@@ -3,12 +3,11 @@
 ## Branch state
 
 The intended destination is kurtchief/Model-Vault, branch
-`codex/meshory-development`. The latest source and test commit is
-`836a19b` (`feat: enable worker-safe AMF and 3MF geometry`). The branch has
-292 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
-288 commits ahead of cached `origin/codex/meshory-development`. That cached ref
+`codex/meshory-development`. The latest source and test commit is `72a5315` (`feat: add raised-rim coaster print preset`). The branch has
+294 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
+290 commits ahead of cached `origin/codex/meshory-development`. That cached ref
 contains three commits absent locally. This documentation checkpoint will make
-the branch 293 commits beyond `main` and 289 commits ahead of the cached ref.
+the branch 295 commits beyond `main` and 291 commits ahead of the cached ref.
 The net change inventory contains 180 repository paths.
 The AMF/3MF worker parser commit `836a19b` changes six paths in the previous inventory, including four new bounded parser and test files plus two existing workers. It parses AMF/3MF geometry without DOMParser, and worker thumbnails omit embedded material and texture colors.
 The 3MF source/test commit `6387b8f` changes four paths already present in the inventory. The local implementation and documentation changes were reviewed for credentials, personal paths, private network details and unrelated environment data. No network fixture path or contents are included. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
@@ -45,7 +44,7 @@ security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
 sanitized audit document and complete outgoing local range. The exact pending local range against the cached development ref is
-`origin/codex/meshory-development..HEAD`, 289 commits after this documentation
+`origin/codex/meshory-development..HEAD`, 291 commits after this documentation
 checkpoint. It has a 180-path net inventory against `main`. The cached ref has
 three commits not in the local branch, so any future synchronization requires
 review and reconciliation without history rewriting. After explicit clearance, reconcile the three
@@ -247,6 +246,6 @@ range.
 - studio-service/uv.lock
 - vite.config.ts
 
-The current source/test commit is `836a19b431bd58274250d7b1de6d7eb67df5d80d` on `codex/meshory-development`. The branch is 292 commits beyond `main` and 288 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. This documentation checkpoint will produce 293 commits beyond `main` and 289 commits ahead of the cached development ref. The outgoing tree contains 180 repository paths, enumerated above.
+The current source/test commit is `72a5315b81c8659706021db7792e2ad3fd587f63` on `codex/meshory-development`. The branch is 294 commits beyond `main` and 290 commits ahead of cached `origin/codex/meshory-development`, with three cached remote-only commits. This documentation checkpoint will produce 295 commits beyond `main` and 291 commits ahead of the cached development ref. The outgoing tree contains 180 repository paths, enumerated above. The X05 coaster update changes already inventoried source, test and documentation paths.
 
 A source and documentation screening pass found no private fixture address, credential, local user path, personal information, unrelated environment detail or content from another repository. The authorized fixture location is omitted. The previous Auto-review decision denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. No synchronization attempt or alternate publication mechanism was made. Publication requires explicit security-review clearance of that denial and review/reconciliation of the three remote-only commits. All commits remain local.

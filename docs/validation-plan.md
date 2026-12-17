@@ -1,5 +1,28 @@
 # Post-implementation validation plan
 
+## B12 X05 raised-rim coaster, 2026-12-17
+
+Source/test commit `72a5315b81c8659706021db7792e2ad3fd587f63` was validated with:
+
+~~~powershell
+# From studio-service
+.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py::test_coaster_template_has_bounded_rim_and_closed_mesh tests/test_service.py::test_single_material_3mf_exports_are_closed_and_reproducible --basetemp .pytest-coaster-focus
+.\.venv\Scripts\python.exe -m pytest -q --basetemp .pytest-coaster-full
+.\.venv\Scripts\python.exe -m compileall -q meshory tests
+
+# From the repository root
+npm.cmd test -- src/StudioWorkspace.test.tsx
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused Python tests passed 2/2. The complete service suite passed 48/48 using a short repository-local pytest base directory, and `compileall` passed. The first complete run with the default sandbox temp directory passed 43 tests and failed four artifact renames because Windows rejected paths under that long environment temp root. This is an execution-path limitation. Ruff and Black are not installed. The focused workspace test passed 3/3 and full Vitest passed 116 tests across 35 files. The frontend build, IPC/CSP and argument checks, STEP/IGES smoke tests and no-bundle Tauri build passed. The Windows executable is 24,410,624 bytes, SHA-256 `1F1CD3B0310D1EB5E35661692CDE2ABD8E1682AF5571137A325A4951DD952846`, and Authenticode reports `NotSigned`. No installer was produced. Existing OpenCascade externalization and large-chunk warnings remain.
+
+The X05 API schema bounds coaster dimensions and the raised rim. STL tests verify the artifact reports X05 provenance, expected dimensions, closed consistently oriented edges and positive volume. The 3MF export is checked for closed edge topology. This preset currently produces a blank coaster with an optional raised rim. Text/art relief, slicer validation and physical fit acceptance remain open.
+
 ## A1/A2 worker-safe AMF and 3MF geometry, 2026-12-17
 
 Source/test commit `836a19b431bd58274250d7b1de6d7eb67df5d80d` was validated with:
