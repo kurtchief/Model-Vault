@@ -27,11 +27,26 @@ def _device_summary(devices):
     return summary
 
 
+def _checkpoint_name(value):
+    if isinstance(value, str) and _CHECKPOINT_NAME.fullmatch(value):
+        return value
+    return None
+
+
 def registry(generator=None, background_remover=None, text_provider=None):
     """Return capability states and discovered model names without local paths."""
     triposr_state = _availability("MESHORY_TRIPOSR_ENABLED", generator)
     comfy_state = _availability("MESHORY_COMFYUI_ENABLED", text_provider)
     rembg_state = _availability("MESHORY_REMBG_ENABLED", background_remover)
+    checkpoint_names = []
+    selected_checkpoint = None
+    if text_provider:
+        discovered = getattr(text_provider, "checkpoint_names", ())
+        if isinstance(discovered, (list, tuple)):
+            checkpoint_names = [name for name in map(_checkpoint_name, discovered) if name is not None]
+        selected_checkpoint = _checkpoint_name(getattr(text_provider, "checkpoint", None))
+        if selected_checkpoint not in checkpoint_names:
+            selected_checkpoint = None
     providers = [
         {
             "id": "triposr",
@@ -46,8 +61,8 @@ def registry(generator=None, background_remover=None, text_provider=None):
             "kind": "image_generation",
             "status": comfy_state,
             "capabilities": ["text_to_image", "image_inpaint", "image_transform"] if text_provider else [],
-            "checkpoint_count": len(text_provider.checkpoint_names) if text_provider else 0,
-            "selected_checkpoint": text_provider.checkpoint if text_provider else None,
+            "checkpoint_count": len(checkpoint_names),
+            "selected_checkpoint": selected_checkpoint,
         },
         {
             "id": "rembg",
@@ -68,15 +83,13 @@ def registry(generator=None, background_remover=None, text_provider=None):
             "license_status": "unverified",
         })
     if text_provider:
-        for name in text_provider.checkpoint_names:
-            if not isinstance(name, str) or not _CHECKPOINT_NAME.fullmatch(name):
-                continue
+        for name in checkpoint_names:
             models.append({
                 "id": "comfyui:" + name,
                 "provider_id": "comfyui",
                 "name": name,
                 "status": "available",
-                "selected": name == text_provider.checkpoint,
+                "selected": name == selected_checkpoint,
                 "license_status": "unverified",
             })
     if background_remover:

@@ -73,3 +73,25 @@ def test_model_registry_distinguishes_configured_but_unavailable_providers(tmp_p
     assert {provider["status"] for provider in inventory["providers"]} == {"unavailable"}
     assert all(not provider["capabilities"] for provider in inventory["providers"])
     assert inventory["models"] == []
+
+
+def test_model_registry_filters_pathlike_selected_and_discovered_checkpoint_names(tmp_path, monkeypatch):
+    private_value = "/private/sample/checkpoint.safetensors"
+
+    class FakeText:
+        checkpoint = private_value
+        checkpoint_names = ("safe-model.safetensors", private_value)
+
+    monkeypatch.setattr(TripoAdapter, "from_environment", lambda: None)
+    monkeypatch.setattr(ComfyImageProvider, "from_environment", lambda: FakeText())
+    monkeypatch.setattr(BackgroundRemover, "from_environment", lambda: None)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.get("/v1/models", headers=AUTH)
+
+    assert response.status_code == 200
+    inventory = response.json()
+    comfyui = next(provider for provider in inventory["providers"] if provider["id"] == "comfyui")
+    assert comfyui["checkpoint_count"] == 1
+    assert comfyui["selected_checkpoint"] is None
+    assert [model["name"] for model in inventory["models"]] == ["safe-model.safetensors"]
+    assert private_value not in response.text
