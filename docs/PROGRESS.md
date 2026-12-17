@@ -4,15 +4,13 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. Latest tested
-  source commit `36058d5ca38a83c3073b46c09e78e8961f340d06` adds bounded Studio
-  resource lanes. Reconciliation checkpoint
-  `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` merges the three formerly
-  remote-only commits without rewriting history. At that checkpoint the
-  branch has 373 commits beyond `main`, 366 commits ahead of cached
-  `origin/codex/meshory-development`, and none behind. The 210-path inventory
-  has 208 UTF-8 text files and two icon assets. A recovery ref and verified
-  local Git bundle preserve the current history. No push has occurred.
+- Branch `codex/meshory-development`, package version 1.2.0. Current HEAD and
+  published remote head are both `681bc802a8b5d5f0effcd6458e97221693eab753`.
+  The branch has 374 commits beyond `main` and is synchronized with its remote
+  tracking ref. Reconciliation preserved the three previously remote-only
+  commits without rewriting history. The reviewed outgoing inventory had 210
+  paths, with 208 UTF-8 text files and two icon assets. A recovery ref and
+  verified local Git bundle preserve the complete history.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -49,27 +47,24 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- The read-only GitHub view confirms draft PR #1 remains open at remote head
-  `beb21ca0ded1e99951225e97080851b2c167c492`; its latest Dependency audit and
-  Windows validation runs passed. After the owner changed permissions to
-  “Ask for approval,” a `require_escalated` read-only fetch completed and the
-  remote commits were merged locally. That fetch did not publish files or clear
-  the earlier create_blob denial. A new manually reviewed push request is the
-  next sync action. User involvement is needed to approve it if presented.
-  Manual preview and external acceptance, plus WiX/VBScript setup if MSI
-  packaging is required, remain external gates.
+- Draft PR #1 remains open against `main`, with its head updated to
+  `681bc802a8b5d5f0effcd6458e97221693eab753`. The reviewed fast-forward push
+  completed through the current approval workflow. GitHub Windows validation
+  run #78 and Dependency audit run #73 are in progress for the updated PR
+  head. The previous denied `create_blob` operation was not retried. Manual
+  preview and external acceptance, plus WiX/VBScript setup if MSI packaging is
+  required, remain external gates.
 
 ### Repository and synchronization
 
 The development branch is based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. A read-only GitHub connector
-lookup of open draft PR #1 confirmed remote head
-`beb21ca0ded1e99951225e97080851b2c167c492`. A manually reviewed fetch updated
-the cached remote ref, and merge commit `bdc119b` preserves the three
-remote-only commits as ancestors. The development branch is now fast-forward
-publishable from that remote head. See `docs/SYNC-REVIEW.md` for the outgoing
-inventory, sanitized-content findings, and remaining publication approval.
-Local commits and recovery refs are preserved.
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
+the three formerly remote-only commits as ancestors. The current local and
+remote branch heads are both `681bc802a8b5d5f0effcd6458e97221693eab753`.
+Draft PR #1 is open at that head. GitHub Windows validation #78 and Dependency
+audit #73 are running. See `docs/SYNC-REVIEW.md` for the reviewed outgoing
+inventory and sanitized-content findings. Local commits and recovery refs are
+preserved.
 
 ### Completion estimates and evidence
 
