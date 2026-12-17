@@ -2,7 +2,7 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 const HASH_CANDIDATE_BATCH: i64 = 256;
 
 type HashCandidate = (i64, String, Option<i64>, Option<String>);
@@ -118,7 +118,7 @@ struct HashProgress {
     complete: bool,
 }
 
-fn emit_hash_progress(app: &AppHandle, progress: &HashProgress) {
+fn emit_hash_progress<R: Runtime>(app: &AppHandle<R>, progress: &HashProgress) {
     let _ = app.emit("duplicate-hash-progress", progress);
 }
 
