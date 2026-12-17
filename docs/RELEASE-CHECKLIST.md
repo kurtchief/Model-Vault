@@ -71,3 +71,8 @@ At local development commit `f5c232d`, `npm.cmd run tauri -- build --no-bundle` 
 
 The current development artifact was built at source commit `b9dcbe11b09ac4d81c780e94db6bcb9b210af084` with `npm.cmd run tauri -- build --no-bundle`. It is unsigned v1.2.0 `modelvault.exe`, 24,373,760 bytes, SHA-256 `6E6EBC914755B611B8AD1564959986F13BD615E6A64A73FC99DF98AAC28903EE`. Authenticode reports `NotSigned`. This build did not generate an installer and does not verify clean install, upgrade, rollback, WebView2 runtime, updater manifests or production signing. Existing OpenCascade browser externalization and large-chunk warnings remain.
 The algorithm 3 development no-bundle build at source commit e41af461b41be582dd0525a2b353a3ec1f867df0 produced unsigned v1.2.0 modelvault.exe, 24,369,664 bytes, SHA-256 A1C2DBCBB69CF56593E070F97F827C3846B0AD42A5F6295D027B6C5DA73F31CA. Authenticode reports NotSigned. This verifies compilation and embedded frontend assets only. It does not verify installer generation, clean install, upgrade, rollback, WebView2 or signing.
+
+
+## A3 persistent journal discoverability, 2026-12-17
+
+Commit 794f74d keeps all prepared, running, review and undoing file-copy plans visible beyond the 20 most recent plans. Its regression confirms an older interrupted undo can still be found and resumed after 21 newer completed entries. The full all-target Rust suite passed 182 unit tests with eight opt-in diagnostics ignored, plus the MockRuntime event test.

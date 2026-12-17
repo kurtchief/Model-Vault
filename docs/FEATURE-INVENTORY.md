@@ -122,3 +122,8 @@ Source/test commit `ff18ee4` filters both discovered and selected ComfyUI checkp
 ## B2 local provider and model inventory
 
 At source/test commit `91fb484`, authenticated `GET /v1/models` provides schema-v1 states for TripoSR, ComfyUI and rembg. It distinguishes disabled, unavailable and ready providers, and lists verified capabilities and configured model/checkpoint names without local paths. Torch version, device IDs and the verified rembg digest are reported when known. Model licensing remains unverified. The inventory cannot install, update or download engines or weights. Three synthetic-provider tests and the full 69-test Python service suite passed.
+
+
+## A3 persistent journal discoverability, 2026-12-17
+
+Source commit 794f74d79960206deec0f69900da29b88d6460c8 keeps every prepared, running, review and undoing copy plan in the history response, alongside the 20 most recent plans. The regression creates 21 newer completed entries and confirms an older interrupted undo remains visible and can be resumed. The complete all-target Rust suite passed 182 unit tests, with eight ignored diagnostics, plus one MockRuntime event test. Formatting, all-target checking and Clippy passed with six existing warnings. The follow-up Windows no-bundle release build passed.

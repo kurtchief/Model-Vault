@@ -637,3 +637,10 @@ Source/test commit `ff18ee4` validates both discovered and selected ComfyUI chec
 ## A3 source reparse-point test gate, 2026-12-17
 
 Test commit `6ee3269` adds a source-directory junction replacement regression to the Windows copy journal. The test and the existing destination-junction test both self-reported skips because the managed runner denied creation of the disposable junction. Their safety assertions did not execute. The full Rust suite passed 177 test functions, with eight opt-in tests ignored and one MockRuntime event test passing. The copy module reported 12 successful test functions and two ignored share tests, while its two junction tests self-skipped. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings after one test-module dereference warning was corrected. Reparse-point validation remains open. No alternate fixture-creation method was used.
+
+
+## A3 persistent journal discoverability, 2026-12-17
+
+Follow-up commit 794f74d79960206deec0f69900da29b88d6460c8 retains all prepared, running, review and undoing plans in the file-copy history response, even if more than 20 newer completed plans exist. The regression confirms an older interrupted undo remains discoverable and resumes successfully. The current all-target Rust suite passed 182 unit tests with eight diagnostics ignored, plus the MockRuntime event test. Formatting, check and Clippy passed with six existing warnings.
+
+A no-bundle Windows release build completed against this source. It produced an unsigned version 1.2.0 executable at 24,474,624 bytes with SHA-256 F97B82AE4AA4560C22296627D0F92C44D8B4BABEEA04AC10A2DB3C09CC4328E6. Authenticode reports NotSigned. The build retained the existing OpenCascade externalization and large-chunk warnings. MSI remains unavailable because the earlier bundler attempt could not resolve GitHub to fetch WiX.

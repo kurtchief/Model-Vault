@@ -2480,3 +2480,19 @@ npm.cmd run tauri -- build --bundles msi
 The Rust suite passed 181 unit tests, ignored eight opt-in diagnostics, passed zero binary tests, and passed one MockRuntime event test. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings. The Vitest suite passed 139 tests across 40 files. Frontend build passed with existing OpenCascade externalization and large-chunk warnings. IPC/CSP validation reported 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and no dynamic calls requiring review. CAD smoke checks loaded one STEP and one IGES mesh. Cached offline npm audit reported zero vulnerabilities. Node 26.15.0 and npm 11.21.3 were used. CI remains pinned to Node 22, so its exact version gate was not locally reproduced.
 
 The Tauri command built an unsigned version 1.2.0 executable at 24,475,136 bytes with SHA-256 `68924BFB24BF3187B97B9A1C3A7DC43535EBAA0A15C36118565A013CD610AD7E`. MSI bundling failed when DNS could not resolve GitHub to download WiX. No installer artifact was created. `Test-Path` for the user-approved mapped synthetic network folder returned false, so no network fixtures were accessed. Reparse-point tests that cannot create junction fixtures remain unverified. The approved path itself is omitted from this public-safe record.
+
+
+## A3 persistent journal discoverability, 2026-12-17
+
+Source commit 794f74d79960206deec0f69900da29b88d6460c8 changes the history query to include unresolved plans outside the 20 most recent plans.
+
+Commands run in the Windows development environment:
+
+    cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests::unresolved_undo_journal_remains_visible_after_recent_history_limit
+    cargo.exe fmt --check
+    cargo.exe test --locked --offline --all-targets
+    cargo.exe check --locked --offline --all-targets
+    cargo.exe clippy --locked --offline --all-targets
+    npm.cmd run tauri -- build --no-bundle
+
+The focused regression passed. It creates 21 newer completed plans after an older interrupted undo and verifies the unresolved journal remains discoverable and resumable. The full all-target suite passed 182 unit tests, with eight ignored diagnostics, zero main-binary tests and one MockRuntime event test. Formatting and all-target check passed. Clippy passed with six existing warnings. The no-bundle release build completed. It produced unsigned version 1.2.0 modelvault.exe, 24,474,624 bytes, SHA-256 F97B82AE4AA4560C22296627D0F92C44D8B4BABEEA04AC10A2DB3C09CC4328E6.
