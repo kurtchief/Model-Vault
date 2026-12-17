@@ -699,7 +699,9 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let dest = root.join("destination");
         fs::create_dir(&dest).unwrap();
-        let source = root.join("model.stl");
+        let source_dir = root.join("source");
+        fs::create_dir(&source_dir).unwrap();
+        let source = source_dir.join("model.stl");
         fs::write(&source, b"original").unwrap();
         let meta = fs::metadata(&source).unwrap();
         let stamp = chrono::DateTime::<chrono::Utc>::from(meta.modified().unwrap()).to_rfc3339();
@@ -934,7 +936,7 @@ mod tests {
         .unwrap();
         assert_eq!(result.items[0].status, "review");
         reopen_catalog(&mut f);
-        let recovered = read_journal(&*f.db.lock().unwrap(), journal.id).unwrap();
+        let recovered = read_journal(&f.db.lock().unwrap(), journal.id).unwrap();
         assert_eq!(recovered.items[0].status, "review");
         assert!(recovered.items[0]
             .error
@@ -1082,6 +1084,45 @@ mod tests {
         assert_eq!(fs::read(&f.source).unwrap(), b"original");
         assert!(!redirected_destination.join("model.stl").exists());
         fs::remove_dir(&f.dest).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn source_directory_junction_swap_after_review_is_rejected() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let source_directory = f.source.parent().unwrap().to_path_buf();
+        let original_directory = f.root.join("source-original");
+        let redirected_directory = f.root.join("redirected-source");
+        fs::create_dir(&redirected_directory).unwrap();
+        fs::write(redirected_directory.join("model.stl"), b"original").unwrap();
+        fs::rename(&source_directory, &original_directory).unwrap();
+
+        if let Err(error) = create_directory_junction(&source_directory, &redirected_directory) {
+            fs::rename(&original_directory, &source_directory).unwrap();
+            let lower = error.to_ascii_lowercase();
+            if lower.contains("access is denied") || lower.contains("access denied") {
+                eprintln!("SKIPPED: Windows denied creation of the disposable source junction");
+                return;
+            }
+            panic!("Could not create a disposable source junction: {error}");
+        }
+
+        let result = execute(&f.db, journal.id).unwrap();
+        assert_eq!(result.items[0].status, "failed");
+        assert!(!f.dest.join("model.stl").exists());
+        assert_eq!(
+            fs::read(original_directory.join("model.stl")).unwrap(),
+            b"original"
+        );
+        assert_eq!(
+            fs::read(redirected_directory.join("model.stl")).unwrap(),
+            b"original"
+        );
+
+        fs::remove_dir(&source_directory).unwrap();
+        fs::rename(&original_directory, &source_directory).unwrap();
+        assert_eq!(fs::read(&f.source).unwrap(), b"original");
     }
     #[test]
     fn interrupted_output_requires_explicit_verified_review() {
