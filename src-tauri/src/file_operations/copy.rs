@@ -10,15 +10,17 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Mutex,
     },
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
 
 static COPY_LOCK: Mutex<()> = Mutex::new(());
 static CANCEL_COPY: AtomicBool = AtomicBool::new(false);
 static COPY_RUNNING: AtomicBool = AtomicBool::new(false);
+static UNDO_RECOVERY_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 struct RunningCopy;
 impl Drop for RunningCopy {
     fn drop(&mut self) {
@@ -26,7 +28,7 @@ impl Drop for RunningCopy {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct CopyItem {
     asset_id: i64,
     source_path: String,
@@ -35,9 +37,11 @@ pub struct CopyItem {
     size_bytes: i64,
     status: String,
     error: Option<String>,
+    undo_recovery_path: Option<String>,
+    undo_phase: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct CopyJournal {
     id: i64,
     destination_root: String,
@@ -55,7 +59,7 @@ fn read_journal(c: &Connection, id: i64) -> Result<CopyJournal, String> {
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .map_err(db_err)?;
-    let mut s = c.prepare("SELECT asset_id,source_path,destination_path,source_sha256,size_bytes,status,error FROM file_copy_items WHERE plan_id=?1 ORDER BY asset_id").map_err(db_err)?;
+    let mut s = c.prepare("SELECT asset_id,source_path,destination_path,source_sha256,size_bytes,status,error,undo_recovery_path,undo_phase FROM file_copy_items WHERE plan_id=?1 ORDER BY asset_id").map_err(db_err)?;
     let items = s
         .query_map([id], |r| {
             Ok(CopyItem {
@@ -66,6 +70,8 @@ fn read_journal(c: &Connection, id: i64) -> Result<CopyJournal, String> {
                 size_bytes: r.get(4)?,
                 status: r.get(5)?,
                 error: r.get(6)?,
+                undo_recovery_path: r.get(7)?,
+                undo_phase: r.get(8)?,
             })
         })
         .map_err(db_err)?
@@ -112,6 +118,8 @@ fn prepare(
             size_bytes: size,
             status: "pending".into(),
             error: None,
+            undo_recovery_path: None,
+            undo_phase: None,
         });
     }
     if items.is_empty() {
@@ -436,7 +444,107 @@ fn review(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, St
     finish_status(db, id)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UndoCheckpoint {
+    BeforeQuarantine,
+    AfterQuarantine,
+    AfterVerification,
+}
+
+fn new_undo_recovery_path(dest: &Path, plan: i64, asset: i64) -> Result<PathBuf, String> {
+    let parent = dest
+        .parent()
+        .ok_or_else(|| "Destination has no parent folder".to_string())?;
+    for _ in 0..128 {
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let sequence = UNDO_RECOVERY_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let candidate = parent.join(format!(
+            ".model-vault-undo-{plan}-{asset}-{}-{timestamp}-{sequence}",
+            std::process::id()
+        ));
+        match fs::symlink_metadata(&candidate) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(candidate),
+            Ok(_) => continue,
+            Err(error) => return Err(format!("Cannot reserve an undo recovery name: {error}")),
+        }
+    }
+    Err("Could not allocate an undo recovery name".into())
+}
+
+fn persist_undo_state(
+    db: &Mutex<Connection>,
+    id: i64,
+    asset: i64,
+    recovery: &Path,
+    phase: &str,
+    error: Option<&str>,
+) -> Result<(), String> {
+    db.lock()
+        .map_err(db_err)?
+        .execute(
+            "UPDATE file_copy_items SET status='undoing',undo_recovery_path=?3,undo_phase=?4,error=?5 WHERE plan_id=?1 AND asset_id=?2",
+            params![id, asset, recovery.to_string_lossy(), phase, error],
+        )
+        .map_err(db_err)?;
+    Ok(())
+}
+
+fn finalize_undo(
+    db: &Mutex<Connection>,
+    id: i64,
+    asset: i64,
+    item: &CopyItem,
+) -> Result<CopyJournal, String> {
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    tx.execute(
+        "DELETE FROM file_locations WHERE asset_id=?1 AND path=?2 AND sha256=?3",
+        params![asset, item.destination_path, item.source_sha256],
+    )
+    .map_err(db_err)?;
+    tx.execute(
+        "UPDATE file_copy_items SET status='undone',error=NULL,undo_recovery_path=NULL,undo_phase=NULL WHERE plan_id=?1 AND asset_id=?2",
+        params![id, asset],
+    )
+    .map_err(db_err)?;
+    tx.commit().map_err(db_err)?;
+    drop(c);
+    finish_status(db, id)
+}
+
+fn preserve_changed_recovery(
+    db: &Mutex<Connection>,
+    id: i64,
+    asset: i64,
+    recovery: &Path,
+) -> Result<CopyJournal, String> {
+    persist_undo_state(
+        db,
+        id,
+        asset,
+        recovery,
+        "prepared",
+        Some("Changed output is preserved for manual recovery"),
+    )?;
+    Err(format!(
+        "Undo stopped because destination content changed. Recovery file is preserved at {}",
+        recovery.display()
+    ))
+}
+
 fn undo(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, String> {
+    undo_with(db, id, asset, |_, _, _| Ok(()))
+}
+
+fn undo_with(
+    db: &Mutex<Connection>,
+    id: i64,
+    asset: i64,
+    mut checkpoint: impl FnMut(UndoCheckpoint, &Path, &Path) -> Result<(), String>,
+) -> Result<CopyJournal, String> {
     let _guard = COPY_LOCK
         .try_lock()
         .map_err(|_| "Another copy operation is active")?;
@@ -451,47 +559,106 @@ fn undo(db: &Mutex<Connection>, id: i64, asset: i64) -> Result<CopyJournal, Stri
     }
     let source = Path::new(&item.source_path);
     let dest = destination_path(&journal, item, false)?;
-    let source_meta = super::super::file_safety::regular(source)?;
-    if super::super::scanner::stable_hash(source, &source_meta)? != item.source_sha256 {
-        return Err("Original source is unavailable or changed; undo stopped".into());
-    }
-    {
-        let c = db.lock().map_err(db_err)?;
-        source_catalog(&c, item)?;
-        let linked: bool = c.query_row(
-            "SELECT EXISTS(SELECT 1 FROM file_locations WHERE asset_id=?1 AND path=?2 AND sha256=?3)",
-            params![asset,item.destination_path,item.source_sha256], |r| r.get(0)).map_err(db_err)?;
-        if !linked {
-            return Err("Destination catalog identity changed; undo stopped".into());
+    let resuming_durable_undo = item.status == "undoing" && item.undo_phase.is_some();
+    if !resuming_durable_undo {
+        let source_meta = super::super::file_safety::regular(source)?;
+        if super::super::scanner::stable_hash(source, &source_meta)? != item.source_sha256 {
+            return Err("Original source is unavailable or changed; undo stopped".into());
         }
-    }
-    match fs::symlink_metadata(&dest) {
-        Ok(_) => {
-            let meta = super::super::file_safety::regular(&dest)?;
-            if super::super::scanner::stable_hash(&dest, &meta)? != item.source_sha256 {
-                return Err("Destination changed; undo stopped".into());
+        {
+            let c = db.lock().map_err(db_err)?;
+            source_catalog(&c, item)?;
+            let linked: bool = c.query_row(
+                "SELECT EXISTS(SELECT 1 FROM file_locations WHERE asset_id=?1 AND path=?2 AND sha256=?3)",
+                params![asset,item.destination_path,item.source_sha256], |r| r.get(0)).map_err(db_err)?;
+            if !linked {
+                return Err("Destination catalog identity changed; undo stopped".into());
             }
-            set_item(db, id, asset, "undoing", None)?;
-            fs::remove_file(&dest).map_err(db_err)?;
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && item.status == "undoing" => {}
-        Err(e) => return Err(format!("Cannot verify destination: {e}")),
     }
-    let mut c = db.lock().map_err(db_err)?;
-    let tx = c.transaction().map_err(db_err)?;
-    tx.execute(
-        "DELETE FROM file_locations WHERE asset_id=?1 AND path=?2 AND sha256=?3",
-        params![asset, item.destination_path, item.source_sha256],
-    )
-    .map_err(db_err)?;
-    tx.execute(
-        "UPDATE file_copy_items SET status='undone',error=NULL WHERE plan_id=?1 AND asset_id=?2",
-        params![id, asset],
-    )
-    .map_err(db_err)?;
-    tx.commit().map_err(db_err)?;
-    drop(c);
-    finish_status(db, id)
+
+    let mut recovery = item.undo_recovery_path.as_deref().map(PathBuf::from);
+    let mut phase = item.undo_phase.as_deref();
+
+    // Journals created before migration 028 can be `undoing` without a recovery path.
+    // Preserve the older interrupted-after-delete recovery behavior for those rows.
+    if phase.is_none() {
+        match fs::symlink_metadata(&dest) {
+            Ok(_) => {
+                let meta = super::super::file_safety::regular(&dest)?;
+                if super::super::scanner::stable_hash(&dest, &meta)? != item.source_sha256 {
+                    return Err("Destination changed; undo stopped".into());
+                }
+            }
+            Err(error)
+                if error.kind() == std::io::ErrorKind::NotFound && item.status == "undoing" =>
+            {
+                return finalize_undo(db, id, asset, item);
+            }
+            Err(error) => return Err(format!("Cannot verify destination: {error}")),
+        }
+        let candidate = new_undo_recovery_path(&dest, id, asset)?;
+        persist_undo_state(db, id, asset, &candidate, "prepared", None)?;
+        recovery = Some(candidate);
+        phase = Some("prepared");
+    }
+
+    let recovery = recovery.ok_or("Undo recovery journal is missing its recovery path")?;
+    let phase = phase.ok_or("Undo recovery journal is missing its phase")?;
+
+    if phase == "verified" {
+        match fs::symlink_metadata(&recovery) {
+            Ok(_) => {
+                let meta = super::super::file_safety::regular(&recovery)?;
+                if super::super::scanner::stable_hash(&recovery, &meta)? != item.source_sha256 {
+                    return preserve_changed_recovery(db, id, asset, &recovery);
+                }
+                fs::remove_file(&recovery).map_err(|error| {
+                    format!("Verified undo recovery file could not be removed: {error}")
+                })?;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                // If removal completed before an interrupted database update, any new
+                // destination now belongs to its writer and is left untouched.
+                return finalize_undo(db, id, asset, item);
+            }
+            Err(error) => return Err(format!("Cannot inspect undo recovery file: {error}")),
+        }
+        return finalize_undo(db, id, asset, item);
+    }
+
+    if phase != "prepared" {
+        return Err("Undo recovery journal has an unsupported phase".into());
+    }
+    match fs::symlink_metadata(&recovery) {
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            match fs::symlink_metadata(&dest) {
+                Ok(_) => {
+                    checkpoint(UndoCheckpoint::BeforeQuarantine, &dest, &recovery)?;
+                    fs::rename(&dest, &recovery).map_err(|error| {
+                        format!("Could not preserve destination for undo: {error}")
+                    })?;
+                    checkpoint(UndoCheckpoint::AfterQuarantine, &dest, &recovery)?;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    return finalize_undo(db, id, asset, item)
+                }
+                Err(error) => return Err(format!("Cannot inspect destination: {error}")),
+            }
+        }
+        Err(error) => return Err(format!("Cannot inspect undo recovery path: {error}")),
+    }
+
+    let recovery_meta = super::super::file_safety::regular(&recovery)?;
+    if super::super::scanner::stable_hash(&recovery, &recovery_meta)? != item.source_sha256 {
+        return preserve_changed_recovery(db, id, asset, &recovery);
+    }
+    persist_undo_state(db, id, asset, &recovery, "verified", None)?;
+    checkpoint(UndoCheckpoint::AfterVerification, &dest, &recovery)?;
+    fs::remove_file(&recovery)
+        .map_err(|error| format!("Verified undo recovery file could not be removed: {error}"))?;
+    finalize_undo(db, id, asset, item)
 }
 
 #[tauri::command]
@@ -1177,6 +1344,101 @@ mod tests {
         fs::remove_file(&f.source).unwrap();
         assert!(undo(&f.db, journal.id, 1).is_err());
         assert!(output.exists());
+    }
+    #[test]
+    fn undo_preserves_destination_replaced_after_content_verification() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let output = f.dest.join("model.stl");
+        let result = undo_with(&f.db, journal.id, 1, |checkpoint, destination, _| {
+            if checkpoint == UndoCheckpoint::AfterVerification {
+                fs::write(destination, b"competing writer").map_err(db_err)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+
+        assert_eq!(result.items[0].status, "undone");
+        assert_eq!(fs::read(&output).unwrap(), b"competing writer");
+        assert!(result.items[0].undo_recovery_path.is_none());
+    }
+    #[test]
+    fn undo_quarantines_replacement_after_initial_check() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let output = f.dest.join("model.stl");
+        let error = undo_with(&f.db, journal.id, 1, |checkpoint, destination, _| {
+            if checkpoint == UndoCheckpoint::BeforeQuarantine {
+                fs::write(destination, b"replaced after check").map_err(db_err)?;
+            }
+            Ok(())
+        })
+        .unwrap_err();
+
+        assert!(error.contains("destination content changed"), "{error}");
+        assert!(!output.exists());
+        let recovered = read_journal(&f.db.lock().unwrap(), journal.id).unwrap();
+        assert_eq!(recovered.items[0].status, "undoing");
+        let recovery = recovered.items[0].undo_recovery_path.as_ref().unwrap();
+        assert_eq!(fs::read(recovery).unwrap(), b"replaced after check");
+    }
+    #[test]
+    fn interrupted_undo_resumes_from_quarantined_and_verified_phases() {
+        for interrupted_at in [
+            UndoCheckpoint::AfterQuarantine,
+            UndoCheckpoint::AfterVerification,
+        ] {
+            let _guard = TEST_LOCK.lock().unwrap();
+            let f = fixture();
+            let journal = prepare_fixture(&f);
+            execute(&f.db, journal.id).unwrap();
+            let error = undo_with(&f.db, journal.id, 1, |checkpoint, _, _| {
+                if checkpoint == interrupted_at {
+                    return Err("injected interruption".into());
+                }
+                Ok(())
+            })
+            .unwrap_err();
+            assert_eq!(error, "injected interruption");
+            let interrupted = read_journal(&f.db.lock().unwrap(), journal.id).unwrap();
+            assert_eq!(interrupted.items[0].status, "undoing");
+            assert!(interrupted.items[0].undo_recovery_path.is_some());
+
+            let resumed = undo(&f.db, journal.id, 1).unwrap();
+            assert_eq!(resumed.items[0].status, "undone");
+            assert!(!f.dest.join("model.stl").exists());
+            assert!(resumed.items[0].undo_recovery_path.is_none());
+        }
+    }
+    #[test]
+    fn verified_undo_recovery_finishes_after_catalog_location_changes() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        execute(&f.db, journal.id).unwrap();
+        let error = undo_with(&f.db, journal.id, 1, |checkpoint, _, _| {
+            if checkpoint == UndoCheckpoint::AfterVerification {
+                f.db.lock()
+                    .map_err(db_err)?
+                    .execute(
+                        "DELETE FROM file_locations WHERE path=?1",
+                        [&journal.items[0].destination_path],
+                    )
+                    .map_err(db_err)?;
+                return Err("injected interruption after catalog change".into());
+            }
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(error, "injected interruption after catalog change");
+
+        let resumed = undo(&f.db, journal.id, 1).unwrap();
+        assert_eq!(resumed.items[0].status, "undone");
+        assert!(!f.dest.join("model.stl").exists());
     }
     #[test]
     fn reviewed_rules_determine_safe_destination() {

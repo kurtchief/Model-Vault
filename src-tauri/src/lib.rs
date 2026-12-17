@@ -57,10 +57,10 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(db_err)?;
-    if version > 27 {
+    if version > 28 {
         return Err("Catalog belongs to a newer ModelVault version".into());
     }
-    if version > 0 && version < 27 {
+    if version > 0 && version < 28 {
         let snapshot = path.with_file_name(format!(
             "pre-migration-v{}-{}.db",
             version,
@@ -337,6 +337,16 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
             .map_err(db_err)?;
         tx.execute_batch(
             "INSERT INTO schema_migrations(version) VALUES(27); PRAGMA user_version=27;",
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    if version < 28 {
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/028_copy_undo_recovery.sql"))
+            .map_err(db_err)?;
+        tx.execute_batch(
+            "INSERT INTO schema_migrations(version) VALUES(28); PRAGMA user_version=28;",
         )
         .map_err(db_err)?;
         tx.commit().map_err(db_err)?;
@@ -734,6 +744,7 @@ mod hardening_tests {
             include_str!("../migrations/025_studio_provenance.sql"),
             include_str!("../migrations/026_scheduled_scan_retries.sql"),
             include_str!("../migrations/027_thumbnail_revisions.sql"),
+            include_str!("../migrations/028_copy_undo_recovery.sql"),
         ];
         let root = std::env::temp_dir().join(format!(
             "modelvault-migration-matrix-{}-{}",
@@ -782,7 +793,7 @@ mod hardening_tests {
                 .unwrap();
             assert_eq!(
                 result,
-                (27, "Existing model".into(), 1, 1),
+                (28, "Existing model".into(), 1, 1),
                 "schema {version}"
             );
         }
@@ -801,7 +812,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            27
+            28
         );
         c.execute("INSERT INTO assets(display_name) VALUES('test model')", [])
             .unwrap();
@@ -872,7 +883,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            27
+            28
         );
         assert_eq!(
             c.query_row(

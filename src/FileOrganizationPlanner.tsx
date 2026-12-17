@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 type Project = { id: number; name: string };
 type Item = { asset_id: number; name: string; source_path: string | null; destination_path: string | null; status: string; detail: string };
 type Plan = { destination_root: string; project: string | null; items: Item[]; ready: number; blocked: number };
-type CopyItem = { asset_id: number; source_path: string; destination_path: string; source_sha256: string; status: string; error: string | null };
+type CopyItem = { asset_id: number; source_path: string; destination_path: string; source_sha256: string; status: string; error: string | null; undo_recovery_path: string | null; undo_phase: string | null };
 type Journal = { id: number; destination_root: string; project: string | null; status: string; items: CopyItem[] };
 
 export function FileOrganizationPlanner({ ids, onClose }: { ids: number[]; onClose: () => void }) {
@@ -104,7 +104,8 @@ export function FileOrganizationPlanner({ ids, onClose }: { ids: number[]; onClo
       <div className="model-list">{journal.items.map(item => <article className="source" key={item.asset_id}>
         <div><strong>Model #{item.asset_id} · {item.status}</strong>
           <small>{item.source_path}</small><small>→ {item.destination_path}</small>
-          <small>SHA-256 {item.source_sha256}</small>{item.error && <small>{item.error}</small>}</div>
+          <small>SHA-256 {item.source_sha256}</small>{item.error && <small>{item.error}</small>}
+          {item.undo_recovery_path && <small>Undo recovery file: {item.undo_recovery_path}</small>}</div>
         {['review', 'copying'].includes(item.status) && <button disabled={busy} onClick={() => void recover(item)}>Review existing output</button>}
         {['complete', 'undoing'].includes(item.status) && <button disabled={busy} onClick={() => void undo(item)}>Undo copy</button>}
       </article>)}</div>
