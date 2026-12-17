@@ -120,5 +120,20 @@ async function loadFbxArchive(archive:ArchiveModelReference,raw:ArrayBuffer){
  }finally{for(const url of urls.values())URL.revokeObjectURL(url)}
 }
 export async function packageMetadata(id:number,locationId:number):Promise<string>{
- const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});const files=unzipSync(new Uint8Array(raw),{filter:f=>f.name.toLowerCase().endsWith('.model')&&f.originalSize<=8*1024*1024});const key=Object.keys(files).find(k=>k.toLowerCase()==='3d/3dmodel.model')??Object.keys(files)[0];if(!key)return '3MF model metadata unavailable';const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');const root=xml.documentElement;const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));return ['Unit: '+(root.getAttribute('unit')??'millimeter'),'Build items: '+xml.getElementsByTagNameNS('*','item').length,...fields].join(' · ')
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});
+ validate3mfArchive(raw);
+ let modelCount=0;
+ const files=unzipSync(new Uint8Array(raw),{filter:file=>{
+  if(file.name.toLowerCase()!=='3d/3dmodel.model')return false;
+  if(++modelCount>1)throw Error('Duplicate 3MF model metadata part');
+  if(file.originalSize>8*1024*1024)throw Error('3MF metadata size limit exceeded');
+  return true;
+ }});
+ const key=Object.keys(files)[0];
+ if(!key)return '3MF model metadata unavailable';
+ const xml=new DOMParser().parseFromString(strFromU8(files[key]),'application/xml');
+ if(xml.getElementsByTagName('parsererror').length)throw Error('Invalid 3MF XML');
+ const root=xml.documentElement;
+ const fields=Array.from(xml.getElementsByTagNameNS('*','metadata')).slice(0,30).map(n=>(n.getAttribute('name')??'Metadata')+': '+(n.textContent??'').slice(0,500));
+ return ['Unit: '+(root.getAttribute('unit')??'millimeter'),'Build items: '+xml.getElementsByTagNameNS('*','item').length,...fields].join(' · ')
 }
