@@ -1,6 +1,6 @@
 # Development progress
 
-**Current checkpoint, 2026-12-16.** Branch `codex/meshory-development`, latest source/test commit `93a1dc1aebcd8c5420f8297bc2af65fae19962f4`. All 98 Vitest tests across 31 files passed at the preceding source commit, and the Tauri build reran the TypeScript/Vite production build. IPC/CSP and argument checks, CAD smoke test, and offline npm audit passed at the same preceding checkpoint. The locked offline all-target Rust suite now passes 165 tests with eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test. Cargo formatting and all-target check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows no-bundle Tauri build passed and produced unsigned v1.2.0 `modelvault.exe`, 24,430,592 bytes, SHA-256 `ED1A459767512180EB841C2AF3AEAC5F61113E284CC6633359E792371B47A061`. Request-scoped archive indexing is cancellation-aware and interactive archive-index requests share a two-slot worker limit. Existing OpenCascade externalization and large-chunk warnings remain. The authorized disposable network fixture share is not mounted in this shell. Network-root acceptance, live WebView2 progress/cancellation, Node 22 CI, installer generation/signing and remaining A2/A3/A4 gates remain open. GitHub synchronization remains blocked by the earlier Auto-review denial. All work remains local. See `validation-plan.md` for exact commands and results.
+**Current checkpoint, 2026-12-16.** Branch `codex/meshory-development`, latest source/test commit `31a5b6f8d7c62c3dff4c421f834677184e787ee8`. All 98 Vitest tests across 31 files passed at the previous source checkpoint, and the latest Tauri build reran the TypeScript/Vite production build. IPC/CSP and argument checks, CAD smoke test, and offline npm audit passed at the previous source checkpoint. The locked offline all-target Rust suite now passes 166 tests with eight opt-in diagnostics ignored, plus one Tauri MockRuntime integration test. Cargo formatting and all-target check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows no-bundle Tauri build passed and produced unsigned v1.2.0 `modelvault.exe`, 24,421,888 bytes, SHA-256 `051C7F13F920098A7FA06936E6ACFA993E0A5616BC39DCEE106CEBB88098F2D2`. Archive inspector requests now reuse the content-verified member index and preserve thumbnails while content remains unchanged. Same-metadata content changes still rebuild and invalidate caches. Existing OpenCascade externalization and large-chunk warnings remain. The authorized disposable network fixture share is not mounted in this shell. Network-root acceptance, live WebView2 progress/cancellation, Node 22 CI, installer generation/signing and remaining A2/A3/A4 gates remain open. GitHub synchronization remains blocked by the earlier Auto-review denial. All work remains local. See `validation-plan.md` for exact commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2502,7 +2502,32 @@ did not change in this increment, so Vitest, IPC, CAD and npm audit were not
 rerun. The previous source checkpoint passed all 98 frontend tests and those
 gates. The authorized network share is unavailable in this shell.
 
-Next, change `index_archive` to reuse an already content-verified member index
-when it is current. The current direct inspector command rebuilds the rows and
-clears generated archive thumbnails on every open. Continue remaining A2
-requirements after this cache-reuse correction.
+Next, add cancellation during the current archive in the archive-member
+duplicate hashing workflow. Its existing stop control currently waits for one
+archive operation to finish before the loop stops. Then continue the remaining
+A2 library and background requirements.
+
+## A2 archive inspector content-verified cache reuse, 2026-12-16
+
+Source commit `31a5b6f8d7c62c3dff4c421f834677184e787ee8` routes direct archive
+inspection through the same content-verified cache path as cached member
+queries. A full archive SHA-256 read still occurs on each request, so changing
+bytes with the same size and timestamp invalidates old members and thumbnails.
+Unchanged content retains indexed member rows and generated thumbnails. The
+regression verifies both reuse and invalidation. Focused archive tests passed
+16 tests with one opt-in test ignored, plus four archive request tests. The
+full Rust suite passed 166 tests, with eight opt-in diagnostics ignored, plus
+one MockRuntime integration test. Formatting, all-target check, Clippy and the
+Windows no-bundle Tauri build passed. Clippy retains six existing warnings.
+The build artifact is unsigned v1.2.0 `modelvault.exe`, 24,421,888 bytes,
+SHA-256 `051C7F13F920098A7FA06936E6ACFA993E0A5616BC39DCEE106CEBB88098F2D2`.
+The Tauri build reran TypeScript/Vite. Vitest, IPC/CSP, CAD and npm audit were
+not rerun in this Rust-only increment. OpenCascade externalization and large
+bundle warnings remain. The approved network fixture was unavailable and no
+installer was generated.
+
+Next, make archive-member duplicate hashing cancellable during the active
+archive, including streamed ZIP member reads and external 7-Zip processing.
+Preserve transaction rollback on cancellation and cover the current review
+workflow with a regression. Then continue A2 background/recovery and A3
+physical file management requirements.

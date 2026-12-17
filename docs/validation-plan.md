@@ -1770,3 +1770,31 @@ tests and 171 registered IPC commands. The share-based diagnostics remained
 ignored because the approved fixture location was not mounted. No installer
 was generated. Node 22 CI, WebView2 runtime, installer, upgrade/rollback and
 signing checks remain open.
+
+### A2 archive inspector content-verified cache reuse
+
+Source commit `31a5b6f8d7c62c3dff4c421f834677184e787ee8` unified direct
+archive inspection with the content-verified cached-member path. Validation
+commands and results were:
+
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --lib archive_catalog:: -- --test-threads=2
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --lib archive_index_request:: -- --test-threads=2
+    cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+    cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+    cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets
+    cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness
+    npm.cmd run tauri -- build --no-bundle
+
+The focused archive content suite passed 16 tests with one ignored, and the
+four archive-index request tests passed. The complete Rust suite passed 166
+tests with eight opt-in diagnostics ignored and one Tauri MockRuntime
+integration test. Formatting and all-target Cargo check passed. Clippy passed
+with six pre-existing warnings and no correctness findings. The Tauri build
+reran the production TypeScript/Vite build and compiled the optimized Windows
+application. It produced an unsigned v1.2.0 executable of 24,421,888 bytes
+with SHA-256
+`051C7F13F920098A7FA06936E6ACFA993E0A5616BC39DCEE106CEBB88098F2D2`.
+OpenCascade externalization and large-chunk warnings remain. Vitest, IPC/CSP,
+CAD and npm audit were not rerun for this Rust-only increment. The network
+fixture was not mounted, and installer generation remains blocked by missing
+NSIS/WiX tools.

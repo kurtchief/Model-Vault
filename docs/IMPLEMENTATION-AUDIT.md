@@ -388,6 +388,31 @@ validation passed, with details in [the validation plan](validation-plan.md).
 This verifies cooperative cancellation at application checkpoints. A blocked
 operating-system network read remains uninterruptible until it returns.
 
+## A2 archive inspector cache reuse, 2026-12-16
+
+Source commit `31a5b6f8d7c62c3dff4c421f834677184e787ee8` routes direct
+`index_archive` inspection through the same content-verified cache helper used
+by `cached_archive_members`. Each request still streams and verifies the
+archive SHA-256, preserving detection of content changes that retain file size
+and modification time. When bytes are unchanged, the existing member rows and
+thumbnail cache are retained. A changed digest triggers reindexing and stale
+member-hash and thumbnail invalidation. The regression opens an archive twice
+without changing content, then changes a member while preserving archive size
+and timestamp and confirms that the index is refreshed.
+
+The focused archive content suite passed 16 tests with one opt-in test ignored,
+and all four archive-index request tests passed. The full locked offline
+all-target Rust suite passed 166 tests with eight opt-in diagnostics ignored,
+plus one Tauri MockRuntime integration test. Formatting, all-target Cargo
+check and Clippy passed. Clippy retained six pre-existing warnings and no
+correctness findings. The Windows Tauri no-bundle build passed, producing an
+unsigned v1.2.0 executable of 24,421,888 bytes with SHA-256
+`051C7F13F920098A7FA06936E6ACFA993E0A5616BC39DCEE106CEBB88098F2D2`.
+OpenCascade browser externalization and large-chunk warnings remain. Frontend
+Vitest, IPC/CSP, CAD and npm audit gates were not rerun for this Rust-only
+change, though the production frontend build was rerun by Tauri. Installer,
+network-share, Node 22 CI and live WebView2 validation remain open.
+
 ## A2 bounded on-demand archive indexing, 2026-12-16
 
 Source commit `93a1dc1aebcd8c5420f8297bc2af65fae19962f4` gives direct archive
