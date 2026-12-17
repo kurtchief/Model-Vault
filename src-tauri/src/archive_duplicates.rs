@@ -13,9 +13,22 @@ use std::{
 };
 use tauri::{AppHandle, Manager, State};
 
-#[derive(Default)]
 pub(crate) struct ArchiveDuplicateHashState {
     jobs: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    slots: Arc<tokio::sync::Semaphore>,
+}
+
+const MAX_ARCHIVE_DUPLICATE_HASH_WORKERS: usize = 2;
+
+impl Default for ArchiveDuplicateHashState {
+    fn default() -> Self {
+        Self {
+            jobs: Arc::default(),
+            slots: Arc::new(tokio::sync::Semaphore::new(
+                MAX_ARCHIVE_DUPLICATE_HASH_WORKERS,
+            )),
+        }
+    }
 }
 
 struct ArchiveDuplicateHashGuard {
@@ -78,6 +91,31 @@ impl ArchiveDuplicateHashState {
             Ok(false)
         }
     }
+
+    async fn acquire_slot(
+        &self,
+        cancelled: &AtomicBool,
+    ) -> Result<tokio::sync::OwnedSemaphorePermit, String> {
+        use std::time::Duration;
+
+        let acquire = Arc::clone(&self.slots).acquire_owned();
+        tokio::pin!(acquire);
+        loop {
+            if cancelled.load(Ordering::SeqCst) {
+                return Err("Archive duplicate hashing cancelled".into());
+            }
+            match tokio::time::timeout(Duration::from_millis(50), &mut acquire).await {
+                Ok(Ok(permit)) => {
+                    if cancelled.load(Ordering::SeqCst) {
+                        return Err("Archive duplicate hashing cancelled".into());
+                    }
+                    return Ok(permit);
+                }
+                Ok(Err(_)) => return Err("Archive duplicate hashing is unavailable".into()),
+                Err(_) => {}
+            }
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -95,8 +133,10 @@ pub async fn hash_archive_members(
     jobs: State<'_, ArchiveDuplicateHashState>,
 ) -> Result<ArchiveReport, String> {
     let (cancelled, guard) = jobs.begin(&request_id)?;
+    let permit = jobs.acquire_slot(&cancelled).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
+        let _permit = permit;
         let db = app.state::<Database>();
         let row: Option<(i64, i64)> = {
             use rusqlite::OptionalExtension;
@@ -262,20 +302,52 @@ fn hash_archive(
     }
     // Publish a bounded batch only after the complete source has been reverified.
     super::archive_catalog::verify_snapshot_cancellable(&snapshot, Some(cancelled))?;
-    check_hash_cancelled(cancelled)?;
+    publish_member_hashes(
+        db,
+        ArchiveHashPublication {
+            location_id,
+            path: &snapshot.path,
+            archive_size: snapshot.size,
+            archive_modified: snapshot.modified.as_deref(),
+            archive_sha256: &snapshot.sha256,
+            pending: &pending,
+            cancelled,
+        },
+        || {},
+    )?;
+    report.hashed += pending.len();
+    Ok(())
+}
+
+struct ArchiveHashPublication<'a> {
+    location_id: i64,
+    path: &'a str,
+    archive_size: Option<i64>,
+    archive_modified: Option<&'a str>,
+    archive_sha256: &'a str,
+    pending: &'a [(i64, String, u64, String)],
+    cancelled: &'a AtomicBool,
+}
+
+fn publish_member_hashes(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    publication: ArchiveHashPublication<'_>,
+    before_commit: impl FnOnce(),
+) -> Result<(), String> {
+    check_hash_cancelled(publication.cancelled)?;
     let mut c = db.lock().map_err(db_err)?;
     let tx = c.transaction().map_err(db_err)?;
-    let current: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN archive_index_state s ON s.asset_id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id=?1 AND f.path=?2 AND f.available=1 AND src.enabled=1 AND s.source_sha256=?3)",params![location_id,snapshot.path,snapshot.sha256],|r|r.get(0)).map_err(db_err)?;
+    let current: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM file_locations f JOIN archive_index_state s ON s.asset_id=f.asset_id JOIN sources src ON src.id=f.source_id WHERE f.id=?1 AND f.path=?2 AND f.available=1 AND src.enabled=1 AND s.source_sha256=?3)",params![publication.location_id,publication.path,publication.archive_sha256],|r|r.get(0)).map_err(db_err)?;
     if !current {
         return Err("Archive catalog changed during hashing".into());
     }
-    for (index, name, size, hash) in &pending {
-        check_hash_cancelled(cancelled)?;
-        tx.execute("INSERT OR REPLACE INTO archive_member_hashes(location_id,entry_index,archive_size,archive_modified,name,size_bytes,sha256,archive_sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![location_id,index,snapshot.size,snapshot.modified,name,*size as i64,hash,snapshot.sha256]).map_err(db_err)?;
+    for (index, name, size, hash) in publication.pending {
+        check_hash_cancelled(publication.cancelled)?;
+        tx.execute("INSERT OR REPLACE INTO archive_member_hashes(location_id,entry_index,archive_size,archive_modified,name,size_bytes,sha256,archive_sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![publication.location_id,index,publication.archive_size,publication.archive_modified,name,*size as i64,hash,publication.archive_sha256]).map_err(db_err)?;
     }
-    check_hash_cancelled(cancelled)?;
+    before_commit();
+    check_hash_cancelled(publication.cancelled)?;
     tx.commit().map_err(db_err)?;
-    report.hashed += pending.len();
     Ok(())
 }
 
@@ -506,6 +578,93 @@ mod archive_duplicate_cancellation_tests {
         assert!(state.begin(request_id).is_ok());
         assert!(state.begin("bad/id").is_err());
         assert!(state.cancel("bad/id").is_err());
+    }
+
+    #[test]
+    fn archive_duplicate_worker_slots_are_bounded() {
+        let state = ArchiveDuplicateHashState::default();
+        let first = Arc::clone(&state.slots).try_acquire_owned().unwrap();
+        let second = Arc::clone(&state.slots).try_acquire_owned().unwrap();
+        assert!(Arc::clone(&state.slots).try_acquire_owned().is_err());
+
+        drop(first);
+        assert!(Arc::clone(&state.slots).try_acquire_owned().is_ok());
+        drop(second);
+    }
+
+    #[test]
+    fn cancelling_a_queued_duplicate_hash_releases_its_registration() {
+        use std::{thread, time::Duration};
+
+        let state = ArchiveDuplicateHashState::default();
+        let first = Arc::clone(&state.slots).try_acquire_owned().unwrap();
+        let second = Arc::clone(&state.slots).try_acquire_owned().unwrap();
+        let request_id = "archive-member-hash-waiter-001";
+        let (cancelled, guard) = state.begin(request_id).unwrap();
+
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(20));
+                assert!(state.cancel(request_id).unwrap());
+            });
+            let result = tauri::async_runtime::block_on(state.acquire_slot(&cancelled));
+            assert!(result.is_err());
+        });
+
+        drop((first, second, guard));
+        assert!(!state.cancel(request_id).unwrap());
+        assert!(Arc::clone(&state.slots).try_acquire_owned().is_ok());
+    }
+
+    #[test]
+    fn cancellation_at_hash_publication_rolls_back_the_entire_batch() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection.execute_batch(
+            "CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
+             CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER,source_id INTEGER,path TEXT,available INTEGER);
+             CREATE TABLE archive_index_state(asset_id INTEGER,source_sha256 TEXT);
+             CREATE TABLE archive_member_hashes(location_id INTEGER,entry_index INTEGER,archive_size INTEGER,archive_modified TEXT,name TEXT,size_bytes INTEGER,sha256 TEXT,archive_sha256 TEXT,PRIMARY KEY(location_id,entry_index));
+             INSERT INTO sources VALUES(1,1);
+             INSERT INTO file_locations VALUES(4,9,1,'synthetic.zip',1);
+             INSERT INTO archive_index_state VALUES(9,'current-archive-hash');
+             INSERT INTO archive_member_hashes VALUES(4,0,50,'stamp','existing.stl',5,'old-member-hash','current-archive-hash');",
+        ).unwrap();
+        let db = Mutex::new(connection);
+        let cancelled = AtomicBool::new(false);
+        let pending = vec![
+            (1, "new-one.stl".to_owned(), 3, "first-hash".to_owned()),
+            (2, "new-two.stl".to_owned(), 3, "second-hash".to_owned()),
+        ];
+
+        let result = publish_member_hashes(
+            &db,
+            ArchiveHashPublication {
+                location_id: 4,
+                path: "synthetic.zip",
+                archive_size: Some(50),
+                archive_modified: Some("stamp"),
+                archive_sha256: "current-archive-hash",
+                pending: &pending,
+                cancelled: &cancelled,
+            },
+            || cancelled.store(true, Ordering::SeqCst),
+        );
+        assert_eq!(result.unwrap_err(), "Archive duplicate hashing cancelled");
+
+        let connection = db.lock().unwrap();
+        let rows: Vec<(i64, String, String)> = connection
+            .prepare(
+                "SELECT entry_index,name,sha256 FROM archive_member_hashes ORDER BY entry_index",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            vec![(0, "existing.stl".into(), "old-member-hash".into())]
+        );
     }
 }
 
