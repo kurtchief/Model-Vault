@@ -54,3 +54,7 @@ Source/test commit `e41af461b41be582dd0525a2b353a3ec1f867df0` updates the Rust s
 ## A2 background GLB worker coverage
 
 At source/test commit `5b9103000941da67fcdfb4472a8109c0134e5d45`, background thumbnail workers accept self-contained GLB geometry. The background path checks the bounded GLB JSON first and defers external resources and BasisU texture transcoding to a visible preview. A bounded in-memory set prevents repeat dispatch for known deferred cache identities. The identities incorporate the filesystem thumbnail revision or verified archive digest. Regression fixtures verify worker parsing of an embedded triangle and classification of external and BasisU resources. The feature is implemented in source and locally verified. WebView2 behavior, network-source reads and memory profiling remain open.
+
+## A2 follow-up for background GLB and glTF workers
+
+Source/test commit `8f10f7fb21965dca5890c74b6188da870d10ac50` adds worker-backed thumbnails for self-contained GLB and data-embedded glTF geometry. The worker returns a typed deferred result for external resources and BasisU transcoding. Filesystem companion loading and archive companion loading remain on visible preview routes. Regression tests verify both container parsing and deferral classification before loader resource access. The deferral cache is bounded to 8,192 filesystem revision or archive digest keys. Live WebView2 events, network read performance and worker memory profiling remain open.

@@ -2158,3 +2158,16 @@ npm.cmd audit --offline --audit-level=moderate
 ~~~
 
 The focused suite passed 8 tests across 3 files. The full frontend suite passed 127 tests across 36 files. The production build passed with the existing OpenCascade browser externalization and oversized-chunk warnings. IPC/CSP and payload checks passed with 172 registered commands, 145 literal frontend commands, 201 literal payloads, 26 typed-helper payloads and no unresolved dynamic calls. STEP and IGES smoke tests each loaded one mesh. Offline npm audit found zero vulnerabilities using cached advisory data. The approved synthetic network folder was unavailable in this shell, so live share reads and WebView2 behavior were not tested. Rust code was unchanged. Its latest full gate at `1a6d10c` passed 174 tests, with eight ignored diagnostics and one MockRuntime event test. Formatting, all-target check and Clippy correctness checks passed there, with six pre-existing non-correctness warnings.
+
+## A2 worker-side GLB and glTF deferral, 2026-12-17
+
+Source/test commit `8f10f7fb21965dca5890c74b6188da870d10ac50` extends background thumbnail support to self-contained GLB and data-embedded glTF geometry. The worker detects external buffer/image URIs and BasisU texture-transcoding requirements before parsing. It returns a typed deferral outcome, which the background service caches by the revision-aware filesystem key or verified archive digest. This avoids parsing untrusted model JSON on the UI thread and avoids adding deferred formats to retry-failure records. The set is capped at 8,192 identities. Visible filesystem and archive previews retain their companion-aware paths.
+
+~~~powershell
+npm.cmd test -- src/GltfResources.test.ts src/GltfLoader.test.ts src/ThumbnailGeometry.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+~~~
+
+The focused suite passed 11 tests across three files. The complete frontend suite passed 130 tests across 36 files. The production build passed with existing OpenCascade browser-externalization and oversized-chunk warnings. IPC/CSP checks passed with 172 registered commands, 145 literal frontend commands, 200 literal payloads, 26 typed-helper payloads, and no unresolved dynamic calls. The user-approved network location was unavailable in this execution environment. No network files were accessed. Rust source was unchanged. This validation does not verify live worker behavior in WebView2 or measure network throughput or memory pressure.

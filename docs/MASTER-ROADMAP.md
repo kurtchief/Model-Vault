@@ -70,3 +70,7 @@ Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREME
 ## A2 current format checkpoint
 
 The background thumbnail format matrix now includes self-contained GLB geometry. Files with external resource URIs or BasisU transcoding needs are deferred to visible previews, preserving sidecar loading and renderer requirements. The source/test increment passed the full frontend suite and production build. This closes one identified background format gap. The broader A2 format, sidecar, network and runtime acceptance work remains partial.
+
+## A2 current format checkpoint update
+
+The background thumbnail matrix now covers self-contained GLB and data-embedded glTF geometry. External companion resources and BasisU texture transcoding are identified in the worker and deferred to visible preview. This keeps source inspection off the UI thread while retaining filesystem and archive sidecar behavior. A bounded in-memory set prevents repeated processing of deferred inputs. WebView2, network and memory acceptance remain outstanding.

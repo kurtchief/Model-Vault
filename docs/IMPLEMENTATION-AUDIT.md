@@ -42,7 +42,7 @@
   print-history corrections, and printer/print actions. This does not close
   runtime IPC, sandbox, or broader A4 acceptance.
 
-- Latest application source/test checkpoint: `5b9103000941da67fcdfb4472a8109c0134e5d45` adds conditional background thumbnails for self-contained GLB geometry. The full frontend suite passed 127 tests across 36 files, the production build passed with known warnings, and IPC/CSP, CAD smoke and cached offline dependency-audit checks passed. The latest Studio service source/test checkpoint remains `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`. Rust source is unchanged by the GLB work. The latest Rust validation at `1a6d10c` passed 174 tests, with eight ignored diagnostics and one MockRuntime event integration test. Remaining runtime, network, install/update, signing and milestone gates are listed in `validation-plan.md` and `PROGRESS.md`.
+- Latest application source/test checkpoint: `8f10f7fb21965dca5890c74b6188da870d10ac50` adds conditional worker thumbnails for embedded GLB and glTF geometry and worker-side deferral for external resources and BasisU textures. The full frontend suite passed 130 tests across 36 files, the production build passed with known warnings, and IPC/CSP and payload checks passed with zero unresolved dynamic calls. The latest Studio service source/test checkpoint remains `2e918c53a14e4d2ad681d4f87ee1ea44fc5d8761`. Rust source is unchanged by the latest UI increment. The last Rust verification at `1a6d10c` passed 174 tests, with eight ignored diagnostics and one MockRuntime event integration test. Remaining runtime, network, install/update, signing and milestone gates are listed in `validation-plan.md` and `PROGRESS.md`.
 
 
 - Audited: 2026-12-14 (America/Chicago).
@@ -566,3 +566,7 @@ The regression tests verify schema exposure, invalid dimension rejection, X05 pr
 ## Current A2 format checkpoint
 
 Source/test commit `5b9103000941da67fcdfb4472a8109c0134e5d45` extends background thumbnail workers to parse self-contained GLB geometry. External buffer/image resources and BasisU texture transcoding are deferred. The focused and full frontend suites, production build, IPC/CSP and argument checks, CAD smoke checks, and cached offline npm audit passed. The exact commands and counts are in `validation-plan.md`. This is a narrow format increment and does not close the remaining A2 runtime, network or sidecar acceptance.
+
+## Current A2 worker format checkpoint
+
+Source/test commit `8f10f7fb21965dca5890c74b6188da870d10ac50` adds worker thumbnails for embedded GLB and glTF geometry. Resource and BasisU classification now runs in the worker, which returns a typed deferral response for unsupported background inputs. Sidecar-aware visible previews remain unchanged. Focused tests, the full frontend suite, production build and IPC/CSP checks passed. Exact command results and limitations are in `validation-plan.md`.
