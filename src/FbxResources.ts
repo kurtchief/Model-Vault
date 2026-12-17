@@ -1,12 +1,18 @@
 import { companionPath } from './ObjMaterials';
 
 export type FbxTexture = { loaderName: string; relative: string };
+export class DeferredFbxThumbnailError extends Error {
+  constructor() {
+    super('FBX background thumbnail deferred because external textures require a visible preview');
+    this.name = 'DeferredFbxThumbnailError';
+  }
+}
 const decoder = new TextDecoder();
 const imageExtension = /\.(?:png|jpe?g|webp|bmp)$/i;
 
 // FBXLoader uses the last backslash-separated component for external images.
 // Retain the original relative path for the native, restricted file reader.
-export function fbxTextures(raw: ArrayBuffer): FbxTexture[] {
+export function fbxTextures(raw: ArrayBuffer, includeUnsupported = false): FbxTexture[] {
   const bytes = new Uint8Array(raw);
   const signature = 'Kaydara FBX Binary  \0\x1a\0';
   const binary = bytes.length >= 27 && decoder.decode(bytes.subarray(0, 23)) === signature;
@@ -84,7 +90,7 @@ export function fbxTextures(raw: ArrayBuffer): FbxTexture[] {
   }
   const result = new Map<string, string>();
   for (const reference of references) {
-    if (!imageExtension.test(reference)) continue;
+    if (!reference || (!includeUnsupported && !imageExtension.test(reference))) continue;
     const relative = companionPath('', reference);
     const loaderName = reference.split('\\').pop()!;
     const old = result.get(loaderName);

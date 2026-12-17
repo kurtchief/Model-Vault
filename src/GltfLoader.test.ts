@@ -52,6 +52,38 @@ function triangleGltf(): ArrayBuffer {
   })).buffer as ArrayBuffer;
 }
 
+function triangleFbx(): ArrayBuffer {
+  const text = `; FBX 7.4.0 project file
+FBXHeaderExtension: {
+\tFBXHeaderVersion: 1003
+\tFBXVersion: 7400
+}
+GlobalSettings: {
+\tVersion: 1000
+}
+Objects: {
+\tGeometry: 1001, "Geometry::Triangle", "Mesh" {
+\t\tGeometryVersion: 124
+\t\tVertices: *9 {
+\t\t\ta: 0,0,0,1,0,0,0,1,0
+\t\t}
+\t\tPolygonVertexIndex: *3 {
+\t\t\ta: 0,1,-3
+\t\t}
+\t}
+\tModel: 1002, "Model::Triangle", "Mesh" {
+\t\tVersion: 232
+\t\tShading: T
+\t\tCulling: "CullingOff"
+\t}
+}
+Connections: {
+\tC: "OO",1001,1002
+\tC: "OO",1002,0
+}`;
+  return new TextEncoder().encode(text).buffer as ArrayBuffer;
+}
+
 describe('glTF companion loading', () => {
   afterEach(() => vi.unstubAllGlobals());
   it('parses self-contained GLB geometry in the worker-safe loader', async () => {
@@ -65,6 +97,13 @@ describe('glTF companion loading', () => {
   it('parses data-embedded glTF geometry in the worker-safe loader', async () => {
     vi.stubGlobal('ProgressEvent', class extends Event {});
     const scene = await parseModelForWorker(triangleGltf(), 'gltf');
+    const mesh = scene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
+    expect(mesh.geometry.getAttribute('position').count).toBe(3);
+    expect(mesh.geometry.getAttribute('position').getX(1)).toBe(1);
+  });
+
+  it('parses texture-independent FBX geometry in the worker-safe loader', async () => {
+    const scene = await parseModelForWorker(triangleFbx(), 'fbx');
     const mesh = scene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
     expect(mesh.geometry.getAttribute('position').count).toBe(3);
     expect(mesh.geometry.getAttribute('position').getX(1)).toBe(1);

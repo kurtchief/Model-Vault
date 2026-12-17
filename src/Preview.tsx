@@ -16,7 +16,7 @@ function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh
 const cache=new Map<string,string>();let sharedRenderer:THREE.WebGLRenderer|undefined;
 type Task={key:string;model:PreviewModel;clients:{live:()=>boolean;visible:()=>boolean;resolve:(s:string)=>void;reject:(e:unknown)=>void}[]};
 const pending=new Map<string,Task>();let current:Task|undefined;let running=false;let paused=false;let active=0;let idleSince=Date.now();const listeners=new Set<()=>void>();
-function thumbnailWorkerFormats(model:PreviewModel,visible:boolean){return backgroundThumbnailSupported(model.format)&&(!['glb','gltf'].includes(model.format.toLowerCase())||model.archiveIndex===undefined||!visible)}
+function thumbnailWorkerFormats(model:PreviewModel,visible:boolean){return backgroundThumbnailSupported(model.format)&&(!['glb','gltf','fbx'].includes(model.format.toLowerCase())||model.archiveIndex===undefined||!visible)}
 function notify(){if(pending.size+active>0)idleSince=Date.now();for(const fn of listeners)fn()}
 function schedule(){if(running||paused)return;running=true;setTimeout(()=>void drain(),16)}
 async function drain(){

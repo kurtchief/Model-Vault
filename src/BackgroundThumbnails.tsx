@@ -3,6 +3,7 @@ import {previewMembers,type Entry} from './ArchivePreview';
 import {useEffect,useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import {backgroundThumbnailSupported} from './ThumbnailGeometry';
+import {DeferredFbxThumbnailError} from './FbxResources';
 import {DeferredGltfThumbnailError} from './GltfResources';
 import {thumbnail,type PreviewModel} from './Preview';
 import {archiveBackgroundThumbnailKey,thumbnailKey} from './ThumbnailCacheKey';
@@ -14,13 +15,14 @@ function update(p:Partial<Status>){state={...state,...p};listeners.forEach(fn=>f
 type Pace='low'|'balanced'|'fast';
 function pace():Pace{const v=localStorage.getItem('modelvault.thumbnailPace');return v==='balanced'||v==='fast'?v:'low'}
 const delays:Record<Pace,number>={low:2500,balanced:1000,fast:250};
-const maxDeferredGltfKeys=8192;
+const maxDeferredResourceKeys=8192;
 let generation=0;
 let active=false;
 let activeArchiveIndexRequest:string|null=null;
-const deferredGltf=new Set<string>();
-function deferGltf(key:string){deferredGltf.add(key);if(deferredGltf.size>maxDeferredGltfKeys)deferredGltf.delete(deferredGltf.values().next().value!)}
-function deferredGltfMessage(){return 'glTF previews with external resources or BasisU textures are deferred to the visible model viewer'}
+const deferredResources=new Set<string>();
+function deferResource(key:string){deferredResources.add(key);if(deferredResources.size>maxDeferredResourceKeys)deferredResources.delete(deferredResources.values().next().value!)}
+function deferredResourceError(error:unknown){return error instanceof DeferredGltfThumbnailError||error instanceof DeferredFbxThumbnailError}
+function deferredResourceMessage(){return 'glTF files with external resources or BasisU textures and FBX files with external textures are deferred to the visible model viewer'}
 function cancelActiveArchiveIndex(){const requestId=activeArchiveIndexRequest;activeArchiveIndexRequest=null;if(requestId)void invoke<boolean>('cancel_archive_index',{requestId}).catch(()=>{})}
 function enabled(value:boolean){localStorage.setItem('modelvault.backgroundThumbnails',String(value));generation++;cancelActiveArchiveIndex();update({enabled:value,message:value?'Waiting to process':'Paused'});if(value)void sweep()}
 async function scanning(){return (await invoke<{status:string}[]>('scan_jobs')).some(j=>j.status==='running'||j.status==='cancelling')}
@@ -58,17 +60,17 @@ async function sweep(){
        const member={...model,name:e.name,format:e.name.split('.').pop()!.toLowerCase(),size_bytes:e.size,archiveIndex:e.index,archiveSourceHash:e.source_sha256};
        const key=thumbnailKey(member);
        if (!await invoke<string|null>('cached_thumbnail',{id:model.id,key})) {
-        if(deferredGltf.has(key)){update({message:deferredGltfMessage()});continue}
+        if(deferredResources.has(key)){update({message:deferredResourceMessage()});continue}
         try{
          const data=await thumbnail(member,live,()=>false);
          if (live()) await invoke('cache_thumbnail',{id:model.id,key,data});
-        }catch(e){if(e instanceof DeferredGltfThumbnailError){deferGltf(key);update({message:deferredGltfMessage()});continue}throw e}
+        }catch(e){if(deferredResourceError(e)){deferResource(key);update({message:deferredResourceMessage()});continue}throw e}
        }
        await new Promise(r=>setTimeout(r,delays[pace()]));
       }
      } else {
       if (!backgroundThumbnailSupported(model.format)) { cursor=model.location_id; continue; }
-      if(deferredGltf.has(model.cache_key)){update({message:deferredGltfMessage()});cursor=model.location_id;continue}
+      if(deferredResources.has(model.cache_key)){update({message:deferredResourceMessage()});cursor=model.location_id;continue}
       const data=await thumbnail(model,live,()=>false);
       if (live()) await invoke('cache_thumbnail',{id:model.id,key:model.cache_key,data});
      }
@@ -78,7 +80,7 @@ async function sweep(){
      }
     } catch(e) {
      if (live()) {
-      if(e instanceof DeferredGltfThumbnailError){deferGltf(model.cache_key);update({message:deferredGltfMessage()})}
+      if(deferredResourceError(e)){deferResource(model.cache_key);update({message:deferredResourceMessage()})}
       else {await invoke('record_thumbnail_result',{locationId:model.location_id,key:resultKey,error:String(e)});update({failed:state.failed+1,message:String(e)})}
      }
     }
@@ -90,4 +92,4 @@ async function sweep(){
  finally{active=false;update({running:false});if(state.enabled&&generation!==token)void sweep()}
 }
 export function BackgroundThumbnailService(){useEffect(()=>{void sweep();const timer=setInterval(()=>void sweep(),300000);return()=>{clearInterval(timer);cancelActiveArchiveIndex()}},[]);return null}
-export function BackgroundThumbnailSettings(){const [archiveEnabled,setArchiveEnabled]=useState(()=>localStorage.getItem('modelvault.archiveThumbnails')==='true');const [profile,setProfile]=useState<Pace>(pace);const [,render]=useState(0);const [failures,setFailures]=useState<{location_id:number;name:string;attempts:number;error:string}[]>([]);const [error,setError]=useState('');const refresh=()=>void invoke<typeof failures>('thumbnail_failures').then(setFailures).catch(e=>setError(String(e)));useEffect(refresh,[]);useEffect(()=>{const fn=()=>render(v=>v+1);listeners.add(fn);return()=>{listeners.delete(fn)}},[]);return <section className="panel"><h2>Background thumbnails</h2><p>Generate previews across indexed folders while ModelVault is open. Visible models retain priority.</p><label><input type="checkbox" checked={state.enabled} onChange={e=>enabled(e.target.checked)}/> Enable background generation</label><label><input type="checkbox" checked={archiveEnabled} onChange={e=>{setArchiveEnabled(e.target.checked);localStorage.setItem('modelvault.archiveThumbnails',String(e.target.checked));generation++;cancelActiveArchiveIndex();if(state.enabled)void sweep()}}/> Include archive previews (up to four models per archive)</label><label>Thumbnail processing pace <select value={profile} onChange={e=>{const v=e.target.value as Pace;localStorage.setItem('modelvault.thumbnailPace',v);setProfile(v)}}><option value="low">Low</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p>Adjusts the delay between background thumbnail jobs; interactive previews retain priority.</p><p role="status">{state.running?'Processing · ':''}{state.message}</p><p>{state.processed.toLocaleString()} processed this session · {state.failed.toLocaleString()} failed attempts</p><button disabled={!state.enabled||state.running} onClick={()=>{update({processed:0,failed:0});void sweep()}}>Check library now</button><p>Background generation uses STL, PLY, OFF, 3MF, AMF and self-contained GLB/glTF geometry. Containers with external resources or BasisU textures are deferred to visible previews. The bounded 3MF and AMF worker parsers preserve mesh geometry with a default material, without applying model material or texture colors. Filesystem OBJ and FBX previews render on demand with supported sidecars. Archive OBJ previews are also generated on demand. Cached previews are reused. Failed jobs retry after five minutes, up to three attempts.</p><div className="view-angles"><button onClick={refresh}>Refresh failures</button><button disabled={state.running} onClick={()=>void invoke('retry_thumbnails').then(()=>{refresh();void sweep()}).catch(e=>setError(String(e)))}>Retry failed thumbnails</button></div>{error&&<p role="alert">{error}</p>}{failures.length>0&&<details><summary>Failed thumbnails (up to 100)</summary>{failures.map(f=><p key={f.location_id}><strong>{f.name}</strong> · {f.attempts} attempts — {f.error}</p>)}</details>}</section>}
+export function BackgroundThumbnailSettings(){const [archiveEnabled,setArchiveEnabled]=useState(()=>localStorage.getItem('modelvault.archiveThumbnails')==='true');const [profile,setProfile]=useState<Pace>(pace);const [,render]=useState(0);const [failures,setFailures]=useState<{location_id:number;name:string;attempts:number;error:string}[]>([]);const [error,setError]=useState('');const refresh=()=>void invoke<typeof failures>('thumbnail_failures').then(setFailures).catch(e=>setError(String(e)));useEffect(refresh,[]);useEffect(()=>{const fn=()=>render(v=>v+1);listeners.add(fn);return()=>{listeners.delete(fn)}},[]);return <section className="panel"><h2>Background thumbnails</h2><p>Generate previews across indexed folders while ModelVault is open. Visible models retain priority.</p><label><input type="checkbox" checked={state.enabled} onChange={e=>enabled(e.target.checked)}/> Enable background generation</label><label><input type="checkbox" checked={archiveEnabled} onChange={e=>{setArchiveEnabled(e.target.checked);localStorage.setItem('modelvault.archiveThumbnails',String(e.target.checked));generation++;cancelActiveArchiveIndex();if(state.enabled)void sweep()}}/> Include archive previews (up to four models per archive)</label><label>Thumbnail processing pace <select value={profile} onChange={e=>{const v=e.target.value as Pace;localStorage.setItem('modelvault.thumbnailPace',v);setProfile(v)}}><option value="low">Low</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p>Adjusts the delay between background thumbnail jobs; interactive previews retain priority.</p><p role="status">{state.running?'Processing · ':''}{state.message}</p><p>{state.processed.toLocaleString()} processed this session · {state.failed.toLocaleString()} failed attempts</p><button disabled={!state.enabled||state.running} onClick={()=>{update({processed:0,failed:0});void sweep()}}>Check library now</button><p>Background generation uses STL, PLY, OFF, 3MF, AMF, self-contained GLB/glTF and FBX models without external texture references. GLB/glTF files with external resources or BasisU textures and FBX files with external textures are deferred to visible previews. The bounded 3MF and AMF worker parsers preserve mesh geometry with a default material, without applying model material or texture colors. Filesystem OBJ previews render on demand with supported sidecars. Archive OBJ previews are also generated on demand. Cached previews are reused. Failed jobs retry after five minutes, up to three attempts.</p><div className="view-angles"><button onClick={refresh}>Refresh failures</button><button disabled={state.running} onClick={()=>void invoke('retry_thumbnails').then(()=>{refresh();void sweep()}).catch(e=>setError(String(e)))}>Retry failed thumbnails</button></div>{error&&<p role="alert">{error}</p>}{failures.length>0&&<details><summary>Failed thumbnails (up to 100)</summary>{failures.map(f=><p key={f.location_id}><strong>{f.name}</strong> · {f.attempts} attempts — {f.error}</p>)}</details>}</section>}

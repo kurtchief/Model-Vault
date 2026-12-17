@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { fbxTextures } from './FbxResources';
-import { parseModel } from './Formats';
+import { DeferredFbxThumbnailError, fbxTextures } from './FbxResources';
+import { parseModel, parseModelForWorker } from './Formats';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('three/addons/loaders/FBXLoader.js', () => ({
@@ -55,6 +55,17 @@ describe('FBX texture references', () => {
     expect(fbxTextures(video('textures/color.png'))).toEqual([{ loaderName: 'textures/color.png', relative: 'textures/color.png' }]);
     expect(() => fbxTextures(video('../private.png'))).toThrow();
     expect(() => fbxTextures(video('https://example.com/a.png'))).toThrow();
+  });
+
+  it('defers sidecar-dependent FBX thumbnail jobs before texture loading', async () => {
+    const external = encode('Video: 1, "Video::image", "Clip" { RelativeFilename: "textures/color.png" }').buffer as ArrayBuffer;
+    const embedded = encode('Video: 1, "Video::image", "Clip" { Content: , "base64data" RelativeFilename: "textures/color.png" }').buffer as ArrayBuffer;
+    expect(fbxTextures(external, true)).toHaveLength(1);
+    expect(fbxTextures(embedded, true)).toHaveLength(0);
+    await expect(async () => parseModelForWorker(external, 'fbx')).rejects.toMatchObject({
+      name: 'DeferredFbxThumbnailError',
+    } satisfies Partial<DeferredFbxThumbnailError>);
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it('reads changed texture bytes when unchanged FBX is reopened', async () => {

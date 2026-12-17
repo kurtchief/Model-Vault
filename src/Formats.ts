@@ -16,7 +16,7 @@ import basisJs from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import basisWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import {parseObjWithMaterials} from './ObjMaterials';
 import {DeferredGltfThumbnailError,gltfBackgroundUnsupportedReason,gltfDocument,gltfResourceUris} from './GltfResources';
-import {fbxTextures} from './FbxResources';
+import {DeferredFbxThumbnailError,fbxTextures} from './FbxResources';
 import {readArchiveCompanions,type ArchiveModelReference} from './ArchiveCompanions';
 import {prepareAmfData} from './SafeAmf';
 import {MAX_3MF_METADATA_XML_BYTES,validate3mfXmlParts} from './Safe3mf';
@@ -52,6 +52,7 @@ export function parseModelForWorker(raw:ArrayBuffer,format:string):Promise<THREE
   const deferred=gltfBackgroundUnsupportedReason(raw,normalized);
   if(deferred)throw new DeferredGltfThumbnailError(deferred);
  }
+ if(normalized==='fbx'&&fbxTextures(raw,true).length)throw new DeferredFbxThumbnailError();
  if(normalized==='amf')return Promise.resolve(parseAmfGeometry(raw));
  if(normalized==='3mf')return Promise.resolve(parseThreeMfGeometry(raw));
  return parseModel(raw,normalized);
