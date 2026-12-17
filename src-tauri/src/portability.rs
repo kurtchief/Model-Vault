@@ -1116,15 +1116,49 @@ pub fn batch_text(
     append: bool,
     db: State<'_, Database>,
 ) -> Result<(), String> {
+    let mut c = db.0.lock().map_err(db_err)?;
+    batch_text_with(
+        &mut c,
+        &ids,
+        description.as_deref(),
+        notes.as_deref(),
+        append,
+    )
+}
+fn batch_text_with(
+    c: &mut Connection,
+    ids: &[i64],
+    description: Option<&str>,
+    notes: Option<&str>,
+    append: bool,
+) -> Result<(), String> {
     if ids.is_empty()
         || ids.len() > 1000
-        || description.as_ref().is_some_and(|s| s.len() > 16384)
-        || notes.as_ref().is_some_and(|s| s.len() > 65536)
+        || description.is_some_and(|s| s.len() > 16384)
+        || notes.is_some_and(|s| s.len() > 65536)
     {
         return Err("Invalid batch".into());
     }
-    let mut c = db.0.lock().map_err(db_err)?;
+    if description.is_none() && notes.is_none() {
+        return Err("Choose a description or notes change".into());
+    }
+    let mut unique = std::collections::HashSet::with_capacity(ids.len());
+    if ids.iter().any(|id| *id <= 0 || !unique.insert(*id)) {
+        return Err("Model selection contains an invalid or repeated ID".into());
+    }
     let tx = c.transaction().map_err(db_err)?;
+    for id in ids {
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM assets WHERE id=?1)",
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(db_err)?;
+        if !exists {
+            return Err("One or more selected models no longer exist".into());
+        }
+    }
     for id in ids {
         let (d, n): (String, String) = tx
             .query_row(
@@ -1133,13 +1167,13 @@ pub fn batch_text(
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .map_err(db_err)?;
-        let merge = |old: String, new: &Option<String>| match new {
+        let merge = |old: String, new: Option<&str>| match new {
             None => old,
             Some(v) if append && !old.is_empty() => format!("{old}\n{v}"),
-            Some(v) => v.clone(),
+            Some(v) => v.to_string(),
         };
-        let d = merge(d, &description);
-        let n = merge(n, &notes);
+        let d = merge(d, description);
+        let n = merge(n, notes);
         if d.len() > 16384 || n.len() > 65536 {
             return Err("Result exceeds metadata limits".into());
         }
@@ -1151,6 +1185,98 @@ pub fn batch_text(
     }
     tx.commit().map_err(db_err)
 }
+
+#[cfg(test)]
+mod batch_text_tests {
+    use super::batch_text_with;
+    use rusqlite::Connection;
+
+    fn connection() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE assets(id INTEGER PRIMARY KEY, description TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '');
+             INSERT INTO assets(id,description,notes) VALUES(1,'intro','first note'),(2,'','second note');",
+        )
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn appends_or_replaces_batch_text_for_every_selected_model() {
+        let mut c = connection();
+        batch_text_with(&mut c, &[1, 2], Some("added"), Some("reviewed"), true).unwrap();
+        let first: (String, String) = c
+            .query_row(
+                "SELECT description,notes FROM assets WHERE id=1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        let second: (String, String) = c
+            .query_row(
+                "SELECT description,notes FROM assets WHERE id=2",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            first,
+            ("intro\nadded".into(), "first note\nreviewed".into())
+        );
+        assert_eq!(second, ("added".into(), "second note\nreviewed".into()));
+
+        batch_text_with(&mut c, &[1, 2], Some("replacement"), None, false).unwrap();
+        let descriptions: Vec<String> = c
+            .prepare("SELECT description FROM assets ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(descriptions, vec!["replacement", "replacement"]);
+    }
+
+    #[test]
+    fn missing_model_rejects_the_batch_before_any_update() {
+        let mut c = connection();
+        let error = batch_text_with(&mut c, &[1, 99], Some("partial"), None, false).unwrap_err();
+        let description: String = c
+            .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(error, "One or more selected models no longer exist");
+        assert_eq!(description, "intro");
+    }
+
+    #[test]
+    fn metadata_limit_failure_rolls_back_prior_rows_and_duplicate_ids_are_rejected() {
+        let mut c = connection();
+        let oversized = "x".repeat(16_384);
+        c.execute(
+            "UPDATE assets SET description=?1 WHERE id=2",
+            [oversized.as_str()],
+        )
+        .unwrap();
+
+        let error = batch_text_with(&mut c, &[1, 2], Some("tail"), None, true).unwrap_err();
+        let first: String = c
+            .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(error, "Result exceeds metadata limits");
+        assert_eq!(first, "intro");
+
+        let duplicate_error =
+            batch_text_with(&mut c, &[1, 1], Some("change"), None, false).unwrap_err();
+        assert_eq!(
+            duplicate_error,
+            "Model selection contains an invalid or repeated ID"
+        );
+    }
+}
+
 #[tauri::command]
 pub fn catalog_counts(db: State<'_, Database>) -> Result<Vec<(String, i64)>, String> {
     let c = db.0.lock().map_err(db_err)?;
