@@ -216,11 +216,37 @@ fn copy_one(db: &Mutex<Connection>, journal: &CopyJournal, item: &CopyItem) -> R
     copy_one_with(db, journal, item, || Ok(()))
 }
 
+trait DurableWriter: Write {
+    fn sync_all(&mut self) -> std::io::Result<()>;
+}
+
+impl DurableWriter for fs::File {
+    fn sync_all(&mut self) -> std::io::Result<()> {
+        fs::File::sync_all(self)
+    }
+}
+
 fn copy_one_with(
     db: &Mutex<Connection>,
     journal: &CopyJournal,
     item: &CopyItem,
     before_create: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    copy_one_with_writer(db, journal, item, before_create, |destination| {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(destination)
+            .map_err(db_err)
+    })
+}
+
+fn copy_one_with_writer<W: DurableWriter>(
+    db: &Mutex<Connection>,
+    journal: &CopyJournal,
+    item: &CopyItem,
+    before_create: impl FnOnce() -> Result<(), String>,
+    create_output: impl FnOnce(&Path) -> Result<W, String>,
 ) -> Result<(), String> {
     let source = Path::new(&item.source_path);
     let before = super::super::file_safety::regular(source)?;
@@ -252,11 +278,7 @@ fn copy_one_with(
     }
     before_create()?;
     // create_new prevents overwrites, including races with other programs.
-    let mut output = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&destination)
-        .map_err(db_err)?;
+    let mut output = create_output(&destination)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 65536];
     let mut size = 0u64;
@@ -557,6 +579,7 @@ pub async fn undo_file_copy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Error;
     static TEST_LOCK: Mutex<()> = Mutex::new(());
     struct Fixture {
         root: PathBuf,
@@ -564,6 +587,33 @@ mod tests {
         dest: PathBuf,
         destination_cleanup: Option<PathBuf>,
         db: Mutex<Connection>,
+    }
+    struct FailAfterBytes {
+        file: fs::File,
+        remaining: usize,
+    }
+    impl Write for FailAfterBytes {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.remaining == 0 {
+                return Err(Error::new(
+                    std::io::ErrorKind::StorageFull,
+                    "injected storage exhaustion",
+                ));
+            }
+            let allowed = bytes.len().min(self.remaining);
+            let written = self.file.write(&bytes[..allowed])?;
+            self.remaining -= written;
+            Ok(written)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.file.flush()
+        }
+    }
+    impl DurableWriter for FailAfterBytes {
+        fn sync_all(&mut self) -> std::io::Result<()> {
+            self.file.sync_all()
+        }
     }
     impl Drop for Fixture {
         fn drop(&mut self) {
@@ -861,19 +911,38 @@ mod tests {
         assert!(!f.dest.join("model.stl").exists());
     }
     #[test]
-    fn injected_storage_failures_preserve_original_and_require_review() {
+    fn storage_exhaustion_during_copy_preserves_partial_output_for_review_and_retry() {
         let _guard = TEST_LOCK.lock().unwrap();
         let f = fixture();
         let journal = prepare_fixture(&f);
         let result = execute_with(&f.db, journal.id, |_, _, item| {
-            fs::write(&item.destination_path, b"ori").unwrap();
-            Err("Injected disk full".into())
+            copy_one_with_writer(
+                &f.db,
+                &journal,
+                item,
+                || Ok(()),
+                |destination| {
+                    let file = fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(destination)
+                        .map_err(db_err)?;
+                    Ok(FailAfterBytes { file, remaining: 3 })
+                },
+            )
         })
         .unwrap();
         assert_eq!(result.items[0].status, "review");
         assert_eq!(fs::read(&f.source).unwrap(), b"original");
         assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), b"ori");
         assert!(review(&f.db, journal.id, 1).is_err());
+
+        fs::remove_file(f.dest.join("model.stl")).unwrap();
+        assert_eq!(execute(&f.db, journal.id).unwrap().status, "complete");
+        assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), b"original");
+        assert_eq!(undo(&f.db, journal.id, 1).unwrap().status, "undone");
+        assert!(f.source.exists());
+        assert!(!f.dest.join("model.stl").exists());
     }
     #[test]
     fn injected_unavailable_destination_can_be_retried() {
