@@ -1,5 +1,30 @@
 # Post-implementation validation plan
 
+## A4 bounded 3MF XML and DTD validation, 2026-12-17
+
+Source/test commit `1a6d10c94af84f39f7cffbc6a8db695e54020f89` inspects model
+and relationship XML parts before the interactive ThreeMFLoader parses them.
+Each model part is capped at 64 MiB and relationship part at 1 MiB. DTD
+declarations are rejected in the canonical model, root relationships and
+model relationships. The same check is used by 3MF package metadata inspection,
+which retains its tighter 8 MiB canonical model limit. Package-wide ZIP input,
+entry-count and expanded-size limits remain in effect.
+
+Focused `ThreeMfLoader`, `ThreeMfMetadata` and `ThreeMfGeometry` suites passed
+12/12. The complete frontend suite passed 125/125 across 36 files. The
+production frontend build and `npm.cmd run tauri -- build --no-bundle` passed.
+Existing OpenCascade browser-externalization and large-chunk warnings remain.
+The unsigned executable is 24,414,720 bytes with SHA-256
+`F7D45AAE0E5FD7DFB798809ABF3EF111E327F5DB3C2AA4CF6B521FBD7AE907CA` and
+Authenticode status `NotSigned`.
+
+`cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml
+--profile test --all-targets -- --test-threads=2` passed 174 tests, with eight
+opt-in diagnostics ignored, plus one Tauri MockRuntime event test. Cargo
+formatting, all-target check and Clippy correctness checks passed. Clippy still
+reports six existing non-correctness warnings. Network-share cases were not
+run because the approved share is unavailable in this shell.
+
 ## A2 bounded 3MF metadata inspection, 2026-12-17
 
 Source/test commit `0da46ed2fde4994f2700efd521249ad8484943dc` runs the shared

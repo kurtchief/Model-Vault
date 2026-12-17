@@ -2,6 +2,16 @@
 
 ## Snapshot
 
+- A4 3MF XML hardening, 2026-12-17: source/test commit
+  `1a6d10c94af84f39f7cffbc6a8db695e54020f89` bounds model XML to 64 MiB per
+  part and relationship XML to 1 MiB, scans those parts for `DOCTYPE`, and
+  rejects declarations before ThreeMFLoader invokes DOMParser. The inspector's
+  canonical model metadata limit remains 8 MiB. Tests cover declarations in
+  model, root relationship and model relationship parts. The full frontend
+  suite passed 125/125, the Windows no-bundle build passed, and the current
+  unsigned executable is recorded in `RELEASE-CHECKLIST.md`. Real WebView2
+  behavior and large-package latency remain open.
+
 - A2 3MF metadata bounds, 2026-12-17: source/test commit
   `0da46ed2fde4994f2700efd521249ad8484943dc` applies the shared package
   validator before inspector metadata parsing. ZIP metadata expansion is
