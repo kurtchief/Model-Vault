@@ -1859,3 +1859,9 @@ CAD and npm audit were not rerun because this was a Rust-only increment. The
 previous frontend checkpoint passed 99 tests across 32 files and all those
 gates. The network fixture share remains unavailable. No installer was
 generated; Authenticode reports `NotSigned`.
+
+## Archive duplicate progress checkpoint, 2026-12-17
+
+Commands executed for this checkpoint included `npm.cmd test`, `npm.cmd run build`, `npm.cmd run check:ipc`, `npm.cmd run test:cad`, `npm.cmd audit --offline --audit-level=high`, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2`, `cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets`, `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- -D clippy::correctness`, and `npm.cmd run tauri -- build --no-bundle`.
+
+At source commit `3394808`, the full frontend suite passed 100 tests across 32 files. Production build, IPC/CSP and argument checks, STEP/IGES CAD smoke checks, and offline npm audit passed. The locked offline all-target Rust suite passed 173 tests, with eight opt-in diagnostics ignored, plus one Tauri MockRuntime event test. Rust formatting and all-target check passed. Clippy passed with six pre-existing warnings and no correctness findings. The Windows Tauri no-bundle build produced unsigned v1.2.0 `modelvault.exe`, 24,434,688 bytes, SHA-256 `88AD0FB01DD2E8044D45925E486A24940651163903928B1B4BE3B3F767649E0D`. Authenticode reports `NotSigned`. OpenCascade browser externalization and large-chunk warnings remain. The progress payload distinguishes bytes read from a member verified after EOF and size validation. The approved network fixture location does not resolve in this shell, and installer, WebView2 runtime, Node 22 CI and signing gates remain open.
