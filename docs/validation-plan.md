@@ -1914,3 +1914,25 @@ npm.cmd run tauri -- build --no-bundle
 ~~~
 
 The focused geometry suite passed 13 tests, including transform, mirror, scale, large translation, retessellation and repeated-component spacing cases. The full Vitest suite passed 102 tests across 32 files. The full locked offline Rust suite passed 174 tests with eight opt-in diagnostics ignored and one Tauri MockRuntime event integration test. Formatting, all-target Cargo check and Clippy passed with six existing warnings and no correctness findings. The frontend build, 172-command IPC/CSP and argument checks, STEP/IGES smoke checks, and offline npm audit passed. IPC reported 145 literal calls, 200 payloads and five dynamic helper groups for manual review. The synthetic 199,692-triangle fingerprint measurement increased from 400 ms on algorithm 2 to 482 ms on algorithm 3 in one test process. The unsigned v1.2.0 Windows no-bundle executable is 24,391,680 bytes, SHA-256 633E8461088D4B2B9D6B23614F320E952F3CA747AAB16EF49B702BD13B2CC094, Authenticode NotSigned. Build warnings include OpenCascade browser externalization and large chunks. No installer was generated.
+
+## A1 Rust similarity and AMF geometry verification, 2026-12-17
+
+Source/test commit `e41af461b41be582dd0525a2b353a3ec1f867df0` was validated using:
+
+~~~powershell
+npm.cmd test -- src/GeometryFingerprint.test.ts src/AmfLoader.test.ts
+npm.cmd test
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- -D clippy::correctness
+npm.cmd run tauri -- build --no-bundle
+~~~
+
+The focused geometry and AMF tests passed 15/15. The full frontend suite passed 103 tests across 32 files. The frontend build passed with existing OpenCascade externalization and large-chunk warnings. IPC/CSP and argument checks passed with 172 registered commands, 145 literal frontend commands, 200 payloads, and five dynamic helper groups left for manual mapping review. STEP and IGES each loaded one mesh. The offline npm audit reported zero vulnerabilities from cached advisory data. The all-target Rust suite passed 174 tests, eight opt-in diagnostics were ignored, and the MockRuntime integration test passed. Formatting, all-target Cargo check and Clippy's correctness gate passed. Six existing non-correctness Clippy warnings remain. The no-bundle Windows build produced the unsigned v1.2.0 executable at 24,369,664 bytes with SHA-256 `A1C2DBCBB69CF56593E070F97F827C3846B0AD42A5F6295D027B6C5DA73F31CA`; Authenticode is `NotSigned`. No installer was generated.
+
+The authorized disposable network share is not mapped into this execution shell. Its opt-in archive, scanner and file-copy tests did not run. No files were created or read there. The next implementation task is the A2 background-thumbnail format audit. Node 22 CI and live WebView2 validation remain open.

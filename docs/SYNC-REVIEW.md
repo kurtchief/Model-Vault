@@ -4,11 +4,12 @@
 
 The intended destination is kurtchief/Model-Vault, branch
 `codex/meshory-development`. The latest source and test commit is
-`3648359` (`feat: refine versioned geometry similarity moments`). The local branch has
-280 commits beyond common ancestor `68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`.
-This documentation checkpoint will bring the outgoing range to 281 commits,
-with three commits on the cached remote-tracking branch absent locally. The
-net change inventory contains 172 repository paths. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
+`e41af46` (`fix: align geometry similarity and AMF indexing`). The branch has
+286 commits beyond `main` at `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c` and
+282 commits ahead of cached `origin/codex/meshory-development`. That cached ref
+contains three commits absent locally. This documentation checkpoint will make
+the branch 287 commits beyond `main` and 283 commits ahead of the cached ref.
+The net change inventory contains 172 repository paths. The archive-cancellation tests add `src/ArchivePreview.test.tsx` and `src/ArchiveDuplicateReview.test.tsx`; the new review component is `src/ArchiveDuplicateReview.tsx`. The A3 copy checkpoint `5dfc76d` and A2 scanner checkpoint
 `2b76fdd` each touched six paths already included in the inventory. The OBJ
 thumbnail increment `ef57427` touched 11 paths, three of which are new. The
 durable journal test `b3ada5b` touched six paths already in the inventory.
@@ -26,7 +27,7 @@ changes five existing paths: `src-tauri/src/scanner.rs`,
 `src-tauri/src/thumbnail_jobs.rs`, `src/Preview.tsx`,
 `src/ThumbnailRenderPolicy.ts`, and its existing test file. The inventory
 contains 163 paths, including the new archive preview helper and its regression test. The exact-hash progress increment adds `src/DuplicateHashProgress.tsx` and its regression test, bringing the outgoing inventory to 165 paths. The follow-up completion-state commit changes already inventoried source and test files.
-The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f`, `ed4fe3a`, `a7c7bcf`, `3648359` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The A2 selected-location regression uses synthetic model and MTL bytes and contains no user files. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
+The in-memory 500k-row paging benchmark contains only synthetic values. The worker diagnostic creates and removes uniquely named folders containing synthetic local files. The Tauri event harness adds only synthetic event payloads. The two new paths are src-tauri/tests/common-controls-v6.manifest and src-tauri/tests/event_bus_harness.rs, bringing the inventory to 167 paths. The source/test commits `1bd1ec6`, `3394808`, `417900f`, `ed4fe3a`, `a7c7bcf`, `3648359`, `e41af46` and this documentation checkpoint were screened and contain no private fixture location, credentials, or unrelated environment information. The A2 selected-location regression uses synthetic model and MTL bytes and contains no user files. The progress UI exposes member names that come from archive entries. Archive names are treated as untrusted display text and are rendered as React text nodes.
 Cached ref
 `origin/codex/meshory-development` remains at
 `beb21ca0ded1e99951225e97080851b2c167c492`. A fresh `git ls-remote` could not
@@ -41,11 +42,11 @@ and public-safe publication, but that authorization does not clear the prior
 security decision. No alternative route was used and no remote write was
 attempted in this continuation. Before synchronization, an authorized
 repository/security reviewer or Auto-review must explicitly clear the
-sanitized audit document and complete outgoing local range. The exact
-outstanding review range is 281 local commits through this documentation
-checkpoint beyond
-`68d3c6b9f50387d337cfd35bb4efc84e4cd0e160`, including the listed public-safe
-source and documentation files. After explicit clearance, reconcile the three
+sanitized audit document and complete outgoing local range. The exact pending local range against the cached development ref is
+`origin/codex/meshory-development..HEAD`, 283 commits after this documentation
+checkpoint. It has a 172-path net inventory against `main`. The cached ref has
+three commits not in the local branch, so any future synchronization requires
+review and reconciliation without history rewriting. After explicit clearance, reconcile the three
 remote-only commits without rewriting history, review the resulting range,
 and only then consider synchronization. Do not retry the denied upload or
 route it through another API. All commits remain local.
@@ -233,7 +234,7 @@ range.
 - studio-service/uv.lock
 - vite.config.ts
 
-The latest local source commit is `36483598c5462b2f11d044498307552129d025b4`; the branch contains 280 commits beyond the common base and 172 outgoing repository paths. The documentation checkpoint will bring the range to 281 commits without adding new paths. New text records only source-derived implementation facts and sanitized test outcomes. The prior Auto-review decision specifically denied the GitHub `create_blob` upload. No sync attempt or alternate publication mechanism was used. Manual/security review must clear that decision before synchronization is considered.
+The latest local source commit is `e41af461b41be582dd0525a2b353a3ec1f867df0`; the branch contains 286 commits beyond `main` and 172 outgoing repository paths. The documentation checkpoint will bring the branch to 287 commits beyond `main` and 283 commits ahead of the cached development ref without adding new paths. New text records only source-derived implementation facts and sanitized test outcomes. The prior Auto-review decision specifically denied the GitHub `create_blob` upload. No sync attempt or alternate publication mechanism was used. Manual/security review must clear that decision before synchronization is considered.
 The added-line review for this checkpoint found no private fixture address, credentials, local user path, personal information, unrelated environment detail or files from another repository. Test results describe synthetic fixtures and repository source only. The old Auto-review rejection still requires explicit review clearance.
 
-The A1 algorithm 3 source/test commit changes only already inventoried paths. The branch now contains 280 commits beyond the common base and remains at 172 outgoing paths. This documentation checkpoint will bring the range to 281 commits. No remote operation was attempted. Publication remains gated by explicit review of the prior Auto-review denial.
+The A1 algorithm 3 source/test commit changes only already inventoried paths. Source commit `e41af461b41be582dd0525a2b353a3ec1f867df0` is current. The branch contains 286 commits beyond `main`, 282 commits ahead of the cached development ref and remains at 172 outgoing paths. This documentation checkpoint will bring the branch to 287 commits beyond `main` and 283 commits ahead of the cached ref. No remote operation was attempted. Publication remains gated by explicit review of the prior Auto-review denial.
