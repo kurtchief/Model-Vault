@@ -13,5 +13,8 @@ describe('background thumbnail worker eligibility', () => {
     expect(backgroundThumbnailSupported('PLY')).toBe(true);
     expect(backgroundThumbnailSupported('3mf')).toBe(true);
     expect(backgroundThumbnailSupported('amf')).toBe(true);
+    expect(backgroundThumbnailSupported('glb')).toBe(true);
+    expect(backgroundThumbnailSupported('gltf')).toBe(false);
+    expect(backgroundThumbnailSupported('fbx')).toBe(false);
   });
 });

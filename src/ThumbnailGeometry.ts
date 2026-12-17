@@ -2,17 +2,17 @@ import * as THREE from 'three';
 import {invoke} from '@tauri-apps/api/core';
 import type {PreviewModel} from './Preview';
 type Mesh={kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number};
-export const workerFormats=['stl','ply','off','3mf','amf'];
+export const workerFormats=['stl','ply','off','3mf','amf','glb'];
 export function backgroundThumbnailSupported(format:string){
  return workerFormats.includes(format.toLowerCase());
 }
-async function sourceBytes(m:PreviewModel){
+export async function workerSourceBytes(m:PreviewModel){
  if(m.archiveIndex!==undefined)return invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null});
  if(!m.location_id)throw Error('A selected model location is required');
  return invoke<ArrayBuffer>('model_bytes',{id:m.id,locationId:m.location_id});
 }
-export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
- const raw=await sourceBytes(m);
+export async function workerGeometry(m:PreviewModel,source?:ArrayBuffer):Promise<THREE.Object3D>{
+ const raw=source??await workerSourceBytes(m);
  const worker=new Worker(new URL('./Thumbnail.worker.ts',import.meta.url),{type:'module'});
  const meshes=await new Promise<Mesh[]>((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};
@@ -20,7 +20,8 @@ export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
   worker.onmessage=e=>{finish();if(e.data.error)reject(Error(e.data.error));else resolve(e.data.meshes)};
   worker.onerror=e=>{finish();reject(Error(e.message||'Thumbnail worker failed'))};
   worker.onmessageerror=()=>{finish();reject(Error('Thumbnail worker message failed'))};
-  try{worker.postMessage({raw,format:m.format},[raw])}catch(e){finish();reject(e)}
+  const transfer=source?raw.slice(0):raw;
+  try{worker.postMessage({raw:transfer,format:m.format},[transfer])}catch(e){finish();reject(e)}
  });
  const group=new THREE.Group();
  for(const m of meshes){
@@ -36,9 +37,9 @@ export async function workerGeometry(m:PreviewModel):Promise<THREE.Object3D>{
 }
 
 let offscreenUnavailable=false;
-export async function workerRender(m:PreviewModel):Promise<string|undefined>{
+export async function workerRender(m:PreviewModel,source?:ArrayBuffer):Promise<string|undefined>{
  if(offscreenUnavailable||typeof OffscreenCanvas==='undefined')return undefined;
- const raw=await sourceBytes(m);
+ const raw=source??await workerSourceBytes(m);
  const worker=new Worker(new URL('./ThumbnailRender.worker.ts',import.meta.url),{type:'module'});
  return new Promise((resolve,reject)=>{
   const finish=()=>{clearTimeout(timer);worker.terminate()};
@@ -46,6 +47,7 @@ export async function workerRender(m:PreviewModel):Promise<string|undefined>{
   worker.onmessage=e=>{finish();if(e.data.unsupported){offscreenUnavailable=true;resolve(undefined)}else if(e.data.error)reject(Error(e.data.error));else resolve(e.data.data)};
   worker.onerror=()=>{finish();offscreenUnavailable=true;resolve(undefined)};
   worker.onmessageerror=()=>{finish();offscreenUnavailable=true;resolve(undefined)};
-  try{worker.postMessage({raw,format:m.format},[raw])}catch(e){finish();reject(e)}
+  const transfer=source?raw.slice(0):raw;
+  try{worker.postMessage({raw:transfer,format:m.format},[transfer])}catch(e){finish();reject(e)}
  });
 }

@@ -14,9 +14,9 @@ export function supported(m:PreviewModel){return m.available&&formats.includes(m
 async function geometry(m:PreviewModel & {archiveIndex?:number}){if(m.archiveIndex!==undefined){const archive={id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null};return parseModel(await invoke<ArrayBuffer>('archive_stl_bytes',{id:m.id,index:m.archiveIndex,sourceSha256:m.archiveSourceHash??null}),m.format,m.id,archive)}if(!m.location_id)throw Error('The selected model location is unavailable');return loadModel(m.id,m.format,m.location_id)}
 function dispose(obj:THREE.Object3D){obj.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line||o instanceof THREE.Points){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){for(const v of Object.values(m))if(v instanceof THREE.Texture)v.dispose();m.dispose()}}})}
 const cache=new Map<string,string>();let sharedRenderer:THREE.WebGLRenderer|undefined;
-type Task={key:string;model:PreviewModel;clients:{live:()=>boolean;visible:()=>boolean;resolve:(s:string)=>void;reject:(e:unknown)=>void}[]};
+type Task={key:string;model:PreviewModel;source?:ArrayBuffer;clients:{live:()=>boolean;visible:()=>boolean;resolve:(s:string)=>void;reject:(e:unknown)=>void}[]};
 const pending=new Map<string,Task>();let current:Task|undefined;let running=false;let paused=false;let active=0;let idleSince=Date.now();const listeners=new Set<()=>void>();
-function thumbnailWorkerFormats(model:PreviewModel){return backgroundThumbnailSupported(model.format)}
+function thumbnailWorkerFormats(model:PreviewModel,source?:ArrayBuffer){return backgroundThumbnailSupported(model.format)&&(model.format.toLowerCase()!=='glb'||model.archiveIndex===undefined||!!source)}
 function notify(){if(pending.size+active>0)idleSince=Date.now();for(const fn of listeners)fn()}
 function schedule(){if(running||paused)return;running=true;setTimeout(()=>void drain(),16)}
 async function drain(){
@@ -33,14 +33,14 @@ async function drain(){
     const companionAware=shouldRenderFilesystemWithSidecars(t.model.format,t.model.archiveIndex,visible);
     let url=reuseCache?cache.get(t.key)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:t.key}).catch(()=>null):null;
     if(!url){
-     if(!t.clients.some(c=>c.live()&&c.visible())&&!thumbnailWorkerFormats(t.model))throw Error('Deferred: format requires interactive rendering');
+     if(!t.clients.some(c=>c.live()&&c.visible())&&!thumbnailWorkerFormats(t.model,t.source))throw Error('Deferred: format requires interactive rendering');
      await new Promise(r=>setTimeout(r,16));
      if(!t.clients.some(c=>c.live()))throw Error('Thumbnail cancelled');
-     const useWorker=thumbnailWorkerFormats(t.model)&&!companionAware;
-     if(useWorker)url=(await workerRender(t.model))??null;
+     const useWorker=thumbnailWorkerFormats(t.model,t.source)&&!companionAware;
+     if(useWorker)url=(await workerRender(t.model,t.source))??null;
      if(!url){
       if(!t.clients.some(c=>c.live()&&c.visible()))throw Error('Deferred: background rendering requires worker support');
-      const obj=await (useWorker?workerGeometry(t.model):geometry(t.model));
+      const obj=await (useWorker?workerGeometry(t.model,t.source):geometry(t.model));
       try{
        const {scene,camera}=sceneFor(obj,192,144,t.model.format);
        const renderer=sharedRenderer??(sharedRenderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}));
@@ -61,12 +61,12 @@ async function drain(){
   }
  }finally{running=false;notify();if(!paused&&pending.size)schedule()}
 }
-export function thumbnail(m:PreviewModel,live:()=>boolean,visible:()=>boolean){
+export function thumbnail(m:PreviewModel,live:()=>boolean,visible:()=>boolean,source?:ArrayBuffer){
  const key=thumbnailKey(m);
  if(shouldReuseCachedThumbnail(m.format,m.archiveIndex,visible())&&cache.has(key))return Promise.resolve(cache.get(key)!);
  return new Promise<string>((resolve,reject)=>{
   let t=current?.key===key?current:pending.get(key);
-  if(!t){t={key,model:m,clients:[]};pending.set(key,t)}
+  if(!t){t={key,model:m,source,clients:[]};pending.set(key,t)}else if(!t.source&&source)t.source=source;
   t.clients.push({live,visible,resolve,reject});notify();schedule();
  });
 }

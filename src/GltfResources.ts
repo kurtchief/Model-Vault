@@ -42,3 +42,18 @@ export function gltfResourceUris(raw: ArrayBuffer, format: 'gltf' | 'glb', docum
   }
   return [...uris];
 }
+
+/** Background workers without a catalog resource reader may only load self-contained geometry. */
+export function glbBackgroundUnsupportedReason(raw: ArrayBuffer): 'external-resources' | 'basis-texture-transcoding' | undefined {
+  const format = 'glb';
+  const document = gltfDocument(raw, format);
+  for (const resource of [...(document.buffers ?? []), ...(document.images ?? [])]) {
+    if (!resource || typeof resource !== 'object' || resource.uri === undefined) continue;
+    if (typeof resource.uri !== 'string' || !resource.uri) throw Error('Invalid glTF resource URI');
+    if (!/^data:/i.test(resource.uri)) return 'external-resources';
+  }
+  if (document.extensionsUsed?.includes('KHR_texture_basisu') || document.extensionsRequired?.includes('KHR_texture_basisu')) {
+    return 'basis-texture-transcoding';
+  }
+  return undefined;
+}

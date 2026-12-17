@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gltfResourceUris } from './GltfResources';
+import { glbBackgroundUnsupportedReason, gltfResourceUris } from './GltfResources';
 
 function glb(document: object): ArrayBuffer {
   const json = new TextEncoder().encode(JSON.stringify(document));
@@ -27,5 +27,21 @@ describe('glTF resource discovery', () => {
     expect(() => gltfResourceUris(broken, 'glb')).toThrow('Invalid GLB JSON length');
     expect(() => gltfResourceUris(glb({ images: [{ uri: 'https://example.com/a.png' }] }), 'glb')).toThrow('External glTF URLs');
     expect(() => gltfResourceUris(glb({ buffers: 'invalid' }), 'glb')).toThrow('Invalid glTF resources');
+  });
+
+  it('allows background use only when GLB buffers and images are embedded', () => {
+    expect(glbBackgroundUnsupportedReason(glb({
+      buffers: [{}],
+      images: [{ bufferView: 0 }, { uri: 'data:image/png;base64,AA==' }],
+    }))).toBeUndefined();
+    expect(glbBackgroundUnsupportedReason(glb({
+      buffers: [{ uri: 'mesh.bin' }],
+    }))).toBe('external-resources');
+    expect(glbBackgroundUnsupportedReason(glb({
+      images: [{ uri: 'https://example.invalid/image.png' }],
+    }))).toBe('external-resources');
+    expect(glbBackgroundUnsupportedReason(glb({ extensionsUsed: ['KHR_texture_basisu'] })))
+      .toBe('basis-texture-transcoding');
+    expect(() => glbBackgroundUnsupportedReason(new ArrayBuffer(12))).toThrow('Invalid GLB header');
   });
 });

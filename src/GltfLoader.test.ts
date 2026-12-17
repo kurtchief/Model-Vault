@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { invoke } from '@tauri-apps/api/core';
-import { parseModel } from './Formats';
+import { parseModel, parseModelForWorker } from './Formats';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -17,8 +17,39 @@ function container(json: object): ArrayBuffer {
   return raw;
 }
 
+function triangleGlb(): ArrayBuffer {
+  const json = new TextEncoder().encode(JSON.stringify({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 36 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
+  }));
+  const jsonLength = Math.ceil(json.length / 4) * 4;
+  const binary = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const raw = new ArrayBuffer(28 + jsonLength + binary.byteLength);
+  const view = new DataView(raw);
+  [0x46546c67, 2, raw.byteLength, jsonLength, 0x4e4f534a].forEach((value, i) => view.setUint32(i * 4, value, true));
+  new Uint8Array(raw, 20, jsonLength).fill(0x20);
+  new Uint8Array(raw, 20, jsonLength).set(json);
+  const binaryHeader = 20 + jsonLength;
+  view.setUint32(binaryHeader, binary.byteLength, true);
+  view.setUint32(binaryHeader + 4, 0x004e4942, true);
+  new Uint8Array(raw, binaryHeader + 8).set(new Uint8Array(binary.buffer));
+  return raw;
+}
+
 describe('glTF companion loading', () => {
   afterEach(() => vi.unstubAllGlobals());
+  it('parses self-contained GLB geometry in the worker-safe loader', async () => {
+    vi.stubGlobal('ProgressEvent', class extends Event {});
+    const scene = await parseModelForWorker(triangleGlb(), 'glb');
+    const mesh = scene.getObjectByProperty('type', 'Mesh') as THREE.Mesh;
+    expect(mesh.geometry.getAttribute('position').count).toBe(3);
+    expect(mesh.geometry.getAttribute('position').getX(1)).toBe(1);
+  });
+
   it('loads an external binary buffer for a GLB scene', async () => {
     vi.stubGlobal('ProgressEvent', class extends Event {});
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
