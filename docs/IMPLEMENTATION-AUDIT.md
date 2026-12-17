@@ -232,3 +232,15 @@ At source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621`, `npm.cmd run t
 ## Exact-hash worker cancellation, 2026-12-16
 
 Source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621` extracts the exact-hash paging loop behind injectable hashing and progress callbacks. The added test triggers cancellation from inside an active hash callback and verifies an incomplete file is not counted as processed or failed, with a final event marked cancelled and complete. The full locked offline Windows suite passed 152 tests with five opt-in diagnostics ignored. Frontend, Cargo check/Clippy/format, IPC/CSP and CAD checks passed. The app-level event-bus timing and cancellation path remains unverified in the desktop runtime.
+
+## A2 exact-hash candidate paging measurement, 2026-12-16
+
+Test commit 2f166a3 adds an opt-in benchmark over 500,000 synthetic rows in
+an in-memory SQLite catalog. Production duplicate-size snapshot, candidate
+count and ordered 256-row page helpers returned 425,000 candidates in 1,661
+pages. Snapshot creation took 356 ms, counting took 136 ms and page iteration
+took 750 ms. Insertion took 877 ms. The focused diagnostic passed. The regular
+all-target suite passed 152 tests with six ignored. These timings do not cover
+file reads or hashing, disk-backed databases, a live desktop event bus or
+network libraries. The available test shell did not have the approved network
+fixture drive mapped.

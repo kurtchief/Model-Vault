@@ -1,6 +1,6 @@
 # Development progress
 
-**Branch** `codex/meshory-development`, latest source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621`. Exact duplicate hashing emits throttled progress with a candidate total counted at start, processed/saved/failed counts, cancellation state and a completion marker. The accessible view labels the start-time denominator and clamps the progress indicator. The worker loop is isolated behind an injectable hash callback, with regression coverage for cancellation initiated while a candidate is being hashed and correct final progress state. The full locked offline all-target Windows Rust suite passed 152 tests with five opt-in diagnostics ignored. Cargo check, Clippy, formatting, frontend build, 93 Vitest tests across 29 files, IPC/CSP checks, CAD smoke checks and the offline npm audit passed. Clippy reports six existing warnings. `npm.cmd run tauri -- build --no-bundle` built version 1.2.0, unsigned, 24,416,768 bytes, SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`. Known OpenCascade externalization and large-chunk warnings remain. A focused large-archive regression passed and measured 1.543 seconds for unchanged 32 MiB archive verification in the Windows test profile. The Studio service source did not change and its last recorded suite result remains 47 passed under project Python 3.12.16. The authorized disposable network test location is unavailable from this shell, so no network-root tests ran in this increment. Node 22 CI, installer and runtime gates, remaining A2/A3/A4 items and Stage B acceptance remain open. See [validation-plan.md](validation-plan.md) for exact commands and results.
+**Branch** `codex/meshory-development`, latest source/test commit `2f166a3`. Exact duplicate hashing emits throttled progress with a candidate total counted at start, processed/saved/failed counts, cancellation state and a completion marker. The accessible view labels the start-time denominator and clamps the progress indicator. The worker loop is isolated behind an injectable hash callback, with regression coverage for cancellation initiated while a candidate is being hashed and correct final progress state. The full locked offline all-target Windows Rust suite passed 152 tests with six opt-in diagnostics ignored. Cargo check, Clippy, formatting, frontend build, 93 Vitest tests across 29 files, IPC/CSP checks, CAD smoke checks and the offline npm audit passed. Clippy reports six existing warnings. `npm.cmd run tauri -- build --no-bundle` built version 1.2.0, unsigned, 24,416,768 bytes, SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`. Known OpenCascade externalization and large-chunk warnings remain. A focused large-archive regression passed and measured 1.543 seconds for unchanged 32 MiB archive verification in the Windows test profile. The Studio service source did not change and its last recorded suite result remains 47 passed under project Python 3.12.16. The authorized disposable network test location is unavailable from this shell, so no network-root tests ran in this increment. Node 22 CI, installer and runtime gates, remaining A2/A3/A4 items and Stage B acceptance remain open. See [validation-plan.md](validation-plan.md) for exact commands and results.
 
 Commit `beb6669` adds executable template X01 to the print gallery. It converts
 a bounded PNG/JPEG into closed STL or 3MF relief with a flat back. The UI states
@@ -2362,3 +2362,27 @@ The focused `archive_catalog::content_tests::large_archive_is_streamed_and_uncha
 ### Exact-hash active cancellation regression, 2026-12-16
 
 Source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621` isolates the worker loop behind an injectable hashing callback and progress publisher. The regression requests cancellation from within the candidate hash callback, verifies the partial candidate is not counted as processed, and confirms the final event is both cancelled and complete. The focused test passed. The full locked offline Windows suite passed 152 tests with five opt-in diagnostics ignored. The 93-test frontend suite, Cargo check, Clippy, formatting, IPC/CSP and CAD checks passed. Clippy retained six existing warnings. The Tauri no-bundle build passed and produced an unsigned 1.2.0 executable, 24,416,768 bytes, SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`. The 32 MiB archive fixture measurement remains 1.543 seconds in the test profile. Reachable network-root acceptance and real UI timing remain open.
+
+## A2 exact-hash candidate paging benchmark, 2026-12-16
+
+Test commit 2f166a3 adds an opt-in in-memory diagnostic using 500,000
+synthetic catalog rows. It exercises the production duplicate-size snapshot,
+candidate count and ordered 256-row paging helpers. The fixture contained
+425,000 eligible rows and completed snapshot creation in 356 ms, candidate
+count in 136 ms and page iteration in 750 ms across 1,661 batches. The
+measurement excludes file-content reads and hashing, disk-backed SQLite,
+concurrent desktop work and network storage. The fixture inserts only
+synthetic records into an in-memory database.
+
+The focused ignored diagnostic passed when explicitly selected. The regular
+locked offline all-target Windows Rust suite passed 152 tests with six
+opt-in diagnostics ignored. Rust formatting and git diff --check passed.
+The exact commands and environment are recorded in validation-plan.md.
+
+Environment discovery in this shell resolved Node.js 26.15.0, npm 11.21.3,
+Rust/Cargo 1.100.1 and the installed Windows MSVC toolchain. The approved
+network fixture drive is not mapped to this process, so no network files
+were accessed. A2 live desktop event-bus cancellation, actual large-library
+hash throughput, network outages, and remaining Windows runtime checks stay
+open. The next task is to verify the event publication path in a permitted
+desktop test environment, then continue outstanding A2/A3 failure cases.

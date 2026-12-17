@@ -1490,3 +1490,37 @@ Source/test commit `bc7e8ebc5fddf9bfb6da303c1c06490fd3064621` extracts the exact
 With `CARGO_PROFILE_TEST_DEBUG=0` and `CARGO_INCREMENTAL=0`, the full locked offline all-target Windows Rust suite passed 152 tests with five opt-in diagnostics ignored. The matching Cargo check and Clippy passed, with six existing warnings. Rust formatting, `npm.cmd test -- --reporter=dot` (93 tests across 29 files), the Tauri-triggered TypeScript/Vite build, IPC/CSP checks, CAD smoke checks and `git diff --check` passed. The IPC checker reports 170 registered commands and 197 literal payloads, with five existing dynamic groups retained for review.
 
 `npm.cmd run tauri -- build --no-bundle` produced an unsigned 1.2.0 Windows executable, 24,416,768 bytes, SHA-256 `951C8EB1743AB091C5611804A7A662AB4F7367C178E615928BADBE023A9A7481`. The build retains OpenCascade externalization and large-chunk warnings. No installer was generated. The desktop event-bus cancellation path still requires runtime validation. The authorized network test location remains unavailable in this shell.
+
+### A2 exact-hash candidate paging benchmark, 2026-12-16
+
+At local test commit 2f166a3, an opt-in Rust diagnostic populated an in-memory
+SQLite fixture with 500,000 synthetic file-location records. It exercised the
+production duplicate-size snapshot, candidate count and ordered 256-row page
+helpers. Of the fixture, 425,000 rows were eligible. Measured time was 356 ms
+for duplicate-size snapshot creation, 136 ms for the candidate count query
+and 750 ms to retrieve all 1,661 pages. Fixture insertion took 877 ms.
+These timings use the Windows Rust test profile and are catalog-helper
+measurements only. They exclude reading or hashing model files, a disk-backed
+catalog, UI/event-bus processing, network storage and concurrent desktop
+activity. No existing model-library data was accessed.
+
+The explicitly selected diagnostic passed with:
+
+- CARGO_PROFILE_TEST_DEBUG=0 and CARGO_INCREMENTAL=0.
+- cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets benchmark_duplicate_candidate_snapshot_and_paging_500k -- --ignored --nocapture --test-threads=1
+
+The regular all-target suite then passed 152 tests with six opt-in diagnostics
+ignored using:
+
+- cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+- git diff --check
+- cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --profile test --all-targets -- --test-threads=2
+
+The first formatting check identified one layout adjustment in the new test.
+Rustfmt applied it, then the final formatting and test run passed. Node.js
+26.15.0, npm 11.21.3, Rust/Cargo 1.100.1 and Windows MSVC tools resolve in
+this shell. The user-approved network fixture drive was not mapped, so no
+network paths were read or modified. Continue with the live desktop event-bus
+check and other feasible A2/A3 validation. The regular npm, Studio service,
+Cargo check, Clippy and Tauri build results remain those recorded for the
+preceding source increment because this commit adds only an ignored test.
