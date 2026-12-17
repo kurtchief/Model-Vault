@@ -10,6 +10,14 @@ The latest implementation checkpoint is source commit `ff18ee459340b5cd4574bad45
 
 The most recent recorded frontend gate passed 139 tests across 40 files, production build, IPC/CSP and typed-argument checks. The most recent locked offline Rust gate passed 176 unit tests with eight ignored diagnostics plus one MockRuntime event test, along with formatting, all-target check and Clippy. Six existing Clippy warnings remain. The latest no-bundle Windows executable is the unsigned 24,436,224-byte build with SHA-256 `B7C784D7F216AB26A182BEA84E3CA65ADD588B06C5660087FF3FFABF5503DC7A`, built before the Python-only increments. NSIS packaging did not complete and no installer exists. CI on the workflow's Node 22 version, clean install, upgrade, rollback, WebView2, Authenticode signing and updater validation remain open.
 
+## A3 source reparse-point regression gate, 2026-12-17
+
+Test commit `6ee3269` adds a source-directory junction replacement case. The test run could not create the junction because the managed Windows runner denied that operation. It reported a self-skip before exercising the path-safety assertions. The existing destination-junction case also self-skipped for the same reason. The locked offline Rust suite otherwise reported 177 successful test functions, eight ignored diagnostics and one passing MockRuntime event test. Formatting, all-target checking and Clippy passed. Clippy retains six unrelated warnings. Reparse-point behavior remains an external/manual validation gate. The implementation candidate is not production-ready until this and the other release gates are addressed.
+
+## A3 recoverable undo gate, 2026-12-17
+
+Source commit `6a76a5d` adds schema 28 recovery fields for copy undo. The destination is journaled and moved into a same-directory recovery path before post-move content verification. A changed output remains available through the recorded recovery path. Interrupted undo resumes through its prepared or verified phase, and a later destination writer is not removed when recovery completes. Regression and migration tests passed in the locked all-target Windows suite. Backup restore tests initially caught the old schema-27 validation cap. The cap is now 28 and all restore tests pass. Do not mark A3 complete until mapped-share outage, reparse-point, permissions, interrupted transfer, collision, and real disk-full acceptance are complete. The unsigned release executable was built, but MSI packaging is blocked on WiX download resolution.
+
 | Gate | Evidence required | Status / next action |
 |---|---|---|
 | Source baseline | Clean dedicated branch, upstream base recorded, no user changes lost | branch `codex/meshory-development`, base `18679a9`; continue tracking each commit. |

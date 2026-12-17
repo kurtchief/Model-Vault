@@ -2,17 +2,17 @@
 
 ## Branch state
 
-The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest implementation source checkpoint is `ff18ee459340b5cd4574bad45fad95488ce57891`. It is 346 commits beyond `main` and 342 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The implementation range is `beb21ca0ded1e99951225e97080851b2c167c492..ff18ee459340b5cd4574bad45fad95488ce57891`. Documentation commit `18568d1` brought the branch to 347 commits beyond `main` and 343 ahead of the cached ref. This release-checklist and sync-review update adds one local documentation commit, bringing the branch to 348 and 344, respectively. The net path inventory relative to `main` remains 193 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
+The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault), branch `codex/meshory-development`. The latest implementation/test checkpoint is `6a76a5de195ebec6b951bb0a8fab7d74bb8942f1`. It is 350 commits beyond `main` and 346 commits ahead of the cached `origin/codex/meshory-development` at `beb21ca0ded1e99951225e97080851b2c167c492`. Three commits in that cached ref are absent locally. The implementation range is `beb21ca0ded1e99951225e97080851b2c167c492..6a76a5de195ebec6b951bb0a8fab7d74bb8942f1`. Prior documentation commit `18568d1` and release-review commit `c398cce` are already in this source checkpoint. This documentation checkpoint adds one local commit, bringing the branch to 351 commits beyond `main` and 347 ahead of the cached ref. The net path inventory relative to `main` is 194 paths and is listed below. No fresh remote query or write was attempted, so the cached reference may be stale.
 
-The latest source increment filters path-like selected and discovered checkpoint names from the authenticated model registry. The new regression and full Python 3.12.16 service suite passed 74 tests, and byte-compilation passed. Offline SQLite compaction and earlier B2 resource work are recorded in `PROGRESS.md`.
+The latest increment adds journaled undo recovery under schema 28. Full locked all-target tests reported 181 passing unit tests, eight ignored diagnostics and one passing MockRuntime event test. Formatting, all-target check and Clippy passed with six existing warnings. The frontend passed 139 tests, production build, IPC/CSP checks, CAD smoke tests and cached offline dependency audit. A Windows release executable built, but MSI creation failed when the isolated runner could not resolve GitHub to download WiX. Junction assertions and mapped-share acceptance remain unverified in this environment.
 ## Publication status
 
 A previous Auto-review denied a GitHub `create_blob` operation for `docs/IMPLEMENTATION-AUDIT.md`. The user has authorized normal development commits and public-safe project publication, but that authorization does not clear the prior security decision. No retry or alternate upload path was used. Before synchronization, an authorized repository/security reviewer or Auto-review must explicitly clear the denial for the sanitized audit and the complete outgoing branch range.
 
-The implementation range is `origin/codex/meshory-development..ff18ee459340b5cd4574bad45fad95488ce57891`, 342 commits ahead of the cached ref. Documentation commit `18568d1` adds one local commit. This further documentation checkpoint adds a second, bringing the local branch to 344 commits ahead. A fresh remote query was not attempted.
+The implementation range is `origin/codex/meshory-development..6a76a5de195ebec6b951bb0a8fab7d74bb8942f1`, 346 commits ahead of the cached ref. This documentation checkpoint adds one local commit, bringing the local branch to 347 commits ahead. A fresh remote query was not attempted.
 ## Sensitive-data screening
 
-For source commit `ff18ee4` and this documentation checkpoint, a repeat scan covered 189 outgoing text paths and reported zero matches. It checked common provider tokens and keys, bearer credentials, private-key headers, private IPv4 ranges, email addresses, the local user path, and the authorized fixture path. No private fixture address, local path or unrelated environment information is included in this record. This scanner is a screening aid and does not replace a complete manual review of the outgoing branch range.
+Sensitive-data screening covered all 194 outgoing paths, including 190 text files, at source commit `6a76a5d` and this documentation checkpoint. The scan found zero matches for common provider tokens and keys, bearer credentials, private-key headers, credential assignments, private IPv4 ranges, email addresses, local user-profile paths and the approved fixture path. The file inventory below matched the outgoing path set exactly. This screening does not clear the previous Auto-review denial. No remote query or write was attempted.
 
 ## Outgoing file inventory relative to main at `18679a9d`
 
@@ -63,6 +63,7 @@ For source commit `ff18ee4` and this documentation checkpoint, a repeat scan cov
 - src-tauri/migrations/025_studio_provenance.sql
 - src-tauri/migrations/026_scheduled_scan_retries.sql
 - src-tauri/migrations/027_thumbnail_revisions.sql
+- src-tauri/migrations/028_copy_undo_recovery.sql
 - src-tauri/src/archive_catalog.rs
 - src-tauri/src/archive_duplicates.rs
 - src-tauri/src/archives.rs

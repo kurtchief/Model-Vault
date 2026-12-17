@@ -2431,3 +2431,52 @@ Set-Location studio-service
 ~~~
 
 The new synthetic regression passed. It supplies a path-like selected checkpoint and a mixed safe/path-like discovered list. The API omitted the selected value, excluded the unsafe row, and counted only the safe filename. The focused provider-registry and compaction suites passed eight tests in 4.90 seconds. The complete Python 3.12.16 service suite passed 74 tests in 122.68 seconds. `compileall` and `git diff --check` passed. No provider engine or weights were installed or downloaded.
+
+## A3 source junction replacement validation, 2026-12-17
+
+~~~powershell
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests::source_directory_junction_swap_after_review_is_rejected -- --exact --nocapture
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests -- --test-threads=1 --nocapture
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+~~~
+
+The focused source-junction invocation returned successfully but logged `SKIPPED` because the runner denied creation of the disposable junction. Its assertions did not execute. The existing destination-junction test also logged `SKIPPED` for the same restriction. The copy module reported 12 successful test functions and two ignored network-share tests. Two of the 12 self-skipped before their reparse assertions, so ten copy-module tests actually exercised their assertions in that focused run. The complete locked Rust suite reported 177 successful test functions, eight ignored diagnostics, and one passing MockRuntime event test. The full suite included the same two self-skipped junction cases. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings after the touched test's explicit auto-deref warning was removed. Junction behavior remains unverified here. The mapped test share was unavailable, and its two ACL/network cases remained ignored.
+
+## A3 source junction swap validation, 2026-12-17
+
+~~~powershell
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests::source_directory_junction_swap_after_review_is_rejected -- --exact --nocapture
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --lib file_operations::copy::tests -- --test-threads=1 --nocapture
+cargo.exe test --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets -- --test-threads=2
+cargo.exe fmt --manifest-path src-tauri/Cargo.toml --check
+cargo.exe check --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+cargo.exe clippy --locked --offline --manifest-path src-tauri/Cargo.toml --all-targets
+~~~
+
+The full Rust suite reported 177 successful test functions, eight ignored diagnostics and one passing MockRuntime event test. The copy module reported 12 successful test functions and two ignored network-share tests. Its new source-junction test and existing destination-junction test both logged `SKIPPED` when the runner denied fixture creation, then returned successfully. Their reparse assertions did not execute. Ten other copy-module tests exercised their assertions in the focused run. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings after the touched test's explicit auto-deref warning was fixed. The full suite completed before that one-line test-only cleanup. The focused copy tests, check and Clippy completed after it. Reparse-point and mapped-share validation remain open.
+
+## A3 durable copy-undo recovery, 2026-12-17
+
+Source commit `6a76a5de195ebec6b951bb0a8fab7d74bb8942f1` adds migration 028 and the journaled recovery path for undo.
+
+Commands executed in the Windows development environment:
+
+```powershell
+cargo.exe fmt --check
+cargo.exe test --locked --offline --all-targets
+cargo.exe check --locked --offline --all-targets
+cargo.exe clippy --locked --offline --all-targets
+npm.cmd test -- --run
+npm.cmd run build
+npm.cmd run check:ipc
+npm.cmd run test:cad
+npm.cmd audit --offline --audit-level=high
+npm.cmd run tauri -- build --bundles msi
+```
+
+The Rust suite passed 181 unit tests, ignored eight opt-in diagnostics, passed zero binary tests, and passed one MockRuntime event test. Formatting, all-target check and Clippy passed. Clippy retained six existing warnings. The Vitest suite passed 139 tests across 40 files. Frontend build passed with existing OpenCascade externalization and large-chunk warnings. IPC/CSP validation reported 172 registered commands, 145 literal frontend calls, 200 literal payloads, 26 typed-helper payloads and no dynamic calls requiring review. CAD smoke checks loaded one STEP and one IGES mesh. Cached offline npm audit reported zero vulnerabilities. Node 26.15.0 and npm 11.21.3 were used. CI remains pinned to Node 22, so its exact version gate was not locally reproduced.
+
+The Tauri command built an unsigned version 1.2.0 executable at 24,475,136 bytes with SHA-256 `68924BFB24BF3187B97B9A1C3A7DC43535EBAA0A15C36118565A013CD610AD7E`. MSI bundling failed when DNS could not resolve GitHub to download WiX. No installer artifact was created. `Test-Path` for the user-approved mapped synthetic network folder returned false, so no network fixtures were accessed. Reparse-point tests that cannot create junction fixtures remain unverified. The approved path itself is omitted from this public-safe record.
