@@ -658,8 +658,7 @@ pub async fn index_archive(
         let _guard = guard;
         let _permit = permit;
         let db = app.state::<Database>();
-        let snapshot = snapshot_cancellable(&db.0, id, Some(&request.cancelled))?;
-        index_snapshot_cancellable(&db.0, id, &snapshot, Some(&request.cancelled))
+        cached_archive_members_sync(&db.0, id, &request.cancelled)
     })
     .await
     .map_err(db_err)?
@@ -805,6 +804,45 @@ pub(crate) fn index_if_changed_cancellable(
     index_if_changed_with_hash_cancellable(db, id, cancelled, None)
 }
 
+fn cached_archive_members_sync(
+    db: &std::sync::Mutex<rusqlite::Connection>,
+    id: i64,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<Vec<Member>, String> {
+    index_if_changed_cancellable(db, id, cancelled)?;
+    check_cancelled(Some(cancelled))?;
+
+    let c = db.lock().map_err(db_err)?;
+    let mut s = c.prepare("SELECT m.entry_index,m.name,m.size_bytes,m.safe,m.model,s.source_sha256 FROM archive_members m JOIN archive_index_state s ON s.asset_id=m.archive_id WHERE m.archive_id=?1 ORDER BY m.entry_index").map_err(db_err)?;
+    let rows = s
+        .query_map([id], |r| {
+            Ok(Member {
+                index: usize::try_from(r.get::<_, i64>(0)?).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        0,
+                        rusqlite::types::Type::Integer,
+                        Box::new(e),
+                    )
+                })?,
+                name: r.get(1)?,
+                size: u64::try_from(r.get::<_, i64>(2)?).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        2,
+                        rusqlite::types::Type::Integer,
+                        Box::new(e),
+                    )
+                })?,
+                safe: r.get(3)?,
+                model: r.get(4)?,
+                source_sha256: Some(r.get(5)?),
+            })
+        })
+        .map_err(db_err)?;
+    let members = rows.collect::<Result<Vec<_>, _>>().map_err(db_err)?;
+    check_cancelled(Some(cancelled))?;
+    Ok(members)
+}
+
 pub(crate) fn index_if_changed_with_hash_cancellable(
     db: &std::sync::Mutex<rusqlite::Connection>,
     id: i64,
@@ -853,22 +891,10 @@ pub async fn cached_archive_members(
         let _guard = guard;
         let _permit = permit;
         let db = app.state::<Database>();
-        index_if_changed_cancellable(&db.0, id, &request.cancelled)?;
-        if request.cancelled.load(Ordering::SeqCst) {
-            return Err("Archive indexing cancelled".into());
-        }
-        let c = db.0.lock().map_err(db_err)?;
-        let mut s = c.prepare("SELECT m.entry_index,m.name,m.size_bytes,m.safe,m.model,s.source_sha256 FROM archive_members m JOIN archive_index_state s ON s.asset_id=m.archive_id WHERE m.archive_id=?1 ORDER BY m.entry_index").map_err(db_err)?;
-        let rows = s.query_map([id], |r| Ok(Member {
-            index: usize::try_from(r.get::<_,i64>(0)?).map_err(|e|rusqlite::Error::FromSqlConversionFailure(0,rusqlite::types::Type::Integer,Box::new(e)))?,
-            name:r.get(1)?,
-            size:u64::try_from(r.get::<_,i64>(2)?).map_err(|e|rusqlite::Error::FromSqlConversionFailure(2,rusqlite::types::Type::Integer,Box::new(e)))?,
-            safe:r.get(3)?,
-            model:r.get(4)?,
-            source_sha256:Some(r.get(5)?),
-        })).map_err(db_err)?;
-        rows.collect::<Result<Vec<_>,_>>().map_err(db_err)
-    }).await.map_err(db_err)?
+        cached_archive_members_sync(&db.0, id, &request.cancelled)
+    })
+    .await
+    .map_err(db_err)?
 }
 
 #[tauri::command]
@@ -1087,6 +1113,46 @@ mod content_tests {
                 .query_row("SELECT name FROM archive_members", [], |r| r.get(0))
                 .unwrap();
         assert_eq!(name, "two.stl");
+    }
+
+    #[test]
+    fn inspector_reuses_verified_members_and_invalidates_them_after_content_changes() {
+        let f = fixture(&zip_bytes("one.stl", b"AAAA"));
+        let cancelled = std::sync::atomic::AtomicBool::new(false);
+        let original = cached_archive_members_sync(&f.db, 1, &cancelled).unwrap();
+        let original_hash = original[0].source_sha256.clone().unwrap();
+        {
+            let c = f.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO archive_member_hashes VALUES(1,0,1,'old','one.stl',4,?1,?2)",
+                params!["a".repeat(64), original_hash],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO generated_thumbnails VALUES(1,'archive-preview',x'00',0)",
+                [],
+            )
+            .unwrap();
+        }
+
+        let reused = cached_archive_members_sync(&f.db, 1, &cancelled).unwrap();
+        assert_eq!(reused[0].name, "one.stl");
+        assert_eq!(
+            reused[0].source_sha256.as_deref(),
+            Some(original_hash.as_str())
+        );
+        assert_eq!(count(&f, "archive_member_hashes"), 1);
+        assert_eq!(count(&f, "generated_thumbnails"), 1);
+
+        replace_preserving_time(&f, &zip_bytes("two.stl", b"BBBB"));
+        let changed = cached_archive_members_sync(&f.db, 1, &cancelled).unwrap();
+        assert_eq!(changed[0].name, "two.stl");
+        assert_ne!(
+            changed[0].source_sha256.as_deref(),
+            Some(original_hash.as_str())
+        );
+        assert_eq!(count(&f, "archive_member_hashes"), 0);
+        assert_eq!(count(&f, "generated_thumbnails"), 0);
     }
 
     #[test]
