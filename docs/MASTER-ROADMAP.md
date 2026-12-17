@@ -5,16 +5,18 @@ Studio has an opt-in local workspace, a durable service, STL workflows and print
 checks, and a TripoSR adapter awaiting real inference validation. See
 [Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
 
-Live implementation checkpoint `3a38914f52aac06bd65cc0719b2ef83a813d4b38`
-and synchronized status checkpoint `ebf701953be630f2be551850bdba08fbfc420de5`
-on `codex/meshory-development`. The Studio service suite passed 97 tests,
-Python byte-compilation passed, and the locked all-target Rust suite passed 195
-unit tests with eight opt-in diagnostics ignored plus one MockRuntime event
-test. Vitest remains at 139 tests across 40 files. Hosted Windows validation
-#82 and Dependency audit #77 passed. The remote is fast-forward synchronized,
-and draft PR #1 is current. Linux deployment and real GPU inference have not
-been run. The isolated Windows preview has no installer. Current estimates,
-full validation results, and remaining work are kept in [progress](PROGRESS.md).
+Live source checkpoint `1f5d7f320d17a9eb299668aad9166522faee7377` follows
+synchronized status checkpoint `5b800586ba87f4b1a48485f41ac7fb5223b71c31` on
+`codex/meshory-development`. The Studio service suite passed 99 tests, followed
+by four focused X11/gallery tests. Python byte-compilation passed. The locked
+all-target Rust suite passed 195 unit tests with eight opt-in diagnostics
+ignored plus one MockRuntime event test. Vitest remains at 139 tests across 40
+files. Hosted Windows validation #83 and Dependency audit #78 passed on the
+preceding synchronized checkpoint. X11 now has a partial flat-bottomed 42 mm
+pitch organizer prototype in STL/3MF. It has no mating feet, stack lip or
+baseplate compatibility. Linux deployment and real GPU inference have not been
+run. The isolated Windows preview has no installer. Current estimates, full
+validation results, and remaining work are kept in [progress](PROGRESS.md).
 
 ## Development execution order
 
@@ -100,7 +102,7 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 
 ### Stage A validation gates
 
-The latest local and hosted gate results are summarized in [PROGRESS.md](PROGRESS.md). At source commit `3a38914f52aac06bd65cc0719b2ef83a813d4b38`, the Studio suite passed 97 tests and Python byte-compilation passed. Vitest passed 139 tests across 40 files. The locked Windows Cargo suite passed 195 unit tests, with eight optional diagnostics ignored, plus one MockRuntime event test. It includes a subprocess test that exits during an uncommitted first-install restore and verifies recovery from the staged backup on the next startup. Hosted Windows validation #82 and Dependency audit #77 passed on synchronized head `ebf701953be630f2be551850bdba08fbfc420de5`. TypeScript/Vite, preview compilation, IPC/CSP and argument checks, CAD fixture smoke tests, Cargo formatting/check and the cached offline npm audit passed at their recorded checkpoints. Clippy completed with six existing warnings. No installer was generated. Systemd installation, cold-server outage, real power-loss and disk-full restore, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
+The latest local and hosted gate results are summarized in [PROGRESS.md](PROGRESS.md). The Studio suite passed 99 tests in 135.03 seconds and four focused X11/gallery tests passed. Python byte-compilation passed. Vitest passed 139 tests across 40 files. The locked Windows Cargo suite passed 195 unit tests, with eight optional diagnostics ignored, plus one MockRuntime event test. It includes a subprocess test that exits during an uncommitted first-install restore and verifies recovery from the staged backup on the next startup. Hosted Windows validation #83 and Dependency audit #78 passed on synchronized head `5b800586ba87f4b1a48485f41ac7fb5223b71c31`. TypeScript/Vite, preview compilation, IPC/CSP and argument checks, CAD fixture smoke tests, Cargo formatting/check and the cached offline npm audit passed at their recorded checkpoints. Clippy completed with six existing warnings. No installer was generated. Systemd installation, cold-server outage, real power-loss and disk-full restore, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
 
 ## Stage B — integrated Meshory AI Studio
 

@@ -14,6 +14,12 @@ but TripoSR inference and hardware compatibility remain unverified. Other
 providers, remote transport and the remaining studios are planned in the
 sections below.
 
+The print-template service now includes the partial X11 organizer prototype.
+Its local CPU geometry uses 42 mm pitch and 7 mm height units and exports STL
+or 3MF with a dimensional fit report. It has no mating feet or stacking socket,
+so it must not be presented as compatible with a Gridfinity baseplate. Physical
+fit and slicer acceptance remain open.
+
 The sections below describe the target architecture. Baseline Model-Vault remains
 a local Tauri/React app with Rust commands and SQLite. It must remain useful when
 Python, network, GPU and AI providers are unavailable.

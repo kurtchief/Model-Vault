@@ -4,26 +4,30 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. The synchronized
-  local and remote head is `ebf701953be630f2be551850bdba08fbfc420de5`, 379
-  commits beyond `main`. The reviewed publication advanced the remote from
-  `13ceb9f0e319cc0168d709b5664e52fdf417b461` after fetching and verifying that
-  it was an ancestor of local HEAD. Reconciliation preserved the three
+- Branch `codex/meshory-development`, package version 1.2.0. The current source
+  increment is `1f5d7f320d17a9eb299668aad9166522faee7377`, based on synchronized
+  status checkpoint `5b800586ba87f4b1a48485f41ac7fb5223b71c31`, which was 380
+  commits beyond `main`. The reviewed publication had advanced the remote from
+  `13ceb9f0e319cc0168d709b5664e52fdf417b461` after fetching and verifying it
+  as an ancestor of local HEAD. Reconciliation preserved the three
   previously remote-only commits without rewriting history. The reviewed
-  outgoing inventory has 210 paths, with 208 UTF-8 text files and two icon
-  assets. A recovery ref and verified local Git bundle preserve history.
+  outgoing inventory now has 211 paths, with 209 UTF-8 text files and two icon
+  assets. At the start of this review, the source branch was one local commit
+  ahead of the remote. A recovery ref and verified local Git bundle preserve
+  history.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
   scope-weighted estimates. Incomplete or unverified functionality remains
   open.
-- Executable portions exist in 2 of 77 reference templates and 11 of 15
+- Executable portions exist in 2 of 77 reference templates and 12 of 15
   additional templates. Three optional AI provider adapters are cataloged for
   TripoSR, ComfyUI, and rembg. None has completed real inference or hardware
   acceptance. X07 is an additional deterministic image-to-3MF engine.
-- The full Studio service suite passed 97 tests in 131.16 seconds, including
-  per-device scheduling, provider reservation and health-capacity checks. Python
-  byte-compilation and `git diff --check` passed. The latest frontend gate
+- The full Studio service suite passed 99 tests in 135.03 seconds. A focused
+  four-test X11/gallery run also passed, covering cancellation, invalid layouts,
+  and 3MF output topology. Python byte-compilation and `git diff --check` passed.
+  The latest frontend gate
   remains 139 Vitest tests across 40 files. The focused geometry suite passed
   13 tests after remote-history reconciliation. The latest locked Rust gate
   passed 195 unit tests with eight opt-in diagnostics ignored plus one
@@ -50,9 +54,9 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- Draft PR #1 remains open and draft against `main` at synchronized head
-  `ebf701953be630f2be551850bdba08fbfc420de5`. Windows validation #82 and
-  Dependency audit #77 both passed. Windows validation #81 had failed because
+- Draft PR #1 remains open and draft against `main` at the prior synchronized
+  head `5b800586ba87f4b1a48485f41ac7fb5223b71c31`. Windows validation #83 and
+  Dependency audit #78 both passed on that head. Windows validation #81 had failed because
   its expected path retained an 8.3 alias while production canonicalized the
   destination root. Test commit `3a38914` now derives its expectation through
   that canonical root resolver, and hosted run #82 passed. The denied
@@ -64,15 +68,15 @@
 
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
-the three formerly remote-only commits as ancestors. A fresh command-specific
-approval request was permitted for the reviewed Git push. The remote was
-fetched, confirmed as an ancestor, and advanced by fast-forward from
-`13ceb9f0e319cc0168d709b5664e52fdf417b461` to
-`ebf701953be630f2be551850bdba08fbfc420de5`. The local and remote development
-refs now match with zero unsynchronized commits. Draft PR #1 was updated and
-remains open in draft state. Windows validation #82 and Dependency audit #77
-passed on the synchronized head. See `docs/SYNC-REVIEW.md` for the outgoing
-review. Recovery refs and the verified local Git bundle remain preserved.
+the three formerly remote-only commits as ancestors. The latest synchronized
+checkpoint before the X11 increment was
+`5b800586ba87f4b1a48485f41ac7fb5223b71c31`. The remote was fetched and
+fast-forwarded through the previously reviewed increment. Draft PR #1 remains
+open in draft state; Windows validation #83 and Dependency audit #78 passed on
+that checkpoint. The X11 implementation and its status notes are separately
+reviewed as the current development increment. See `docs/SYNC-REVIEW.md` for
+the outgoing content review. Recovery refs and the verified local Git bundle
+remain preserved.
 
 ### Completion estimates and evidence
 
@@ -112,7 +116,7 @@ workflows. Production release readiness remains provisional.
 | B9 | Planned | Most of the 35 reference printing workflows remain unimplemented. |
 | B10 | Planned | The 32 reference gaming workflows, including sound and voice, remain unimplemented. |
 | B11 | Planned | Product and branding reference workflows remain unimplemented. |
-| B12 | Partial | Eleven additional templates have executable portions. Four remain planned and all external acceptance is open. |
+| B12 | Partial | Twelve additional templates have executable portions. X11 now generates a flat-bottomed compartment organizer using the 42 mm pitch and 7 mm height units. Mating feet, stack lip, hardware recesses and baseplate compatibility remain unimplemented. Three additional templates and all external acceptance remain open. |
 | B13 | Partial | Visual workflows, conditions, batches, recipes, and schedules exist. Broader typed nodes and restart recovery remain. |
 | B14 | Planned | Rigging, animation, audio/TTS, video, splats, live sculpting, and AR engines remain. |
 | B15 | Partial | Local REST, catalog import, and optional authenticated MCP exist. Remote registry, cost controls, and deployment guidance remain. |
@@ -130,9 +134,10 @@ copy operations with durable recovery and undo.
 Meshory work includes an isolated integrated workspace, authenticated durable
 Python service, bounded job and artifact storage, job history and diagnostics,
 provider inventory, workflow editing and execution, mesh and image processing,
-printable STL/3MF primitives, selected templates, REST/MCP integration, and
-the X04 two-material wall sign. Template records distinguish partial local
-implementation from real inference and external acceptance.
+printable STL/3MF primitives, selected templates, REST/MCP integration, the
+X04 two-material wall sign, and the X11 Gridfinity-dimensioned organizer
+prototype. Template records distinguish partial local implementation from
+real inference and external acceptance.
 
 ### Latest actual validation
 
@@ -142,6 +147,12 @@ implementation from real inference and external acceptance.
   systemd checks and CPU, provider and device-lane concurrency tests. No shell
   parser or Linux systemd validator is available here, so deployment lifecycle
   commands were not executed.
+- The subsequent X11 organizer increment passed the full service suite with 99
+  tests in 135.03 seconds. A focused four-test gallery/organizer run passed,
+  including closed 3MF topology, dimensional fit reporting, invalid-layout
+  rejection, and cancellation before publication. Python byte-compilation
+  passed. The generated organizer has no mating feet, stacking lip, or hardware
+  recesses and is not baseplate-compatible.
 - Vitest last passed 139 tests across 40 files. The production frontend build
   passed with existing OpenCascade externalization and large-chunk warnings.
   Frontend source did not change in this increment. Rust tests did change, and
@@ -170,10 +181,12 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-The synchronized GitHub publication is
-`ebf701953be630f2be551850bdba08fbfc420de5`. The fresh command-specific push
-approval succeeded for the reviewed outgoing commits. The earlier denied blob
-action was not retried and remains a separate unresolved review decision. A
+The X11 source increment `1f5d7f320d17a9eb299668aad9166522faee7377` follows
+the last synchronized checkpoint `5b800586ba87f4b1a48485f41ac7fb5223b71c31`.
+Windows validation #83 and Dependency audit #78 passed on that preceding
+checkpoint. The X11 source and its status documentation are the current
+reviewed publication increment. The earlier denied blob action was not retried
+and remains a separate unresolved review decision. A
 manual preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
@@ -190,15 +203,15 @@ in the external checklist while advancing independent P1 implementation.
 Next major tasks:
 1. Continue residual A2 format, sidecar, search, and full-library
    functionality, prioritizing gaps with data-loss or indexing impact.
-2. Continue locally executable A3 recovery cases and finish the
-   provisional A5 preview baseline while closing feasible A4 gates.
-3. Extend B2 with provider/model setup and remote-worker lifecycle. Per-device
-   queue foundations are implemented, while actual hardware validation remains
-   blocked on a reachable worker.
-4. Build reusable B3–B8 processing engines, then implement all verified
-   reference and extra templates with per-entry evidence.
-5. Re-run focused restore and archive cache gates after adjacent A2 changes,
-   without repeating unchanged external power-loss checks.
+2. Continue locally executable A3 recovery cases and close feasible A4/A5
+   gates. The preview remains provisional while installer and runtime acceptance
+   are unavailable.
+3. Implement X11 mating feet/stacking and the remaining feasible B12 templates,
+   retaining the prototype's explicit compatibility limits until then.
+4. Extend B2 with model setup and remote-worker lifecycle. Real inference,
+   hardware and GPU memory validation need a reachable worker.
+5. Build reusable B3–B8 processing engines, then implement verified reference
+   templates with per-entry evidence.
 
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
 4–8 engineer-months for Stage B. This broad estimate assumes one experienced
@@ -207,19 +220,16 @@ waits.
 
 ### Current task and exact resume point
 
-The latest implementation commit is `3a38914f52aac06bd65cc0719b2ef83a813d4b38`.
-It adds independently bounded CUDA lanes for TripoSR, reserves provider and
-GPU resources together while local provider affinity is unknown, exposes
-capacity in health, and corrects the Windows canonical-path fixture. The full
-Studio suite passed 97 tests in 131.16 seconds. The full locked Rust suite
-passed 195 library tests, with eight diagnostics ignored, plus one MockRuntime
-event test. Rust formatting and Python byte-compilation passed. Status commit
-`ebf701953be630f2be551850bdba08fbfc420de5` was fast-forward synchronized after
-explicit command-specific approval. Windows validation #82 and Dependency
-audit #77 passed, and draft PR #1 was updated. Resume with residual A2 format,
+The latest source commit is `1f5d7f320d17a9eb299668aad9166522faee7377`.
+It adds a bounded X11 organizer prototype with 42 mm pitch, 7 mm height units,
+compartments, STL/3MF output and a fit report. The full Studio suite passed 99
+tests in 135.03 seconds, followed by four focused gallery/organizer tests. The
+last synchronized head `5b800586ba87f4b1a48485f41ac7fb5223b71c31` passed Windows
+validation #83 and Dependency audit #78. Resume with residual A2 format,
 sidecar and library gaps, then advance A3 and feasible A4/A5 gates. Real
-inference, GPU memory behavior, power-loss, disk-full, installer packaging,
-desktop launch and production acceptance remain open.
+inference, baseplate-compatible X11 geometry, GPU memory behavior, power-loss,
+disk-full, installer packaging, desktop launch and production acceptance
+remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

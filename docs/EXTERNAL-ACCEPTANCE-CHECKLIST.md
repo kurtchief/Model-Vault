@@ -40,6 +40,10 @@ open and is not counted as a passed test.
 - [ ] Test each Tesla T4 independently. Record CPU fallback and out-of-memory
   recovery. Do not assume the two devices share VRAM.
 - [ ] Validate outputs in representative slicers and supported DCC tools.
+- [ ] Validate X11 organizer dimensions and drawer fit in a target slicer and
+  with a physical test print. Treat baseplate compatibility as unsupported
+  until mating feet and a stacking interface are implemented and separately
+  verified.
 - [ ] Validate authenticated remote processing and deployment scripts on the
   approved Linux/Proxmox test system without deploying from this development
   environment.
