@@ -909,6 +909,46 @@ mod tests {
         assert!(!f.dest.join("model.stl").exists());
     }
     #[test]
+    fn source_changed_after_review_with_same_size_and_timestamp_is_rejected() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let f = fixture();
+        let journal = prepare_fixture(&f);
+        let reviewed_modified = fs::metadata(&f.source).unwrap().modified().unwrap();
+        let changed = b"origina!";
+        assert_eq!(
+            changed.len(),
+            fs::metadata(&f.source).unwrap().len() as usize
+        );
+
+        let result = execute_with(&f.db, journal.id, |db, journal, item| {
+            copy_one_with(db, journal, item, || {
+                // Simulate an external writer changing the source after the
+                // verified pre-copy read, while preserving both metadata keys
+                // that could otherwise make the replacement look unchanged.
+                fs::write(&f.source, changed).map_err(db_err)?;
+                fs::File::options()
+                    .write(true)
+                    .open(&f.source)
+                    .and_then(|file| {
+                        file.set_times(std::fs::FileTimes::new().set_modified(reviewed_modified))
+                    })
+                    .map_err(db_err)
+            })
+        })
+        .unwrap();
+
+        assert_eq!(result.items[0].status, "review");
+        assert_eq!(fs::metadata(&f.source).unwrap().len(), changed.len() as u64);
+        assert_eq!(
+            fs::metadata(&f.source).unwrap().modified().unwrap(),
+            reviewed_modified
+        );
+        assert_eq!(fs::read(&f.source).unwrap(), changed);
+        assert_eq!(fs::read(f.dest.join("model.stl")).unwrap(), changed);
+        assert!(review(&f.db, journal.id, 1).is_err());
+        assert!(f.source.exists());
+    }
+    #[test]
     fn competing_writer_after_catalog_check_is_preserved_for_review() {
         let _guard = TEST_LOCK.lock().unwrap();
         let f = fixture();
