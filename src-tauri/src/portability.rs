@@ -840,6 +840,77 @@ mod restore_tests {
             .starts_with("restore-failed-")));
     }
     #[test]
+    fn failed_restore_rollback_retains_valid_safety_copy_and_staged_backup() {
+        let dir = Directory::new();
+        let current = dir.catalog("catalog.db", "original");
+        dir.catalog("restore-pending.db", "replacement");
+        let result = apply_pending_with_recovery(
+            &current,
+            |_, dest| {
+                dest.execute("DELETE FROM assets", []).unwrap();
+                Err("injected restore failure".into())
+            },
+            |_, dest| {
+                dest.execute_batch("DROP TABLE assets").map_err(db_err)?;
+                Err("injected rollback failure".into())
+            },
+        );
+
+        let error = result.unwrap_err();
+        assert!(error.contains("injected rollback failure"));
+        assert!(error.contains("startup-pre-restore-"));
+        assert!(error.contains("staged restore is retained"));
+        assert!(dir.0.join("restore-pending.db").exists());
+        let safety = fs::read_dir(&dir.0)
+            .unwrap()
+            .map(Result::unwrap)
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("startup-pre-restore-"))
+            })
+            .unwrap();
+        let safety_catalog =
+            Connection::open_with_flags(&safety, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        validate(&safety_catalog).unwrap();
+        assert_eq!(asset(&safety), "original");
+    }
+    #[test]
+    fn invalid_catalog_after_rollback_retains_safety_copy_and_staged_backup() {
+        let dir = Directory::new();
+        let current = dir.catalog("catalog.db", "original");
+        dir.catalog("restore-pending.db", "replacement");
+        let result = apply_pending_with_recovery(
+            &current,
+            |_, dest| {
+                dest.execute("DELETE FROM assets", []).unwrap();
+                Err("injected restore failure".into())
+            },
+            |_, dest| dest.execute_batch("DROP TABLE assets").map_err(db_err),
+        );
+
+        let error = result.unwrap_err();
+        assert!(error.contains("no such table"));
+        assert!(error.contains("startup-pre-restore-"));
+        assert!(error.contains("staged restore is retained"));
+        assert!(dir.0.join("restore-pending.db").exists());
+        let safety = fs::read_dir(&dir.0)
+            .unwrap()
+            .map(Result::unwrap)
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("startup-pre-restore-"))
+            })
+            .unwrap();
+        let safety_catalog =
+            Connection::open_with_flags(&safety, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        validate(&safety_catalog).unwrap();
+        assert_eq!(asset(&safety), "original");
+    }
+    #[test]
     fn invalid_staged_restore_is_quarantined() {
         let dir = Directory::new();
         let current = dir.catalog("catalog.db", "original");
@@ -913,6 +984,14 @@ fn apply_pending_with(
     path: &Path,
     restore: impl FnOnce(&Connection, &mut Connection) -> Result<(), String>,
 ) -> Result<Option<String>, String> {
+    apply_pending_with_recovery(path, restore, copy_database)
+}
+
+fn apply_pending_with_recovery(
+    path: &Path,
+    restore: impl FnOnce(&Connection, &mut Connection) -> Result<(), String>,
+    recover: impl FnOnce(&Connection, &mut Connection) -> Result<(), String>,
+) -> Result<Option<String>, String> {
     let pending = path.with_file_name("restore-pending.db");
     if !pending.exists() {
         return Ok(None);
@@ -957,8 +1036,16 @@ fn apply_pending_with(
             .map_err(db_err)?;
         validate(&original)?;
         let mut dest = Connection::open(path).map_err(db_err)?;
-        copy_database(&original, &mut dest)?;
-        validate(&dest)?;
+        let recovery_result = recover(&original, &mut dest).and_then(|_| validate(&dest));
+        if let Err(recovery_error) = recovery_result {
+            let safety_name = safety
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("startup safety copy");
+            return Err(format!(
+                "Restore rollback failed: {recovery_error}. The original catalog remains in safety copy {safety_name}, and the staged restore is retained"
+            ));
+        }
         drop(dest);
         fs::rename(&pending, &failed).map_err(db_err)?;
         return Ok(Some(format!(
