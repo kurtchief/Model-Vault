@@ -9,8 +9,8 @@ branch `codex/meshory-development`. The latest synchronized remote head is
 A2 scheduled-retry retention fix, published with its documentation checkpoint
 by normal fast-forward push. Draft PR #1 remains open against `main`. Windows
 validation #92 and Dependency audit #87 passed on the previous synchronized
-commit `4a47429`; Windows validation #93 and Dependency audit #88 are in
-progress on `fb8e67d`. No merge to `main` occurred.
+commit `4a47429`; Windows validation #93 and Dependency audit #88 passed on
+`fb8e67d`. No merge to `main` occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -50,7 +50,7 @@ resumable scan increments were pushed by normal fast-forward Git operations.
 The latest completed hosted workflows passed on `4a47429` (Windows validation
 #92 and Dependency audit #87). The source commit `337dbf5` and documentation
 commit `fb8e67d` were reviewed and pushed as a fast-forward. Windows validation
-#93 and Dependency audit #88 are in progress on `fb8e67d`. The outgoing
+#93 and Dependency audit #88 also passed on `fb8e67d`. The outgoing
 increment contains only
 `src-tauri/src/scanner.rs` plus six public-safe project documents. No secrets,
 private paths, model data or unrelated artifacts were found.

@@ -3055,4 +3055,4 @@ This Rust-only change did not rerun Vitest, the frontend build, or a Tauri
 no-bundle build. Windows validation and Dependency audit #92/#87 passed on the
 previous synchronized head `4a474292854a6b814f14e15017de8870638d1c78`. The
 current branch head `fb8e67d1d8b775449f91c3d33c9170d086753adf` was published.
-Windows validation #93 and Dependency audit #88 are in progress for that head.
+Windows validation #93 and Dependency audit #88 passed for that head.

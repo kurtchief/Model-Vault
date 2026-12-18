@@ -30,7 +30,7 @@ on `codex/meshory-development`. Windows validation #92 and Dependency audit
 #87 passed on the previous commit `4a47429`. Local source commit `337dbf5` adds
 scheduled-retry queue retention protection; its Rust suite, Cargo check,
 formatting and Clippy pass. Windows validation #93 and Dependency audit #88
-are in progress on `fb8e67d`. A new progress checkpoint is in
+passed on `fb8e67d`. A new progress checkpoint is in
 [progress](PROGRESS.md). Historical Stage B scope and evidence remain below and
 in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
 

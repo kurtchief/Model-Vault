@@ -53,7 +53,7 @@
   unrelated share data was used.
 - GitHub Windows validation #92 and Dependency audit #87 passed on the previous
   head `4a474292854a6b814f14e15017de8870638d1c78`. Windows validation #93 and
-  Dependency audit #88 are in progress on synchronized head `fb8e67d`.
+  Dependency audit #88 also passed on synchronized head `fb8e67d`.
 
 ### Cargo build storage
 
@@ -89,9 +89,10 @@ The dedicated branch is `codex/meshory-development`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Synchronized remote is
 `fb8e67d1d8b775449f91c3d33c9170d086753adf`; source commit `337dbf5` and its
 sanitized documentation checkpoint are synchronized. Windows validation #92
-and Dependency audit #87 passed on the previous head `4a47429`; current runs
-#93 and #88 are in progress. Draft PR #1 remains open against `main`. No force
-push, rewrite, `main` merge or production release occurred.
+and Dependency audit #87 passed on the previous head `4a47429`; Windows
+validation #93 and Dependency audit #88 passed on `fb8e67d`. Draft PR #1
+remains open against `main`. No force push, rewrite, `main` merge or production
+release occurred.
 The previous `create_blob` denial is separate and was not retried. The dirty
 Studio source/tests and generated `artifacts/` remain excluded.
 ### Completion estimates and evidence
