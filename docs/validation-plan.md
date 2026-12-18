@@ -3079,3 +3079,21 @@ incremental 0.27 GiB. This is below the 10 GiB target; no cleanup ran. The
 no-bundle build generated no MSI or NSIS installer. WiX and NSIS tools are not
 available in this environment. Interactive launch, clean installation,
 upgrade/rollback, WebView2 runtime and signing remain open.
+
+## A2 bounded scan-history maintenance, 2026-12-18
+
+The scan-start transaction now prunes scan activity outside the newest 100
+jobs. Active jobs and any job with saved `scan_work_items` are excluded from
+pruning, so interrupted and scheduled recovery queues remain available. Old
+`scan_errors` rows are deleted before their eligible parent job rows to honor
+the existing foreign key. A focused regression verifies recent diagnostics,
+active-job history, scheduled origin and recoverable work survive while old
+terminal rows and their diagnostics are removed.
+
+The focused regression passed. `npm.cmd run cargo:test` passed 209 locked
+offline Rust unit tests, with eight optional diagnostics ignored, plus one
+MockRuntime event test. `npm.cmd run cargo:check`, `npm.cmd run cargo:fmt`, and
+`npm.cmd run cargo:clippy` passed; Clippy reported six existing warnings. The
+threshold-aware validation wrapper measured Cargo target usage at 7.48 GiB
+before and after these checks, below the 10 GiB target; no cleanup ran. The
+frontend and committed-source Tauri build predate this Rust-only increment.

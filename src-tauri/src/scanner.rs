@@ -1,5 +1,5 @@
 use super::{db_err, Database};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -224,6 +224,32 @@ fn prune_old_scan_work(c: &Connection, source_id: i64) -> Result<(), String> {
     Ok(())
 }
 
+const SCAN_JOB_HISTORY_LIMIT: i64 = 100;
+
+fn prune_scan_history(tx: &Transaction<'_>) -> Result<(), String> {
+    tx.execute(
+        "DELETE FROM scan_errors WHERE job_id IN (
+            SELECT old.id FROM scan_jobs old
+            WHERE old.id NOT IN (SELECT recent.id FROM scan_jobs recent ORDER BY recent.id DESC LIMIT ?1)
+              AND old.status NOT IN ('running','cancelling')
+              AND NOT EXISTS(SELECT 1 FROM scan_work_items saved WHERE saved.job_id=old.id)
+        )",
+        [SCAN_JOB_HISTORY_LIMIT],
+    )
+    .map_err(db_err)?;
+    tx.execute(
+        "DELETE FROM scan_jobs WHERE id IN (
+            SELECT old.id FROM scan_jobs old
+            WHERE old.id NOT IN (SELECT recent.id FROM scan_jobs recent ORDER BY recent.id DESC LIMIT ?1)
+              AND old.status NOT IN ('running','cancelling')
+              AND NOT EXISTS(SELECT 1 FROM scan_work_items saved WHERE saved.job_id=old.id)
+        )",
+        [SCAN_JOB_HISTORY_LIMIT],
+    )
+    .map_err(db_err)?;
+    Ok(())
+}
+
 fn start_scan_inner(
     source_id: i64,
     app: AppHandle,
@@ -309,6 +335,7 @@ fn start_scan_inner(
         }
         (source_id, root, include_subfolders, id)
     };
+    prune_scan_history(&tx)?;
     tx.commit().map_err(db_err)?;
     drop(c);
     let cancelled = Arc::new(AtomicBool::new(false));
@@ -2340,6 +2367,107 @@ mod resumable_scan_tests {
             .unwrap(),
             4,
             "the four newest scan queues remain available"
+        );
+    }
+
+    #[test]
+    fn scan_history_retention_is_bounded_without_deleting_recovery_state() {
+        let fixture = Fixture::new("scan-history-retention");
+        let mut c = fixture.db.lock().unwrap();
+        let tx = c.transaction().unwrap();
+        for id in 1..=105_i64 {
+            let status = match id {
+                1 => "failed",
+                2 => "running",
+                _ => "completed",
+            };
+            tx.execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(?1,1,?2)",
+                params![id, status],
+            )
+            .unwrap();
+            tx.execute(
+                "INSERT INTO scan_errors(job_id,path,message) VALUES(?1,?2,'synthetic scan error')",
+                params![id, format!("fixture-{id}.stl")],
+            )
+            .unwrap();
+        }
+        tx.execute(
+            "INSERT INTO scan_work_items(job_id,path,kind,status) VALUES(1,'saved-work.stl','file','pending')",
+            [],
+        )
+        .unwrap();
+        tx.execute("INSERT INTO scheduled_scan_work(job_id) VALUES(1)", [])
+            .unwrap();
+
+        prune_scan_history(&tx).unwrap();
+        tx.commit().unwrap();
+
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM scan_jobs", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            102,
+            "the newest 100 rows and two protected older jobs remain"
+        );
+        for id in [1, 2, 6, 105] {
+            assert_eq!(
+                c.query_row("SELECT count(*) FROM scan_jobs WHERE id=?1", [id], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .unwrap(),
+                1,
+                "job {id} is retained"
+            );
+        }
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM scan_jobs WHERE id=5", [], |row| row
+                .get::<_, i64>(
+                0
+            ))
+            .unwrap(),
+            0,
+            "an old terminal job without recovery work is pruned"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_errors WHERE job_id=5",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0,
+            "error details are deleted before their parent job"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_errors WHERE job_id=6",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1,
+            "recent job diagnostics remain available"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=1",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1,
+            "older recoverable work is not pruned with history"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scheduled_scan_work WHERE job_id=1",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1,
+            "scheduled retry origin remains available"
         );
     }
 

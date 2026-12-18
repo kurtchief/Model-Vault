@@ -68,6 +68,19 @@ of the outgoing Git change. The prior executable and a separately labeled
 working-tree build remain preserved. No installer was generated; interactive
 launch, clean install, upgrade, rollback, WebView2 and signing remain open.
 
+## A2 bounded scan-history maintenance review
+
+The increment adds transactional retention for scan activity outside the newest
+100 jobs. Active jobs and every job with persisted recovery work remain
+untouched; eligible old terminal jobs have their diagnostic rows removed before
+their parent rows. The regression covers saved scheduled work, active history,
+recent diagnostics and removal of an old terminal job. The complete outgoing
+increment is `src-tauri/src/scanner.rs` and the related roadmap, feature,
+progress, release-checklist, validation and synchronization documentation.
+Review found no credentials, private infrastructure information, personal data,
+model-library content, or generated build artifacts in the outgoing change.
+The working-tree Studio edits and all of `artifacts/` are excluded.
+
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
 `codex/meshory-recovery-2026-12-17-deployment`, and
