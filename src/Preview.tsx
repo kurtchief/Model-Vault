@@ -4,7 +4,7 @@ export {thumbnailKey} from './ThumbnailCacheKey';
 import {thumbnailDescription} from './ThumbnailDescription';
 import {shouldRenderFilesystemWithSidecars,shouldReuseCachedThumbnail,shouldUseThumbnailWorker} from './ThumbnailRenderPolicy';
 import {useEffect,useRef,useState} from 'react';
-import {formats,loadModel,packageMetadata,parseModel} from './Formats';
+import {formats,loadModel,loadModelWithContentSha256,packageMetadata,parseModel} from './Formats';
 import {sceneFor} from './ThumbnailScene';
 import {backgroundThumbnailSupported,workerGeometry,workerRender} from './ThumbnailGeometry';
 import * as THREE from 'three';
@@ -31,29 +31,38 @@ async function drain(){
     const visible=t.clients.some(c=>c.live()&&c.visible());
     const reuseCache=shouldReuseCachedThumbnail(t.model.format,t.model.archiveIndex,visible);
     const companionAware=shouldRenderFilesystemWithSidecars(t.model.format,t.model.archiveIndex,visible);
-    let url=reuseCache?cache.get(t.key)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:t.key}).catch(()=>null):null;
+    let cacheKey=t.key;
+    let url=reuseCache?cache.get(cacheKey)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:cacheKey}).catch(()=>null):null;
     if(!url){
      if(!t.clients.some(c=>c.live()&&c.visible())&&!thumbnailWorkerFormats(t.model,false))throw Error('Deferred: format requires interactive rendering');
      await new Promise(r=>setTimeout(r,16));
      if(!t.clients.some(c=>c.live()))throw Error('Thumbnail cancelled');
      const useWorker=thumbnailWorkerFormats(t.model,visible)&&!companionAware;
      if(useWorker)url=(await workerRender(t.model))??null;
+     let obj:THREE.Object3D|undefined;
+     if(!url&&companionAware){
+      if(!t.model.location_id||t.model.thumbnail_revision===undefined)throw Error('A revisioned model location is required for sidecar thumbnails');
+      const loaded=await loadModelWithContentSha256(t.model.id,t.model.format,t.model.location_id);
+      obj=loaded.object;
+      cacheKey=thumbnailKey({...t.model,contentSha256:loaded.contentSha256});
+      url=cache.get(cacheKey)??await invoke<string|null>('cached_thumbnail',{id:t.model.id,key:cacheKey}).catch(()=>null);
+      if(url){dispose(obj);obj=undefined}
+     }
      if(!url){
-      if(!t.clients.some(c=>c.live()&&c.visible()))throw Error('Deferred: background rendering requires worker support');
-      const obj=await (useWorker?workerGeometry(t.model):geometry(t.model));
+      if(!t.clients.some(c=>c.live()&&c.visible())){if(obj)dispose(obj);throw Error('Deferred: background rendering requires worker support')}
+      obj??=await (useWorker?workerGeometry(t.model):geometry(t.model));
       try{
        const {scene,camera}=sceneFor(obj,192,144,t.model.format);
        const renderer=sharedRenderer??(sharedRenderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}));
        renderer.setSize(192,144);renderer.render(scene,camera);
        url=renderer.domElement.toDataURL('image/webp',0.88);
-      }finally{dispose(obj)}
+      }finally{dispose(obj);obj=undefined}
      }
-     if(!companionAware)await invoke('cache_thumbnail',{id:t.model.id,key:t.key,data:url});
+     if(!url)throw Error('Thumbnail rendering produced no image');
+     await invoke('cache_thumbnail',{id:t.model.id,key:cacheKey,data:url});
     }
-    if(!companionAware){
-     cache.set(t.key,url);
-     if(cache.size>128)cache.delete(cache.keys().next().value!);
-    }
+    cache.set(cacheKey,url);
+    if(cache.size>128)cache.delete(cache.keys().next().value!);
     t.clients.forEach(c=>c.resolve(url!));
    }catch(e){t.clients.forEach(c=>c.reject(e))}
    finally{active=0;current=undefined;notify()}

@@ -112,6 +112,29 @@ pub(crate) fn cache_thumbnail_inner(
                     return Err("Model changed while rendering thumbnail".into());
                 }
             }
+            Some("filesystem-content-v1") => {
+                let location_id = value
+                    .get(1)
+                    .and_then(serde_json::Value::as_i64)
+                    .ok_or("Invalid filesystem thumbnail key")?;
+                let content_sha256 = value
+                    .get(5)
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or("Invalid filesystem content thumbnail hash")?;
+                if content_sha256.len() != 64
+                    || !content_sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+                {
+                    return Err("Invalid filesystem content thumbnail hash".into());
+                }
+                let current: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM file_locations f JOIN assets a ON a.id=f.asset_id JOIN sources s ON s.id=f.source_id WHERE f.id=?1 AND a.id=?2 AND f.available=1 AND s.enabled=1 AND json_array('filesystem-content-v1',f.id,a.id,f.format,f.thumbnail_revision,?3)=?4)",
+                    params![location_id, id, content_sha256.to_ascii_lowercase(), key],
+                    |row| row.get(0),
+                ).map_err(db_err)?;
+                if !current {
+                    return Err("Model changed while rendering thumbnail".into());
+                }
+            }
             Some("archive-v3") => {
                 let source_hash = value
                     .get(2)
@@ -227,6 +250,52 @@ mod tests {
     fn invalid_payload_rejected() {
         assert!(decode("data:image/png;base64,YQ==").is_err());
         assert!(decode("data:image/svg+xml;base64,YQ==").is_err());
+    }
+
+    #[test]
+    fn sidecar_thumbnail_cache_requires_current_revisioned_location() {
+        let mut c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE generated_thumbnails(asset_id INTEGER NOT NULL,cache_key TEXT NOT NULL,data BLOB NOT NULL,accessed INTEGER NOT NULL,PRIMARY KEY(asset_id,cache_key));
+             CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+             CREATE TABLE assets(id INTEGER PRIMARY KEY);
+             CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
+             CREATE TABLE file_locations(id INTEGER PRIMARY KEY,asset_id INTEGER,source_id INTEGER,path TEXT,format TEXT,modified_at TEXT,size_bytes INTEGER,available INTEGER,thumbnail_revision INTEGER);
+             INSERT INTO app_settings(key,value) VALUES('thumbnail_cache_mb','128');
+             INSERT INTO assets(id) VALUES(7);
+             INSERT INTO sources(id,enabled) VALUES(2,1);
+             INSERT INTO file_locations(id,asset_id,source_id,path,format,modified_at,size_bytes,available,thumbnail_revision) VALUES(13,7,2,'fixture.obj','obj','same',42,1,4);",
+        ).unwrap();
+        let data = encode(b"\x89PNG\r\n\x1a\nfixture").unwrap();
+        let content_hash = "a".repeat(64);
+        let old_key =
+            serde_json::json!(["filesystem-content-v1", 13, 7, "obj", 4, content_hash]).to_string();
+        let new_key =
+            serde_json::json!(["filesystem-content-v1", 13, 7, "obj", 5, content_hash]).to_string();
+
+        c.execute(
+            "UPDATE file_locations SET thumbnail_revision=5 WHERE id=13",
+            [],
+        )
+        .unwrap();
+        let error = cache_thumbnail_inner(&mut c, 7, &old_key, &data).unwrap_err();
+        assert_eq!(error, "Model changed while rendering thumbnail");
+        cache_thumbnail_inner(&mut c, 7, &new_key, &data).unwrap();
+        let stored: String = c
+            .query_row(
+                "SELECT cache_key FROM generated_thumbnails WHERE asset_id=7",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, new_key);
+
+        let invalid = serde_json::json!(["filesystem-content-v1", 13, 7, "obj", 5, "not-a-sha256"])
+            .to_string();
+        assert_eq!(
+            cache_thumbnail_inner(&mut c, 7, &invalid, &data).unwrap_err(),
+            "Invalid filesystem content thumbnail hash"
+        );
     }
 
     #[test]

@@ -13,7 +13,7 @@ describe('filesystem sidecar thumbnail rendering', () => {
     }
   });
 
-  it('does not reuse or persist a cached preview for visible filesystem sidecars', () => {
+  it('requires loaded companion bytes before looking up a filesystem sidecar cache entry', () => {
     for (const format of ['obj', 'gltf', 'glb', 'fbx']) {
       expect(shouldReuseCachedThumbnail(format, undefined, true)).toBe(false);
     }

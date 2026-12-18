@@ -3,12 +3,12 @@
 ## Current branch and remote
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
-branch `codex/meshory-development`. The current remote base is
-`62d6e153c1d1f57a2133470955f76b4309bded54`, based on upstream `main`
+branch `codex/meshory-development`. The current synchronized remote head is
+`60dcc23b4344632956187d3f0f601ff2bce8f604`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit `bdc119b`
 preserves the three formerly remote-only commits. Draft PR #1 remains open
-against `main`. Windows validation #87 and Dependency audit #82 passed on the
-remote base. No merge to `main` has occurred.
+against `main`. Windows validation #88 and Dependency audit #83 passed on the
+current synchronized head. No merge to `main` has occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -18,10 +18,11 @@ generated `artifacts/`, virtual environment, Cargo target outputs, and recovery
 bundle are excluded. Stage B implementation is paused until the Stage A
 baseline gate passes.
 
-The A2 Unicode search source and documentation were fast-forward pushed in
-`62d6e153c1d1f57a2133470955f76b4309bded54`. Its hosted Windows validation #87
-and Dependency audit #82 passed. The storage-policy increment has a separate
-local test record below and requires its own command-specific push approval.
+The A2 Unicode search and Cargo storage-management increments were pushed by
+normal fast-forward Git operations. Windows validation #88 and Dependency
+audit #83 passed on `60dcc23b4344632956187d3f0f601ff2bce8f604`. A new A2
+filesystem sidecar-cache increment is in local review; its precise outgoing
+paths and scan results are recorded below before publication.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -345,27 +346,35 @@ sensitive-pattern matches.
 - studio-service/uv.lock
 - vite.config.ts
 
-## Current Cargo storage-management increment, 2026-12-18
+## Cargo storage-management increment, 2026-12-18
 
-The local commit `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6` records the storage
-policy and validation wrapper. A follow-up in this working tree improves the
-threshold behavior and its report. It changes `AGENTS.md`,
-`docs/PROGRESS.md`, `docs/SYNC-REVIEW.md`, `docs/validation-plan.md`, and
-`scripts/Invoke-CargoValidation.ps1`. Normal and full-debug formatting wrapper
-invocations passed. The active Cargo target measured 4.62 GiB, below the 10
-GiB target. A forced low-threshold check reported that protected/release output
-alone exceeded the review limit and skipped cleanup, leaving the target size
-unchanged.
+The commits `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6` and
+`60dcc23b4344632956187d3f0f601ff2bce8f604` record the storage policy,
+validation wrapper and threshold-safety follow-up. Both are synchronized to
+the authorized development branch. Windows validation #88 and Dependency
+audit #83 passed. Formatting wrapper invocations passed; a forced low-threshold
+check preserved protected release output and skipped cleanup. The active Cargo
+target measured 4.62 GiB, below the 10 GiB target at the last recorded scan.
 
-The local MSI and NSIS packages, isolated preview, recovery bundle, Cargo
-outputs, and X13 changes are not included. Both existing v1.2.0 installers are
-ignored under `artifacts/validation/`. Their hashes and signature status are
-recorded in the release and validation documents. No package was installed.
-The wrapper resolves the effective Cargo target directory through `cargo
-metadata`, reports examples and all target-root directories, protects existing
-installer/baseline hashes, and refuses cleanup outside the repository. It
-skips repeated debug cleanup if preserved release output alone exceeds the
-review limit. The prior denied
-GitHub `create_blob` action for the implementation audit has not been retried
-and remains uncleared. This increment uses ordinary local Git history and a
-separately reviewed Git push request if publication remains permitted.
+## A2 sidecar-cache increment review, 2026-12-18
+
+The reviewed local increment is based on synchronized head
+`60dcc23b4344632956187d3f0f601ff2bce8f604`. Its Stage A source, tests and
+documentation paths are `src-tauri/src/cache.rs`,
+`src/FilesystemObjThumbnail.test.ts`, `src/Formats.ts`,
+`src/ModelContentFingerprint.test.ts`, `src/ModelContentFingerprint.ts`,
+`src/Preview.tsx`, `src/ThumbnailCacheKey.test.ts`,
+`src/ThumbnailCacheKey.ts`, `src/ThumbnailRenderPolicy.test.ts`,
+`src/ThumbnailRenderPolicy.ts`, `docs/FEATURE-INVENTORY.md`,
+`docs/IMPLEMENTATION-AUDIT.md`, `docs/PROGRESS.md`,
+`docs/validation-plan.md`, and `docs/SYNC-REVIEW.md`.
+
+These changes hash exact primary and companion bytes for persisted filesystem
+preview cache identity and validate the active location revision before cache
+writes. The outgoing diff was reviewed for credentials, access tokens,
+personal information, private paths, private network addresses,
+model-library data and unrelated environment information; none was found.
+Generated outputs, recovery bundles and all uncommitted Stage B files are
+excluded. Publish only through the authorized normal fast-forward Git workflow;
+do not use the previously denied `create_blob` operation. After publication,
+verify the branch head, keep draft PR #1 current and inspect Actions runs.

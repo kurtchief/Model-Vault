@@ -2,6 +2,24 @@
 
 ## Snapshot
 
+- A2 filesystem sidecar thumbnail cache, 2026-12-18: previews for visible
+  filesystem OBJ, glTF, GLB and FBX now key persisted thumbnails by SHA-256 of
+  the exact primary and companion bytes consumed by parsing. The canonical
+  manifest sorts companion path/length/digest records, so same-size content
+  changes do not reuse stale images and read order does not alter identity.
+  Rust accepts writes only for a valid digest and the current enabled,
+  available location and thumbnail revision. Focused frontend regressions
+  passed 17 tests across four files; full Vitest passed 144 tests across 41
+  files. The production build, IPC check (172 commands, 202 payloads, 26
+  typed-helper payloads, zero unresolved dynamic calls), STEP/IGES smoke test,
+  offline npm audit, locked Rust suite (200 passed, 8 ignored, one MockRuntime
+  event test), Cargo check, formatting, Clippy, locked release build and
+  no-bundle Tauri build passed. Clippy retains six existing warnings and the
+  frontend build retains existing externalization/chunk warnings. SHA-256 is
+  computed after parsing bytes already loaded in the WebView, so reopening
+  still reads and parses model content. Network latency, WebView2 decoding and
+  large-file memory/runtime behavior remain unverified.
+
 - A2 full Unicode search case folding, 2026-12-17: source commit
   `c631ec6443f589a6d31e506830bf226254416d1c` adds pinned ICU4X
   `icu_casemap` 2.4.0 with Unicode 18 data. The shared SQLite `unicode_lower`

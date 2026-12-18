@@ -8,13 +8,12 @@
   completion gate is open. Preserve all existing Meshory source, tests, docs
   and commits. Do not resume Stage B work before a standalone Model-Vault
   baseline commit passes the gate in `AGENTS.md`.
-- Branch `codex/meshory-development`, package version 1.2.0. Local HEAD is
-  `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6`; remote PR head remains
-  `62d6e153c1d1f57a2133470955f76b4309bded54`. One reviewed maintenance commit
-  awaits synchronization. The branch
-  is 388 commits beyond `main`. Windows validation #87 and Dependency audit #82
-  passed on this head. Draft PR #1 remains open and draft. Local X13 multicolor
-  logo work is uncommitted and preserved, along with `artifacts/`; it is not
+- Branch `codex/meshory-development`, package version 1.2.0. Local HEAD and
+  remote draft PR #1 head are synchronized at
+  `60dcc23b4344632956187d3f0f601ff2bce8f604`, 390 commits beyond `main`.
+  Windows validation #88 and Dependency audit #83 passed on that head. The
+  current A2 sidecar-cache implementation is local and uncommitted. Local X13
+  multicolor logo work is uncommitted and preserved, along with `artifacts/`; it is not
   counted as complete, committed or published. The earlier `create_blob`
   denial remains uncleared and has not been retried.
 - Scope-weighted implementation estimates are 68% for Stage A, 25% for Stage
@@ -45,9 +44,15 @@
   executable was built after those packages, so they do not represent the
   current source state.
 - **Current task:** work exclusively on outstanding Stage A functional
-  requirements. Resume with the A2 gaps in the implementation audit and feature
-  inventory, then complete A3 functionality and the feasible A4/A5 baseline
-  gates. Keep the partial X13 files unchanged until Stage B resumes.
+  requirements. The active A2 change adds SHA-256 content manifests for
+  filesystem sidecar previews (OBJ/glTF/GLB/FBX), allowing persistent cache
+  reuse only for identical primary and companion bytes and current thumbnail
+  revisions. Focused and full frontend tests, production build, full Rust
+  tests/check/build, IPC/CSP, CAD smoke checks and offline npm audit passed.
+  Cargo formatting's threshold-aware scan measured 4.96 GiB before and after;
+  cleanup was not needed under the 10 GiB target.
+  Next: commit and sync this Stage A increment, then address the next A2
+  functional gap. Continue A3 and feasible A4/A5 gates. Keep X13 files unchanged.
 - Existing B2 worker scheduling remains preserved. Real inference, memory
   reservation and hardware measurements remain unverified while Stage B is
   paused.
@@ -59,9 +64,9 @@
   are not available through this shell. Network-share,
   desktop, installer, Node 22, Linux and GPU acceptance remain unavailable
   here.
-- Draft PR #1 remains open and draft against `main`. Windows validation #87 and
-  Dependency audit #82 passed on synchronized head
-  `62d6e153c1d1f57a2133470955f76b4309bded54`. Earlier normal Git pushes were
+- Draft PR #1 remains open and draft against `main`. Windows validation #88 and
+  Dependency audit #83 passed on synchronized head
+  `60dcc23b4344632956187d3f0f601ff2bce8f604`. Earlier normal Git pushes were
   permitted through command-specific review. The prior `create_blob` denial
   remains uncleared and was not retried. Manual preview and external
   acceptance, plus WiX/VBScript setup if MSI packaging is required, remain
@@ -106,9 +111,10 @@ exceeds the review limit. A full-symbol compile was not run.
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
 the three formerly remote-only commits as ancestors. The latest synchronized
-checkpoint is `62d6e153c1d1f57a2133470955f76b4309bded54`. The Unicode search
-source and documentation were fast-forward pushed, draft PR #1 was updated,
-and Windows validation #87 plus Dependency audit #82 passed. Source commit
+checkpoint is `60dcc23b4344632956187d3f0f601ff2bce8f604`. The Unicode search
+and Cargo storage-management source/documentation were fast-forward pushed,
+draft PR #1 was updated, and Windows validation #88 plus Dependency audit #83
+passed. Source commit
 `c631ec6` added A2 full Unicode case folding. The current tree also contains
 preserved, unfinished X13 changes. Keep them out of Stage A commits and
 publication while the sequence gate is open. See `docs/SYNC-REVIEW.md` for the
@@ -269,15 +275,19 @@ waits.
 
 ### Current task and exact resume point
 
-The latest synchronized commit is `62d6e153c1d1f57a2133470955f76b4309bded54`.
-The partial X13 work remains uncommitted and preserved. After disk cleanup, the
-compact-profile Rust suite passed 199 tests, with eight optional diagnostics
-ignored, plus one MockRuntime event test. The locked Windows release build
-completed. Resume with an implementable A2 gap identified in
-`IMPLEMENTATION-AUDIT.md` and `FEATURE-INVENTORY.md`. Do not edit or publish
-Stage B files until the standalone Stage A gate passes. Manual preview,
-network-share, installer, desktop, signing, Node 22, GPU and external acceptance
-checks remain open.
+The latest synchronized commit is `60dcc23b4344632956187d3f0f601ff2bce8f604`;
+Windows validation #88 and Dependency audit #83 passed on it. The current A2
+sidecar thumbnail cache implementation and documentation are local, with the
+Stage B X13 work and `artifacts/` preserved and excluded. Focused frontend tests
+passed 17 cases; the full frontend suite passed 144 tests across 41 files. The
+frontend build, IPC/CSP and typed payload check, STEP/IGES smoke test and offline
+npm audit passed. The compact-profile locked Rust suite passed 200 tests, with
+eight optional diagnostics ignored, plus one MockRuntime event test. Formatting,
+check, Clippy and locked optimized/no-bundle builds passed. Resume by finishing
+the current Stage A-only public diff review, committing and syncing it, then
+implementing the next A2 functional gap. Stage B stays paused until the
+standalone Stage A gate passes. Network-share, installer, desktop, signing,
+Node 22, GPU and external acceptance remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

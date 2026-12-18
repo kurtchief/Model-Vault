@@ -53,6 +53,39 @@ only. A full-symbol compilation was not run. Its command remains available for
 diagnosis. Compare cold and warm edit-build times
 at a later milestone before changing the default policy.
 
+## A2 content-addressed filesystem sidecar thumbnails, 2026-12-18
+
+Visible OBJ, glTF, GLB and FBX previews now compute a stable SHA-256 manifest
+from the exact primary and companion bytes read by the existing parser. The
+manifest sorts companion path, byte length and digest records. It is included
+in a `filesystem-content-v1` cache key with asset/location identity and the
+current thumbnail revision. The Rust cache writer accepts this key only when
+the digest is valid and the source location remains enabled, available and at
+the same revision. This permits persistent thumbnail reuse without relying on
+file size or timestamps for companion content. It avoids rerendering on an
+identical-content cache hit; it still reads and parses the geometry and
+sidecars on each reopen. Large-file memory behavior and real network/WebView2
+latency require runtime measurement.
+
+Focused fingerprint, OBJ sidecar, cache-key and render-policy tests passed 17
+tests across four files. Full Vitest passed 144 tests across 41 files. The
+production frontend build passed with the existing OpenCascade externalization
+and large-chunk warnings. IPC/CSP and typed payload checks passed (172
+commands, 202 payloads, 26 typed-helper payloads, zero unresolved dynamic
+calls); STEP/IGES smoke tests each loaded one mesh; offline npm audit reported
+zero vulnerabilities using cached advisory data. The locked offline Rust
+suite passed 200 tests, with eight optional diagnostics ignored, plus one
+MockRuntime event test. Cargo check, formatting, Clippy, optimized release
+build and Tauri no-bundle build passed; Clippy retains six existing warnings.
+The generated executable is unsigned, 24,818,176 bytes, SHA-256
+`D95B95721E9A318BDCCF3334AED549538C3E5A684207F73DEA183879CCDC1B3C`.
+No installer was generated from this source.
+The final `npm.cmd run cargo:fmt` rerun measured the target at 4.96 GiB
+before and after formatting (debug 2.13 GiB, release 2.83 GiB); no cleanup was
+needed because it remained below the 10 GiB target. It reported zero for the
+listed incremental, deps, bundle, examples and temporary subdirectories; the
+larger profile space is in build outputs.
+
 ## B12 X07 layered filament relief, 2026-12-17
 
 Source/test commit `663c8df4afea9c445f645bb744685dcb73231910` adds the X07

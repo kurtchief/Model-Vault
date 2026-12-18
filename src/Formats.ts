@@ -22,6 +22,7 @@ import {prepareAmfData} from './SafeAmf';
 import {MAX_3MF_METADATA_XML_BYTES,validate3mfXmlParts} from './Safe3mf';
 import {parseAmfGeometry} from './AmfGeometry';
 import {parseThreeMfGeometry} from './ThreeMfGeometry';
+import {modelContentSha256,type ModelCompanionBytes} from './ModelContentFingerprint';
 export const formats=['stl','obj','ply','3mf','amf','glb','gltf','fbx','off','step','stp','iges','igs'];
 export function localResource(url:string){if(/^(data:|blob:)/i.test(url))return url;throw Error('External model resources are disabled: '+url.slice(0,120))}
 function manager(){return new THREE.LoadingManager().setURLModifier(localResource)}
@@ -46,6 +47,12 @@ export async function loadModel(id:number,format:string,locationId:number):Promi
  if(!Number.isSafeInteger(locationId)||locationId<=0)throw Error('A selected model location is required');
  const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});return parseModel(raw,format,id,undefined,locationId);
 }
+export async function loadModelWithContentSha256(id:number,format:string,locationId:number):Promise<{object:THREE.Object3D;contentSha256:string}>{
+ if(!Number.isSafeInteger(locationId)||locationId<=0)throw Error('A selected model location is required');
+ const raw=await invoke<ArrayBuffer>('model_bytes',{id,locationId});const companions:ModelCompanionBytes[]=[];
+ const object=await parseModel(raw,format,id,undefined,locationId,(path,bytes)=>companions.push({path,bytes}));
+ return {object,contentSha256:await modelContentSha256(raw,companions)};
+}
 export async function parseModelForWorker(raw:ArrayBuffer,format:string):Promise<THREE.Object3D>{
  const normalized=format.toLowerCase();
  if(normalized==='gltf'||normalized==='glb'){
@@ -58,8 +65,8 @@ export async function parseModelForWorker(raw:ArrayBuffer,format:string):Promise
  if(normalized==='3mf')return Promise.resolve(parseThreeMfGeometry(raw));
  return parseModel(raw,normalized);
 }
-export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:ArchiveModelReference,locationId?:number):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
- const companion=(relative:string)=>{if(!Number.isSafeInteger(locationId)||!locationId)throw Error('A selected model location is required for filesystem companions');return invoke<ArrayBuffer>('model_companion',{id,locationId,relative})};
+export async function parseModel(raw:ArrayBuffer,format:string,id=0,archive?:ArchiveModelReference,locationId?:number,onCompanionRead?:(path:string,bytes:ArrayBuffer)=>void):Promise<THREE.Object3D>{const text=()=>new TextDecoder().decode(raw);
+ const companion=async(relative:string)=>{if(!Number.isSafeInteger(locationId)||!locationId)throw Error('A selected model location is required for filesystem companions');const bytes=await invoke<ArrayBuffer>('model_companion',{id,locationId,relative});onCompanionRead?.(relative,bytes);return bytes};
  switch(format){
  case 'stl':return mesh(new STLLoader().parse(raw));
  case 'obj':return archive

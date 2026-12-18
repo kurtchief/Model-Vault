@@ -10,7 +10,7 @@ export function shouldRenderFilesystemWithSidecars(
   );
 }
 
-/** Cached previews cannot represent mutable filesystem sidecar contents. */
+/** Filesystem sidecar previews need their content digest before cache lookup. */
 export function shouldReuseCachedThumbnail(
   format: string,
   archiveIndex: number | undefined,

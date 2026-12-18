@@ -21,6 +21,12 @@ describe('filesystem thumbnail identity', () => {
   it('changes after content invalidation advances the location revision', () => {
     expect(thumbnailKey(model)).not.toBe(thumbnailKey({ ...model, thumbnail_revision: 4 }));
   });
+  it('uses exact loaded source content for sidecar-aware filesystem previews', () => {
+    const before = thumbnailKey({ ...model, format: 'obj', contentSha256: 'a'.repeat(64) });
+    const after = thumbnailKey({ ...model, format: 'obj', contentSha256: 'b'.repeat(64) });
+    expect(before).toBe(JSON.stringify(['filesystem-content-v1', 12, 7, 'obj', 3, 'a'.repeat(64)]));
+    expect(after).not.toBe(before);
+  });
 });
 
 describe('archive background retry identity', () => {
