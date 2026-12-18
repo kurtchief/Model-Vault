@@ -57,7 +57,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(db_err)?;
-    if version > 29 {
+    if version > 30 {
         return Err("Catalog belongs to a newer ModelVault version".into());
     }
     if version > 0 && version < 28 {
@@ -357,6 +357,16 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
             .map_err(db_err)?;
         tx.execute_batch(
             "INSERT INTO schema_migrations(version) VALUES(29); PRAGMA user_version=29;",
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    if version < 30 {
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/030_scheduled_scan_resume.sql"))
+            .map_err(db_err)?;
+        tx.execute_batch(
+            "INSERT INTO schema_migrations(version) VALUES(30); PRAGMA user_version=30;",
         )
         .map_err(db_err)?;
         tx.commit().map_err(db_err)?;
@@ -757,6 +767,7 @@ mod hardening_tests {
             include_str!("../migrations/027_thumbnail_revisions.sql"),
             include_str!("../migrations/028_copy_undo_recovery.sql"),
             include_str!("../migrations/029_resumable_scan_work.sql"),
+            include_str!("../migrations/030_scheduled_scan_resume.sql"),
         ];
         let root = std::env::temp_dir().join(format!(
             "modelvault-migration-matrix-{}-{}",
@@ -789,6 +800,15 @@ mod hardening_tests {
                     )
                     .unwrap();
             }
+            if version == 26 {
+                builder
+                    .execute_batch(
+                        "INSERT INTO sources(id,path) VALUES(1,'scheduled-source');
+                         INSERT INTO scan_jobs(id,source_id,status) VALUES(100,1,'running');
+                         INSERT INTO scheduled_scan_jobs(job_id) VALUES(100);",
+                    )
+                    .unwrap();
+            }
             let path = root.join(format!("v{version}.db"));
             builder
                 .execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()])
@@ -805,8 +825,20 @@ mod hardening_tests {
                 .unwrap();
             assert_eq!(
                 result,
-                (29, "Existing model".into(), 1, 1),
+                (30, "Existing model".into(), 1, 1),
                 "schema {version}"
+            );
+            let scheduled_origin: i64 = upgraded
+                .query_row(
+                    "SELECT count(*) FROM scheduled_scan_work WHERE job_id=100",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                scheduled_origin,
+                if version >= 26 { 1 } else { 0 },
+                "scheduled job migration backfill from schema {version}"
             );
         }
         drop(builder);
@@ -824,7 +856,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            29
+            30
         );
         c.execute("INSERT INTO assets(display_name) VALUES('test model')", [])
             .unwrap();
@@ -886,7 +918,7 @@ mod hardening_tests {
         ));
         let path = dir.join("catalog.db");
         let c = initialize_db(&path).unwrap();
-        c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE scheduled_scan_jobs; DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DROP TABLE scan_schedules; ALTER TABLE file_locations DROP COLUMN thumbnail_revision; CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,interval_minutes INTEGER NOT NULL CHECK(interval_minutes BETWEEN 15 AND 10080),next_at INTEGER NOT NULL); DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();
+        c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP INDEX idx_scan_jobs_scheduled_resume; DROP TABLE scheduled_scan_work; DROP TABLE scheduled_scan_jobs; DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DROP TABLE scan_schedules; ALTER TABLE file_locations DROP COLUMN thumbnail_revision; CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,interval_minutes INTEGER NOT NULL CHECK(interval_minutes BETWEEN 15 AND 10080),next_at INTEGER NOT NULL); DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();
         c.execute_batch("DROP TABLE studio_derivations; DROP TABLE studio_runs; DROP TABLE file_copy_items; DROP TABLE file_copy_plans; DROP TABLE archive_index_state; DROP TABLE scan_work_items;").unwrap();
         c.execute_batch(include_str!("../migrations/012_archive_state.sql"))
             .unwrap();
@@ -895,7 +927,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            29
+            30
         );
         assert_eq!(
             c.query_row(
@@ -965,7 +997,11 @@ mod hardening_tests {
                  INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running'),(2,2,'cancelling'),(3,3,'running');
                  INSERT INTO scan_schedules(source_id,interval_minutes,next_at)
                    VALUES(1,15,unixepoch()+3600),(2,30,unixepoch()+3600),(3,45,unixepoch()+3600);
-                 INSERT INTO scheduled_scan_jobs(job_id) VALUES(1),(2);",
+                 INSERT INTO scheduled_scan_jobs(job_id) VALUES(1),(2);
+                 INSERT INTO scheduled_scan_work(job_id) VALUES(1),(2);
+                 INSERT INTO scan_work_items(job_id,path,kind,status)
+                   VALUES(1,'offline-source-a','directory','pending'),
+                         (2,'offline-source-b','directory','pending');",
             )
             .unwrap();
         }
@@ -992,6 +1028,16 @@ mod hardening_tests {
         assert_eq!(
             retry_schedules, 2,
             "manual interrupted scans do not consume scheduled retries"
+        );
+        assert_eq!(
+            crate::scheduler::resumable_scheduled_scan(&c, 1).unwrap(),
+            Some(1),
+            "the next scheduled attempt can find the saved interrupted work"
+        );
+        assert_eq!(
+            crate::scheduler::resumable_scheduled_scan(&c, 3).unwrap(),
+            None,
+            "manual interrupted scans are not automatically resumed by schedules"
         );
         let active_scans: i64 = c
             .query_row(

@@ -23,6 +23,12 @@ pub fn scan_schedule(
 fn set_scan_schedule(c: &Connection, source_id: i64, minutes: Option<i64>) -> Result<(), String> {
     match minutes {
         None => {
+            c.execute(
+                "DELETE FROM scheduled_scan_work WHERE job_id IN
+                 (SELECT id FROM scan_jobs WHERE source_id=?1)",
+                [source_id],
+            )
+            .map_err(db_err)?;
             c.execute("DELETE FROM scan_schedules WHERE source_id=?1", [source_id])
                 .map_err(db_err)?;
         }
@@ -59,6 +65,34 @@ fn due_source(c: &Connection) -> Result<Option<i64>, String> {
     c.query_row("SELECT s.source_id FROM scan_schedules s JOIN sources ON sources.id=s.source_id WHERE enabled=1 AND next_at<=unixepoch() AND NOT EXISTS(SELECT 1 FROM scan_jobs WHERE status IN ('running','cancelling')) ORDER BY next_at LIMIT 1", [], |r| r.get(0))
         .optional()
         .map_err(db_err)
+}
+
+pub(super) fn resumable_scheduled_scan(
+    c: &Connection,
+    source_id: i64,
+) -> Result<Option<i64>, String> {
+    c.query_row(
+        "SELECT j.id FROM scan_jobs j
+         JOIN sources s ON s.id=j.source_id AND s.enabled=1
+         JOIN scheduled_scan_work w ON w.job_id=j.id
+         WHERE j.source_id=?1 AND j.status IN ('interrupted','partial','failed')
+           AND EXISTS(SELECT 1 FROM scan_work_items i WHERE i.job_id=j.id)
+         ORDER BY j.id DESC LIMIT 1",
+        [source_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(db_err)
+}
+
+pub(super) fn release_terminal_scheduled_work(c: &Connection, job_id: i64) -> Result<(), String> {
+    c.execute(
+        "DELETE FROM scheduled_scan_work WHERE job_id=?1
+         AND EXISTS(SELECT 1 FROM scan_jobs WHERE id=?1 AND status IN ('completed','cancelled'))",
+        [job_id],
+    )
+    .map_err(db_err)?;
+    Ok(())
 }
 
 pub(super) fn advance_schedule(c: &Connection, source_id: i64) -> Result<(), String> {
@@ -294,7 +328,9 @@ mod tests {
         c.execute_batch(
             "CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
              CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY,interval_minutes INTEGER NOT NULL,next_at INTEGER NOT NULL,retry_attempt INTEGER NOT NULL DEFAULT 0);
-             CREATE TABLE scan_jobs(status TEXT NOT NULL);",
+             CREATE TABLE scan_jobs(id INTEGER PRIMARY KEY,source_id INTEGER,status TEXT NOT NULL);
+             CREATE TABLE scheduled_scan_jobs(job_id INTEGER PRIMARY KEY);
+             CREATE TABLE scheduled_scan_work(job_id INTEGER PRIMARY KEY);",
         )
         .unwrap();
         c
@@ -376,8 +412,11 @@ mod tests {
         .unwrap();
 
         assert_eq!(due_source(&c).unwrap(), Some(2));
-        c.execute("INSERT INTO scan_jobs VALUES('running')", [])
-            .unwrap();
+        c.execute(
+            "INSERT INTO scan_jobs(source_id,status) VALUES(1,'running')",
+            [],
+        )
+        .unwrap();
         assert_eq!(due_source(&c).unwrap(), None);
         c.execute("UPDATE scan_jobs SET status='finished'", [])
             .unwrap();
@@ -458,11 +497,14 @@ mod tests {
         let c = schedule_db();
         c.execute_batch(
             "INSERT INTO sources VALUES(1,1);
-             INSERT INTO scan_schedules VALUES(1,15,4102444800,2);",
+             INSERT INTO scan_schedules VALUES(1,15,4102444800,2);
+             INSERT INTO scan_jobs VALUES(1,1,'completed'),(2,1,'cancelled');
+             INSERT INTO scheduled_scan_jobs VALUES(1),(2);
+             INSERT INTO scheduled_scan_work VALUES(1),(2);",
         )
         .unwrap();
 
-        for status in ["completed", "cancelled"] {
+        for (job_id, status) in [(1, "completed"), (2, "cancelled")] {
             record_scheduled_scan_outcome(&c, 1, status).unwrap();
             let (attempt, next_at): (i64, i64) = c
                 .query_row(
@@ -473,8 +515,45 @@ mod tests {
                 .unwrap();
             assert_eq!(attempt, 0);
             assert_eq!(next_at, 4102444800);
+            release_terminal_scheduled_work(&c, job_id).unwrap();
         }
         record_scheduled_scan_outcome(&c, 99, "partial").unwrap();
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM scheduled_scan_work", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0,
+            "terminal scheduled outcomes release recovery markers"
+        );
+    }
+
+    #[test]
+    fn scheduled_recovery_selects_latest_saved_scheduled_work_only() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE sources(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
+             CREATE TABLE scan_jobs(id INTEGER PRIMARY KEY,source_id INTEGER,status TEXT NOT NULL);
+             CREATE TABLE scheduled_scan_work(job_id INTEGER PRIMARY KEY);
+             CREATE TABLE scan_work_items(job_id INTEGER NOT NULL,path TEXT NOT NULL);
+             INSERT INTO sources VALUES(1,1),(2,1),(3,0);
+             INSERT INTO scan_jobs VALUES
+               (1,1,'interrupted'),(2,1,'partial'),(3,1,'failed'),
+               (4,1,'completed'),(5,2,'failed'),(6,3,'failed'),(7,1,'failed');
+             INSERT INTO scheduled_scan_work VALUES(1),(2),(3),(4),(5),(6),(7);
+             INSERT INTO scan_work_items VALUES(1,'a'),(2,'b'),(3,'c'),(4,'d'),(5,'e'),(6,'f');",
+        )
+        .unwrap();
+
+        assert_eq!(resumable_scheduled_scan(&c, 1).unwrap(), Some(3));
+        assert_eq!(resumable_scheduled_scan(&c, 2).unwrap(), Some(5));
+        assert_eq!(resumable_scheduled_scan(&c, 3).unwrap(), None);
+
+        c.execute("UPDATE scan_jobs SET status='completed' WHERE id=3", [])
+            .unwrap();
+        assert_eq!(resumable_scheduled_scan(&c, 1).unwrap(), Some(2));
+        c.execute("DELETE FROM scan_work_items WHERE job_id=2", [])
+            .unwrap();
+        assert_eq!(resumable_scheduled_scan(&c, 1).unwrap(), Some(1));
     }
 
     #[test]
@@ -482,7 +561,9 @@ mod tests {
         let c = schedule_db();
         c.execute_batch(
             "INSERT INTO sources VALUES(1,1);
-             INSERT INTO scan_schedules VALUES(1,15,0,2);",
+             INSERT INTO scan_schedules VALUES(1,15,0,2);
+             INSERT INTO scan_jobs VALUES(1,1,'partial');
+             INSERT INTO scheduled_scan_work VALUES(1);",
         )
         .unwrap();
 
@@ -518,6 +599,13 @@ mod tests {
             )
             .unwrap(),
             0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM scheduled_scan_work", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0,
+            "removing a schedule clears its automatic resume marker"
         );
     }
 }

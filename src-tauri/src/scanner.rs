@@ -215,6 +215,11 @@ fn start_scan_inner(
     if active > 0 {
         return Err("Another scan is already active".into());
     }
+    let resume_job = resume_job.or(if scheduled {
+        super::scheduler::resumable_scheduled_scan(&tx, source_id)?
+    } else {
+        None
+    });
     let (source_id, root, include_subfolders, id) = if let Some(id) = resume_job {
         let resumable: Option<(i64, String, bool)> = tx
             .query_row(
@@ -239,6 +244,13 @@ fn start_scan_inner(
         .map_err(db_err)?;
         tx.execute("DELETE FROM scan_errors WHERE job_id=?1", [id])
             .map_err(db_err)?;
+        if scheduled {
+            tx.execute(
+                "INSERT OR IGNORE INTO scheduled_scan_jobs(job_id) VALUES(?1)",
+                [id],
+            )
+            .map_err(db_err)?;
+        }
         (source_id, root, include_subfolders, id)
     } else {
         let (root, include_subfolders): (String, bool) = tx
@@ -250,6 +262,13 @@ fn start_scan_inner(
             .map_err(db_err)?;
         tx.execute(
             "DELETE FROM scan_work_items WHERE job_id IN (SELECT id FROM scan_jobs WHERE source_id=?1 AND id NOT IN (SELECT id FROM scan_jobs WHERE source_id=?1 ORDER BY id DESC LIMIT 4))",
+            [source_id],
+        )
+        .map_err(db_err)?;
+        tx.execute(
+            "DELETE FROM scheduled_scan_work WHERE job_id IN
+             (SELECT j.id FROM scan_jobs j WHERE j.source_id=?1
+              AND NOT EXISTS(SELECT 1 FROM scan_work_items w WHERE w.job_id=j.id))",
             [source_id],
         )
         .map_err(db_err)?;
@@ -266,6 +285,8 @@ fn start_scan_inner(
         .map_err(db_err)?;
         if scheduled {
             tx.execute("INSERT INTO scheduled_scan_jobs(job_id) VALUES(?1)", [id])
+                .map_err(db_err)?;
+            tx.execute("INSERT INTO scheduled_scan_work(job_id) VALUES(?1)", [id])
                 .map_err(db_err)?;
             super::scheduler::advance_schedule(&tx, source_id)?;
         }
@@ -321,6 +342,7 @@ fn start_scan_inner(
                     tx.execute("DELETE FROM scheduled_scan_jobs WHERE job_id=?1", [id])
                         .map_err(db_err)?;
                 }
+                super::scheduler::release_terminal_scheduled_work(&tx, id)?;
                 tx.commit().map_err(db_err)?;
                 Ok(())
             })()
