@@ -99,12 +99,12 @@ Routine Rust validation uses reduced debug symbols and disables incremental
 compilation; `npm.cmd run cargo:test:debug` preserves full symbols and
 incremental compilation for diagnosis. `scripts/Invoke-CargoValidation.ps1`
 uses Cargo metadata, a configurable 10 GiB target and 15 GiB cleanup review,
-checks for active Rust, Tauri, frontend/Python tests, and Windows compiler
-processes, uses Cargo's profile-scoped cleanup, and hashes the release
+checks for active Cargo/Rust/Tauri and Windows compiler processes that may use
+the target, uses Cargo's profile-scoped cleanup, and hashes the release
 executable, all isolated previews, installer packages, and designated
-milestone baselines. A synthetic process-guard check covers active Cargo,
-Vitest and pytest processes, ignores a service process, and avoids matching the
-current formatter wrapper. The full
+milestone baselines. Synthetic process-guard checks recognize active Cargo,
+rustc, and MSVC compiler processes while ignoring unrelated Node/Python
+processes and the current formatter wrapper. The full
 symbol compile was not run; the full-debug wrapper path was checked with
 formatting earlier. The measured target remained under 10 GiB before and after
 the latest validation, so no cleanup was needed and no build performance was

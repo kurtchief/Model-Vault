@@ -3128,11 +3128,11 @@ file under `artifacts/preview/`, `artifacts/baselines/`, Cargo release bundles,
 and named installer packages under `artifacts/`; this protects versioned
 isolated previews as well as generic preview names.
 
-The Cargo cleanup guard was extended to fail closed on active Rust/Tauri builds,
-frontend test/build runners, Python test runners, and Windows compiler processes.
-Synthetic checks passed for active Cargo, Vitest and pytest processes, an
-unrelated Python service, and the currently running formatter wrapper. The
-PowerShell parser check and `npm.cmd run cargo:fmt` passed after this change.
-The 7.48 GiB target remains below the 10 GiB goal, so the cleanup branch and
-live process inventory were not invoked during this validation; the earlier
-16.56 GiB profile-scoped cleanup is the only measured cleanup operation.
+The Cargo cleanup guard fails closed if a Cargo/Rust/Tauri build or a Windows
+compiler process is active. Synthetic checks passed for Cargo, rustc, MSVC
+`cl.exe`, and unrelated Node/Python processes. The local PowerShell CIM process
+inventory is unavailable, so the guard uses the supported `Get-Process`
+interface and reports only process names and IDs. The live process inventory,
+PowerShell parser check, and `npm.cmd run cargo:fmt` passed after this change.
+The 7.48 GiB target remains below the 10 GiB goal, so cleanup did not run; the
+earlier 16.56 GiB profile-scoped cleanup is the only measured cleanup.

@@ -107,10 +107,10 @@ paths are `src-tauri/src/lib.rs`, `src/main.tsx`, `vite.config.ts`, and
 progress, release, sync and validation docs.
 The cleanup wrapper also hashes every preview and baseline file and all
 named installer packages under the approved artifact directory before a
-threshold cleanup. It now checks for active Rust, Tauri, frontend/Python test,
-and Windows compiler processes before calling Cargo cleanup. Synthetic process
-guard cases and PowerShell parsing passed; the actual cleanup path did not run
-because target usage remains below threshold. Cargo metadata/manifest discovery
+threshold cleanup. It checks for active Cargo/Rust/Tauri and Windows compiler
+processes before calling Cargo cleanup. Synthetic process guard cases and
+PowerShell parsing passed; the actual cleanup path did not run because target
+usage remains below threshold. Cargo metadata/manifest discovery
 found one active target at 7.48 GiB, so this increment reclaimed no additional
 space. The local Studio edits and generated `artifacts/` remain excluded. The
 source change received a sensitive-pattern review with no matches.
