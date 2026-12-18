@@ -8,11 +8,12 @@
   completion gate is open. Preserve all existing Meshory source, tests, docs
   and commits. Do not resume Stage B work before a standalone Model-Vault
   baseline commit passes the gate in `AGENTS.md`.
-- Branch `codex/meshory-development`, package version 1.2.0. Local HEAD and
-  remote draft PR #1 head are synchronized at
-  `60dcc23b4344632956187d3f0f601ff2bce8f604`, 390 commits beyond `main`.
+- Branch `codex/meshory-development`, package version 1.2.0. Latest A2 source
+  commit is `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c`; remote draft PR #1
+  head is `60dcc23b4344632956187d3f0f601ff2bce8f604`. The reviewed A2 source
+  and current sync-status documentation await fast-forward synchronization.
   Windows validation #88 and Dependency audit #83 passed on that head. The
-  current A2 sidecar-cache implementation is local and uncommitted. Local X13
+  The A2 sidecar-cache implementation is committed locally. Local X13
   multicolor logo work is uncommitted and preserved, along with `artifacts/`; it is not
   counted as complete, committed or published. The earlier `create_blob`
   denial remains uncleared and has not been retried.
@@ -51,7 +52,7 @@
   tests/check/build, IPC/CSP, CAD smoke checks and offline npm audit passed.
   Cargo formatting's threshold-aware scan measured 4.96 GiB before and after;
   cleanup was not needed under the 10 GiB target.
-  Next: commit and sync this Stage A increment, then address the next A2
+  Next: sync this Stage A increment, then address the next A2
   functional gap. Continue A3 and feasible A4/A5 gates. Keep X13 files unchanged.
 - Existing B2 worker scheduling remains preserved. Real inference, memory
   reservation and hardware measurements remain unverified while Stage B is
@@ -275,17 +276,18 @@ waits.
 
 ### Current task and exact resume point
 
-The latest synchronized commit is `60dcc23b4344632956187d3f0f601ff2bce8f604`;
-Windows validation #88 and Dependency audit #83 passed on it. The current A2
-sidecar thumbnail cache implementation and documentation are local, with the
+Latest A2 source commit is `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c`; the latest synchronized
+commit remains `60dcc23b4344632956187d3f0f601ff2bce8f604`. Windows validation
+#88 and Dependency audit #83 passed on the synchronized commit. The current A2
+sidecar thumbnail cache implementation and documentation are committed locally, with the
 Stage B X13 work and `artifacts/` preserved and excluded. Focused frontend tests
 passed 17 cases; the full frontend suite passed 144 tests across 41 files. The
 frontend build, IPC/CSP and typed payload check, STEP/IGES smoke test and offline
 npm audit passed. The compact-profile locked Rust suite passed 200 tests, with
 eight optional diagnostics ignored, plus one MockRuntime event test. Formatting,
-check, Clippy and locked optimized/no-bundle builds passed. Resume by finishing
-the current Stage A-only public diff review, committing and syncing it, then
-implementing the next A2 functional gap. Stage B stays paused until the
+check, Clippy and locked optimized/no-bundle builds passed. Resume by pushing
+the reviewed local commit when permitted, then implementing the next A2
+functional gap. Stage B stays paused until the
 standalone Stage A gate passes. Network-share, installer, desktop, signing,
 Node 22, GPU and external acceptance remain open.
 

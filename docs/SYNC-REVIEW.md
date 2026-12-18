@@ -21,8 +21,8 @@ baseline gate passes.
 The A2 Unicode search and Cargo storage-management increments were pushed by
 normal fast-forward Git operations. Windows validation #88 and Dependency
 audit #83 passed on `60dcc23b4344632956187d3f0f601ff2bce8f604`. A new A2
-filesystem sidecar-cache increment is in local review; its precise outgoing
-paths and scan results are recorded below before publication.
+filesystem sidecar-cache commit is locally reviewed and awaits synchronization;
+its precise outgoing paths and scan results are recorded below.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -358,7 +358,8 @@ target measured 4.62 GiB, below the 10 GiB target at the last recorded scan.
 
 ## A2 sidecar-cache increment review, 2026-12-18
 
-The reviewed local increment is based on synchronized head
+The reviewed commit `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c` is based on
+synchronized head
 `60dcc23b4344632956187d3f0f601ff2bce8f604`. Its Stage A source, tests and
 documentation paths are `src-tauri/src/cache.rs`,
 `src/FilesystemObjThumbnail.test.ts`, `src/Formats.ts`,
