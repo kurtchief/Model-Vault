@@ -39,6 +39,37 @@ function Get-Sha256([string]$Path) {
     }
 }
 
+function Test-IsActiveBuildOrTestProcess($Process) {
+    if ($Process.ProcessId -eq $PID) { return $false }
+    $name = ([string]$Process.Name).ToLowerInvariant()
+    $commandLine = [string]$Process.CommandLine
+    switch ($name) {
+        { $_ -in @('cargo.exe', 'rustc.exe', 'rustdoc.exe', 'tauri.exe', 'tauri-cli.exe', 'cl.exe', 'link.exe', 'lib.exe', 'rc.exe', 'msbuild.exe', 'cmake.exe', 'ninja.exe') } { return $true }
+        { $_ -in @('node.exe', 'npm.exe', 'npm.cmd', 'vite.exe', 'vitest.exe', 'pytest.exe') } {
+            return $commandLine -match '(?i)(vitest|jest|vite|tauri|tsc|webpack|rollup|pytest|npm(?:-cli)?\.js.*\b(?:run\s+)?(?:test|build|install|ci)\b)'
+        }
+        { $_ -in @('python.exe', 'python3.exe') } {
+            return $commandLine -match '(?i)(pytest|unittest|compileall|mypy|ruff)'
+        }
+        { $_ -in @('powershell.exe', 'pwsh.exe') } {
+            return $commandLine -match '(?i)Invoke-CargoValidation\.ps1.*-Task\s+(test|check|build|clippy)\b'
+        }
+        { $_ -eq 'dotnet.exe' } {
+            return $commandLine -match '(?i)(\btest\b|\bbuild\b|\bmsbuild\b)'
+        }
+        default { return $false }
+    }
+}
+
+function Get-ActiveBuildOrTestProcesses {
+    $processes = Get-CimInstance -ClassName Win32_Process -ErrorAction Stop
+    foreach ($process in $processes) {
+        if (Test-IsActiveBuildOrTestProcess $process) {
+            [pscustomobject]@{ ProcessName = $process.Name; Id = $process.ProcessId }
+        }
+    }
+}
+
 function Write-CargoUsage([string]$Label) {
     $relativePaths = @(
         'debug', 'release',
@@ -131,10 +162,10 @@ if ($targetGiBBefore -gt $CleanupReviewGiB) {
     if ($nonDevGiB -gt $CleanupReviewGiB) {
         Write-Output ("Cleanup review triggered, but protected/release output alone is {0:N2} GiB. Keeping it and skipping a dev-profile clean that cannot bring usage below the review threshold." -f $nonDevGiB)
     } else {
-        $active = @(Get-Process -Name cargo, rustc -ErrorAction SilentlyContinue)
+        $active = @(Get-ActiveBuildOrTestProcesses)
         if ($active.Count -gt 0) {
-            $active | Select-Object ProcessName, Id | Format-Table -AutoSize | Out-String | Write-Output
-            throw 'Cleanup review triggered, but a Cargo or rustc process is active. No artifacts were removed.'
+            $active | Format-Table -AutoSize | Out-String | Write-Output
+            throw 'Cleanup review triggered, but a build or test process is active. No artifacts were removed.'
         }
 
         $protectedBefore = Get-ProtectedArtifactHashes

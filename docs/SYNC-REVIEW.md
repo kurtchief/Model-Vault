@@ -11,14 +11,14 @@ PR #1 remains open against `main`. Windows validation #97 and Dependency audit
 #92 passed for `829e155`; #93/#88 passed on source-containing commit
 `fb8e67d`. No merge to `main` occurred.
 
-Local commit `201aaf6dc1d2664175e83daa07b505a3135f09d9` is a direct child of
-the verified remote and is the sole outgoing commit. It contains the reviewed
-source-removal lifecycle fix, test discovery exclusion, cleanup guard update,
-and public-safe project documentation. PR #1 remains on `829e155`. No hosted
-workflow has run for the local commit. This synchronization attempt was not
-submitted: the earlier `create_blob` denial remains uncleared and no supported
-manual clearance control is available in the current session. No alternate
-publication mechanism was used.
+Local source commit `201aaf6dc1d2664175e83daa07b505a3135f09d9` is a direct child
+of the verified remote. It contains the reviewed source-removal lifecycle fix,
+test discovery exclusion, and public-safe implementation documentation.
+Follow-up local checkpoints update progress and extend the Cargo cleanup guard;
+all remain unpublished. PR #1 remains on `829e155`. No hosted workflow has run
+for local changes. Synchronization is paused because the earlier `create_blob`
+denial remains uncleared and no supported manual clearance control is
+available in this session. No alternate publication mechanism was used.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -105,13 +105,15 @@ build, IPC/CSP, STEP/IGES CAD smoke test, Cargo check, formatting and Clippy
 paths are `src-tauri/src/lib.rs`, `src/main.tsx`, `vite.config.ts`, and
 `scripts/Invoke-CargoValidation.ps1`, plus the related feature, audit, roadmap,
 progress, release, sync and validation docs.
-The cleanup wrapper also now hashes every preview and baseline file and all
+The cleanup wrapper also hashes every preview and baseline file and all
 named installer packages under the approved artifact directory before a
-threshold cleanup. Cargo metadata/manifest discovery found one active target
-at 7.48 GiB, below the target, so this increment reclaimed no additional disk
+threshold cleanup. It now checks for active Rust, Tauri, frontend/Python test,
+and Windows compiler processes before calling Cargo cleanup. Synthetic process
+guard cases and PowerShell parsing passed; the actual cleanup path did not run
+because target usage remains below threshold. Cargo metadata/manifest discovery
+found one active target at 7.48 GiB, so this increment reclaimed no additional
 space. The local Studio edits and generated `artifacts/` remain excluded. The
-commit is local-only pending supported clearance of the previous publication
-denial; its outgoing diff received a sensitive-pattern review with no matches.
+source change received a sensitive-pattern review with no matches.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

@@ -10,8 +10,9 @@
 - Branch `codex/meshory-development`, application version 1.2.0. The latest
   remote commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`. Local commit
   `201aaf6dc1d2664175e83daa07b505a3135f09d9` adds the A2 source-removal
-  lifecycle fix; it is one commit ahead. Draft PR #1 remains open against
-  `main`. The
+  lifecycle fix directly on the remote. Subsequent progress/sync checkpoints
+  and the current storage-guard follow-up are local only. Draft PR #1 remains
+  open against `main`. The
   previous `create_blob` denial remains uncleared and has not been retried.
 - Stage A source commit `ce8374a` adds schema 30 and durable scheduler-origin
   tracking so bounded retries resume saved scheduled scan work. Focused
@@ -98,9 +99,12 @@ Routine Rust validation uses reduced debug symbols and disables incremental
 compilation; `npm.cmd run cargo:test:debug` preserves full symbols and
 incremental compilation for diagnosis. `scripts/Invoke-CargoValidation.ps1`
 uses Cargo metadata, a configurable 10 GiB target and 15 GiB cleanup review,
-checks for active Cargo/rustc processes, uses Cargo's profile-scoped cleanup,
-and hashes the release executable, all isolated previews, installer packages,
-and designated milestone baselines. The full
+checks for active Rust, Tauri, frontend/Python tests, and Windows compiler
+processes, uses Cargo's profile-scoped cleanup, and hashes the release
+executable, all isolated previews, installer packages, and designated
+milestone baselines. A synthetic process-guard check covers active Cargo,
+Vitest and pytest processes, ignores a service process, and avoids matching the
+current formatter wrapper. The full
 symbol compile was not run; the full-debug wrapper path was checked with
 formatting earlier. The measured target remained under 10 GiB before and after
 the latest validation, so no cleanup was needed and no build performance was
@@ -254,11 +258,12 @@ waits.
 
 ### Current task and exact resume point
 
-Local HEAD is `201aaf6dc1d2664175e83daa07b505a3135f09d9`, directly above remote
-`829e155dc16b8be8e2f46a8403bc3962d592f579`; the latest remote branch was
-verified read-only. One reviewed local commit is awaiting synchronization.
-Windows validation #97 and Dependency audit #92 passed on the remote head; no
-hosted run exists for the local commit. Source removal now transactionally
+The remote branch is `829e155dc16b8be8e2f46a8403bc3962d592f579`; it was
+verified read-only. The local source fix is commit
+`201aaf6dc1d2664175e83daa07b505a3135f09d9`, followed by local progress and
+storage-guard checkpoints. Windows validation #97 and Dependency audit #92
+passed on the remote head; no hosted run exists for the local changes. Source
+removal now transactionally
 clears unrecoverable scan work while retaining catalog history and original
 files, and generated snapshots are excluded from Vitest. The Rust suite passed
 210 tests, Vitest passed 144 tests, and build, IPC/CSP, CAD, Cargo check,
