@@ -3056,3 +3056,26 @@ no-bundle build. Windows validation and Dependency audit #92/#87 passed on the
 previous synchronized head `4a474292854a6b814f14e15017de8870638d1c78`. The
 current branch head `fb8e67d1d8b775449f91c3d33c9170d086753adf` was published.
 Windows validation #93 and Dependency audit #88 passed for that head.
+
+## A4 committed-source Windows no-bundle build, 2026-12-18
+
+`npm.cmd run tauri -- build --no-bundle` passed from committed snapshot
+`2a2819e6ea899db6538b28aa639e39a3c7656604`. The build used a clean Git source
+snapshot, excluded pending uncommitted Studio edits, and reused the existing
+Cargo target directory. The production frontend build passed with existing
+OpenCascade externalization and large-chunk warnings; optimized Windows Rust
+release compilation passed.
+
+The unsigned v1.2.0 executable is 24,799,744 bytes with SHA-256
+`89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`. The
+checksum-verified isolated preview is
+`artifacts/preview/ModelVault-Preview-1.2.0-StageA-source-2a2819e.exe`. The
+previous 24,686,592-byte executable remains preserved with SHA-256
+`7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`.
+
+Cargo target usage before and after the build was 7.48 GiB: debug 4.65 GiB,
+release 2.83 GiB, debug/build 4.32 GiB, release/build 2.58 GiB and debug
+incremental 0.27 GiB. This is below the 10 GiB target; no cleanup ran. The
+no-bundle build generated no MSI or NSIS installer. WiX and NSIS tools are not
+available in this environment. Interactive launch, clean installation,
+upgrade/rollback, WebView2 runtime and signing remain open.

@@ -4,13 +4,12 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The latest synchronized remote head is
-`fb8e67d1d8b775449f91c3d33c9170d086753adf`, based on upstream `main`
+`2a2819e6ea899db6538b28aa639e39a3c7656604`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Source commit `337dbf5` adds an
 A2 scheduled-retry retention fix, published with its documentation checkpoint
 by normal fast-forward push. Draft PR #1 remains open against `main`. Windows
-validation #92 and Dependency audit #87 passed on the previous synchronized
-commit `4a47429`; Windows validation #93 and Dependency audit #88 passed on
-`fb8e67d`. No merge to `main` occurred.
+validation #93 and Dependency audit #88 passed on source-containing commit
+`fb8e67d`; `2a2819e` is a documentation follow-up. No merge to `main` occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -30,8 +29,9 @@ infrastructure, personal information, model-library content, or unrelated
 environment details. The change does not include the local Studio work or
 generated artifacts. Local validation passed 207 Rust unit tests (eight
 optional diagnostics ignored), one MockRuntime event test, all-target Cargo
-check, formatting, and Clippy with six existing warnings. The current Tauri
-no-bundle build has not been rerun for this schema revision.
+check, formatting, and Clippy with six existing warnings. At the time of this
+checkpoint the Tauri no-bundle build had not been rerun for this schema
+revision; the subsequent committed-source A4 build is recorded below.
 
 ## A2 scheduled-retry queue retention review
 
@@ -42,8 +42,9 @@ ordinary old queues. Its regression verifies both paths. The complete local
 Rust suite passed 208 tests, with eight optional diagnostics ignored, plus one
 MockRuntime event test; Cargo check and formatting passed, and Clippy passed
 with six existing warnings. Sensitive-content review found no private data in
-this source-only change. The pending documentation checkpoint is limited to
-public-safe project progress, feature, audit, validation and sync-review files.
+this source-only change. Its documentation checkpoint contains only public-safe
+project progress, feature, audit, validation and sync-review files. It was
+pushed in `fb8e67d`; `2a2819e` records the observed passing workflow results.
 
 The A2 Unicode search, Cargo storage-management, filesystem sidecar-cache and
 resumable scan increments were pushed by normal fast-forward Git operations.
@@ -54,6 +55,18 @@ commit `fb8e67d` were reviewed and pushed as a fast-forward. Windows validation
 increment contains only
 `src-tauri/src/scanner.rs` plus six public-safe project documents. No secrets,
 private paths, model data or unrelated artifacts were found.
+
+## A4 committed-source Windows no-bundle build
+
+The committed source snapshot `2a2819e` passed
+`npm.cmd run tauri -- build --no-bundle`. The clean build excluded uncommitted
+local Studio edits, reused the existing Cargo target directory, and produced an
+unsigned 24,799,744-byte executable with SHA-256
+`89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`. A
+checksum-verified preview copy is under `artifacts/preview/` and is not part
+of the outgoing Git change. The prior executable and a separately labeled
+working-tree build remain preserved. No installer was generated; interactive
+launch, clean install, upgrade, rollback, WebView2 and signing remain open.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

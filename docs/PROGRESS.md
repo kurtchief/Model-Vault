@@ -8,7 +8,7 @@
   Stage A completion gate is open; preserve every existing Meshory file and
   commit until Model-Vault reaches the standalone baseline.
 - Branch `codex/meshory-development`, application version 1.2.0. The latest
-  synchronized commit is `fb8e67d1d8b775449f91c3d33c9170d086753adf`; source
+  synchronized commit is `2a2819e6ea899db6538b28aa639e39a3c7656604`; source
   commit `337dbf5` adds scheduled-work retention protection. Draft PR #1 remains
   open against `main`. The
   previous `create_blob` denial remains uncleared and has not been retried.
@@ -38,9 +38,14 @@
   optional diagnostics were ignored, and the MockRuntime event test passed.
   Vitest passed 144 tests across 41 files; the production build, IPC/CSP checks,
   all-target Cargo check and formatting passed. Clippy completed with six
-  existing warnings. The Tauri no-bundle build has not been rerun for schema
-  30; the existing successful executable and isolated preview were preserved.
-  No installer was generated from this increment.
+  existing warnings. A no-bundle Tauri build from committed snapshot
+  `2a2819e` passed after schema 30 and the scan-retention fix. The clean-source
+  executable is 24,799,744 bytes, SHA-256
+  `89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`; its
+  checksum-verified preview is under `artifacts/preview/`. The prior executable
+  is preserved. A separate working-tree build that included pending local
+  Studio edits is clearly labeled and is not Stage A baseline evidence. No
+  installer was generated, and interactive launch remains unverified.
 - The threshold-aware Cargo workflow measured the target at 7.48 GiB after
   validation (debug 4.65 GiB, release 2.83 GiB), below the 10 GiB target. No
   cleanup ran. The permanent policy in `AGENTS.md` and
@@ -51,9 +56,11 @@
   Studio environment. WiX/NSIS are unavailable here. The approved network test
   share does not resolve in this execution environment; no private path or
   unrelated share data was used.
-- GitHub Windows validation #92 and Dependency audit #87 passed on the previous
+- GitHub Windows validation #93 and Dependency audit #88 passed on source
+  commit `fb8e67d`. The current synchronized head `2a2819e` is a documentation
+  follow-up; the latest workflow query returned no runs for that head.
+  Windows validation #92 and Dependency audit #87 passed on the earlier
   head `4a474292854a6b814f14e15017de8870638d1c78`. Windows validation #93 and
-  Dependency audit #88 also passed on synchronized head `fb8e67d`.
 
 ### Cargo build storage
 
@@ -87,12 +94,11 @@ sacrificed.
 
 The dedicated branch is `codex/meshory-development`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Synchronized remote is
-`fb8e67d1d8b775449f91c3d33c9170d086753adf`; source commit `337dbf5` and its
-sanitized documentation checkpoint are synchronized. Windows validation #92
-and Dependency audit #87 passed on the previous head `4a47429`; Windows
-validation #93 and Dependency audit #88 passed on `fb8e67d`. Draft PR #1
-remains open against `main`. No force push, rewrite, `main` merge or production
-release occurred.
+`2a2819e6ea899db6538b28aa639e39a3c7656604`; source commit `337dbf5` and its
+sanitized documentation checkpoints are synchronized. Windows validation #93
+and Dependency audit #88 passed on source-containing head `fb8e67d`; the
+current head is a documentation follow-up. Draft PR #1 remains open against
+`main`. No force push, rewrite, `main` merge or production release occurred.
 The previous `create_blob` denial is separate and was not retried. The dirty
 Studio source/tests and generated `artifacts/` remain excluded.
 ### Completion estimates and evidence
@@ -174,11 +180,17 @@ from real inference and external acceptance.
   optional diagnostics ignored, plus one MockRuntime event integration test.
   `npm.cmd run cargo:check` and `npm.cmd run cargo:fmt` passed.
   `npm.cmd run cargo:clippy` completed with six existing warnings.
-- The no-bundle Tauri Windows build passed with Node 26.15.0 and Rust/Cargo
-  1.100.1. It produced an unsigned 24,686,592-byte executable,
-  SHA-256 `7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`.
-  The no-bundle command did not generate an installer. Manual launch and
-  clean-install/upgrade/rollback checks remain open.
+- The no-bundle Tauri Windows build from committed snapshot `2a2819e` passed
+  with Node 26.15.0 and Rust/Cargo 1.100.1. It produced an unsigned
+  24,799,744-byte executable, SHA-256
+  `89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`.
+  The prior 24,686,592-byte executable was preserved with SHA-256
+  `7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`.
+  The new executable was copied and checksum-verified as an isolated preview.
+  The intermediate working-tree build with local Studio edits was retained
+  under a distinct label and excluded from Stage A evidence.
+  No installer was generated. Manual launch and clean-install/upgrade/rollback
+  checks remain open.
 - Scheduled retry selection and startup recovery regressions passed. Migration
   upgrade tests include schema 30, preserve catalog relationships, and backfill
   scheduled-job origin markers from active schema-26+ catalogs. Six
@@ -210,16 +222,17 @@ time. Do not rerun unchanged junction checks. Keep unavailable network and
 installer acceptance in the external checklist while progressing implementable
 Stage A work.
 Next major tasks, all Stage A:
-1. Update draft PR #1 with the synchronized queue-retention increment and
-   verify Actions for `fb8e67d`; investigate any failures.
+1. Update draft PR #1 with the committed-source preview and current release
+   evidence; keep its Actions results current.
 2. Continue high-impact A2 scan and library gaps, especially lifecycle cleanup
    and persistent recovery behavior.
 3. Finish remaining A1 geometry-identity requirements and precision evidence
    without repeating already-passing synthetic negatives.
 4. Complete implementable A2 and A3 functionality with focused regressions,
    especially physical file management and recovery gaps.
-5. Run remaining feasible A4 gates, create the isolated current-source preview,
-   then establish an A5 baseline only after the mandatory gate passes.
+5. Run remaining feasible A4 security and scale checks. Keep installer, launch,
+   upgrade, rollback and signing gates open until they can be verified safely or
+   the required tools become available; establish A5 only after the gate passes.
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
 4–8 engineer-months for Stage B. This broad estimate assumes one experienced
 developer and excludes hardware, review, licensing, and external-environment
@@ -227,13 +240,14 @@ waits.
 
 ### Current task and exact resume point
 
-Latest synchronized commit is `fb8e67d1d8b775449f91c3d33c9170d086753adf`;
+Latest synchronized commit is `2a2819e6ea899db6538b28aa639e39a3c7656604`;
 source commit `337dbf5` protects eligible scheduled retry queues from
 scan-history pruning and passes the full locked Rust suite, Cargo check,
-formatting and Clippy. Update PR #1 with the synchronized increment and inspect
-Actions for the current head. Continue A2 implementation; the Stage A gate
-remains open. Do not stage the preserved Stage B tree or `artifacts/`, and do
-not resume new Studio work.
+formatting and Clippy. A no-bundle Tauri build from this committed snapshot
+passed and the isolated preview is checksum-verified. Update PR #1 with the
+build evidence, then continue A2 implementation; the Stage A gate remains open.
+Do not stage the preserved Stage B tree or `artifacts/`, and do not resume new
+Studio work.
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
 gates, see [the acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
