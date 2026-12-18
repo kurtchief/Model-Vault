@@ -4,11 +4,11 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The current synchronized remote head is
-`60dcc23b4344632956187d3f0f601ff2bce8f604`, based on upstream `main`
+`15327c35a22304e989e70fb6ef4b6f80e3312371`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit `bdc119b`
 preserves the three formerly remote-only commits. Draft PR #1 remains open
-against `main`. Windows validation #88 and Dependency audit #83 passed on the
-current synchronized head. No merge to `main` has occurred.
+against `main`. Windows validation #89 and Dependency audit #84 are running on
+the current synchronized head. No merge to `main` has occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -20,9 +20,10 @@ baseline gate passes.
 
 The A2 Unicode search and Cargo storage-management increments were pushed by
 normal fast-forward Git operations. Windows validation #88 and Dependency
-audit #83 passed on `60dcc23b4344632956187d3f0f601ff2bce8f604`. A new A2
-filesystem sidecar-cache commit is locally reviewed and awaits synchronization;
-its precise outgoing paths and scan results are recorded below.
+audit #83 passed on `60dcc23b4344632956187d3f0f601ff2bce8f604`. The A2
+filesystem sidecar-cache commit and sync-status checkpoint have since been
+published; Windows validation #89 and Dependency audit #84 are running on the
+new head. Its reviewed paths and scan results are recorded below.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -358,8 +359,9 @@ target measured 4.62 GiB, below the 10 GiB target at the last recorded scan.
 
 ## A2 sidecar-cache increment review, 2026-12-18
 
-The reviewed commit `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c` is based on
-synchronized head
+The reviewed commit `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c` and status
+checkpoint `15327c35a22304e989e70fb6ef4b6f80e3312371` are synchronized on the
+authorized branch. The source commit was based on head
 `60dcc23b4344632956187d3f0f601ff2bce8f604`. Its Stage A source, tests and
 documentation paths are `src-tauri/src/cache.rs`,
 `src/FilesystemObjThumbnail.test.ts`, `src/Formats.ts`,
@@ -376,6 +378,6 @@ writes. The outgoing diff was reviewed for credentials, access tokens,
 personal information, private paths, private network addresses,
 model-library data and unrelated environment information; none was found.
 Generated outputs, recovery bundles and all uncommitted Stage B files are
-excluded. Publish only through the authorized normal fast-forward Git workflow;
-do not use the previously denied `create_blob` operation. After publication,
-verify the branch head, keep draft PR #1 current and inspect Actions runs.
+excluded. Publication used the authorized normal fast-forward Git workflow;
+the denied `create_blob` operation was not used. GitHub confirms PR #1 at the
+new head. Inspect Actions runs #89 and #84 before the next release gate.
