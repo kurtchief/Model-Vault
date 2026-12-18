@@ -101,9 +101,9 @@
 
 `README.md` contains an implementation journal for phases 1–10, v1.1 background/thumbnail/relocation work, a proposed safe-file-management v1.9, and later v1.2 work. Git history contains ten ordered v1.2 milestone commits (geometry fingerprint persistence through integration/regression follow-up) and earlier implementation commits. Phases 1–10 are largely represented in source, but README claims are not equivalent to a verified release. `docs/v1.2-release.md` explicitly calls the build a candidate and identifies no 3MF geometry fingerprint, no automatic physical cleanup, manual duplicate analysis, and archive/hash caveats.
 
-The historical README also records known functional limits that remain relevant during validation: an operating-system read blocked on a network call cannot be interrupted; locale-specific path behavior is not implemented; ordinary filesystem OBJ thumbnail cards omit MTL and texture sidecars and disclose that limitation, while archive-backed OBJ thumbnails and interactive viewers load supported sidecars; some GLB/KTX2 assets remain unsupported; OFF triangulation has polygon-shape assumptions; the historical audit found no durable scan cursor; migration 029 now adds resumable manual scan work as recorded below, while scheduled retry semantics remain distinct; and Windows tray, hidden WebView workers, WebView2/WASM/PDF, format fixtures and installer behavior need runtime checks. Library, archive-member, print-history, version-lookup and geometry-reference searches use shared NFC plus ICU4X Unicode 18 default full case folding. Library folder filtering and archive-folder comparison use the same function while preserving component boundaries. Locale-specific path behavior and real application performance remain open. Current scan cancellation propagates into streamed hashes and archive indexing between reads and entries. Folder monitoring events are in memory and continuous changes can defer scans. These items must be tested and either fixed or retained as explicit limitations.
+The historical README also records known functional limits that remain relevant during validation: an operating-system read blocked on a network call cannot be interrupted; locale-specific path behavior is not implemented; ordinary filesystem OBJ thumbnail cards omit MTL and texture sidecars and disclose that limitation, while archive-backed OBJ thumbnails and interactive viewers load supported sidecars; some GLB/KTX2 assets remain unsupported; OFF triangulation has polygon-shape assumptions; migration 029 adds resumable scan work and migration 030 makes scheduled retries reuse saved scheduled jobs as recorded below; and Windows tray, hidden WebView workers, WebView2/WASM/PDF, format fixtures and installer behavior need runtime checks. Library, archive-member, print-history, version-lookup and geometry-reference searches use shared NFC plus ICU4X Unicode 18 default full case folding. Library folder filtering and archive-folder comparison use the same function while preserving component boundaries. Locale-specific path behavior and real application performance remain open. Current scan cancellation propagates into streamed hashes and archive indexing between reads and entries. Folder monitoring events are in memory and continuous changes can defer scans. These items must be tested and either fixed or retained as explicit limitations.
 
-Current schema migrations 001–029 cover catalog, scan, archive, printing, organization, semantic embeddings, power, hardening, cache, scheduler, archive state, recursion, thumbnail jobs, relocation history, model sets, reconnect undo, geometry fingerprints, archive hashes, duplicate review, geometry source-content hashes, copy journals, Studio provenance, scheduled-scan retry state, thumbnail revisions, and durable copy-undo recovery. Tests are present in `tests/`, frontend `src/*.test.ts`, service `studio-service/tests`, and inline Rust modules. Latest execution evidence is recorded below.
+Current schema migrations 001–030 cover catalog, scan, archive, printing, organization, semantic embeddings, power, hardening, cache, scheduler, archive state, recursion, thumbnail jobs, relocation history, model sets, reconnect undo, geometry fingerprints, archive hashes, duplicate review, geometry source-content hashes, copy journals, Studio provenance, scheduled-scan retry state, thumbnail revisions, durable copy-undo recovery, resumable scan work and durable scheduled-job origin tracking. Tests are present in `tests/`, frontend `src/*.test.ts`, service `studio-service/tests`, and inline Rust modules. Latest execution evidence is recorded below.
 
 ## Original phase audit
 
@@ -787,4 +787,27 @@ tests now cover schema 29 upgrades, including preserved catalog relationships.
 This change does not prove recovery after killing the live application while
 an OS or network read is blocked. Manual UI behavior, true network-share
 disconnect/reconnect, and very large remote-archive throughput remain
-acceptance checks. Scheduled scan retries remain distinct from manual resume.
+acceptance checks.
+
+## A2 scheduled retries resume saved scan work, 2026-12-18
+
+Source/test commit `ce8374a` and migration 030 add durable scheduler-origin records, backfilled from active
+scheduled jobs, and an index for source/status recovery lookup. On a due retry,
+the scheduler selects the newest interrupted, partial or failed scheduled job
+for that enabled source only when saved scan work exists. The scanner reuses
+the existing job and queue, restores its active scheduled marker, and applies
+the existing bounded retry timing. New scheduled runs record both durable
+origin and active-run markers. Manual work remains ineligible for automatic
+scheduled resumption. Successful/cancelled jobs release the durable marker,
+removing a schedule clears its source markers, and pruning old saved queues
+also releases orphaned markers. Startup recovery continues to mark unfinished
+jobs interrupted and advance retry state transactionally.
+
+Focused selector and startup-recovery regressions passed. The migration matrix
+also verifies that upgrading schema 26–29 preserves active scheduled-job origin
+markers through the new migration. The full locked
+offline Rust suite passed 207 tests, with eight optional diagnostics ignored,
+plus one MockRuntime event test. Schema migration and backup-version acceptance
+now extend through version 30. This verifies selection and persistent recovery
+state; it does not simulate an actual scheduler-thread restart during a live
+filesystem scan.

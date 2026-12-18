@@ -4,14 +4,13 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The latest synchronized remote head is
-`8a424e8714900f3156831edc6e7f8ac190d26a0e`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Local source commit
-`ea632a0699153964cff9261e839c5d2f5275ca67` is its direct child and remains
-awaiting a normal fast-forward publication request. Draft PR #1 remains open
-against `main`. Windows validation #89 and Dependency audit #84 passed on the
-prior tested source checkpoint `15327c35a22304e989e70fb6ef4b6f80e3312371`;
-no new workflow runs have started for the current local commit. No merge to
-`main` has occurred.
+`eab5ebb70e5468457d1ecff53e6a9b6a88812263`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The local A2 source commit
+`ce8374a` and its accompanying documentation checkpoint descend from this head.
+Draft PR #1 remains open against `main`. Windows validation #91 and Dependency
+audit #86 passed on this head. The local increment adds A2 scheduled-resume
+behavior and awaits final outgoing review before publication. No merge to
+`main` occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -21,12 +20,23 @@ generated `artifacts/`, virtual environment, Cargo target outputs, and recovery
 bundle are excluded. Stage B implementation is paused until the Stage A
 baseline gate passes.
 
-The A2 Unicode search and Cargo storage-management increments were pushed by
-normal fast-forward Git operations. Windows validation #88 and Dependency
-audit #83 passed on `60dcc23b4344632956187d3f0f601ff2bce8f604`. The A2
-filesystem sidecar-cache commit and sync-status checkpoint have since been
-published; Windows validation #89 and Dependency audit #84 are running on the
-new head. Its reviewed paths and scan results are recorded below.
+## A2 scheduled-retry source review
+
+Source commit `ce8374a` changes five paths: the schema-30 migration, catalog
+migration/backup version handling, scanner resume routing, scheduler recovery
+selection and cleanup, and Rust migration/scheduler regressions. All test data
+uses synthetic source names and paths. Review found no credentials, private
+infrastructure, personal information, model-library content, or unrelated
+environment details. The change does not include the local Studio work or
+generated artifacts. Local validation passed 207 Rust unit tests (eight
+optional diagnostics ignored), one MockRuntime event test, all-target Cargo
+check, formatting, and Clippy with six existing warnings. The current Tauri
+no-bundle build has not been rerun for this schema revision.
+
+The A2 Unicode search, Cargo storage-management, filesystem sidecar-cache and
+resumable scan increments were pushed by normal fast-forward Git operations.
+The latest hosted workflows passed on `eab5ebb`. Their reviewed paths and scan
+results are recorded below.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

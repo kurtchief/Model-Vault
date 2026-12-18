@@ -3008,3 +3008,32 @@ The workspace also contains a 12,324,864-byte MSI and a 9,118,050-byte NSIS
 installer dated 2026-12-15. Their source commit is not established. Both report
 `NotSigned`, and neither package was installed or tested. They are not evidence
 of a successful current-source installation gate.
+
+## A2 scheduled retries resume saved scan work, 2026-12-18
+
+Source/test commit `ce8374a` adds migration 030, which backfills durable
+scheduler-origin markers from active scheduled jobs. Future scheduled jobs retain that marker after the per-run marker is
+cleared. When a bounded retry becomes due, it selects the latest eligible
+interrupted, partial or failed scheduled job with saved work for the enabled
+source, and resumes that queue under the same job ID. Manual scans are not
+eligible. Regression coverage checks newest-job selection, source isolation,
+completed and empty-work exclusion, startup recovery and preserved retry state.
+Terminal scans, removed schedules, and pruned queues release durable markers.
+
+Validation completed:
+
+- `npm.cmd test -- --reporter=dot`: 144 tests across 41 files passed.
+- `npm.cmd run build`: passed with existing OpenCascade externalization and
+  large-chunk warnings.
+- `npm.cmd run check:ipc`: passed (173 registered commands, 207 literal and
+  26 typed-helper payloads, zero unresolved dynamic calls).
+- `npm.cmd run cargo:test`: 207 unit tests passed, eight optional diagnostics
+  ignored, and one MockRuntime event test passed.
+- `npm.cmd run cargo:check` and `npm.cmd run cargo:fmt`: passed.
+- `npm.cmd run cargo:clippy`: passed with six existing warnings.
+
+These checks validate queue selection and migration/reopen behavior. They do
+not simulate a scheduler-thread restart during a live filesystem scan or prove
+network-share recovery. A current-source Tauri no-bundle build and installer
+generation remain open for the A4 release gate; the already-protected prior
+executable and isolated preview were not overwritten during this A2 increment.

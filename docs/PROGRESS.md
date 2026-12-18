@@ -8,35 +8,38 @@
   Stage A completion gate is open; preserve every existing Meshory file and
   commit until Model-Vault reaches the standalone baseline.
 - Branch `codex/meshory-development`, application version 1.2.0. The latest
-  functional source/test checkpoint is `ea632a0699153964cff9261e839c5d2f5275ca67`,
-  based on synchronized remote head `8a424e8714900f3156831edc6e7f8ac190d26a0e`.
-  This is one reviewed local commit ahead. GitHub confirms draft PR #1 is open
-  against `main`; the local change has not yet been pushed. The earlier denied
-  `create_blob` operation remains uncleared and has not been retried.
-- The new checkpoint contains only the A2 scanner, migration, scan controls,
-  and corresponding validation/audit documents. Uncommitted Studio files and
-  `artifacts/` remain untouched and excluded from this commit.
+  synchronized commit is `eab5ebb70e5468457d1ecff53e6a9b6a88812263`; the
+  current local checkpoint descends from it. Draft PR #1 remains open against
+  `main`. The
+  previous `create_blob` denial remains uncleared and has not been retried.
+- Stage A source commit `ce8374a` adds schema 30 and durable scheduler-origin
+  tracking so bounded retries resume saved scheduled scan work. Focused
+  regressions and the full Rust suite pass. It and this documentation checkpoint
+  await outgoing review and push. Existing uncommitted
+  Studio files and `artifacts/` remain preserved and excluded.
 - Scope-weighted functional estimates remain 68% for Stage A, 25% for Stage B,
   and 38% overall. Automated validation estimates remain 65% for Stage A and
   35% for Stage B. These planning estimates do not imply completion. The Stage
   A gate remains unsatisfied.
-- A2 now persists bounded per-scan work in migration 029 and exposes Resume and
+- A2 persists bounded per-scan work in migration 029 and exposes Resume and
   Start over controls. Resuming re-enumerates directories, revalidates
   same-metadata archives and bounded geometry, retries failed items, and delays
   availability changes until a complete pass. Six focused Rust regressions
   cover same-metadata archive/member and geometry/cache changes, catalog reopen,
   unavailable-source reconnect, 16 MiB archive revalidation and 10,000 queued
-  files. This remains partial A2 work, not completion of the milestone.
-- Current actual validation: 206 locked offline Rust unit tests passed, eight
+  files. The current increment adds migration 030 and routes scheduled retries
+  to the newest eligible interrupted/partial/failed scheduled job with saved
+  work. Manual scans are not selected. This remains partial A2 work, not
+  completion of the milestone.
+- Current actual validation: 207 locked offline Rust unit tests passed, eight
   optional diagnostics were ignored, and the MockRuntime event test passed.
   Vitest passed 144 tests across 41 files; the production build, IPC/CSP checks,
-  all-target Cargo check, formatting and no-bundle Windows Tauri build passed.
-  Clippy completed with six existing warnings. Details are below.
-- The current unsigned Windows application executable is 24,686,592 bytes,
-  SHA-256 `7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`.
-  This was a no-bundle build; no installer was generated from this source.
-- The threshold-aware Cargo workflow measured the target at 4.96 GiB after
-  validation (debug 2.13 GiB, release 2.83 GiB), below the 10 GiB target. No
+  all-target Cargo check and formatting passed. Clippy completed with six
+  existing warnings. The Tauri no-bundle build has not been rerun for schema
+  30; the existing successful executable and isolated preview were preserved.
+  No installer was generated from this increment.
+- The threshold-aware Cargo workflow measured the target at 7.48 GiB after
+  validation (debug 4.65 GiB, release 2.83 GiB), below the 10 GiB target. No
   cleanup ran. The permanent policy in `AGENTS.md` and
   `scripts/Invoke-CargoValidation.ps1` remains active; the earlier one-time
   cleanup recovered 16.56 GiB.
@@ -45,11 +48,8 @@
   Studio environment. WiX/NSIS are unavailable here. The approved network test
   share does not resolve in this execution environment; no private path or
   unrelated share data was used.
-- GitHub Windows validation #89 and Dependency audit #84 passed on the prior
-  tested source checkpoint `15327c35a22304e989e70fb6ef4b6f80e3312371`.
-  GitHub's PR head is the later documentation checkpoint `8a424e8`; Actions
-  runs were not available for that docs-only head. The new local A2 commit has
-  not yet triggered hosted checks.
+- GitHub Windows validation #91 and Dependency audit #86 passed on the current
+  synchronized head `eab5ebb70e5468457d1ecff53e6a9b6a88812263`.
 
 ### Cargo build storage
 
@@ -60,10 +60,11 @@ under `release/build`). The debug `build/modelvault` subtree alone consumed
 preceded `cargo clean --profile dev`; it removed 16,522 generated files and
 recovered 16.56 GiB while preserving protected release and preview outputs.
 
-The current target is 4.96 GiB: debug 2.13 GiB, release 2.83 GiB, debug build
-2.08 GiB, release build 2.57 GiB. Incremental, deps, bundle, examples and tmp
-subdirectories measure 0.00 GiB at the displayed precision. The optimized
-application executable is 24,686,592 bytes with SHA-256
+The latest target measurement is 7.48 GiB: debug 4.65 GiB, release 2.83 GiB,
+debug build 4.32 GiB, release build 2.57 GiB, and debug incremental 0.27 GiB.
+Deps, bundle, examples and tmp subdirectories measure 0.00 GiB at the displayed
+precision. This remains below the cleanup target. The optimized
+last successful pre-schema-30 executable is 24,686,592 bytes with SHA-256
 `7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`. The
 release directory also contains reproducible build-script outputs; no installer
 was generated by this build.
@@ -81,23 +82,14 @@ sacrificed.
 ### Repository and synchronization
 
 The dedicated branch is `codex/meshory-development`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The latest synchronized remote
-commit is `8a424e8714900f3156831edc6e7f8ac190d26a0e`. Local source commit
-`ea632a0699153964cff9261e839c5d2f5275ca67` is its direct child. Its nine
-reviewed paths are the migration, scanner, schema/backup compatibility, scan
-controls, feature inventory, implementation audit, master roadmap and
-validation plan. A sensitive-pattern and staged-diff review found no
-credentials, access tokens, private infrastructure, personal information,
-private paths, model-library content or unrelated environment data. The dirty
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Synchronized remote is
+`eab5ebb70e5468457d1ecff53e6a9b6a88812263`; source commit `ce8374a` and this
+documentation checkpoint descend from it. Windows validation #91 and Dependency audit #86 passed on the
+synchronized head. Draft PR #1 remains open against `main`. The new source
+commit passed its local Rust suite and awaits normal fast-forward publication
+review. No force push, rewrite, `main` merge or production release occurred.
+The previous `create_blob` denial is separate and was not retried. The dirty
 Studio source/tests and generated `artifacts/` remain excluded.
-
-A normal fast-forward push and supported command review are the next sync step;
-there has been no force push, rewrite, `main` merge or production release. The
-previous `create_blob` denial is separate and was not retried. Draft PR #1 is
-still open against `main`. Actions #89 and #84 passed on tested head `15327c3`;
-there are no hosted runs for the docs-only remote checkpoint `8a424e8` or the
-new local source commit yet. Reconcile only if the remote branch changes before
-publication, then monitor workflows and update the draft PR.
 ### Completion estimates and evidence
 
 The implementation and validation estimates are scope-weighted planning
@@ -124,7 +116,7 @@ workflows. Production release readiness remains provisional.
 |---|---|---|
 | A0 | Partial | Audit is reconciled with source and history. External runtime, upstream CI, and release evidence remain. |
 | A1 | Partial | Identity, versioned fingerprints, transform invariance, similarity, cross-format parsing, cancellation, progress, and content-bound invalidation exist. Representative-corpus precision and supported-runtime review remain. |
-| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migration 029 adds resumable scan work with bounded discovery batches, explicit Resume/Start over controls, archive and geometry revalidation, and availability preservation for incomplete/offline passes. Six focused tests passed. Remaining format/sidecar gaps, scheduled recovery integration, real process-kill/network acceptance, and full-library behavior remain. |
+| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Remaining format/sidecar gaps, real process-kill/network acceptance, and full-library behavior remain. |
 | A3 | Partial | Reviewed copy plans, checksums, journal recovery, retry, and undo exist. Some physical-management scope and external filesystem acceptance remain. |
 | A4 | Partial | Local builds, tests, static security checks, and diagnostics pass. Current installers, clean upgrade/rollback, signing, and Node 22 CI remain. |
 | A5 | Partial | The mandatory Stage A gate is open. No standalone baseline commit is established. |
@@ -151,9 +143,10 @@ workflows. Production release readiness remains provisional.
 Model-Vault work includes versioned geometry identity and source hashing,
 archive-content cache invalidation, stale thumbnail/fingerprint rejection,
 bounded and cancellable archive work, local/source monitoring and scheduled
-scan recovery, metadata search and batch editing, backup/restore retention,
-print records, sidecar-aware previews, conservative relocation, and reviewed
-copy operations with durable recovery and undo.
+scan recovery including resumption of saved scheduled jobs, metadata search
+and batch editing, backup/restore retention, print records, sidecar-aware
+previews, conservative relocation, and reviewed copy operations with durable
+recovery and undo.
 
 Meshory work includes an isolated integrated workspace, authenticated durable
 Python service, bounded job and artifact storage, job history and diagnostics,
@@ -172,7 +165,7 @@ from real inference and external acceptance.
   existing OpenCascade externalization and large-chunk warnings. IPC/CSP checks
   verified 173 registered commands, 207 literal payloads and 26 typed-helper
   payloads, with zero unresolved dynamic calls.
-- `npm.cmd run cargo:test` passed 206 locked offline Rust unit tests, with eight
+- `npm.cmd run cargo:test` passed 207 locked offline Rust unit tests, with eight
   optional diagnostics ignored, plus one MockRuntime event integration test.
   `npm.cmd run cargo:check` and `npm.cmd run cargo:fmt` passed.
   `npm.cmd run cargo:clippy` completed with six existing warnings.
@@ -181,11 +174,13 @@ from real inference and external acceptance.
   SHA-256 `7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`.
   The no-bundle command did not generate an installer. Manual launch and
   clean-install/upgrade/rollback checks remain open.
-- Six focused scanner regressions passed. A 16 MiB local synthetic archive was
+- Scheduled retry selection and startup recovery regressions passed. Migration
+  upgrade tests include schema 30, preserve catalog relationships, and backfill
+  scheduled-job origin markers from active schema-26+ catalogs. Six
+  focused scanner regressions passed. A 16 MiB local synthetic archive was
   revalidated in 0.990 seconds; this does not characterize network performance.
-  Migration upgrade tests include schema 29 and preserved relationships.
-- Cargo target usage stayed at 4.96 GiB before and after formatting, below the
-  configured 10 GiB target. No cleanup was necessary. The earlier cleanup
+- Cargo target usage measured 7.48 GiB after validation, below the configured
+  10 GiB target. No cleanup was necessary. The earlier cleanup
   recovered 16.56 GiB.
 ### Defects, blockers, and effort
 
@@ -206,11 +201,10 @@ time. Do not rerun unchanged junction checks. Keep unavailable network and
 installer acceptance in the external checklist while progressing implementable
 Stage A work.
 Next major tasks, all Stage A:
-1. Submit the reviewed `ea632a0` A2 checkpoint through the supported normal Git
-   push flow, then update draft PR #1 and monitor Windows validation/dependency
-   audit workflows.
-2. Reconcile remaining A2 functionality, prioritizing scheduled scan recovery
-   and library features with user-visible impact.
+1. Publish the tested A2 scheduled-resume and documentation checkpoints; update
+   draft PR #1 and monitor its Windows validation and dependency-audit runs.
+2. Continue high-impact A2 scan and library gaps, especially lifecycle cleanup
+   and persistent recovery behavior.
 3. Finish remaining A1 geometry-identity requirements and precision evidence
    without repeating already-passing synthetic negatives.
 4. Complete implementable A2 and A3 functionality with focused regressions,
@@ -224,15 +218,13 @@ waits.
 
 ### Current task and exact resume point
 
-Latest functional source/test commit is
-`ea632a0699153964cff9261e839c5d2f5275ca67`; it is one commit ahead of the
-synchronized remote head `8a424e8714900f3156831edc6e7f8ac190d26a0e`. Push the
-sanitized Stage A increment through the supported normal Git workflow, update
-PR #1, and inspect the resulting Actions checks. Then continue A2, starting with
-scheduled-scan recovery integration. The migration 029 work queue, six focused
-regressions, full Rust/frontend tests and no-bundle build are documented above.
-Do not stage the preserved Stage B tree or `artifacts/`. The Stage A gate is not
-satisfied; do not resume new Studio implementation.
+Latest synchronized commit is `eab5ebb70e5468457d1ecff53e6a9b6a88812263`;
+source commit `ce8374a` adds scheduled retry resumption and passes the complete
+local Rust suite. Finish the public-safety review of the source plus documentation
+checkpoint, then request a normal fast-forward push, update PR #1 and inspect its
+Actions checks. Continue with the next user-visible A2 library gap; the Stage A
+gate remains open. Do not stage the preserved Stage B tree or `artifacts/`, and
+do not resume new Studio implementation.
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
 gates, see [the acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
