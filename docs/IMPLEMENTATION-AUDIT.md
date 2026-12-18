@@ -101,9 +101,9 @@
 
 `README.md` contains an implementation journal for phases 1–10, v1.1 background/thumbnail/relocation work, a proposed safe-file-management v1.9, and later v1.2 work. Git history contains ten ordered v1.2 milestone commits (geometry fingerprint persistence through integration/regression follow-up) and earlier implementation commits. Phases 1–10 are largely represented in source, but README claims are not equivalent to a verified release. `docs/v1.2-release.md` explicitly calls the build a candidate and identifies no 3MF geometry fingerprint, no automatic physical cleanup, manual duplicate analysis, and archive/hash caveats.
 
-The historical README also records known functional limits that remain relevant during validation: an operating-system read blocked on a network call cannot be interrupted; locale-specific path behavior is not implemented; ordinary filesystem OBJ thumbnail cards omit MTL and texture sidecars and disclose that limitation, while archive-backed OBJ thumbnails and interactive viewers load supported sidecars; some GLB/KTX2 assets remain unsupported; OFF triangulation has polygon-shape assumptions; scheduled/background jobs do not form one durable resumable queue; interrupted scans restart rather than resume at a file cursor; manual interrupted scans require a manual restart; and Windows tray, hidden WebView workers, WebView2/WASM/PDF, format fixtures and installer behavior need runtime checks. Library, archive-member, print-history, version-lookup and geometry-reference searches use shared NFC plus ICU4X Unicode 18 default full case folding. Library folder filtering and archive-folder comparison use the same function while preserving component boundaries. Locale-specific path behavior and real application performance remain open. Current scan cancellation propagates into streamed hashes and archive indexing between reads and entries. Folder monitoring events are in memory and continuous changes can defer scans. These items must be tested and either fixed or retained as explicit limitations.
+The historical README also records known functional limits that remain relevant during validation: an operating-system read blocked on a network call cannot be interrupted; locale-specific path behavior is not implemented; ordinary filesystem OBJ thumbnail cards omit MTL and texture sidecars and disclose that limitation, while archive-backed OBJ thumbnails and interactive viewers load supported sidecars; some GLB/KTX2 assets remain unsupported; OFF triangulation has polygon-shape assumptions; the historical audit found no durable scan cursor; migration 029 now adds resumable manual scan work as recorded below, while scheduled retry semantics remain distinct; and Windows tray, hidden WebView workers, WebView2/WASM/PDF, format fixtures and installer behavior need runtime checks. Library, archive-member, print-history, version-lookup and geometry-reference searches use shared NFC plus ICU4X Unicode 18 default full case folding. Library folder filtering and archive-folder comparison use the same function while preserving component boundaries. Locale-specific path behavior and real application performance remain open. Current scan cancellation propagates into streamed hashes and archive indexing between reads and entries. Folder monitoring events are in memory and continuous changes can defer scans. These items must be tested and either fixed or retained as explicit limitations.
 
-Current schema migrations 001–028 cover catalog, scan, archive, printing, organization, semantic embeddings, power, hardening, cache, scheduler, archive state, recursion, thumbnail jobs, relocation history, model sets, reconnect undo, geometry fingerprints, archive hashes, duplicate review, geometry source-content hashes, copy journals, Studio provenance, scheduled-scan retry state, thumbnail revisions, and durable copy-undo recovery. Tests are present in `tests/`, frontend `src/*.test.ts`, service `studio-service/tests`, and inline Rust modules. Latest execution evidence is recorded below.
+Current schema migrations 001–029 cover catalog, scan, archive, printing, organization, semantic embeddings, power, hardening, cache, scheduler, archive state, recursion, thumbnail jobs, relocation history, model sets, reconnect undo, geometry fingerprints, archive hashes, duplicate review, geometry source-content hashes, copy journals, Studio provenance, scheduled-scan retry state, thumbnail revisions, and durable copy-undo recovery. Tests are present in `tests/`, frontend `src/*.test.ts`, service `studio-service/tests`, and inline Rust modules. Latest execution evidence is recorded below.
 
 ## Original phase audit
 
@@ -756,3 +756,35 @@ the staged file to the applied archive name. The focused test and complete
 locked all-target suite pass. This verifies process-exit recovery in the local
 Windows test environment. It does not simulate machine power loss, device
 failure, or actual disk exhaustion, which remain release acceptance gates.
+
+## A2 durable resumable scan work, 2026-12-18
+
+Migration 029 adds a source scan work table keyed by job and path. New file and
+directory discoveries are persisted in 256-item batches, with unique file
+counts. A new scan retains only recent per-source recovery queues. Resume
+re-enumerates completed directories, requeues failed work, and validates
+completed files before processing. Bounded geometry is rechecked to detect
+stale fingerprints and thumbnails despite identical size and modification
+time. Every completed archive is requeued and streamed through the existing
+SHA-256 archive verifier. If unchanged, archive member extraction is skipped;
+if changed, the member index and derived thumbnail state are refreshed. This
+deliberately reads large archives during resume to preserve same-metadata
+correctness. The UI exposes Resume and Start over, and incomplete/offline scans
+do not mark prior catalog locations unavailable.
+
+Six focused Rust tests cover archive member replacement after a catalog
+reopen, stale geometry and thumbnail invalidation, interrupted queue recovery,
+unavailable-source preservation and reconnect, a 16 MiB archive revalidation,
+and 10,000 queued files across bounded batches. The synthetic 16 MiB archive
+revalidation took 0.990 seconds locally. It does not establish network-share
+latency or cold-server throughput. The full locked offline all-target suite
+passed 206 unit tests with eight optional diagnostics ignored, plus one
+MockRuntime event test. Vitest passed 144 tests across 41 files; the frontend
+build, IPC/CSP checks, Cargo check and formatting passed. Clippy completed with
+six existing warnings. The no-bundle Windows Tauri build passed. Migration
+tests now cover schema 29 upgrades, including preserved catalog relationships.
+
+This change does not prove recovery after killing the live application while
+an OS or network read is blocked. Manual UI behavior, true network-share
+disconnect/reconnect, and very large remote-archive throughput remain
+acceptance checks. Scheduled scan retries remain distinct from manual resume.

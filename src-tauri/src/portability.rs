@@ -710,8 +710,8 @@ fn validate(c: &Connection) -> Result<(), String> {
     let integrity: String = c
         .query_row("PRAGMA integrity_check", [], |r| r.get(0))
         .map_err(db_err)?;
-    if !(7..=28).contains(&version) || integrity != "ok" {
-        return Err("Backup must be an intact schema version 7–28 catalog".into());
+    if !(7..=29).contains(&version) || integrity != "ok" {
+        return Err("Backup must be an intact schema version 7–29 catalog".into());
     }
     for table in [
         "assets",

@@ -57,7 +57,7 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(db_err)?;
-    if version > 28 {
+    if version > 29 {
         return Err("Catalog belongs to a newer ModelVault version".into());
     }
     if version > 0 && version < 28 {
@@ -351,6 +351,16 @@ fn initialize_db(path: &PathBuf) -> Result<Connection, String> {
         .map_err(db_err)?;
         tx.commit().map_err(db_err)?;
     }
+    if version < 29 {
+        let tx = conn.transaction().map_err(db_err)?;
+        tx.execute_batch(include_str!("../migrations/029_resumable_scan_work.sql"))
+            .map_err(db_err)?;
+        tx.execute_batch(
+            "INSERT INTO schema_migrations(version) VALUES(29); PRAGMA user_version=29;",
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
     let recovery = conn.transaction().map_err(db_err)?;
     let abandoned_scheduled_scans = {
         let mut statement = recovery
@@ -576,6 +586,7 @@ pub fn run() {
             relocation::fingerprinting_enabled,
             relocation::set_fingerprinting,
             scanner::start_scan,
+            scanner::resume_scan,
             scanner::cancel_scan,
             scanner::set_scan_paused,
             scanner::scan_jobs,
@@ -745,6 +756,7 @@ mod hardening_tests {
             include_str!("../migrations/026_scheduled_scan_retries.sql"),
             include_str!("../migrations/027_thumbnail_revisions.sql"),
             include_str!("../migrations/028_copy_undo_recovery.sql"),
+            include_str!("../migrations/029_resumable_scan_work.sql"),
         ];
         let root = std::env::temp_dir().join(format!(
             "modelvault-migration-matrix-{}-{}",
@@ -793,7 +805,7 @@ mod hardening_tests {
                 .unwrap();
             assert_eq!(
                 result,
-                (28, "Existing model".into(), 1, 1),
+                (29, "Existing model".into(), 1, 1),
                 "schema {version}"
             );
         }
@@ -812,7 +824,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            28
+            29
         );
         c.execute("INSERT INTO assets(display_name) VALUES('test model')", [])
             .unwrap();
@@ -875,7 +887,7 @@ mod hardening_tests {
         let path = dir.join("catalog.db");
         let c = initialize_db(&path).unwrap();
         c.execute_batch("INSERT INTO assets(id,display_name,favorite,notes) VALUES(1,'existing model',1,'keep notes'); INSERT INTO collections(id,name) VALUES(1,'Existing collection'); INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1); INSERT INTO model_sets(id,name) VALUES(1,'Existing project'); INSERT INTO model_set_items(set_id,asset_id,quantity) VALUES(1,1,3); DROP TABLE scheduled_scan_jobs; DROP TABLE duplicate_metadata_operations; DROP TABLE duplicate_review_decisions; DROP TABLE archive_member_hashes; DROP TABLE geometry_analysis_failures; DROP TABLE geometry_fingerprints; DROP TABLE scan_schedules; ALTER TABLE file_locations DROP COLUMN thumbnail_revision; CREATE TABLE scan_schedules(source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,interval_minutes INTEGER NOT NULL CHECK(interval_minutes BETWEEN 15 AND 10080),next_at INTEGER NOT NULL); DELETE FROM schema_migrations WHERE version>18; PRAGMA user_version=18;").unwrap();
-        c.execute_batch("DROP TABLE studio_derivations; DROP TABLE studio_runs; DROP TABLE file_copy_items; DROP TABLE file_copy_plans; DROP TABLE archive_index_state;").unwrap();
+        c.execute_batch("DROP TABLE studio_derivations; DROP TABLE studio_runs; DROP TABLE file_copy_items; DROP TABLE file_copy_plans; DROP TABLE archive_index_state; DROP TABLE scan_work_items;").unwrap();
         c.execute_batch(include_str!("../migrations/012_archive_state.sql"))
             .unwrap();
         drop(c);
@@ -883,7 +895,7 @@ mod hardening_tests {
         assert_eq!(
             c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            28
+            29
         );
         assert_eq!(
             c.query_row(

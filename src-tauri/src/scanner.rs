@@ -45,6 +45,7 @@ pub struct Job {
     discovered: i64,
     errors: i64,
     paused: bool,
+    resumable: bool,
 }
 static PAUSED_SCANS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 static SCAN_CANCELLATION: LazyLock<Mutex<HashMap<i64, Arc<AtomicBool>>>> =
@@ -147,7 +148,7 @@ pub fn library_page(offset: u32, db: State<'_, Database>) -> Result<Library, Str
 #[tauri::command]
 pub fn scan_jobs(db: State<'_, Database>) -> Result<Vec<Job>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT id,source_id,status,discovered,errors FROM scan_jobs ORDER BY id DESC LIMIT 100").map_err(db_err)?;
+    let mut s=c.prepare("SELECT id,source_id,status,discovered,errors,EXISTS(SELECT 1 FROM scan_work_items w WHERE w.job_id=scan_jobs.id) FROM scan_jobs ORDER BY id DESC LIMIT 100").map_err(db_err)?;
     let rows = s
         .query_map([], |r| {
             Ok(Job {
@@ -157,6 +158,7 @@ pub fn scan_jobs(db: State<'_, Database>) -> Result<Vec<Job>, String> {
                 discovered: r.get(3)?,
                 errors: r.get(4)?,
                 paused: scan_paused(r.get(0)?),
+                resumable: r.get(5)?,
             })
         })
         .map_err(db_err)?;
@@ -178,7 +180,12 @@ pub fn cancel_scan(id: i64, db: State<'_, Database>) -> Result<(), String> {
 }
 #[tauri::command]
 pub fn start_scan(source_id: i64, app: AppHandle, db: State<'_, Database>) -> Result<i64, String> {
-    start_scan_inner(source_id, app, db, false)
+    start_scan_inner(source_id, app, db, false, None)
+}
+
+#[tauri::command]
+pub fn resume_scan(id: i64, app: AppHandle, db: State<'_, Database>) -> Result<i64, String> {
+    start_scan_inner(0, app, db, false, Some(id))
 }
 
 pub(super) fn start_scheduled_scan(
@@ -186,7 +193,7 @@ pub(super) fn start_scheduled_scan(
     app: AppHandle,
     db: State<'_, Database>,
 ) -> Result<i64, String> {
-    start_scan_inner(source_id, app, db, true)
+    start_scan_inner(source_id, app, db, true, None)
 }
 
 fn start_scan_inner(
@@ -194,6 +201,7 @@ fn start_scan_inner(
     app: AppHandle,
     db: State<'_, Database>,
     scheduled: bool,
+    resume_job: Option<i64>,
 ) -> Result<i64, String> {
     let mut c = db.0.lock().map_err(db_err)?;
     let tx = c.transaction().map_err(db_err)?;
@@ -207,24 +215,62 @@ fn start_scan_inner(
     if active > 0 {
         return Err("Another scan is already active".into());
     }
-    let (root, include_subfolders): (String, bool) = tx
-        .query_row(
-            "SELECT path,include_subfolders FROM sources WHERE id=?1 AND enabled=1",
-            [source_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+    let (source_id, root, include_subfolders, id) = if let Some(id) = resume_job {
+        let resumable: Option<(i64, String, bool)> = tx
+            .query_row(
+                "SELECT j.source_id,s.path,s.include_subfolders FROM scan_jobs j JOIN sources s ON s.id=j.source_id WHERE j.id=?1 AND j.status IN ('interrupted','partial','failed','cancelled') AND s.enabled=1 AND EXISTS(SELECT 1 FROM scan_work_items w WHERE w.job_id=j.id)",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(db_err)?;
+        let Some((source_id, root, include_subfolders)) = resumable else {
+            return Err("Scan has no saved work to resume or its source is unavailable".into());
+        };
+        tx.execute(
+            "UPDATE scan_jobs SET status='running',finished_at=NULL,errors=0 WHERE id=?1",
+            [id],
         )
         .map_err(db_err)?;
-    tx.execute(
-        "INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",
-        [source_id],
-    )
-    .map_err(db_err)?;
-    let id = tx.last_insert_rowid();
-    if scheduled {
-        tx.execute("INSERT INTO scheduled_scan_jobs(job_id) VALUES(?1)", [id])
+        tx.execute(
+            "UPDATE scan_work_items SET status='pending' WHERE job_id=?1 AND (status='failed' OR (kind='directory' AND status='done'))",
+            [id],
+        )
+        .map_err(db_err)?;
+        tx.execute("DELETE FROM scan_errors WHERE job_id=?1", [id])
             .map_err(db_err)?;
-        super::scheduler::advance_schedule(&tx, source_id)?;
-    }
+        (source_id, root, include_subfolders, id)
+    } else {
+        let (root, include_subfolders): (String, bool) = tx
+            .query_row(
+                "SELECT path,include_subfolders FROM sources WHERE id=?1 AND enabled=1",
+                [source_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(db_err)?;
+        tx.execute(
+            "DELETE FROM scan_work_items WHERE job_id IN (SELECT id FROM scan_jobs WHERE source_id=?1 AND id NOT IN (SELECT id FROM scan_jobs WHERE source_id=?1 ORDER BY id DESC LIMIT 4))",
+            [source_id],
+        )
+        .map_err(db_err)?;
+        tx.execute(
+            "INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",
+            [source_id],
+        )
+        .map_err(db_err)?;
+        let id = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO scan_work_items(job_id,path,kind,status) VALUES(?1,?2,'directory','pending')",
+            params![id, root],
+        )
+        .map_err(db_err)?;
+        if scheduled {
+            tx.execute("INSERT INTO scheduled_scan_jobs(job_id) VALUES(?1)", [id])
+                .map_err(db_err)?;
+            super::scheduler::advance_schedule(&tx, source_id)?;
+        }
+        (source_id, root, include_subfolders, id)
+    };
     tx.commit().map_err(db_err)?;
     drop(c);
     let cancelled = Arc::new(AtomicBool::new(false));
@@ -526,7 +572,7 @@ fn index_file(
         .map_err(db_err)?;
     if let Some((asset, owner)) = existing {
         if owner.is_some() && owner != Some(source) {
-            return Ok(());
+            return tx.commit().map_err(db_err);
         }
         tx.execute("DELETE FROM archive_index_state WHERE asset_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
         tx.execute("DELETE FROM archive_members WHERE archive_id=?1 AND EXISTS(SELECT 1 FROM file_locations WHERE path=?2 AND (size_bytes IS NOT ?3 OR modified_at IS NOT ?4))",params![asset,p,size,modified]).map_err(db_err)?;
@@ -547,11 +593,6 @@ fn index_file(
             tx.execute("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,modified_at,format,seen_job,sha256) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![asset,source,p,size,modified,ext,job,hash]).map_err(db_err)?;
         }
     }
-    tx.execute(
-        "UPDATE scan_jobs SET discovered=discovered+1 WHERE id=?1",
-        [job],
-    )
-    .map_err(db_err)?;
     tx.commit().map_err(db_err)
 }
 #[cfg(test)]
@@ -585,6 +626,219 @@ fn scan_cancellable(
     )
 }
 
+const SCAN_WORK_BATCH: usize = 256;
+
+fn next_scan_work(db: &Mutex<Connection>, job: i64, kind: &str) -> Result<Option<String>, String> {
+    db.lock()
+        .map_err(db_err)?
+        .query_row(
+            "SELECT path FROM scan_work_items WHERE job_id=?1 AND kind=?2 AND status='pending' ORDER BY path LIMIT 1",
+            params![job, kind],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(db_err)
+}
+
+fn persist_scan_work_batch(
+    db: &Mutex<Connection>,
+    job: i64,
+    items: &[(String, &'static str)],
+) -> Result<(), String> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    let mut discovered = 0_i64;
+    for (path, kind) in items {
+        let inserted = tx
+            .execute(
+                "INSERT OR IGNORE INTO scan_work_items(job_id,path,kind,status) VALUES(?1,?2,?3,'pending')",
+                params![job, path, kind],
+            )
+            .map_err(db_err)?;
+        if inserted == 0 {
+            tx.execute(
+                "UPDATE scan_work_items SET kind=?1,status='pending',size_bytes=NULL,modified_at=NULL WHERE job_id=?2 AND path=?3 AND status='missing'",
+                params![kind, job, path],
+            )
+            .map_err(db_err)?;
+        }
+        if *kind == "file" {
+            discovered += i64::try_from(inserted).map_err(db_err)?;
+        }
+    }
+    if discovered > 0 {
+        tx.execute(
+            "UPDATE scan_jobs SET discovered=discovered+?1 WHERE id=?2",
+            params![discovered, job],
+        )
+        .map_err(db_err)?;
+    }
+    tx.commit().map_err(db_err)
+}
+
+fn set_scan_work_status(
+    db: &Mutex<Connection>,
+    job: i64,
+    path: &str,
+    status: &str,
+) -> Result<(), String> {
+    db.lock()
+        .map_err(db_err)?
+        .execute(
+            "UPDATE scan_work_items SET status=?1 WHERE job_id=?2 AND path=?3",
+            params![status, job, path],
+        )
+        .map_err(db_err)?;
+    Ok(())
+}
+
+fn set_scan_work_done_file(
+    db: &Mutex<Connection>,
+    job: i64,
+    path: &str,
+    meta: &fs::Metadata,
+) -> Result<(), String> {
+    let size = i64::try_from(meta.len()).map_err(db_err)?;
+    let modified = meta
+        .modified()
+        .ok()
+        .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+    db.lock()
+        .map_err(db_err)?
+        .execute(
+            "UPDATE scan_work_items SET status='done',size_bytes=?1,modified_at=?2 WHERE job_id=?3 AND path=?4",
+            params![size, modified, job, path],
+        )
+        .map_err(db_err)?;
+    Ok(())
+}
+
+fn fail_scan_work(
+    db: &Mutex<Connection>,
+    job: i64,
+    path: &str,
+    message: &str,
+) -> Result<(), String> {
+    let mut c = db.lock().map_err(db_err)?;
+    let tx = c.transaction().map_err(db_err)?;
+    record_error(&tx, job, path, message)?;
+    tx.execute(
+        "UPDATE scan_work_items SET status='failed' WHERE job_id=?1 AND path=?2",
+        params![job, path],
+    )
+    .map_err(db_err)?;
+    tx.commit().map_err(db_err)
+}
+
+fn validate_completed_scan_work(
+    db: &Mutex<Connection>,
+    job: i64,
+    root: &Path,
+    include_subfolders: bool,
+    cancelled: &AtomicBool,
+) -> Result<(), String> {
+    let mut after = String::new();
+    loop {
+        if cancelled.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let rows: Vec<(String, Option<i64>, Option<String>)> = {
+            let c = db.lock().map_err(db_err)?;
+            let mut statement = c
+                .prepare("SELECT path,size_bytes,modified_at FROM scan_work_items WHERE job_id=?1 AND kind='file' AND status='done' AND path>?2 ORDER BY path LIMIT 256")
+                .map_err(db_err)?;
+            let result = statement
+                .query_map(params![job, after], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })
+                .map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(db_err)?;
+            result
+        };
+        let Some((last_path, _, _)) = rows.last() else {
+            break;
+        };
+        for (path_text, indexed_size, indexed_modified) in &rows {
+            if cancelled.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            let path = Path::new(path_text);
+            let metadata = match fs::symlink_metadata(path) {
+                Ok(metadata) => metadata,
+                Err(_error) if confirmed_missing(path, root) => {
+                    set_scan_work_status(db, job, path_text, "missing")?;
+                    continue;
+                }
+                Err(error) => {
+                    fail_scan_work(db, job, path_text, &error.to_string())?;
+                    continue;
+                }
+            };
+            if metadata.file_type().is_symlink() {
+                set_scan_work_status(db, job, path_text, "missing")?;
+                continue;
+            }
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                if metadata.file_attributes() & 0x400 != 0 {
+                    set_scan_work_status(db, job, path_text, "missing")?;
+                    continue;
+                }
+            }
+            if metadata.is_dir() {
+                if include_subfolders {
+                    db.lock()
+                        .map_err(db_err)?
+                        .execute(
+                            "UPDATE scan_work_items SET kind='directory',status='pending',size_bytes=NULL,modified_at=NULL WHERE job_id=?1 AND path=?2",
+                            params![job, path_text],
+                        )
+                        .map_err(db_err)?;
+                } else {
+                    set_scan_work_status(db, job, path_text, "missing")?;
+                }
+                continue;
+            }
+            if !metadata.is_file() {
+                set_scan_work_status(db, job, path_text, "missing")?;
+                continue;
+            }
+            let current_modified = metadata
+                .modified()
+                .ok()
+                .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+            let size_changed = *indexed_size != i64::try_from(metadata.len()).ok();
+            let time_changed = indexed_modified.as_deref() != current_modified.as_deref();
+            let ext = Path::new(path_text)
+                .extension()
+                .and_then(|value| value.to_str())
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_default();
+            let geometry_identity = matches!(ext.as_str(), "stl" | "obj" | "ply" | "off" | "3mf")
+                && (1..=67108864).contains(&metadata.len());
+            // Archive bytes must be rehashed after interruption even when their
+            // metadata is unchanged. The archive indexer streams the digest and
+            // skips member extraction when the content hash still matches.
+            let archive_identity = matches!(ext.as_str(), "zip" | "7z" | "rar");
+            if size_changed
+                || time_changed
+                || geometry_identity
+                || archive_identity
+                || indexed_size.is_none()
+            {
+                set_scan_work_status(db, job, path_text, "pending")?;
+            }
+        }
+        after = last_path.clone();
+    }
+    Ok(())
+}
+
 fn scan_cancellable_with_reader<F>(
     db: &Mutex<Connection>,
     source: i64,
@@ -609,109 +863,223 @@ where
             }
         }
     }
+    let root_text = root.to_str().ok_or("Unsupported non-Unicode source path")?;
+    db.lock()
+        .map_err(db_err)?
+        .execute(
+            "INSERT OR IGNORE INTO scan_work_items(job_id,path,kind,status) VALUES(?1,?2,'directory','pending')",
+            params![job, root_text],
+        )
+        .map_err(db_err)?;
     let fingerprinting = super::relocation::enabled(&*db.lock().map_err(db_err)?)?;
-    let mut dirs = vec![root];
-    while let Some(dir) = dirs.pop() {
+    validate_completed_scan_work(db, job, &root, include_subfolders, cancelled)?;
+    loop {
         if !scan_can_continue(db, job)? {
             break;
         }
-        let entries = match read_directory(&dir) {
-            Ok(e) => e,
-            Err(e) => {
-                record_error(
-                    &*db.lock().map_err(db_err)?,
-                    job,
-                    &dir.to_string_lossy(),
-                    &e.to_string(),
-                )?;
-                continue;
-            }
-        };
-        for entry in entries {
-            if !scan_can_continue(db, job)? {
-                break;
-            }
-            let result = (|| -> Result<(), String> {
-                let entry = entry.map_err(db_err)?;
+        if let Some(dir_text) = next_scan_work(db, job, "directory")? {
+            let dir = PathBuf::from(&dir_text);
+            let entries = match read_directory(&dir) {
+                Ok(entries) => entries,
+                Err(error) => {
+                    fail_scan_work(db, job, &dir_text, &error.to_string())?;
+                    continue;
+                }
+            };
+            let mut batch: Vec<(String, &'static str)> = Vec::with_capacity(SCAN_WORK_BATCH);
+            let mut directory_failed = false;
+            let mut interrupted = false;
+            for entry in entries {
+                if !scan_can_continue(db, job)? {
+                    interrupted = true;
+                    break;
+                }
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    Err(error) => {
+                        directory_failed = true;
+                        let c = db.lock().map_err(db_err)?;
+                        record_error(&c, job, &dir_text, &error.to_string())?;
+                        continue;
+                    }
+                };
                 let path = entry.path();
-                let meta = fs::symlink_metadata(&path).map_err(db_err)?;
+                let meta = match fs::symlink_metadata(&path) {
+                    Ok(meta) => meta,
+                    Err(error) => {
+                        directory_failed = true;
+                        let c = db.lock().map_err(db_err)?;
+                        record_error(&c, job, &path.to_string_lossy(), &error.to_string())?;
+                        continue;
+                    }
+                };
                 if meta.file_type().is_symlink() {
-                    return Ok(());
+                    continue;
                 }
                 #[cfg(windows)]
                 {
                     use std::os::windows::fs::MetadataExt;
                     if meta.file_attributes() & 0x400 != 0 {
-                        return Ok(());
+                        continue;
                     }
                 }
-                if meta.is_dir() {
-                    if include_subfolders {
-                        dirs.push(path);
-                    }
-                } else if meta.is_file() {
-                    if let Some(ext) = format(&path) {
-                        let size = i64::try_from(meta.len()).map_err(db_err)?;
-                        let modified = meta
-                            .modified()
-                            .ok()
-                            .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
-                        let bounded_geometry =
-                            matches!(ext.as_str(), "stl" | "obj" | "ply" | "off" | "3mf")
-                                && (1..=67108864).contains(&size);
-                        let known: bool = {
-                            let c = db.lock().map_err(db_err)?;
-                            c.query_row("SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",params![path.to_string_lossy().as_ref(),size,modified],|r|r.get(0)).map_err(db_err)?
-                        };
-                        let should_hash = (fingerprinting
-                            && relocation_format(&ext)
-                            && (!known || bounded_geometry))
-                            || (bounded_geometry && known);
-                        let hash = if should_hash {
-                            Some(stable_hash_cancellable(&path, &meta, cancelled)?)
-                        } else {
-                            None
-                        };
-                        let mut c = db.lock().map_err(db_err)?;
-                        index_file(&mut c, source, job, &path, &ext, &meta, hash.as_deref())?;
-                        drop(c);
-                        if matches!(ext.as_str(), "zip" | "7z" | "rar") {
-                            let id: Option<i64> = {
-                                let c = db.lock().map_err(db_err)?;
-                                c.query_row("SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",params![path.to_string_lossy().as_ref(),source],|r|r.get(0)).optional().map_err(db_err)?
-                            };
-                            if let Some(id) = id {
-                                if let Err(e) =
-                                    super::archive_catalog::index_if_changed_with_hash_cancellable(
-                                        db,
-                                        id,
-                                        cancelled,
-                                        hash.as_deref(),
-                                    )
-                                {
-                                    if cancelled.load(Ordering::SeqCst) {
-                                        return Err(e);
-                                    }
-                                    let c = db.lock().map_err(db_err)?;
-                                    c.execute("INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",[format!("Archive inspection: {}: {}",path.display(),e)]).map_err(db_err)?;
-                                }
-                            }
-                        }
+                let kind = if meta.is_dir() && include_subfolders {
+                    Some("directory")
+                } else if meta.is_file() && format(&path).is_some() {
+                    Some("file")
+                } else {
+                    None
+                };
+                if let Some(kind) = kind {
+                    let Some(path) = path.to_str() else {
+                        directory_failed = true;
+                        let c = db.lock().map_err(db_err)?;
+                        record_error(&c, job, &dir_text, "Unsupported non-Unicode model path")?;
+                        continue;
+                    };
+                    batch.push((path.to_owned(), kind));
+                    if batch.len() >= SCAN_WORK_BATCH {
+                        persist_scan_work_batch(db, job, &batch)?;
+                        batch.clear();
                     }
                 }
-                Ok(())
-            })();
-            if let Err(e) = result {
-                if cancelled.load(Ordering::SeqCst) {
-                    break;
-                }
-                record_error(
-                    &*db.lock().map_err(db_err)?,
-                    job,
-                    &dir.to_string_lossy(),
-                    &e,
-                )?;
             }
+            if interrupted {
+                break;
+            }
+            persist_scan_work_batch(db, job, &batch)?;
+            let mut c = db.lock().map_err(db_err)?;
+            let tx = c.transaction().map_err(db_err)?;
+            tx.execute(
+                "UPDATE scan_work_items SET status=?1 WHERE job_id=?2 AND path=?3",
+                params![
+                    if directory_failed { "failed" } else { "done" },
+                    job,
+                    dir_text
+                ],
+            )
+            .map_err(db_err)?;
+            tx.commit().map_err(db_err)?;
+            continue;
+        }
+
+        let Some(path_text) = next_scan_work(db, job, "file")? else {
+            break;
+        };
+        let path = PathBuf::from(&path_text);
+        let mut work_state_written = false;
+        let result = (|| -> Result<(), String> {
+            let meta = fs::symlink_metadata(&path).map_err(db_err)?;
+            if meta.file_type().is_symlink() {
+                set_scan_work_status(db, job, &path_text, "missing")?;
+                work_state_written = true;
+                return Ok(());
+            }
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                if meta.file_attributes() & 0x400 != 0 {
+                    set_scan_work_status(db, job, &path_text, "missing")?;
+                    work_state_written = true;
+                    return Ok(());
+                }
+            }
+            if meta.is_dir() {
+                if include_subfolders {
+                    db.lock()
+                        .map_err(db_err)?
+                        .execute(
+                            "UPDATE scan_work_items SET kind='directory',status='pending' WHERE job_id=?1 AND path=?2",
+                            params![job, path_text],
+                        )
+                        .map_err(db_err)?;
+                } else {
+                    set_scan_work_status(db, job, &path_text, "missing")?;
+                }
+                work_state_written = true;
+                return Ok(());
+            }
+            if !meta.is_file() {
+                set_scan_work_status(db, job, &path_text, "missing")?;
+                work_state_written = true;
+                return Ok(());
+            }
+            let Some(ext) = format(&path) else {
+                set_scan_work_status(db, job, &path_text, "missing")?;
+                work_state_written = true;
+                return Ok(());
+            };
+            let size = i64::try_from(meta.len()).map_err(db_err)?;
+            let modified = meta
+                .modified()
+                .ok()
+                .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+            let bounded_geometry = matches!(ext.as_str(), "stl" | "obj" | "ply" | "off" | "3mf")
+                && (1..=67108864).contains(&size);
+            let known: bool = {
+                let c = db.lock().map_err(db_err)?;
+                c.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM file_locations WHERE path=?1 AND size_bytes=?2 AND modified_at IS ?3 AND sha256 IS NOT NULL)",
+                    params![path_text, size, modified],
+                    |r| r.get(0),
+                )
+                .map_err(db_err)?
+            };
+            let should_hash =
+                (fingerprinting && relocation_format(&ext) && (!known || bounded_geometry))
+                    || (bounded_geometry && known);
+            let hash = if should_hash {
+                Some(stable_hash_cancellable(&path, &meta, cancelled)?)
+            } else {
+                None
+            };
+            let mut c = db.lock().map_err(db_err)?;
+            index_file(&mut c, source, job, &path, &ext, &meta, hash.as_deref())?;
+            drop(c);
+            if matches!(ext.as_str(), "zip" | "7z" | "rar") {
+                let id: Option<i64> = {
+                    let c = db.lock().map_err(db_err)?;
+                    c.query_row(
+                        "SELECT asset_id FROM file_locations WHERE path=?1 AND source_id=?2",
+                        params![path_text, source],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(db_err)?
+                };
+                if let Some(id) = id {
+                    if let Err(error) =
+                        super::archive_catalog::index_if_changed_with_hash_cancellable(
+                            db,
+                            id,
+                            cancelled,
+                            hash.as_deref(),
+                        )
+                    {
+                        if cancelled.load(Ordering::SeqCst) {
+                            return Err(error);
+                        }
+                        let c = db.lock().map_err(db_err)?;
+                        c.execute(
+                            "INSERT INTO diagnostic_events(level,message) VALUES('warning',?1)",
+                            [format!("Archive inspection: {}: {}", path.display(), error)],
+                        )
+                        .map_err(db_err)?;
+                    }
+                }
+            }
+            set_scan_work_done_file(db, job, &path_text, &meta)?;
+            work_state_written = true;
+            Ok(())
+        })();
+        match result {
+            Ok(()) if !work_state_written => set_scan_work_status(db, job, &path_text, "done")?,
+            Ok(()) => {}
+            Err(_error) if cancelled.load(Ordering::SeqCst) => break,
+            Err(_error) if confirmed_missing(&path, &root) => {
+                set_scan_work_status(db, job, &path_text, "missing")?
+            }
+            Err(error) => fail_scan_work(db, job, &path_text, &error)?,
         }
     }
     let mut c = db.lock().map_err(db_err)?;
@@ -736,6 +1104,13 @@ where
             params![source, job],
         )
         .map_err(db_err)?;
+        tx.execute(
+            "UPDATE file_locations SET available=0 WHERE source_id=?1 AND path IN (SELECT path FROM scan_work_items WHERE job_id=?2 AND status='missing')",
+            params![source, job],
+        )
+        .map_err(db_err)?;
+        tx.execute("DELETE FROM scan_work_items WHERE job_id=?1", [job])
+            .map_err(db_err)?;
     }
     tx.execute(
         "UPDATE scan_jobs SET status=?1,finished_at=CURRENT_TIMESTAMP WHERE id=?2",
@@ -1387,6 +1762,8 @@ mod tests {
             .unwrap();
         c.execute_batch(include_str!("../migrations/004_archives.sql"))
             .unwrap();
+        c.execute_batch(include_str!("../migrations/029_resumable_scan_work.sql"))
+            .unwrap();
         c.execute_batch("INSERT INTO sources(id,path) VALUES(1,'missing'); INSERT INTO assets(id,display_name) VALUES(1,'part'); INSERT INTO file_locations(asset_id,source_id,path) VALUES(1,1,'part.stl'); INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'running');").unwrap();
         c.execute_batch(
             "CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);",
@@ -1771,5 +2148,535 @@ mod tests {
 
         drop(db);
         drop(cleanup);
+    }
+}
+
+#[cfg(test)]
+mod resumable_scan_tests {
+    use super::*;
+    use std::{
+        io::{Cursor, Write},
+        time::SystemTime,
+    };
+
+    struct Fixture {
+        workspace: PathBuf,
+        library: PathBuf,
+        catalog: PathBuf,
+        db: Mutex<Connection>,
+    }
+
+    impl Fixture {
+        fn new(label: &str) -> Self {
+            let workspace = std::env::temp_dir().join(format!(
+                "modelvault-resume-{label}-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+            ));
+            let library = workspace.join("library");
+            fs::create_dir_all(&library).unwrap();
+            let catalog = workspace.join("catalog.db");
+            let db = super::super::initialize_db(&catalog).unwrap();
+            db.execute(
+                "INSERT INTO sources(id,path,include_subfolders) VALUES(1,?1,1)",
+                [library.to_string_lossy().as_ref()],
+            )
+            .unwrap();
+            Self {
+                workspace,
+                library,
+                catalog,
+                db: Mutex::new(db),
+            }
+        }
+
+        fn add_completed_job(&self) {
+            self.db
+                .lock()
+                .unwrap()
+                .execute(
+                    "INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'completed')",
+                    [],
+                )
+                .unwrap();
+        }
+
+        fn add_resume_job(&self, id: i64, path: &Path, metadata: &fs::Metadata) {
+            let modified = metadata
+                .modified()
+                .ok()
+                .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339());
+            let db = self.db.lock().unwrap();
+            db.execute(
+                // This mirrors start_scan_inner's state transition immediately
+                // before it hands the saved work queue to the worker thread.
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(?1,1,'running')",
+                [id],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO scan_work_items(job_id,path,kind,status) VALUES(?1,?2,'directory','pending')",
+                params![id, self.library.to_string_lossy().as_ref()],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO scan_work_items(job_id,path,kind,status,size_bytes,modified_at) VALUES(?1,?2,'file','done',?3,?4)",
+                params![id, path.to_string_lossy().as_ref(), i64::try_from(metadata.len()).unwrap(), modified],
+            )
+            .unwrap();
+        }
+
+        fn reopen(&mut self) {
+            let old = std::mem::replace(
+                &mut self.db,
+                Mutex::new(Connection::open_in_memory().unwrap()),
+            );
+            drop(old);
+            self.db = Mutex::new(super::super::initialize_db(&self.catalog).unwrap());
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let old = std::mem::replace(
+                &mut self.db,
+                Mutex::new(Connection::open_in_memory().unwrap()),
+            );
+            drop(old);
+            let _ = fs::remove_dir_all(&self.workspace);
+        }
+    }
+
+    fn zip_bytes(name: &str, content: &[u8]) -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        writer
+            .start_file(
+                name,
+                zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Stored),
+            )
+            .unwrap();
+        writer.write_all(content).unwrap();
+        writer.finish().unwrap().into_inner()
+    }
+
+    fn set_modified(path: &Path, modified: SystemTime) {
+        fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+    }
+
+    #[test]
+    fn same_metadata_archive_member_change_is_rechecked_after_resume() {
+        let mut fixture = Fixture::new("archive");
+        fixture.add_completed_job();
+        let path = fixture.library.join("models.zip");
+        fs::write(&path, zip_bytes("one.stl", b"same mesh bytes")).unwrap();
+        let before = fs::metadata(&path).unwrap();
+        let original_modified = before.modified().unwrap();
+        let original_size = before.len();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO assets(id,display_name) VALUES(1,'models archive')",
+                [],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available,seen_job) VALUES(1,1,1,?1,?2,?3,'zip',1,1)",
+                params![path.to_string_lossy().as_ref(), i64::try_from(original_size).unwrap(), chrono::DateTime::<chrono::Utc>::from(original_modified).to_rfc3339()],
+            )
+            .unwrap();
+        }
+        super::super::archive_catalog::index_if_changed(&fixture.db, 1).unwrap();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO generated_thumbnails(asset_id,cache_key,data,accessed) VALUES(1,'archive-old',x'00',0)",
+                [],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO thumbnail_failures(location_id,cache_key,error,retry_at) VALUES(1,'archive-old','old failure',0)",
+                [],
+            )
+            .unwrap();
+        }
+        let old_digest = stable_hash(&path, &fs::metadata(&path).unwrap()).unwrap();
+        let replacement = zip_bytes("two.stl", b"same mesh bytes");
+        assert_eq!(replacement.len() as u64, original_size);
+        fs::write(&path, replacement).unwrap();
+        set_modified(&path, original_modified);
+        let after = fs::metadata(&path).unwrap();
+        assert_eq!(after.len(), original_size);
+        assert_eq!(after.modified().unwrap(), original_modified);
+        assert_ne!(stable_hash(&path, &after).unwrap(), old_digest);
+        fixture.add_resume_job(2, &path, &after);
+        fixture.reopen();
+        {
+            let c = fixture.db.lock().unwrap();
+            assert_eq!(
+                c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                    .get::<_, String>(
+                    0
+                ))
+                .unwrap(),
+                "interrupted"
+            );
+            c.execute("UPDATE scan_jobs SET status='running' WHERE id=2", [])
+                .unwrap();
+        }
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        let c = fixture.db.lock().unwrap();
+        let member: String = c
+            .query_row(
+                "SELECT name FROM archive_members WHERE archive_id=1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(member, "two.stl");
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM generated_thumbnails", [], |row| row
+                .get::<_, i64>(
+                0
+            ))
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM thumbnail_failures", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                .get::<_, String>(
+                0
+            ))
+            .unwrap(),
+            "completed"
+        );
+    }
+
+    #[test]
+    fn same_metadata_geometry_change_on_resume_invalidates_fingerprints_and_thumbnails() {
+        let fixture = Fixture::new("geometry");
+        fixture.add_completed_job();
+        let path = fixture.library.join("model.stl");
+        fs::write(&path, b"content-AAA").unwrap();
+        let before = fs::metadata(&path).unwrap();
+        let modified = before.modified().unwrap();
+        let size = i64::try_from(before.len()).unwrap();
+        let modified_text = chrono::DateTime::<chrono::Utc>::from(modified).to_rfc3339();
+        let old_hash = stable_hash(&path, &before).unwrap();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+                .unwrap();
+            c.execute(
+                "INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available,seen_job) VALUES(1,1,1,?1,?2,?3,'stl',?4,1,1)",
+                params![path.to_string_lossy().as_ref(), size, modified_text, old_hash],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",
+                params![size, modified_text, "a".repeat(64), old_hash],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO generated_thumbnails(asset_id,cache_key,data,accessed) VALUES(1,'stale-geometry',x'00',0)",
+                [],
+            )
+            .unwrap();
+        }
+        fs::write(&path, b"content-BBB").unwrap();
+        set_modified(&path, modified);
+        let after = fs::metadata(&path).unwrap();
+        assert_eq!(after.len(), before.len());
+        assert_eq!(after.modified().unwrap(), modified);
+        let new_hash = stable_hash(&path, &after).unwrap();
+        assert_ne!(new_hash, old_hash);
+        fixture.add_resume_job(2, &path, &after);
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        let c = fixture.db.lock().unwrap();
+        let (location_id, stored_hash): (i64, String) = c
+            .query_row(
+                "SELECT id,sha256 FROM file_locations WHERE path=?1",
+                [path.to_string_lossy().as_ref()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(location_id, 1);
+        assert_eq!(stored_hash, new_hash);
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM geometry_fingerprints", [], |row| row
+                .get::<_, i64>(
+                0
+            ))
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM generated_thumbnails", [], |row| row
+                .get::<_, i64>(
+                0
+            ))
+            .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn interrupted_work_queue_survives_reopen_and_finishes() {
+        let mut fixture = Fixture::new("reopen");
+        fixture.add_completed_job();
+        let path = fixture.library.join("recovered.stl");
+        fs::write(&path, b"recovered geometry").unwrap();
+        let metadata = fs::metadata(&path).unwrap();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",
+                [],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO scan_work_items(job_id,path,kind,status) VALUES(2,?1,'directory','pending')",
+                [fixture.library.to_string_lossy().as_ref()],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO scan_work_items(job_id,path,kind,status,size_bytes) VALUES(2,?1,'file','pending',?2)",
+                params![path.to_string_lossy().as_ref(), i64::try_from(metadata.len()).unwrap()],
+            )
+            .unwrap();
+        }
+        fixture.reopen();
+        {
+            let c = fixture.db.lock().unwrap();
+            assert_eq!(
+                c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                    .get::<_, String>(
+                    0
+                ))
+                .unwrap(),
+                "interrupted"
+            );
+            assert_eq!(
+                c.query_row(
+                    "SELECT count(*) FROM scan_work_items WHERE job_id=2",
+                    [],
+                    |row| row.get::<_, i64>(0)
+                )
+                .unwrap(),
+                2
+            );
+            c.execute("UPDATE scan_jobs SET status='running' WHERE id=2", [])
+                .unwrap();
+        }
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        let c = fixture.db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                .get::<_, String>(
+                0
+            ))
+            .unwrap(),
+            "completed"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT available FROM file_locations WHERE path=?1",
+                [path.to_string_lossy().as_ref()],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=2",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn unavailable_source_resume_preserves_locations_until_reconnect() {
+        let fixture = Fixture::new("offline");
+        fixture.add_completed_job();
+        let path = fixture.library.join("model.stl");
+        fs::write(&path, b"still here").unwrap();
+        let metadata = fs::metadata(&path).unwrap();
+        let size = i64::try_from(metadata.len()).unwrap();
+        let modified =
+            chrono::DateTime::<chrono::Utc>::from(metadata.modified().unwrap()).to_rfc3339();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
+                .unwrap();
+            c.execute(
+                "INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available,seen_job) VALUES(1,1,1,?1,?2,?3,'stl',1,1)",
+                params![path.to_string_lossy().as_ref(), size, modified],
+            )
+            .unwrap();
+        }
+        fixture.add_resume_job(2, &path, &metadata);
+        let offline = fixture.workspace.join("temporarily-offline");
+        fs::rename(&fixture.library, &offline).unwrap();
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        {
+            let c = fixture.db.lock().unwrap();
+            assert_eq!(
+                c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                    .get::<_, String>(
+                    0
+                ))
+                .unwrap(),
+                "partial"
+            );
+            assert_eq!(
+                c.query_row(
+                    "SELECT available FROM file_locations WHERE id=1",
+                    [],
+                    |row| row.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
+            c.execute(
+                "UPDATE scan_jobs SET status='running',errors=0 WHERE id=2",
+                [],
+            )
+            .unwrap();
+            c.execute(
+                "UPDATE scan_work_items SET status='pending' WHERE job_id=2 AND status='failed'",
+                [],
+            )
+            .unwrap();
+            c.execute("DELETE FROM scan_errors WHERE job_id=2", [])
+                .unwrap();
+        }
+        fs::rename(&offline, &fixture.library).unwrap();
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        let c = fixture.db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                .get::<_, String>(
+                0
+            ))
+            .unwrap(),
+            "completed"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT available FROM file_locations WHERE id=1",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+    }
+
+    #[test]
+    fn large_archive_resume_rehashes_without_losing_member_cache() {
+        let fixture = Fixture::new("large-archive");
+        fixture.add_completed_job();
+        let path = fixture.library.join("large.zip");
+        let contents = vec![0x5a; 16 * 1024 * 1024];
+        fs::write(&path, zip_bytes("large.stl", &contents)).unwrap();
+        let metadata = fs::metadata(&path).unwrap();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO assets(id,display_name) VALUES(1,'large archive')",
+                [],
+            )
+            .unwrap();
+            let modified =
+                chrono::DateTime::<chrono::Utc>::from(metadata.modified().unwrap()).to_rfc3339();
+            c.execute(
+                "INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,available,seen_job) VALUES(1,1,1,?1,?2,?3,'zip',1,1)",
+                params![path.to_string_lossy().as_ref(), i64::try_from(metadata.len()).unwrap(), modified],
+            )
+            .unwrap();
+        }
+        super::super::archive_catalog::index_if_changed(&fixture.db, 1).unwrap();
+        fixture.add_resume_job(2, &path, &metadata);
+        let started = std::time::Instant::now();
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        let elapsed = started.elapsed();
+        let c = fixture.db.lock().unwrap();
+        let (member, hash): (String, String) = c
+            .query_row(
+                "SELECT m.name,s.source_sha256 FROM archive_members m JOIN archive_index_state s ON s.asset_id=m.archive_id WHERE m.archive_id=1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(member, "large.stl");
+        assert_eq!(hash.len(), 64);
+        eprintln!("16 MiB archive resume revalidation: {elapsed:?}");
+    }
+
+    #[test]
+    fn scan_work_batches_bound_large_discovery_writes() {
+        let fixture = Fixture::new("work-batch");
+        fixture.add_completed_job();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",
+                [],
+            )
+            .unwrap();
+        }
+        for start in (0..10_000).step_by(SCAN_WORK_BATCH) {
+            let end = (start + SCAN_WORK_BATCH).min(10_000);
+            let items: Vec<_> = (start..end)
+                .map(|index| {
+                    (
+                        fixture
+                            .library
+                            .join(format!("model-{index:05}.stl"))
+                            .to_string_lossy()
+                            .into_owned(),
+                        "file",
+                    )
+                })
+                .collect();
+            persist_scan_work_batch(&fixture.db, 2, &items).unwrap();
+        }
+        let c = fixture.db.lock().unwrap();
+        let (queued, discovered): (i64, i64) = c
+            .query_row(
+                "SELECT (SELECT count(*) FROM scan_work_items WHERE job_id=2),(SELECT discovered FROM scan_jobs WHERE id=2)",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(queued, 10_000);
+        assert_eq!(discovered, 10_000);
     }
 }
