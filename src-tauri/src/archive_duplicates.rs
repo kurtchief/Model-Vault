@@ -525,13 +525,9 @@ pub struct FolderReport {
 const FOLDER_HASH_QUERY: &str = "SELECT f.sha256 FROM file_locations f JOIN sources src ON src.id=f.source_id WHERE f.available=1 AND src.enabled=1 AND f.format IN ('stl','obj','ply','off','3mf','amf','step','stp','iges','igs','glb','gltf','fbx') AND substr(unicode_lower(replace(f.path,char(92),'/')),1,length(?1))=?1 LIMIT 100001";
 
 fn normalize_folder(s: &str) -> String {
-    format!(
-        "{}/",
-        s.trim()
-            .replace('\\', "/")
-            .trim_end_matches('/')
-            .to_lowercase()
-    )
+    let path = s.trim().replace('\\', "/");
+    let path = path.trim_end_matches('/');
+    format!("{}/", crate::organization::normalize_search_text(path))
 }
 
 #[tauri::command]
@@ -886,7 +882,7 @@ mod folder_path_tests {
                  INSERT INTO file_locations VALUES(1,'C:\\LIB\\Δεδομένα\\Étage2\\part.stl','stl',1,'sibling');",
             )
             .unwrap();
-        let prefix = normalize_folder("C:/lib/ΔΕΔΟΜΈΝΑ/ÉTAGE");
+        let prefix = normalize_folder("C:/lib/ΔΕΔΟΜΈΝΑ/e\u{301}TAGE");
         let mut statement = connection.prepare(FOLDER_HASH_QUERY).unwrap();
         let hashes = statement
             .query_map([prefix], |row| row.get::<_, String>(0))

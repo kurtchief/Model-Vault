@@ -2,6 +2,12 @@ use super::{db_err, Database};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::State;
+use unicode_normalization::UnicodeNormalization;
+
+pub fn normalize_search_text(text: &str) -> String {
+    let lowercase: String = text.nfc().flat_map(char::to_lowercase).collect();
+    lowercase.nfc().collect()
+}
 
 pub fn register_search_functions(conn: &Connection) -> Result<(), String> {
     use rusqlite::functions::FunctionFlags;
@@ -13,7 +19,7 @@ pub fn register_search_functions(conn: &Connection) -> Result<(), String> {
             | FunctionFlags::SQLITE_INNOCUOUS,
         |context| {
             let value: Option<String> = context.get(0)?;
-            Ok(value.map(|text| text.to_lowercase()))
+            Ok(value.map(|text| normalize_search_text(&text)))
         },
     )
     .map_err(db_err)
@@ -74,7 +80,7 @@ fn search_library_query(
     page_size: Option<u32>,
 ) -> Result<Page, String> {
     let predicate = format!(" FROM file_locations f JOIN assets a ON a.id=f.asset_id WHERE f.source_id IS NOT NULL AND {SEARCH_TEXT} AND (?2='' OR f.format=?2) AND (?3 IS NULL OR f.source_id=?3) AND (?4='' OR (?4='available' AND f.available=1) OR (?4='missing' AND f.available=0)) AND (?5 IS NULL OR f.size_bytes>=?5) AND (?6 IS NULL OR f.size_bytes<=?6) AND (?7=0 OR a.favorite=1) AND (?8 IS NULL OR EXISTS(SELECT 1 FROM asset_tags WHERE asset_id=a.id AND tag_id=?8)) AND (?9 IS NULL OR EXISTS(SELECT 1 FROM collection_items WHERE asset_id=a.id AND collection_id=?9)) AND (?10='all' OR (f.format NOT IN ('zip','7z','rar')) OR (?10<>'hide' AND (NOT EXISTS(SELECT 1 FROM archive_index_state s WHERE s.asset_id=a.id AND s.size_bytes IS f.size_bytes AND s.modified_at IS f.modified_at) OR EXISTS(SELECT 1 FROM archive_members m WHERE m.archive_id=a.id AND m.model=1))))");
-    let predicate=format!("{predicate} AND (?11=\'\' OR substr(replace(f.path,char(92),\'/\'),1,length(?11))=?11 COLLATE NOCASE)");
+    let predicate=format!("{predicate} AND (?11=\'\' OR substr(unicode_lower(replace(f.path,char(92),\'/\')),1,length(unicode_lower(?11)))=unicode_lower(?11))");
     let predicate=format!("{predicate} AND (?12 IS NULL OR EXISTS(SELECT 1 FROM model_set_items i WHERE i.asset_id=a.id AND i.set_id=?12))");
     let args = params![
         filters.query,
@@ -328,6 +334,35 @@ mod tests {
         let count: i64 = c.query_row(&sql, ["unrelated"], |r| r.get(0)).unwrap();
         assert_eq!(count, 0);
     }
+
+    #[test]
+    fn text_search_matches_canonically_equivalent_unicode() {
+        let c = Connection::open_in_memory().unwrap();
+        register_search_functions(&c).unwrap();
+        c.execute_batch(
+            "CREATE TABLE assets(id INTEGER,display_name TEXT,notes TEXT,description TEXT);
+             CREATE TABLE file_locations(asset_id INTEGER,path TEXT);
+             CREATE TABLE tags(id INTEGER,name TEXT);
+             CREATE TABLE asset_tags(asset_id INTEGER,tag_id INTEGER);",
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO assets VALUES(1,?1,'','')",
+            ["Cafe\u{301} sculpture"],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO file_locations VALUES(1,'C:/models/part.stl')",
+            [],
+        )
+        .unwrap();
+        let sql = format!("SELECT count(*) FROM assets a JOIN file_locations f ON f.asset_id=a.id WHERE {SEARCH_TEXT}");
+
+        for query in ["CAFÉ", "cafe\u{301}"] {
+            let count: i64 = c.query_row(&sql, [query], |row| row.get(0)).unwrap();
+            assert_eq!(count, 1, "{query}");
+        }
+    }
     #[test]
     fn migration_preserves_assets() {
         let c = Connection::open_in_memory().unwrap();
@@ -421,6 +456,47 @@ mod tests {
         let stale = search_library_query(&c, Filters::default(), 0, Some(100)).unwrap();
         let archive = stale.models.iter().find(|model| model.id == 2).unwrap();
         assert_eq!(archive.archive_source_hash, None);
+
+        drop(c);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn library_folder_filter_normalizes_unicode_and_keeps_component_boundary() {
+        let root = std::env::temp_dir().join(format!(
+            "modelvault-library-unicode-folder-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let c = crate::initialize_db(&root.join("catalog.db")).unwrap();
+        c.execute(
+            "INSERT INTO sources(id,path) VALUES(1,?1)",
+            [root.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+        for (id, name, folder) in [(1, "inside", "Café"), (2, "sibling", "Café2")] {
+            c.execute(
+                "INSERT INTO assets(id,display_name) VALUES(?1,?2)",
+                params![id, name],
+            )
+            .unwrap();
+            let path = root.join(folder).join(format!("{name}.stl"));
+            c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,format,available) VALUES(?1,?1,1,?2,'stl',1)",params![id,path.to_string_lossy()]).unwrap();
+        }
+        let root_path = root.to_string_lossy().replace('\\', "/");
+        let filters = Filters {
+            source_id: Some(1),
+            folder: format!("{root_path}/cafe\u{301}/"),
+            ..Filters::default()
+        };
+
+        let page = search_library_query(&c, filters, 0, Some(100)).unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.models[0].name, "inside");
 
         drop(c);
         std::fs::remove_dir_all(root).unwrap();

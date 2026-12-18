@@ -33,6 +33,7 @@ tokio = { version = "1", features = ["sync", "time"] }
 tauri-plugin-autostart = "2"
 
 base64 = "0.22"
+unicode-normalization = "=0.1.25"
 
 notify = "8"
 
