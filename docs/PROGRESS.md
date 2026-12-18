@@ -32,6 +32,14 @@
   files. The UI confirmation explains the effect; active scans still block
   removal. A separate follow-up also excludes generated `artifacts/` snapshots
   from Vitest discovery while retaining Vitest's default exclusions.
+- The A2 portability increment exports companion filename
+  and label metadata, plus model-version target paths and labels in portable
+  JSON. Import only updates same-owner companion links already present by an
+  unambiguous filename match and restores version edges after both catalog
+  assets resolve. Missing targets contribute to the missing count; ambiguity,
+  duplicate edges, and self-links reject the transactional batch. Legacy JSON
+  remains valid. No companion files or arbitrary imported paths are copied or
+  stored; custom thumbnails remain outside portable JSON.
 - Scope-weighted functional estimates remain 68% for Stage A, 25% for Stage B,
   and 38% overall. Automated validation estimates remain 65% for Stage A and
   35% for Stage B. These planning estimates do not imply completion. The Stage
@@ -146,7 +154,7 @@ workflows. Production release readiness remains provisional.
 |---|---|---|
 | A0 | Partial | Audit is reconciled with source and history. External runtime, upstream CI, and release evidence remain. |
 | A1 | Partial | Identity, versioned fingerprints, transform invariance, similarity, cross-format parsing, cancellation, progress, and content-bound invalidation exist. Representative-corpus precision and supported-runtime review remain. |
-| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Transactional history maintenance retains the latest 100 jobs plus active or recoverable jobs and their diagnostics. Removing a source clears its unrecoverable queue and retry marker while preserving catalog history and original files. Remaining format/sidecar gaps, real process-kill/network acceptance, and full-library behavior remain. |
+| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Transactional history maintenance retains the latest 100 jobs plus active or recoverable jobs and their diagnostics. Removing a source clears its unrecoverable queue and retry marker while preserving catalog history and original files. Portable JSON now carries companion-name/label and model-version metadata with conservative path resolution; physical sidecar transfer and thumbnails remain outside it. Remaining format/sidecar gaps, real process-kill/network acceptance, and full-library behavior remain. |
 | A3 | Partial | Reviewed copy plans, checksums, journal recovery, retry, and undo exist. Some physical-management scope and external filesystem acceptance remain. |
 | A4 | Partial | Local builds, tests, static security checks, and diagnostics pass. Current installers, clean upgrade/rollback, signing, and Node 22 CI remain. |
 | A5 | Partial | The mandatory Stage A gate is open. No standalone baseline commit is established. |
@@ -258,21 +266,25 @@ waits.
 
 ### Current task and exact resume point
 
-The remote branch is `829e155dc16b8be8e2f46a8403bc3962d592f579`; it was
-verified read-only. The local source fix is commit
-`201aaf6dc1d2664175e83daa07b505a3135f09d9`, followed by local progress and
-storage-guard checkpoints. Windows validation #97 and Dependency audit #92
-passed on the remote head; no hosted run exists for the local changes. Source
-removal now transactionally
-clears unrecoverable scan work while retaining catalog history and original
-files, and generated snapshots are excluded from Vitest. The Rust suite passed
-210 tests, Vitest passed 144 tests, and build, IPC/CSP, CAD, Cargo check,
-formatting and Clippy passed. The no-bundle Tauri build from committed snapshot
-`2a2819e` passed and its isolated preview is checksum-verified, but predates
-these changes. The previous publication denial remains uncleared; no publish
-retry or alternative write path was used. The Stage A gate remains open.
-Do not stage the preserved Stage B tree or `artifacts/`, and do not resume new
-Studio work.
+The latest read-only remote head is
+`829e155dc16b8be8e2f46a8403bc3962d592f579`. The current source/test/docs
+increment is based on local commit `43a2f5f`; the four existing local commits
+after the remote remain preserved. This increment exports companion
+filename/label and model-version path/label metadata to portable JSON and
+conservatively restores only catalog-resolved links; it adds relationship
+regressions. The final locked offline suite passed 213 Rust tests, with eight
+optional diagnostics ignored, plus one MockRuntime event test. The portable
+group passed 8/8. Cargo check, formatting and Clippy passed (six existing
+warnings); Vitest passed 144 tests across 41 files, frontend build and IPC/CSP
+checks passed. The Rust target measured 7.48 GiB before and after tests; no
+cleanup ran. The Tauri executable preview predates this increment. The earlier
+publication denial remains uncleared and no write retry or alternative path
+was used. Stage A remains open. Do not stage preserved Stage B files or
+`artifacts/`, and do not resume new Studio work.
+
+Next task: continue implementable A2 companion/sidecar lifecycle and metadata
+gaps, then proceed through outstanding A1 and A3 work. Do not repeat completed
+audits without a new source or acceptance trigger.
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
 gates, see [the acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).

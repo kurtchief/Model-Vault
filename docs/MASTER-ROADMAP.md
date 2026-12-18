@@ -68,6 +68,19 @@ synthetic provider tests, real inference, manual application checks, external
 acceptance, and production release readiness. Placeholder cards and simulated
 results do not count as executable functionality.
 
+## A2 portable relationship metadata checkpoint, 2026-12-18
+
+The current local A2 increment extends portable JSON with companion filename
+and label metadata plus model-version target paths and labels. Preview remains
+read-only. Apply resolves model paths under the existing root-remapping rules,
+restores version links only when both models resolve, and updates labels only
+for an already-linked companion with one unambiguous same-owner filename. It
+never copies companion files or accepts imported file paths. Legacy JSON stays
+compatible. The current focused tests cover round-trip, preview, remapping,
+legacy input, self-links, ambiguous resolution, and transaction rollback. Full
+portable thumbnails and physical file transfer remain outside this format.
+The A2 milestone remains partial.
+
 ## Development preview
 
 The no-bundle preview is built with the separate Tauri identifier

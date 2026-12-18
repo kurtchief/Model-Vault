@@ -16,27 +16,95 @@ struct Record {
     favorite: bool,
     tags: Vec<String>,
     collections: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    companions: Vec<PortableCompanion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    versions: Vec<PortableVersion>,
 }
-fn names(c: &Connection, sql: &str, id: i64) -> Result<Vec<String>, String> {
-    let mut s = c.prepare(sql).map_err(db_err)?;
-    let rows = s.query_map([id], |r| r.get(0)).map_err(db_err)?;
+#[derive(Serialize, Deserialize, Clone)]
+struct PortableCompanion {
+    file_name: String,
+    label: String,
+}
+#[derive(Serialize, Deserialize, Clone)]
+struct PortableVersion {
+    path: String,
+    label: String,
+}
+fn names(statement: &mut rusqlite::Statement<'_>, id: i64) -> Result<Vec<String>, String> {
+    let rows = statement.query_map([id], |r| r.get(0)).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
 }
 #[tauri::command]
 pub fn export_portable(path: String, db: State<'_, Database>) -> Result<(), String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut s=c.prepare("SELECT a.id,l.path,a.display_name,a.description,a.notes,a.favorite FROM assets a JOIN file_locations l ON l.asset_id=a.id WHERE l.id=(SELECT min(id) FROM file_locations WHERE asset_id=a.id) ORDER BY a.id").map_err(db_err)?;
-    let mut rows = s.query([]).map_err(db_err)?;
-    let mut out = vec![];
-    while let Some(r) = rows.next().map_err(db_err)? {
-        let id = r.get(0).map_err(db_err)?;
-        out.push(Record{path:r.get(1).map_err(db_err)?,name:r.get(2).map_err(db_err)?,description:r.get(3).map_err(db_err)?,notes:r.get(4).map_err(db_err)?,favorite:r.get(5).map_err(db_err)?,tags:names(&c,"SELECT name FROM tags JOIN asset_tags ON tags.id=tag_id WHERE asset_id=?1",id)?,collections:names(&c,"SELECT name FROM collections JOIN collection_items ON collections.id=collection_id WHERE asset_id=?1",id)?});
-    }
+    let out = export_portable_records(&c)?;
     let bytes = serde_json::to_vec_pretty(&out).map_err(db_err)?;
     if bytes.len() > 64 * 1024 * 1024 {
         return Err("Export exceeds 64 MiB".into());
     }
     super::file_safety::write_new_file(Path::new(&path), &bytes)
+}
+
+fn export_portable_records(c: &Connection) -> Result<Vec<Record>, String> {
+    let mut s=c.prepare("SELECT a.id,l.path,a.display_name,a.description,a.notes,a.favorite FROM assets a JOIN file_locations l ON l.asset_id=a.id WHERE l.id=(SELECT min(id) FROM file_locations WHERE asset_id=a.id) ORDER BY a.id").map_err(db_err)?;
+    let mut tag_statement = c
+        .prepare("SELECT name FROM tags JOIN asset_tags ON tags.id=tag_id WHERE asset_id=?1")
+        .map_err(db_err)?;
+    let mut collection_statement = c
+        .prepare("SELECT name FROM collections JOIN collection_items ON collections.id=collection_id WHERE asset_id=?1")
+        .map_err(db_err)?;
+    let mut companion_statement = c
+        .prepare("SELECT path,label FROM companions WHERE asset_id=?1 ORDER BY id")
+        .map_err(db_err)?;
+    let mut version_statement = c
+        .prepare("SELECT f.path,v.label FROM model_versions v JOIN file_locations f ON f.id=(SELECT min(id) FROM file_locations WHERE asset_id=v.related_id) WHERE v.asset_id=?1 ORDER BY v.related_id")
+        .map_err(db_err)?;
+    let mut rows = s.query([]).map_err(db_err)?;
+    let mut out = vec![];
+    while let Some(r) = rows.next().map_err(db_err)? {
+        let id = r.get(0).map_err(db_err)?;
+        let companion_rows = companion_statement
+            .query_map([id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(db_err)?;
+        let mut companions = Vec::new();
+        for row in companion_rows {
+            let (path, label) = row.map_err(db_err)?;
+            let file_name = Path::new(&path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or("Companion path has no portable file name")?;
+            companions.push(PortableCompanion {
+                file_name: file_name.to_owned(),
+                label,
+            });
+        }
+        let version_rows = version_statement
+            .query_map([id], |row| {
+                Ok(PortableVersion {
+                    path: row.get(0)?,
+                    label: row.get(1)?,
+                })
+            })
+            .map_err(db_err)?;
+        let versions = version_rows
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_err)?;
+        out.push(Record {
+            path: r.get(1).map_err(db_err)?,
+            name: r.get(2).map_err(db_err)?,
+            description: r.get(3).map_err(db_err)?,
+            notes: r.get(4).map_err(db_err)?,
+            favorite: r.get(5).map_err(db_err)?,
+            tags: names(&mut tag_statement, id)?,
+            collections: names(&mut collection_statement, id)?,
+            companions,
+            versions,
+        });
+    }
+    Ok(out)
 }
 #[tauri::command]
 pub fn import_portable(
@@ -76,14 +144,38 @@ fn import_portable_records(
     let mut seen = std::collections::HashSet::new();
     for r in &mut records {
         r.path = remap_portable_path(&r.path, from_prefix, to_prefix)?;
+        let source_key = portable_path_key(&r.path);
+        let mut version_paths = std::collections::HashSet::new();
+        for version in &mut r.versions {
+            version.path = remap_portable_path(&version.path, from_prefix, to_prefix)?;
+            let version_key = portable_path_key(&version.path);
+            if version_key == source_key || !version_paths.insert(version_key) {
+                return Err("Invalid or duplicate model-version relationship".into());
+            }
+        }
         if !seen.insert(portable_path_key(&r.path))
             || r.description.len() > 16384
             || r.notes.len() > 65536
-            || r.tags.len() + r.collections.len() > 1000
+            || r.tags.len() + r.collections.len() + r.companions.len() + r.versions.len() > 1000
             || r.tags
                 .iter()
                 .chain(&r.collections)
                 .any(|n| n.trim().is_empty() || n.len() > 200)
+            || r.companions.iter().any(|companion| {
+                companion.file_name.trim().is_empty()
+                    || companion.file_name == "."
+                    || companion.file_name == ".."
+                    || companion.file_name.contains('/')
+                    || companion.file_name.contains('\\')
+                    || companion.file_name.len() > 32768
+                    || companion.label.trim().is_empty()
+                    || companion.label.len() > 200
+            })
+            || r.versions.iter().any(|version| {
+                version.path.len() > 32768
+                    || version.label.trim().is_empty()
+                    || version.label.len() > 200
+            })
         {
             return Err("Invalid or duplicate metadata record".into());
         }
@@ -94,10 +186,34 @@ fn import_portable_records(
         .map(|record| record.path.clone())
         .collect::<Vec<_>>();
     let asset_ids = resolve_catalog_paths(c, &paths)?;
+    let mut version_edges = Vec::new();
+    for (source_index, record) in records.iter().enumerate() {
+        for version in &record.versions {
+            version_edges.push((source_index, version.path.clone(), version.label.clone()));
+        }
+    }
+    let version_target_ids = resolve_catalog_paths(
+        c,
+        &version_edges
+            .iter()
+            .map(|(_, path, _)| path.clone())
+            .collect::<Vec<_>>(),
+    )?;
+    let mut resolved_version_edges = std::collections::HashSet::new();
+    for ((source_index, _, _), target_id) in version_edges.iter().zip(&version_target_ids) {
+        if let (Some(source_id), Some(target_id)) = (asset_ids[*source_index], target_id) {
+            if source_id == *target_id {
+                return Err("Model-version relationship resolves to the same catalog model".into());
+            }
+            if !resolved_version_edges.insert((source_id, *target_id)) {
+                return Err("Duplicate portable model-version relationship".into());
+            }
+        }
+    }
     let tx = c.transaction().map_err(db_err)?;
     let mut matched = 0;
     let mut missing = 0;
-    for (r, id) in records.into_iter().zip(asset_ids) {
+    for (r, id) in records.iter().zip(&asset_ids) {
         let Some(id) = id else {
             missing += 1;
             continue;
@@ -109,7 +225,7 @@ fn import_portable_records(
                 params![r.description, r.notes, r.favorite, id],
             )
             .map_err(db_err)?;
-            for n in r.tags {
+            for n in &r.tags {
                 tx.execute("INSERT OR IGNORE INTO tags(name) VALUES(?1)", [&n])
                     .map_err(db_err)?;
                 tx.execute(
@@ -118,11 +234,63 @@ fn import_portable_records(
                 )
                 .map_err(db_err)?;
             }
-            for n in r.collections {
+            for n in &r.collections {
                 tx.execute("INSERT OR IGNORE INTO collections(name) VALUES(?1)", [&n])
                     .map_err(db_err)?;
                 tx.execute("INSERT OR IGNORE INTO collection_items SELECT id,?1 FROM collections WHERE name=?2",params![id,n]).map_err(db_err)?;
             }
+        }
+    }
+    for (record, id) in records.iter().zip(&asset_ids) {
+        let Some(id) = id else { continue };
+        for companion in &record.companions {
+            let mut statement = tx
+                .prepare("SELECT id,path FROM companions WHERE asset_id=?1")
+                .map_err(db_err)?;
+            let rows = statement
+                .query_map([id], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(db_err)?;
+            let mut matches = Vec::new();
+            for row in rows {
+                let (companion_id, path) = row.map_err(db_err)?;
+                let file_name = Path::new(&path)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or_default();
+                if portable_path_key(file_name) == portable_path_key(&companion.file_name) {
+                    matches.push(companion_id);
+                }
+            }
+            match matches.as_slice() {
+                [] => missing += 1,
+                [companion_id] if apply => {
+                    tx.execute(
+                        "UPDATE companions SET label=?1 WHERE id=?2 AND asset_id=?3",
+                        params![companion.label, companion_id, id],
+                    )
+                    .map_err(db_err)?;
+                }
+                [_] => {}
+                _ => return Err("Portable companion filename matches multiple links".into()),
+            }
+        }
+    }
+    for ((source_index, _, label), target_id) in version_edges.iter().zip(version_target_ids) {
+        let Some(source_id) = asset_ids[*source_index] else {
+            continue;
+        };
+        let Some(target_id) = target_id else {
+            missing += 1;
+            continue;
+        };
+        if apply {
+            tx.execute(
+                "INSERT INTO model_versions(asset_id,related_id,label) VALUES(?1,?2,?3) ON CONFLICT(asset_id,related_id) DO UPDATE SET label=excluded.label",
+                params![source_id, target_id, label],
+            )
+            .map_err(db_err)?;
         }
     }
     tx.commit().map_err(db_err)?;
@@ -387,7 +555,7 @@ mod path_remapping_tests {
 
 #[cfg(test)]
 mod portable_import_tests {
-    use super::{import_portable_records, Record};
+    use super::{export_portable_records, import_portable_records, PortableVersion, Record};
     use rusqlite::Connection;
     use std::path::Path;
 
@@ -409,7 +577,9 @@ mod portable_import_tests {
                  INSERT INTO tags(id,name) VALUES(1,'Existing tag');
                  INSERT INTO asset_tags(asset_id,tag_id) VALUES(1,1);
                  INSERT INTO collections(id,name) VALUES(1,'Existing collection');
-                 INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1);",
+                 INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1);
+                 CREATE TABLE companions(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,path TEXT NOT NULL,label TEXT NOT NULL,UNIQUE(asset_id,path));
+                 CREATE TABLE model_versions(asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,related_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,label TEXT NOT NULL,PRIMARY KEY(asset_id,related_id),CHECK(asset_id<>related_id));",
             )
             .unwrap();
         let location = Path::new(destination_root).join("Project").join("part.stl");
@@ -432,7 +602,264 @@ mod portable_import_tests {
             favorite: true,
             tags: vec!["Imported tag".into()],
             collections: vec!["Imported collection".into()],
+            companions: vec![],
+            versions: vec![],
         }
+    }
+
+    #[test]
+    fn portable_export_and_import_preserve_version_links_and_existing_companion_labels() {
+        let source_root = std::env::temp_dir()
+            .join("portable-relationship-source")
+            .to_string_lossy()
+            .into_owned();
+        let destination_root = std::env::temp_dir()
+            .join("portable-relationship-destination")
+            .to_string_lossy()
+            .into_owned();
+        let source = database(&source_root);
+        let source_revision = Path::new(&source_root)
+            .join("Project")
+            .join("revision.stl")
+            .to_string_lossy()
+            .into_owned();
+        source.execute("INSERT INTO assets(id,display_name,description,notes,favorite) VALUES(2,'Revision','','',0)", []).unwrap();
+        source.execute("INSERT INTO file_locations(asset_id,source_id,path,format,available) VALUES(2,1,?1,'stl',1)", [&source_revision]).unwrap();
+        source
+            .execute(
+                "INSERT INTO companions(asset_id,path,label) VALUES(1,?1,'Source manual')",
+                [Path::new(&source_root)
+                    .join("Project")
+                    .join("guide.pdf")
+                    .to_string_lossy()
+                    .as_ref()],
+            )
+            .unwrap();
+        source
+            .execute(
+                "INSERT INTO model_versions(asset_id,related_id,label) VALUES(1,2,'Revision')",
+                [],
+            )
+            .unwrap();
+
+        let records = export_portable_records(&source).unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].companions[0].file_name, "guide.pdf");
+        assert_eq!(records[0].versions[0].path, source_revision);
+
+        let mut destination = database(&destination_root);
+        let destination_revision = Path::new(&destination_root)
+            .join("Project")
+            .join("revision.stl")
+            .to_string_lossy()
+            .into_owned();
+        destination.execute("INSERT INTO assets(id,display_name,description,notes,favorite) VALUES(2,'Revision','','',0)", []).unwrap();
+        destination.execute("INSERT INTO file_locations(asset_id,source_id,path,format,available) VALUES(2,1,?1,'stl',1)", [&destination_revision]).unwrap();
+        destination
+            .execute(
+                "INSERT INTO companions(asset_id,path,label) VALUES(1,?1,'Old label')",
+                [Path::new(&destination_root)
+                    .join("Project")
+                    .join("guide.pdf")
+                    .to_string_lossy()
+                    .as_ref()],
+            )
+            .unwrap();
+
+        let preview = import_portable_records(
+            &mut destination,
+            records.clone(),
+            false,
+            Some(&source_root),
+            Some(&destination_root),
+        )
+        .unwrap();
+        assert_eq!(preview, (2, 0));
+        let before: String = destination
+            .query_row("SELECT label FROM companions WHERE asset_id=1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(before, "Old label", "preview does not alter relationships");
+        assert_eq!(
+            destination
+                .query_row("SELECT count(*) FROM model_versions", [], |row| row
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+
+        let applied = import_portable_records(
+            &mut destination,
+            records,
+            true,
+            Some(&source_root),
+            Some(&destination_root),
+        )
+        .unwrap();
+        assert_eq!(applied, (2, 0));
+        assert_eq!(
+            destination
+                .query_row("SELECT label FROM companions WHERE asset_id=1", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+            "Source manual"
+        );
+        assert_eq!(
+            destination
+                .query_row(
+                    "SELECT label FROM model_versions WHERE asset_id=1 AND related_id=2",
+                    [],
+                    |row| row.get::<_, String>(0)
+                )
+                .unwrap(),
+            "Revision"
+        );
+    }
+
+    #[test]
+    fn portable_import_accepts_legacy_records_and_rejects_self_version_links() {
+        let legacy = r#"{"path":"/library/model.stl","name":"Model","description":"","notes":"","favorite":false,"tags":[],"collections":[]}"#;
+        let parsed: Record = serde_json::from_str(legacy).unwrap();
+        assert!(parsed.companions.is_empty());
+        assert!(parsed.versions.is_empty());
+
+        let root = std::env::temp_dir()
+            .join("portable-self-version")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&root);
+        let mut invalid = record(
+            Path::new(&root)
+                .join("Project")
+                .join("part.stl")
+                .to_string_lossy()
+                .into_owned(),
+            "must not apply",
+        );
+        invalid.versions.push(PortableVersion {
+            path: invalid.path.clone(),
+            label: "Self link".into(),
+        });
+        assert!(import_portable_records(&mut connection, vec![invalid], true, None, None).is_err());
+        assert_eq!(
+            connection
+                .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+            "old description"
+        );
+
+        connection
+            .execute(
+                "INSERT INTO assets(id,display_name,description,notes,favorite) VALUES(2,'Revision','','',0)",
+                [],
+            )
+            .unwrap();
+        let revision_path = Path::new(&root)
+            .join("Project")
+            .join("revision.stl")
+            .to_string_lossy()
+            .into_owned();
+        let alternate_revision_path = Path::new(&root)
+            .join("Copies")
+            .join("revision.stl")
+            .to_string_lossy()
+            .into_owned();
+        for path in [&revision_path, &alternate_revision_path] {
+            connection
+                .execute(
+                    "INSERT INTO file_locations(asset_id,source_id,path,format,available) VALUES(2,1,?1,'stl',1)",
+                    [path],
+                )
+                .unwrap();
+        }
+        let mut duplicate_target = record(
+            Path::new(&root)
+                .join("Project")
+                .join("part.stl")
+                .to_string_lossy()
+                .into_owned(),
+            "also must not apply",
+        );
+        duplicate_target.versions = vec![
+            PortableVersion {
+                path: revision_path,
+                label: "Primary path".into(),
+            },
+            PortableVersion {
+                path: alternate_revision_path,
+                label: "Alternate path".into(),
+            },
+        ];
+        assert!(
+            import_portable_records(&mut connection, vec![duplicate_target], true, None, None,)
+                .is_err()
+        );
+        assert_eq!(
+            connection
+                .query_row("SELECT count(*) FROM model_versions", [], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn ambiguous_companion_filename_aborts_the_full_metadata_import() {
+        let root = std::env::temp_dir()
+            .join("portable-ambiguous-companion")
+            .to_string_lossy()
+            .into_owned();
+        let mut connection = database(&root);
+        for folder in ["manuals", "references"] {
+            let path = Path::new(&root)
+                .join(folder)
+                .join("guide.pdf")
+                .to_string_lossy()
+                .into_owned();
+            connection
+                .execute(
+                    "INSERT INTO companions(asset_id,path,label) VALUES(1,?1,?2)",
+                    rusqlite::params![path, folder],
+                )
+                .unwrap();
+        }
+        let mut portable = record(
+            Path::new(&root)
+                .join("Project")
+                .join("part.stl")
+                .to_string_lossy()
+                .into_owned(),
+            "must roll back",
+        );
+        portable.companions.push(super::PortableCompanion {
+            file_name: "guide.pdf".into(),
+            label: "Portable label".into(),
+        });
+
+        assert!(
+            import_portable_records(&mut connection, vec![portable], true, None, None).is_err()
+        );
+        assert_eq!(
+            connection
+                .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+            "old description"
+        );
+        let labels = connection
+            .prepare("SELECT label FROM companions WHERE asset_id=1 ORDER BY label")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(labels, ["manuals", "references"]);
     }
 
     #[cfg(windows)]

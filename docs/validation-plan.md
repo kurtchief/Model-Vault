@@ -3136,3 +3136,24 @@ interface and reports only process names and IDs. The live process inventory,
 PowerShell parser check, and `npm.cmd run cargo:fmt` passed after this change.
 The 7.48 GiB target remains below the 10 GiB goal, so cleanup did not run; the
 earlier 16.56 GiB profile-scoped cleanup is the only measured cleanup.
+
+## A2 portable relationship metadata, 2026-12-18
+
+Portable JSON now exports companion filenames/labels and model-version target
+paths/labels. Preview remains read-only. Apply updates labels only for
+same-owner companion links already present in the destination catalog and
+restores version links only when both models resolve unambiguously. Missing
+relationship targets contribute to the reported missing count. Self-links,
+duplicate resolved targets, and ambiguous companion filenames are rejected
+inside the transactional import. No files are copied and no imported arbitrary
+companion path is stored. Existing JSON without the optional fields remains
+compatible. Custom thumbnails and physical companion-file transfer remain
+outside the portable format; full catalog backups retain the relationship
+rows.
+
+The portable import/export tests passed 8/8 after the final ambiguity case.
+The latest complete Rust run passed 213 tests with eight optional diagnostics
+ignored, plus one MockRuntime event test. Cargo check, formatting, and Clippy
+passed with six existing warnings. Frontend tests passed 144 tests across 41
+files; the production build and IPC/CSP checks passed. Cargo usage was 7.48 GiB
+before and after validation; no cleanup was needed.

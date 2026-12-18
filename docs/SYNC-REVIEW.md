@@ -502,3 +502,23 @@ Publication has not yet been attempted for this commit. Use the authorized
 normal Git fast-forward flow and supported command review, then update PR #1
 and inspect the new Windows validation and dependency audit results. Do not use
 the separately denied `create_blob` operation.
+
+## Current local A2 portable relationship increment
+
+The reviewed Stage A paths for the current local increment are
+`src-tauri/src/portability.rs`, `src/Advanced.tsx`, and the related roadmap,
+audit, feature inventory, progress, sync review and validation documentation. The change
+serializes companion basenames/labels and version target paths/labels. The
+import path accepts no filesystem path for companions, copies no model or
+sidecar bytes, and applies relationship changes transactionally only after
+catalog resolution. Test records use synthetic temporary database paths; the
+approved network test share and user library are not read. A targeted source
+review found no credentials, tokens, personal data, private infrastructure
+addresses or proprietary library data. Pending Stage B files, generated
+artifacts and recovery/build outputs are excluded. The complete locked Rust
+suite passes 213 tests plus one MockRuntime event test (8 opt-in diagnostics
+ignored), with the focused portable suite at 8/8.
+
+This local review does not clear the earlier denied publication operation.
+There is no supported approval control available in this session, so the
+increment remains local and must not be pushed through another API or route.
