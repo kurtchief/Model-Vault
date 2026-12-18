@@ -458,16 +458,37 @@ fn set_source_recursion(
     }
     Ok(())
 }
-#[tauri::command]
-fn remove_source(id: i64, db: State<'_, Database>) -> Result<(), String> {
-    let conn = db.0.lock().map_err(db_err)?;
-    let active:i64=conn.query_row("SELECT count(*) FROM scan_jobs WHERE source_id=?1 AND status IN ('running','cancelling')",[id],|r|r.get(0)).map_err(db_err)?;
+fn remove_source_inner(conn: &mut Connection, id: i64) -> Result<(), String> {
+    let tx = conn.transaction().map_err(db_err)?;
+    let active: i64 = tx
+        .query_row(
+            "SELECT count(*) FROM scan_jobs WHERE source_id=?1 AND status IN ('running','cancelling')",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
     if active > 0 {
         return Err("Cancel the active scan before removing this source".into());
     }
-    conn.execute("DELETE FROM sources WHERE id=?1", params![id])
+    tx.execute(
+        "DELETE FROM scan_work_items WHERE job_id IN (SELECT id FROM scan_jobs WHERE source_id=?1)",
+        [id],
+    )
+    .map_err(db_err)?;
+    tx.execute(
+        "DELETE FROM scheduled_scan_work WHERE job_id IN (SELECT id FROM scan_jobs WHERE source_id=?1)",
+        [id],
+    )
+    .map_err(db_err)?;
+    tx.execute("DELETE FROM sources WHERE id=?1", params![id])
         .map_err(db_err)?;
-    Ok(())
+    tx.commit().map_err(db_err)
+}
+
+#[tauri::command]
+fn remove_source(id: i64, db: State<'_, Database>) -> Result<(), String> {
+    let mut conn = db.0.lock().map_err(db_err)?;
+    remove_source_inner(&mut conn, id)
 }
 #[tauri::command]
 fn get_settings(db: State<'_, Database>) -> Result<Settings, String> {
@@ -875,6 +896,139 @@ mod hardening_tests {
         drop(c);
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    #[test]
+    fn removing_source_clears_unresumable_work_but_preserves_catalog_history() {
+        let dir = std::env::temp_dir().join(format!(
+            "modelvault-remove-source-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        let path = dir.join("catalog.db");
+        let mut c = initialize_db(&path).unwrap();
+        c.execute_batch(
+            "INSERT INTO sources(id,path) VALUES(1,'fixture/source-one'),(2,'fixture/source-two');
+             INSERT INTO assets(id,display_name) VALUES(1,'preserved model');
+             INSERT INTO file_locations(asset_id,source_id,path,available) VALUES(1,1,'fixture/source-one/model.stl',1);
+             INSERT INTO scan_jobs(id,source_id,status) VALUES(1,1,'partial'),(2,2,'partial');
+             INSERT INTO scan_errors(job_id,path,message) VALUES(1,'model.stl','kept history'),(2,'other.stl','other history');
+             INSERT INTO scan_work_items(job_id,path,kind,status) VALUES
+               (1,'fixture/source-one/pending.stl','file','pending'),
+               (2,'fixture/source-two/pending.stl','file','pending');
+             INSERT INTO scheduled_scan_work(job_id) VALUES(1),(2);
+             INSERT INTO scheduled_scan_jobs(job_id) VALUES(1),(2);
+             INSERT INTO scan_schedules(source_id,interval_minutes,next_at) VALUES(1,15,1),(2,15,1);",
+        )
+        .unwrap();
+
+        remove_source_inner(&mut c, 1).unwrap();
+
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM sources WHERE id=1", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM sources WHERE id=2", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1,
+            "removing one source leaves other sources intact"
+        );
+        assert_eq!(
+            c.query_row("SELECT source_id FROM scan_jobs WHERE id=1", [], |r| r
+                .get::<_, Option<
+                i64,
+            >>(
+                0
+            ))
+            .unwrap(),
+            None,
+            "the scan history remains after the source is detached"
+        );
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM scan_errors WHERE job_id=1", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1,
+            "diagnostics remain available for review"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=1",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0,
+            "work for a removed source cannot remain as a dead recovery queue"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scheduled_scan_work WHERE job_id=1",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0,
+            "the removed source's automatic resume marker is cleared"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scheduled_scan_jobs WHERE job_id=1",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1,
+            "the historical scheduled-job marker remains"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_schedules WHERE source_id=1",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0,
+            "the source's schedule is removed"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM file_locations WHERE asset_id=1 AND path='fixture/source-one/model.stl'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1,
+            "indexed model locations and their paths remain untouched"
+        );
+
+        c.execute("UPDATE scan_jobs SET status='running' WHERE id=2", [])
+            .unwrap();
+        assert!(remove_source_inner(&mut c, 2).is_err());
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM sources WHERE id=2", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1,
+            "active scans block source removal"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=2",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1,
+            "a rejected removal rolls back queue cleanup"
+        );
+        drop(c);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn thumbnail_upgrade_preserves_cache() {
         let c = Connection::open_in_memory().unwrap();

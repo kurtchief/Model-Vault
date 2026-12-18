@@ -25,15 +25,16 @@ External hardware, network-share, signing, installer-tool and manual desktop
 checks may stay open only when they truly require those external resources.
 Missing implementable functionality cannot be labeled an external blocker.
 
-The latest synchronized checkpoint is `676b52675c091b984039b493669d8fc71f434285`
+The latest synchronized checkpoint is `829e155dc16b8be8e2f46a8403bc3962d592f579`
 on `codex/meshory-development`. Windows validation #93 and Dependency audit
 #88 passed on source-containing commit `fb8e67d`. Local source commit `337dbf5`
 adds scheduled-retry queue retention protection; its Rust suite, Cargo check,
 formatting and Clippy pass. A no-bundle Tauri build from committed snapshot
 `2a2819e` passed and the isolated preview is checksum-verified. Installer and
-interactive-runtime gates remain open. A new progress checkpoint is in
-[progress](PROGRESS.md). Historical Stage B scope and evidence remain below and
-in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
+interactive-runtime gates remain open. Windows validation #97 and Dependency
+audit #92 passed for source commit `829e155`. A new progress checkpoint is
+in [progress](PROGRESS.md). Historical Stage B scope and evidence remain below
+and in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
 
 ## Development execution order
 
@@ -121,6 +122,13 @@ The latest A2 scan-retention change keeps eligible scheduled retry queues when
 older scan work is pruned and continues to remove obsolete manual queues. Its
 local regression and Rust validation evidence are recorded in [progress](PROGRESS.md)
 and [the validation plan](validation-plan.md).
+
+Source removal now clears saved scan work and automatic-resume markers that
+cannot be used once the source row is detached. It preserves the scan job,
+diagnostics, indexed locations and original files, and refuses removal while a
+scan is active. The confirmation explains these effects. Vitest now excludes
+generated `artifacts/` snapshots while keeping its standard exclusions, so
+disposable validation trees are not collected as a second test suite.
 
 ### Stage A validation gates
 

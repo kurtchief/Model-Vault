@@ -3097,3 +3097,33 @@ MockRuntime event test. `npm.cmd run cargo:check`, `npm.cmd run cargo:fmt`, and
 threshold-aware validation wrapper measured Cargo target usage at 7.48 GiB
 before and after these checks, below the 10 GiB target; no cleanup ran. The
 frontend and committed-source Tauri build predate this Rust-only increment.
+
+## A2 source-removal and artifact-discovery follow-up, 2026-12-18
+
+Removing a source now clears its persisted scan-work queue and automatic
+scheduled-resume marker in the same transaction as source removal. It retains
+job/error history, indexed locations, and original model files. Removal is
+rejected during an active scan. The focused regression verifies cleanup,
+source isolation, retained history and locations, and rollback on rejection.
+
+Vitest initially discovered duplicate tests from the isolated generated
+`artifacts/validation/` source snapshot (288 tests across 82 files). The
+configuration now adds `**/artifacts/**` to Vitest's default excludes. The
+repeat run passed 144 tests across 41 files. The current locked offline Rust
+suite passed 210 tests, with eight optional diagnostics ignored, plus one
+MockRuntime event test. Cargo check, formatting, and Clippy passed with six
+existing warnings. The frontend production build, IPC/CSP checks, and STEP/IGES
+CAD smoke test passed. The committed-source Tauri build predates these source
+changes.
+
+Cargo metadata and manifest discovery found two repository Cargo manifests
+and one active Cargo target directory, `src-tauri/target`, at 7.48 GiB. Its
+current profile totals are debug 4.65 GiB and release 2.83 GiB; debug/build is
+4.32 GiB, release/build 2.58 GiB, and debug/incremental 0.27 GiB. The remaining
+reported deps, bundle, examples and temporary directories are below 0.01 GiB
+at two-decimal precision. This is below the 10 GiB target, so cleanup did not
+run and no additional disk space was reclaimed. The earlier approved
+profile-scoped cleanup recovered 16.56 GiB. The cleanup guard now hashes every
+file under `artifacts/preview/`, `artifacts/baselines/`, Cargo release bundles,
+and named installer packages under `artifacts/`; this protects versioned
+isolated previews as well as generic preview names.

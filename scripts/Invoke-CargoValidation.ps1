@@ -77,28 +77,29 @@ function Write-CargoUsage([string]$Label) {
 function Get-ProtectedArtifactHashes {
     $protected = @{}
     $fixedPaths = @(
-        (Join-Path $targetPath 'release\modelvault.exe'),
-        (Join-Path $repositoryRoot 'artifacts\preview\ModelVault-Preview.exe')
+        (Join-Path $targetPath 'release\modelvault.exe')
     )
     foreach ($path in $fixedPaths) {
         if (Test-Path -LiteralPath $path -PathType Leaf) {
             $protected[$path] = Get-Sha256 $path
         }
     }
-    $bundlePath = Join-Path $targetPath 'release\bundle'
-    if (Test-Path -LiteralPath $bundlePath -PathType Container) {
-        Get-ChildItem -LiteralPath $bundlePath -File -Recurse -Force -ErrorAction SilentlyContinue |
-            ForEach-Object { $protected[$_.FullName] = Get-Sha256 $_.FullName }
+    $protectedDirectories = @(
+        (Join-Path $targetPath 'release\bundle'),
+        (Join-Path $repositoryRoot 'artifacts\preview'),
+        (Join-Path $repositoryRoot 'artifacts\baselines')
+    )
+    foreach ($directory in $protectedDirectories) {
+        if (Test-Path -LiteralPath $directory -PathType Container) {
+            Get-ChildItem -LiteralPath $directory -File -Recurse -Force -ErrorAction SilentlyContinue |
+                ForEach-Object { $protected[$_.FullName] = Get-Sha256 $_.FullName }
+        }
     }
-    $validationPath = Join-Path $repositoryRoot 'artifacts\validation'
-    if (Test-Path -LiteralPath $validationPath -PathType Container) {
-        Get-ChildItem -LiteralPath $validationPath -File -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -like 'ModelVault_*.msi' -or $_.Name -like 'ModelVault_*-setup.exe' } |
-            ForEach-Object { $protected[$_.FullName] = Get-Sha256 $_.FullName }
-    }
-    $baselinePath = Join-Path $repositoryRoot 'artifacts\baselines'
-    if (Test-Path -LiteralPath $baselinePath -PathType Container) {
-        Get-ChildItem -LiteralPath $baselinePath -File -Recurse -Force -ErrorAction SilentlyContinue |
+    $artifactRoot = Join-Path $repositoryRoot 'artifacts'
+    if (Test-Path -LiteralPath $artifactRoot -PathType Container) {
+        Get-ChildItem -LiteralPath $artifactRoot -File -Recurse -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -in @('.msi', '.exe') -and
+                ($_.Name -like 'ModelVault*' -or $_.DirectoryName -match '[\\/]validation([\\/]|$)') } |
             ForEach-Object { $protected[$_.FullName] = Get-Sha256 $_.FullName }
     }
     return $protected

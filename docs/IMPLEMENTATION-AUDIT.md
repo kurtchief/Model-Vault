@@ -828,3 +828,40 @@ ignored, plus one MockRuntime event test. Cargo check and formatting passed;
 Clippy passed with six existing warnings. The frontend and production build were
 not rerun for this Rust-only increment. Cargo target usage stayed at 7.48 GiB,
 below the configured 10 GiB target, so no cleanup ran.
+
+## A2 bounded scan-history maintenance, 2026-12-18
+
+Source commit `829e155` bounds scan activity history to the 100 newest jobs,
+matching the desktop scan-history query. Active jobs and any older job with
+persisted scan work are preserved, so scheduled and manual recovery queues are
+not discarded by activity cleanup. In the scan-start transaction, eligible old
+terminal jobs have their `scan_errors` rows removed before their job rows to
+respect the existing foreign key. No model files or catalog locations are
+removed.
+
+The regression covers an old scheduled job with saved work, an active job,
+retained recent diagnostics, and deletion of an older terminal job with its
+error rows. The locked offline Rust suite passed 209 tests, with eight optional
+diagnostics ignored, plus one MockRuntime event test. Cargo check, formatting
+and Clippy passed with six existing warnings. Cargo target usage remained
+7.48 GiB. Frontend and committed-source Tauri builds predate this Rust-only
+increment; the Stage A gate remains open.
+
+## A2 source-removal recovery cleanup, 2026-12-18
+
+Removing a library source now runs in a transaction that first rejects active
+scans, removes saved work and automatic scheduled-resume markers for jobs
+belonging to that source, and then deletes the source row. Scan jobs and their
+diagnostics, catalog locations, and original files are preserved. This avoids
+leaving recovery queues that can never be associated with an enabled source.
+The UI confirmation describes the retained and removed data. A focused
+regression covers source isolation, history and location retention, stale work
+cleanup, and rollback when an active scan prevents removal.
+
+The current local locked offline Rust suite passed 210 tests, with eight
+optional diagnostics ignored, plus one MockRuntime event test. Cargo check,
+formatting and Clippy passed with six existing warnings. Vitest passed 144
+tests across 41 files after generated artifact snapshots were excluded; the
+frontend build, IPC/CSP checks and STEP/IGES CAD smoke test passed. The
+committed-source Tauri build predates this increment. Cargo target usage
+remained 7.48 GiB, below the 10 GiB target, so no cleanup ran.

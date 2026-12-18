@@ -4,12 +4,12 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The latest synchronized remote head is
-`2a2819e6ea899db6538b28aa639e39a3c7656604`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Source commit `337dbf5` adds an
-A2 scheduled-retry retention fix, published with its documentation checkpoint
-by normal fast-forward push. Draft PR #1 remains open against `main`. Windows
-validation #93 and Dependency audit #88 passed on source-containing commit
-`fb8e67d`; `2a2819e` is a documentation follow-up. No merge to `main` occurred.
+`829e155dc16b8be8e2f46a8403bc3962d592f579`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Source commit `829e155` adds an
+A2 scan-history retention fix, published by normal fast-forward push. Draft
+PR #1 remains open against `main`. Windows validation #97 and Dependency audit
+#92 passed for `829e155`; #93/#88 passed on source-containing commit
+`fb8e67d`. No merge to `main` occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -70,16 +70,37 @@ launch, clean install, upgrade, rollback, WebView2 and signing remain open.
 
 ## A2 bounded scan-history maintenance review
 
-The increment adds transactional retention for scan activity outside the newest
-100 jobs. Active jobs and every job with persisted recovery work remain
-untouched; eligible old terminal jobs have their diagnostic rows removed before
-their parent rows. The regression covers saved scheduled work, active history,
+Source commit `829e155` adds transactional retention for scan activity outside
+the newest 100 jobs. Active jobs and every job with persisted recovery work
+remain untouched; eligible old terminal jobs have diagnostic rows removed
+before their parent rows. The regression covers saved scheduled work, active history,
 recent diagnostics and removal of an old terminal job. The complete outgoing
-increment is `src-tauri/src/scanner.rs` and the related roadmap, feature,
-progress, release-checklist, validation and synchronization documentation.
+increment is `src-tauri/src/scanner.rs` and the related audit, roadmap,
+feature, progress, release-checklist, validation and synchronization documents.
 Review found no credentials, private infrastructure information, personal data,
 model-library content, or generated build artifacts in the outgoing change.
 The working-tree Studio edits and all of `artifacts/` are excluded.
+
+## A2 source-removal lifecycle, artifact discovery, and storage guard follow-up
+
+The pending source change clears saved scan-work and automatic-resume rows for
+a source in the same transaction that removes it. It retains job/error history,
+indexed locations and original files; active scans block the operation. The
+confirmation text states these effects. Vitest configuration now appends the
+generated-artifacts exclusion to the standard default excludes. This prevents
+the isolated validation source snapshot from being discovered as duplicate
+test files. Validation passed 210 locked Rust tests (eight optional diagnostics
+ignored) plus the MockRuntime event test, 144 Vitest tests / 41 files, frontend
+build, IPC/CSP, STEP/IGES CAD smoke test, Cargo check, formatting and Clippy
+(six existing warnings). Cargo usage stayed at 7.48 GiB. The outgoing source
+paths are `src-tauri/src/lib.rs`, `src/main.tsx`, `vite.config.ts`, and
+`scripts/Invoke-CargoValidation.ps1`, plus the related feature, audit, roadmap,
+progress, release, sync and validation docs.
+The cleanup wrapper also now hashes every preview and baseline file and all
+named installer packages under the approved artifact directory before a
+threshold cleanup. Cargo metadata/manifest discovery found one active target
+at 7.48 GiB, below the target, so this increment reclaimed no additional disk
+space. The local Studio edits and generated `artifacts/` remain excluded.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

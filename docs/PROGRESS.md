@@ -8,8 +8,8 @@
   Stage A completion gate is open; preserve every existing Meshory file and
   commit until Model-Vault reaches the standalone baseline.
 - Branch `codex/meshory-development`, application version 1.2.0. The latest
-  synchronized commit is `676b52675c091b984039b493669d8fc71f434285`; source
-  commit `337dbf5` adds scheduled-work retention protection. Draft PR #1 remains
+  synchronized commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`; source
+  commit `829e155` adds bounded scan-activity retention. Draft PR #1 remains
   open against `main`. The
   previous `create_blob` denial remains uncleared and has not been retried.
 - Stage A source commit `ce8374a` adds schema 30 and durable scheduler-origin
@@ -20,10 +20,16 @@
   committed. Source commit `337dbf5` and its documentation checkpoint were
   published by a normal fast-forward push. Existing
   uncommitted Studio files and `artifacts/` remain preserved and excluded.
-- The current A2 change bounds scan-job activity history to the latest 100
+- Source commit `829e155` bounds scan-job activity history to the latest 100
   entries while preserving active jobs and every job with saved recovery work.
   Old scan-error rows are removed before eligible terminal job rows, inside
   the scan-start transaction. Its focused regression and full Rust suite pass.
+- The following A2 lifecycle change clears saved work and scheduled-resume
+  markers when a source is removed, because detached jobs cannot be resumed.
+  It preserves scan errors, activity rows, catalog locations and original
+  files. The UI confirmation explains the effect; active scans still block
+  removal. A separate follow-up also excludes generated `artifacts/` snapshots
+  from Vitest discovery while retaining Vitest's default exclusions.
 - Scope-weighted functional estimates remain 68% for Stage A, 25% for Stage B,
   and 38% overall. Automated validation estimates remain 65% for Stage A and
   35% for Stage B. These planning estimates do not imply completion. The Stage
@@ -38,14 +44,14 @@
   to the newest eligible interrupted/partial/failed scheduled job with saved
   work. Manual scans are not selected. This remains partial A2 work, not
   completion of the milestone.
-- Current actual validation of the scan-history retention change: 209 locked
-  offline Rust unit tests passed, eight optional diagnostics were ignored,
-  and the MockRuntime event test passed. Cargo check and formatting passed;
-  Clippy completed with six existing warnings. Vitest passed 144 tests across
-  41 files, and the production build and IPC/CSP checks passed before this
-  Rust-only change. A no-bundle Tauri build from committed snapshot `2a2819e`
-  passed after schema 30 and the scheduled-queue retention fix, but predates
-  scan-history pruning. The clean-source
+- Current local validation: 210 locked offline Rust unit tests passed, eight
+  optional diagnostics were ignored, and the MockRuntime event test passed.
+  Cargo check, formatting and Clippy passed; Clippy has six existing warnings.
+  Vitest passed 144 tests across 41 files with generated artifact snapshots
+  excluded. The frontend production build, IPC/CSP checks and STEP/IGES CAD
+  smoke test passed. A no-bundle Tauri build from committed snapshot `2a2819e`
+  passed after schema 30 and scheduled-queue retention, but predates the
+  current scan-history/source-removal changes. The clean-source
   executable is 24,799,744 bytes, SHA-256
   `89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`; its
   checksum-verified preview is under `artifacts/preview/`. The prior executable
@@ -63,8 +69,9 @@
   share does not resolve in this execution environment; no private path or
   unrelated share data was used.
 - GitHub Windows validation #93 and Dependency audit #88 passed on source
-  commit `fb8e67d`. Synchronized heads `2a2819e` and `676b526` are documentation
-  follow-ups and have no reported workflow runs.
+  commit `fb8e67d`. Windows validation #97 and Dependency audit #92 passed on
+  source commit `829e155`. Documentation-only heads `2a2819e` and `676b526`
+  had no reported runs.
   Windows validation #92 and Dependency audit #87 passed on the earlier
   head `4a474292854a6b814f14e15017de8870638d1c78`. Windows validation #93 and
 
@@ -91,7 +98,8 @@ compilation; `npm.cmd run cargo:test:debug` preserves full symbols and
 incremental compilation for diagnosis. `scripts/Invoke-CargoValidation.ps1`
 uses Cargo metadata, a configurable 10 GiB target and 15 GiB cleanup review,
 checks for active Cargo/rustc processes, uses Cargo's profile-scoped cleanup,
-and hashes protected executables, installers, previews and baselines. The full
+and hashes the release executable, all isolated previews, installer packages,
+and designated milestone baselines. The full
 symbol compile was not run; the full-debug wrapper path was checked with
 formatting earlier. The measured target remained under 10 GiB before and after
 the latest validation, so no cleanup was needed and no build performance was
@@ -100,10 +108,10 @@ sacrificed.
 
 The dedicated branch is `codex/meshory-development`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Synchronized remote is
-`676b52675c091b984039b493669d8fc71f434285`; source commit `337dbf5` and its
-sanitized documentation checkpoints are synchronized. Windows validation #93
-and Dependency audit #88 passed on source-containing head `fb8e67d`; the
-current head is a documentation follow-up. Draft PR #1 remains open against
+`829e155dc16b8be8e2f46a8403bc3962d592f579`; source commit `829e155` and its
+public-safe implementation documentation are synchronized. Windows
+validation #97 and Dependency audit #92 passed on this head; #93/#88
+passed on source-containing `fb8e67d`. Draft PR #1 remains open against
 `main`. No force push, rewrite, `main` merge or production release occurred.
 The previous `create_blob` denial is separate and was not retried. The dirty
 Studio source/tests and generated `artifacts/` remain excluded.
@@ -133,7 +141,7 @@ workflows. Production release readiness remains provisional.
 |---|---|---|
 | A0 | Partial | Audit is reconciled with source and history. External runtime, upstream CI, and release evidence remain. |
 | A1 | Partial | Identity, versioned fingerprints, transform invariance, similarity, cross-format parsing, cancellation, progress, and content-bound invalidation exist. Representative-corpus precision and supported-runtime review remain. |
-| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Transactional history maintenance retains the latest 100 jobs plus active or recoverable jobs and their diagnostics. Remaining format/sidecar gaps, real process-kill/network acceptance, and full-library behavior remain. |
+| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Transactional history maintenance retains the latest 100 jobs plus active or recoverable jobs and their diagnostics. Removing a source clears its unrecoverable queue and retry marker while preserving catalog history and original files. Remaining format/sidecar gaps, real process-kill/network acceptance, and full-library behavior remain. |
 | A3 | Partial | Reviewed copy plans, checksums, journal recovery, retry, and undo exist. Some physical-management scope and external filesystem acceptance remain. |
 | A4 | Partial | Local builds, tests, static security checks, and diagnostics pass. Current installers, clean upgrade/rollback, signing, and Node 22 CI remain. |
 | A5 | Partial | The mandatory Stage A gate is open. No standalone baseline commit is established. |
@@ -228,10 +236,10 @@ time. Do not rerun unchanged junction checks. Keep unavailable network and
 installer acceptance in the external checklist while progressing implementable
 Stage A work.
 Next major tasks, all Stage A:
-1. Commit and publish the A2 bounded scan-history cleanup with its regression;
-   monitor Actions for the new source head.
-2. Continue high-impact A2 scan and library gaps, especially source removal,
-   lifecycle cleanup and persistent recovery behavior.
+1. Commit and publish the A2 source-removal lifecycle and Vitest artifact
+   discovery fixes, then monitor Actions for that source head.
+2. Continue high-impact A2 format, sidecar and full-library gaps, plus
+   persistent recovery and activity behavior.
 3. Finish remaining A1 geometry-identity requirements and precision evidence
    without repeating already-passing synthetic negatives.
 4. Complete implementable A2 and A3 functionality with focused regressions,
@@ -246,13 +254,14 @@ waits.
 
 ### Current task and exact resume point
 
-Latest synchronized commit is `676b52675c091b984039b493669d8fc71f434285`;
-source commit `337dbf5` protects eligible scheduled retry queues from
-scan-work pruning. The current A2 increment bounds scan-job history while
-preserving active and recoverable queues; its full locked suite passed 209
-tests, Cargo check, formatting and Clippy. The no-bundle Tauri build from
-committed snapshot `2a2819e` passed and its isolated preview is
-checksum-verified, but predates this increment. The Stage A gate remains open.
+Latest synchronized commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`;
+Windows validation #97 and Dependency audit #92 passed on that head. The next
+local A2 increment cleans unrecoverable saved work on source removal and
+excludes generated artifact snapshots from Vitest. The full Rust suite passed
+210 tests, Vitest passed 144 tests, and build, IPC/CSP, CAD, Cargo check,
+formatting and Clippy passed. The no-bundle Tauri build from committed snapshot
+`2a2819e` passed and its isolated preview is checksum-verified, but predates
+these changes. The Stage A gate remains open.
 Do not stage the preserved Stage B tree or `artifacts/`, and do not resume new
 Studio work.
 For complete historical checkpoints, see
