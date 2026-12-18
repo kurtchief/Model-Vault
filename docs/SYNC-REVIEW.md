@@ -522,3 +522,13 @@ ignored), with the focused portable suite at 8/8.
 This local review does not clear the earlier denied publication operation.
 There is no supported approval control available in this session, so the
 increment remains local and must not be pushed through another API or route.
+
+## Current local A2 scan-crash recovery regression
+
+`src-tauri/src/scanner.rs` adds a test-only post-commit hold point and a child
+process regression. The parent kills the child after durable scan work is
+written, verifies production startup recovery, then resumes the synthetic
+catalog. No user files or network shares are read. The full locked Rust suite
+passed 214 tests, eight opt-in diagnostics were ignored, and the MockRuntime
+event test passed. This local change remains subject to the same uncleared
+publication denial; do not attempt synchronization through another route.

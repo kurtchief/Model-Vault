@@ -742,7 +742,17 @@ fn persist_scan_work_batch(
         )
         .map_err(db_err)?;
     }
-    tx.commit().map_err(db_err)
+    tx.commit().map_err(db_err)?;
+    #[cfg(test)]
+    if items.iter().any(|(_, kind)| *kind == "file") {
+        if let Some(ready_path) = std::env::var_os("MODELVAULT_SCAN_CRASH_TEST_READY") {
+            fs::write(ready_path, b"scan work batch committed").map_err(db_err)?;
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn set_scan_work_status(
@@ -2724,6 +2734,139 @@ mod resumable_scan_tests {
                 "SELECT available FROM file_locations WHERE path=?1",
                 [path.to_string_lossy().as_ref()],
                 |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=2",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn forcibly_terminated_scan_recovers_its_committed_queue_and_resumes() {
+        const CATALOG_ENV: &str = "MODELVAULT_SCAN_CRASH_TEST_CATALOG";
+        const LIBRARY_ENV: &str = "MODELVAULT_SCAN_CRASH_TEST_LIBRARY";
+        const READY_ENV: &str = "MODELVAULT_SCAN_CRASH_TEST_READY";
+
+        if let Some(catalog) = std::env::var_os(CATALOG_ENV) {
+            let catalog = PathBuf::from(catalog);
+            let library = PathBuf::from(std::env::var_os(LIBRARY_ENV).unwrap());
+            let connection = super::super::initialize_db(&catalog).unwrap();
+            connection
+                .execute("UPDATE scan_jobs SET status='running' WHERE id=2", [])
+                .unwrap();
+            let db = Mutex::new(connection);
+            scan(&db, 1, 2, library, true).unwrap();
+            panic!("test-only checkpoint should hold the child until the parent kills it");
+        }
+
+        let mut fixture = Fixture::new("process-kill");
+        fixture.add_completed_job();
+        let model = fixture.library.join("resume-after-kill.stl");
+        fs::write(&model, b"synthetic model bytes for process recovery").unwrap();
+        {
+            let c = fixture.db.lock().unwrap();
+            c.execute(
+                "INSERT INTO scan_jobs(id,source_id,status) VALUES(2,1,'running')",
+                [],
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO scan_work_items(job_id,path,kind,status) VALUES(2,?1,'directory','pending')",
+                [fixture.library.to_string_lossy().as_ref()],
+            )
+            .unwrap();
+        }
+
+        let ready = fixture.workspace.join("scan-checkpoint-ready");
+        let old = std::mem::replace(
+            &mut fixture.db,
+            Mutex::new(Connection::open_in_memory().unwrap()),
+        );
+        drop(old);
+
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "scanner::resumable_scan_tests::forcibly_terminated_scan_recovers_its_committed_queue_and_resumes",
+                "--nocapture",
+            ])
+            .env(CATALOG_ENV, &fixture.catalog)
+            .env(LIBRARY_ENV, &fixture.library)
+            .env(READY_ENV, &ready)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !ready.exists() && std::time::Instant::now() < deadline {
+            if let Some(status) = child.try_wait().unwrap() {
+                panic!("child scan exited before its durable checkpoint: {status}");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        if !ready.exists() {
+            child.kill().unwrap();
+            let output = child.wait_with_output().unwrap();
+            panic!(
+                "child scan did not reach its durable checkpoint within 20 seconds: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+
+        child.kill().unwrap();
+        let killed_status = child.wait().unwrap();
+        assert!(!killed_status.success(), "child process was not terminated");
+
+        fixture.reopen();
+        {
+            let c = fixture.db.lock().unwrap();
+            assert_eq!(
+                c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                    .get::<_, String>(
+                    0
+                ))
+                .unwrap(),
+                "interrupted"
+            );
+            assert_eq!(
+                c.query_row(
+                    "SELECT count(*) FROM scan_work_items WHERE job_id=2 AND path=?1 AND status='pending'",
+                    [model.to_string_lossy().as_ref()],
+                    |row| row.get::<_, i64>(0),
+                )
+                .unwrap(),
+                1,
+                "the committed file work survives the abrupt process exit"
+            );
+            c.execute("UPDATE scan_jobs SET status='running' WHERE id=2", [])
+                .unwrap();
+        }
+
+        scan(&fixture.db, 1, 2, fixture.library.clone(), true).unwrap();
+
+        let c = fixture.db.lock().unwrap();
+        assert_eq!(
+            c.query_row("SELECT status FROM scan_jobs WHERE id=2", [], |row| row
+                .get::<_, String>(
+                0
+            ))
+            .unwrap(),
+            "completed"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM file_locations WHERE source_id=1 AND path=?1 AND available=1",
+                [model.to_string_lossy().as_ref()],
+                |row| row.get::<_, i64>(0),
             )
             .unwrap(),
             1

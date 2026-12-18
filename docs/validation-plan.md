@@ -816,7 +816,7 @@ was suppressed. The affected Windows dependency paths were checked with
 | Malformed/truncated ZIP cannot publish archive-derived caches | Implemented and locally verified on `8068bbc` | Full locked Windows Rust library suite passed 78 tests. Plain malformed bytes and a truncated ZIP leave archive index, member, member-hash and thumbnail tables empty. Formatting and all-target Clippy passed with eight existing warnings. |
 | Destination junction swap after review | Implemented, test fixture present, behavior not locally verified | The full locked Windows Rust suite passed 79 tests. The focused test reported an access-denied skip before it could create the junction. All-target Clippy, formatting and all-target `cargo check` passed on `413cfdb`. A junction-capable Windows runtime check remains open. |
 | Offline archive reconnect revalidates same-size/same-time changes | Implemented and locally verified on `6d7aeea` | The 80-test locked Windows Rust library suite passed. The local fixture preserves cache while unavailable, then reconnects with different members but identical size and timestamp and verifies member/hash/thumbnail invalidation. Live UNC validation remains open. |
-| Startup recovers abandoned scans and requeues scheduled sources | Implemented and locally verified on `b27e869` | The 81-test locked Windows Rust library suite passed. Reopening a database marks stale running/cancelling scans interrupted, makes affected schedules due, releases the active-scan guard, and preserves prior locations. Abrupt process termination and Windows background runtime remain manual gates. |
+| Startup recovers abandoned scans and requeues scheduled sources | Implemented and locally verified on `b27e869` | The 81-test locked Windows Rust library suite passed. Reopening a database marks stale running/cancelling scans interrupted, makes affected schedules due, releases the active-scan guard, and preserves prior locations. A later synthetic subprocess test verifies scan-queue recovery after process termination at a committed checkpoint. Tauri-host termination and Windows background runtime remain manual gates. |
 | Read-only A3 file organization planner and its three Windows path/collision unit tests | Local commit `c673bd1ce0da7b27321fff8e6148a98a7da07fc6`; local environment | All three planner unit tests passed in the 74-test Windows Rust library suite at `468b25f`. The tests cover safe components, long-name bounds and destination collisions. Current-branch CI and disposable-library runtime acceptance remain open. |
 | Installer build/install/upgrade/rollback, catalog migrations, archive abuse, restore failure injection, formats, performance benchmarks and runtime checks | Not run | Open; see gate list below and [progress](PROGRESS.md). |
 
@@ -3157,3 +3157,18 @@ ignored, plus one MockRuntime event test. Cargo check, formatting, and Clippy
 passed with six existing warnings. Frontend tests passed 144 tests across 41
 files; the production build and IPC/CSP checks passed. Cargo usage was 7.48 GiB
 before and after validation; no cleanup was needed.
+
+## A2 abrupt scan-process termination, 2026-12-18
+
+The regression launches the current Rust test executable as a child with an
+isolated synthetic catalog. A test-only checkpoint signals after a directory's
+discovered file batch commits to SQLite. The parent kills the child, reopens
+the catalog with production startup initialization, verifies the job is
+interrupted and the pending file queue survived, then resumes scanning and
+checks the model was indexed and the queue cleared.
+
+The focused test passed 1/1 in 1.87 seconds. The complete locked offline Rust
+suite then passed 214 tests with eight optional diagnostics ignored, plus one
+MockRuntime event test. Cargo target usage measured 7.48 GiB both before and
+after; no cleanup was triggered. This does not verify abrupt power loss,
+corruption inside an open SQLite transaction, or network-filesystem failure.

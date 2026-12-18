@@ -891,3 +891,15 @@ test, before the final ambiguity-only regression was added. Cargo check and
 Clippy passed with the same six existing warnings. Vitest passed 144 tests
 across 41 files, the production frontend build and IPC/CSP checks passed, and
 Cargo target usage remained 7.48 GiB.
+
+## A2 abrupt scan-process recovery, 2026-12-18
+
+A test-only child process scans a synthetic directory and pauses immediately
+after the discovered-file work batch commits. The parent forcibly kills the
+child, reopens the same SQLite catalog through startup initialization, verifies
+the job becomes `interrupted` with pending file work intact, and resumes the
+job to completion. This exercises process termination and catalog reopen at an
+actual committed scan checkpoint. It does not simulate failure inside an open
+SQLite transaction, power loss or a blocked filesystem read. The focused
+regression passed, and the complete locked offline suite passed 214 unit tests
+with eight optional diagnostics ignored, plus one MockRuntime event test.
