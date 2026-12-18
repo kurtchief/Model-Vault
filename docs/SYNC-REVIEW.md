@@ -3,23 +3,23 @@
 ## Current branch and remote
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The latest synchronized checkpoint before the X09
-increment is `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`, based on
+`codex/meshory-development`. The latest synchronized checkpoint is
+`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`, based on
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
 `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` preserves the three formerly
-remote-only commits. The current local source head is
-`8f914ddac0a51a13e7962be1b406ad8f9ce6668c`, one implementation commit ahead
-of that remote checkpoint and 385 commits beyond `main`. The complete outgoing
-tree has 213 paths. The X09 source increment changes five paths, including the
-new `studio-service/meshory/trophy.py` and
-`studio-service/tests/test_trophy.py`. Publication is pending at this review
-checkpoint.
+remote-only commits. The current implementation commit is
+`c631ec6443f589a6d31e506830bf226254416d1c`, one commit ahead of the remote and
+387 commits beyond `main`. The outgoing tree remains 213 paths. The current
+increment adds a pinned ICU4X case-mapping dependency and shared full Unicode
+case folding, with two synthetic Rust regressions. A status and review update
+is covered by this updated outgoing-file review before its separate
+command-specific push request.
 
 A GitHub connector lookup confirmed open draft PR #1 targets `main` from
-`codex/meshory-development` at the prior synchronized head
-`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Windows validation #85 and
-Dependency audit #80 both passed on that head. The X09 source increment needs
-its hosted workflow run.
+`codex/meshory-development` at synchronized X09 head
+`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. Windows validation #86 and
+Dependency audit #81 both passed. The Unicode
+search source commit will need hosted workflow runs after publication.
 Windows validation #81 had failed because the expected destination retained an
 8.3 Windows directory alias while production canonicalized the destination
 root. The local test now derives the expected path through the same canonical
@@ -90,11 +90,12 @@ content. The local test outputs, recovery bundle, virtual environment, and
 other `artifacts/` content are excluded from staging and publication.
 
 At this review checkpoint, the synchronized branch head is
-`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Draft PR #1 remains open and
-points at that head. The X09 source commit is awaiting a fresh reviewed push.
-Windows validation #85 and Dependency audit #80 passed on the synchronized
-head. The next published head will require new hosted validation. Approval for
-earlier pushes did not resolve the separate previous `create_blob` denial.
+`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. The X09 source and documentation
+were published by a normal fast-forward Git push and draft PR #1 was updated.
+Windows validation #86 and Dependency audit #81 passed on this head. The
+current Unicode search increment still needs a fresh, reviewed push
+request and new hosted validation. Prior permitted Git pushes do not clear the
+separate earlier `create_blob` denial.
 
 ## Public-safe scan
 
@@ -122,6 +123,14 @@ For the X09 increment, a separate scan of the source commit and documentation
 diff found no drive paths, credential assignments, private IPv4 addresses,
 private-key headers, or email addresses. Manual review confirmed the fixture
 is synthetic and the documentation includes no private user or system data.
+
+For the Unicode search increment, the outgoing pair changes nine tracked
+files. The three source/configuration files add a pinned Rust dependency, the
+shared text normalizer and synthetic tests. Six documentation files update the
+progress checkpoint, feature inventory, audit, roadmap, validation record and
+synchronization review. The files contain no user library data or private
+infrastructure paths. A fresh diff and pattern review found no configured
+sensitive-pattern matches.
 
 ## Outgoing file inventory relative to main
 

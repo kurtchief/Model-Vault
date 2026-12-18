@@ -2804,3 +2804,24 @@ passed on the prior synchronized head
 `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. The X09 increment still needs
 hosted checks. Slicer compatibility, strength and physical acceptance remain
 open.
+
+## A2 full Unicode case-folded search, 2026-12-17
+
+Source commit `c631ec6443f589a6d31e506830bf226254416d1c` adds pinned
+`icu_casemap` 2.4.0. ICU4X supplies default full, locale-independent case
+folding from Unicode 18 data. The shared search normalizer canonicalizes to
+NFC, folds, then canonicalizes again. ASCII input keeps a direct lowercase
+path. Tests cover `Straße`/`STRASSE`, final and ordinary Greek sigma, the `ﬃ`
+ligature, default dotted-I behavior, and SQLite-backed search for an expanding
+fold.
+
+From `src-tauri`, `cargo test --lib full_unicode` passed 2 focused tests.
+`cargo fmt --all -- --check` passed after formatting. The complete
+`cargo test --locked --offline --all-targets` run passed 199 library tests,
+with eight optional diagnostics ignored, plus one MockRuntime event test. The
+library tests took 112.84 seconds. `cargo clippy --locked --offline
+--all-targets` passed with the same six existing warnings. The locked Windows
+`cargo build --locked --offline --release` completed successfully in 2 minutes
+22 seconds. This increment did not change frontend or Studio service code, so
+their suites were not rerun. Locale-specific Turkic behavior, large-catalog
+performance and search runtime acceptance remain open.

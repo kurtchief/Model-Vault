@@ -5,14 +5,15 @@
 ### At a glance
 
 - Branch `codex/meshory-development`, package version 1.2.0. Latest local
-  source commit `8f914ddac0a51a13e7962be1b406ad8f9ce6668c` follows synchronized
-  head `e8d5c317b41126f7cf90d0d826cfe1883a704b0d` and is 385 commits beyond
-  `main`. The published checkpoint is 384 commits beyond `main`. A reviewed
-  publication previously advanced the remote by fast-forward after checking
-  ancestry. Reconciliation preserved the three previously remote-only commits
-  without rewriting history. The public outgoing inventory now has 213 paths,
-  with 211 UTF-8 text files and two icon assets. The X09 source commit awaits a
-  reviewed push. A recovery ref and verified local Git bundle preserve history.
+  implementation commit `c631ec6443f589a6d31e506830bf226254416d1c` follows
+  synchronized head `022cb714ace8cb6517f34a924ac73dcaf6c19e0c` and is 387
+  commits beyond `main`. The remote includes the two X09 commits and the earlier
+  history reconciliation. The X09 push fast-forwarded successfully, and draft
+  PR #1 was updated. The current Unicode search increment consists of source
+  commit `c631ec6` plus this progress, audit and validation update. These are
+  the outgoing commits pending a fresh command-specific push review. Keep
+  `artifacts/` untracked and out of publication. Recovery refs and the verified
+  local Git bundle preserve the complete development history.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 19 external checklist items cleared. These are broad
@@ -27,13 +28,13 @@
   includes cancellation, bounds, closed STL/3MF topology and fit disclosures.
   Python byte-compilation and `git diff --check` passed. The latest frontend gate
   remains 139 Vitest tests across 40 files. The focused geometry suite passed
-  13 tests after remote-history reconciliation. The latest locked Rust gate
-  passed 197 unit tests with eight opt-in diagnostics ignored plus one
-  MockRuntime event test. It includes a subprocess crash-recovery regression
-  for first-install restore. Rust formatting, all-target checking, and
-  TypeScript/Vite builds passed at their recorded checkpoints. After the A2
-  search change, Rust formatting and Clippy passed again with the same six
-  existing warnings.
+  13 tests after remote-history reconciliation. Before this search change the
+  Rust gate passed 197 tests, with eight opt-in diagnostics ignored, plus one
+  MockRuntime event test. The latest Rust run on the Unicode case-folding
+  increment passed 199 library tests, ignored eight optional diagnostics, and
+  passed one MockRuntime event test. Formatting, Clippy, and the Windows
+  optimized release build passed. Clippy reports the same six existing
+  warnings. The release build was a Cargo application build, not an installer.
 - The isolated Windows no-bundle preview rebuilt successfully at
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
@@ -43,7 +44,7 @@
   every reported CUDA lane while local ComfyUI device affinity is unknown.
   Separate TripoSR requests can use different devices concurrently. Memory
   reservation, real inference and hardware measurements remain open. Resume
-  with residual A2 functionality, then A3 and feasible A4/A5 gates.
+  with residual A2 format/runtime gaps, then A3 and feasible A4/A5 gates.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
@@ -53,29 +54,29 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- Draft PR #1 remains open and draft against `main` at synchronized head
-  `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Windows validation #85 and
-  Dependency audit #80 passed on that head. Windows validation #81 had failed because
-  its expected path retained an 8.3 alias while production canonicalized the
-  destination root. Test commit `3a38914` now derives its expectation through
-  that canonical root resolver, and hosted run #82 passed. The denied
-  `create_blob` operation was not retried. Manual
-  preview and external acceptance, plus WiX/VBScript setup if MSI packaging is
-  required, remain external gates.
+- Draft PR #1 remains open and draft against `main`. Windows validation #86 and
+  Dependency audit #81 both passed for X09 head
+  `022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. Hosted
+  validation for the Unicode search commit will start after its reviewed push.
+  Earlier normal Git pushes were permitted through command-specific approval.
+  The prior `create_blob` denial remains uncleared and was not retried. It does
+  not block independently reviewed Git pushes. Manual preview and external
+  acceptance, plus WiX/VBScript setup if MSI packaging is required, remain
+  external gates.
 
 ### Repository and synchronization
 
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
 the three formerly remote-only commits as ancestors. The latest synchronized
-checkpoint before the X09 increment is
-`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. The prior reviewed range was
-fast-forwarded without rewriting history. Draft PR #1 remains open in draft
-state; Windows validation #85 and Dependency audit #80 passed on that
-checkpoint. Source commit `8f914dd` is the current local X09 implementation
-increment and has not yet received hosted validation. See
-`docs/SYNC-REVIEW.md` for the outgoing content review. Recovery refs and the
-verified local Git bundle remain preserved.
+checkpoint is X09 documentation commit
+`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. The X09 source and docs were
+fast-forward pushed after the normal reviewed approval, without rewriting
+history, and draft PR #1 was updated. Windows validation #86 and Dependency
+audit #81 both passed on that head. Source commit `c631ec6` adds the current
+A2 search implementation. This source increment and its status documents are
+the outgoing range pending its own review. See `docs/SYNC-REVIEW.md` for the
+inventory. Recovery refs and the verified local Git bundle remain preserved.
 
 ### Completion estimates and evidence
 
@@ -228,16 +229,16 @@ waits.
 
 ### Current task and exact resume point
 
-The latest source commit is `8f914ddac0a51a13e7962be1b406ad8f9ce6668c`.
-It adds X09, a bounded local CPU trophy-cup generator with STL/3MF output. The
-full Studio service suite passed 102 tests in 140.97 seconds, and three focused
-X09/gallery tests passed. The last synchronized head
-`e8d5c317b41126f7cf90d0d826cfe1883a704b0d` passed Windows validation #85 and
-Dependency audit #80. Resume with residual A2 format, sidecar and full-library
-behavior, then advance A3 and feasible A4/A5 gates. X09 handles, engraving,
-strength and physical acceptance remain open. Full case folding, network
-shares, installer packaging, desktop launch and production acceptance also
-remain open.
+The latest implementation commit is `c631ec6443f589a6d31e506830bf226254416d1c`.
+It adds full default Unicode case folding to the shared SQLite search function
+while retaining canonical normalization and an ASCII fast path. Focused tests
+cover sharp-s expansion, Greek sigma, ligatures and default dotted-I behavior.
+The locked offline Rust suite passed 199 tests, with eight optional diagnostics
+ignored, plus one MockRuntime event test. Formatting and Clippy passed, with six
+existing warnings. The locked Windows release build succeeded. Continue with
+remaining A2 format, sidecar and runtime gaps, then locally executable A3/A4
+work. Locale-specific matching, network shares, installer packaging, desktop
+launch and production acceptance remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
