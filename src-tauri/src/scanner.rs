@@ -196,6 +196,34 @@ pub(super) fn start_scheduled_scan(
     start_scan_inner(source_id, app, db, true, None)
 }
 
+fn prune_old_scan_work(c: &Connection, source_id: i64) -> Result<(), String> {
+    c.execute(
+        "DELETE FROM scan_work_items WHERE job_id IN (
+            SELECT old.id FROM scan_jobs old
+            WHERE old.source_id=?1
+              AND old.id NOT IN (
+                SELECT recent.id FROM scan_jobs recent
+                WHERE recent.source_id=?1 ORDER BY recent.id DESC LIMIT 4
+              )
+              AND NOT (
+                old.status IN ('interrupted','partial','failed')
+                AND EXISTS(SELECT 1 FROM scheduled_scan_work saved WHERE saved.job_id=old.id)
+                AND EXISTS(SELECT 1 FROM scan_work_items pending WHERE pending.job_id=old.id)
+              )
+        )",
+        [source_id],
+    )
+    .map_err(db_err)?;
+    c.execute(
+        "DELETE FROM scheduled_scan_work WHERE job_id IN
+           (SELECT id FROM scan_jobs WHERE source_id=?1)
+         AND NOT EXISTS(SELECT 1 FROM scan_work_items WHERE job_id=scheduled_scan_work.job_id)",
+        [source_id],
+    )
+    .map_err(db_err)?;
+    Ok(())
+}
+
 fn start_scan_inner(
     source_id: i64,
     app: AppHandle,
@@ -260,18 +288,7 @@ fn start_scan_inner(
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .map_err(db_err)?;
-        tx.execute(
-            "DELETE FROM scan_work_items WHERE job_id IN (SELECT id FROM scan_jobs WHERE source_id=?1 AND id NOT IN (SELECT id FROM scan_jobs WHERE source_id=?1 ORDER BY id DESC LIMIT 4))",
-            [source_id],
-        )
-        .map_err(db_err)?;
-        tx.execute(
-            "DELETE FROM scheduled_scan_work WHERE job_id IN
-             (SELECT j.id FROM scan_jobs j WHERE j.source_id=?1
-              AND NOT EXISTS(SELECT 1 FROM scan_work_items w WHERE w.job_id=j.id))",
-            [source_id],
-        )
-        .map_err(db_err)?;
+        prune_old_scan_work(&tx, source_id)?;
         tx.execute(
             "INSERT INTO scan_jobs(source_id,status) VALUES(?1,'running')",
             [source_id],
@@ -2267,6 +2284,63 @@ mod resumable_scan_tests {
             drop(old);
             let _ = fs::remove_dir_all(&self.workspace);
         }
+    }
+
+    #[test]
+    fn pruning_old_scan_work_preserves_scheduled_recovery_queue() {
+        let fixture = Fixture::new("scheduled-prune");
+        let c = fixture.db.lock().unwrap();
+        c.execute_batch(
+            "INSERT INTO scan_jobs(id,source_id,status) VALUES
+               (1,1,'failed'),(2,1,'interrupted'),(3,1,'completed'),
+               (4,1,'partial'),(5,1,'completed'),(6,1,'running');
+             INSERT INTO scan_work_items(job_id,path,kind,status) VALUES
+               (1,'scheduled-retry','file','pending'),
+               (2,'old-manual','file','pending'),
+               (3,'recent-a','file','pending'),
+               (4,'recent-b','file','pending'),
+               (5,'recent-c','file','pending'),
+               (6,'recent-d','file','pending');
+             INSERT INTO scheduled_scan_work(job_id) VALUES(1);",
+        )
+        .unwrap();
+
+        prune_old_scan_work(&c, 1).unwrap();
+
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=1",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            1,
+            "an older scheduled job with pending work remains resumable"
+        );
+        assert_eq!(
+            super::super::scheduler::resumable_scheduled_scan(&c, 1).unwrap(),
+            Some(1)
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id=2",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            0,
+            "ordinary obsolete manual work is still pruned"
+        );
+        assert_eq!(
+            c.query_row(
+                "SELECT count(*) FROM scan_work_items WHERE job_id BETWEEN 3 AND 6",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap(),
+            4,
+            "the four newest scan queues remain available"
+        );
     }
 
     fn zip_bytes(name: &str, content: &[u8]) -> Vec<u8> {
