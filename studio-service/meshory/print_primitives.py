@@ -14,6 +14,7 @@ from .nameplate import Nameplate, create_nameplate
 from .decorative_insert import DecorativeInsert, create_insert
 from .multicolor_sign import MulticolorSign, create_multicolor_sign
 from .gridfinity import GridfinityBin, create_gridfinity
+from .trophy import Trophy, create_trophy
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -110,7 +111,7 @@ class Spacer(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | DecorativeInsert | MulticolorSign | GridfinityBin, Field(discriminator="shape")]
+Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy, Field(discriminator="shape")]
 
 
 def keychain_triangles(recipe):
@@ -222,6 +223,8 @@ def primitive_triangles(recipe):
 
 
 def create_primitive(recipe: dict, destination: Path, progress, cancelled):
+    if recipe["shape"] == "trophy":
+        return create_trophy(recipe, destination, progress, cancelled)
     if recipe["shape"] == "gridfinity":
         return create_gridfinity(recipe, destination, progress, cancelled)
     if recipe["shape"] == "multicolor_sign":
