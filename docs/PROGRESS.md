@@ -4,17 +4,16 @@
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. The current source
-  increment is `1f5d7f320d17a9eb299668aad9166522faee7377`, based on synchronized
-  status checkpoint `5b800586ba87f4b1a48485f41ac7fb5223b71c31`, which was 380
-  commits beyond `main`. The reviewed publication had advanced the remote from
-  `13ceb9f0e319cc0168d709b5664e52fdf417b461` after fetching and verifying it
-  as an ancestor of local HEAD. Reconciliation preserved the three
-  previously remote-only commits without rewriting history. The reviewed
-  outgoing inventory now has 211 paths, with 209 UTF-8 text files and two icon
-  assets. At the start of this review, the source branch was one local commit
-  ahead of the remote. A recovery ref and verified local Git bundle preserve
-  history.
+- Branch `codex/meshory-development`, package version 1.2.0. Latest local
+  source commit `dbaa38026cc8d8828d4d21076668b477b73f8c53` follows synchronized
+  head `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5` and is 383 commits beyond
+  `main`. The published checkpoint is 382 commits beyond `main`. A reviewed
+  publication previously advanced the remote by fast-forward after checking
+  ancestry. Reconciliation preserved the three previously remote-only commits
+  without rewriting history. The public outgoing inventory has 211 paths, with
+  209 UTF-8 text files and two icon assets. This A2 source commit awaits its
+  separate reviewed publication. A recovery ref and verified local Git bundle
+  preserve history.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
   scope, with 0 of 18 external checklist items cleared. These are broad
@@ -30,11 +29,12 @@
   The latest frontend gate
   remains 139 Vitest tests across 40 files. The focused geometry suite passed
   13 tests after remote-history reconciliation. The latest locked Rust gate
-  passed 195 unit tests with eight opt-in diagnostics ignored plus one
+  passed 197 unit tests with eight opt-in diagnostics ignored plus one
   MockRuntime event test. It includes a subprocess crash-recovery regression
   for first-install restore. Rust formatting, all-target checking, and
-  TypeScript/Vite builds
-  passed at their recorded checkpoints. Clippy reported six existing warnings.
+  TypeScript/Vite builds passed at their recorded checkpoints. After the A2
+  search change, Rust formatting and Clippy passed again with the same six
+  existing warnings.
 - The isolated Windows no-bundle preview rebuilt successfully at
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
@@ -54,9 +54,9 @@
   7.95 GiB free, but host-level volume queries are denied, so physical-host
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
-- Draft PR #1 remains open and draft against `main` at the prior synchronized
-  head `5b800586ba87f4b1a48485f41ac7fb5223b71c31`. Windows validation #83 and
-  Dependency audit #78 both passed on that head. Windows validation #81 had failed because
+- Draft PR #1 remains open and draft against `main` at synchronized head
+  `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Windows validation #84 and
+  Dependency audit #79 passed on that head. Windows validation #81 had failed because
   its expected path retained an 8.3 alias while production canonicalized the
   destination root. Test commit `3a38914` now derives its expectation through
   that canonical root resolver, and hosted run #82 passed. The denied
@@ -69,14 +69,14 @@
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
 the three formerly remote-only commits as ancestors. The latest synchronized
-checkpoint before the X11 increment was
-`5b800586ba87f4b1a48485f41ac7fb5223b71c31`. The remote was fetched and
-fast-forwarded through the previously reviewed increment. Draft PR #1 remains
-open in draft state; Windows validation #83 and Dependency audit #78 passed on
-that checkpoint. The X11 implementation and its status notes are separately
-reviewed as the current development increment. See `docs/SYNC-REVIEW.md` for
-the outgoing content review. Recovery refs and the verified local Git bundle
-remain preserved.
+checkpoint before the current A2 search increment is
+`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. The prior reviewed range was
+fast-forwarded without rewriting history. Draft PR #1 remains open in draft
+state; Windows validation #84 and Dependency audit #79 passed on that
+checkpoint. Source commit `dbaa380` is the current local A2 implementation
+increment and has not yet received hosted validation. See
+`docs/SYNC-REVIEW.md` for the outgoing content review. Recovery refs and the
+verified local Git bundle remain preserved.
 
 ### Completion estimates and evidence
 
@@ -100,7 +100,7 @@ workflows. Production release readiness remains provisional.
 |---|---|---|
 | A0 | Partial | Audit is reconciled with source and history. External runtime, upstream CI, and release evidence remain. |
 | A1 | Partial | Identity, versioned fingerprints, transform invariance, similarity, cross-format parsing, cancellation, progress, and content-bound invalidation exist. Representative-corpus precision and supported-runtime review remain. |
-| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. First-install restore failures now remove only their partial catalog output while retaining the staged backup. Core format/sidecar gaps and full-library behavior remain. |
+| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search now applies NFC normalization plus Unicode lowercase, including library folder filtering and archive-folder comparison. First-install restore failures now remove only their partial catalog output while retaining the staged backup. Core format/sidecar gaps and full-library behavior remain. |
 | A3 | Partial | Reviewed copy plans, checksums, journal recovery, retry, and undo exist. Some physical-management scope and external filesystem acceptance remain. |
 | A4 | Partial | Local builds, tests, static security checks, and diagnostics pass. Current installers, clean upgrade/rollback, signing, and Node 22 CI remain. |
 | A5 | Partial | Isolated development preview is built. Core implementation and external release gates are still open. |
@@ -157,9 +157,11 @@ real inference and external acceptance.
   passed with existing OpenCascade externalization and large-chunk warnings.
   Frontend source did not change in this increment. Rust tests did change, and
   the full locked Cargo suite was rerun.
-- The locked Rust all-target suite last passed 195 tests, with eight optional
+- The locked Rust all-target suite passed 197 tests, with eight optional
   diagnostics ignored, plus one MockRuntime event test. Formatting, all-target
-  check, and Clippy passed. Clippy reported six existing warnings.
+  formatting passed. Clippy passed with six existing warnings. The A2 search
+  tests cover canonical Unicode text, decomposed folder prefixes, and sibling
+  component boundaries.
 - IPC/CSP checks and STEP/IGES fixture smoke checks previously passed. Offline
   npm audit reported no high-severity findings from its cached advisory data.
 - The isolated no-bundle Windows preview is at
@@ -181,12 +183,14 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-The X11 source increment `1f5d7f320d17a9eb299668aad9166522faee7377` follows
-the last synchronized checkpoint `5b800586ba87f4b1a48485f41ac7fb5223b71c31`.
-Windows validation #83 and Dependency audit #78 passed on that preceding
-checkpoint. The X11 source and its status documentation are the current
-reviewed publication increment. The earlier denied blob action was not retried
-and remains a separate unresolved review decision. A
+The A2 search source increment `dbaa38026cc8d8828d4d21076668b477b73f8c53`
+follows synchronized checkpoint
+`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Windows validation #84 and
+Dependency audit #79 passed on that preceding checkpoint. The local Rust suite
+passed 197 tests with eight optional diagnostics ignored plus one MockRuntime
+event test. The code and its status documentation are the current reviewed
+publication increment. The earlier denied blob action was not retried and
+remains a separate unresolved review decision. A
 manual preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
@@ -220,16 +224,16 @@ waits.
 
 ### Current task and exact resume point
 
-The latest source commit is `1f5d7f320d17a9eb299668aad9166522faee7377`.
-It adds a bounded X11 organizer prototype with 42 mm pitch, 7 mm height units,
-compartments, STL/3MF output and a fit report. The full Studio suite passed 99
-tests in 135.03 seconds, followed by four focused gallery/organizer tests. The
-last synchronized head `5b800586ba87f4b1a48485f41ac7fb5223b71c31` passed Windows
-validation #83 and Dependency audit #78. Resume with residual A2 format,
-sidecar and library gaps, then advance A3 and feasible A4/A5 gates. Real
-inference, baseplate-compatible X11 geometry, GPU memory behavior, power-loss,
-disk-full, installer packaging, desktop launch and production acceptance
-remain open.
+The latest source commit is `dbaa38026cc8d8828d4d21076668b477b73f8c53`.
+It adds NFC canonical normalization plus Unicode lowercase for shared text
+search, library folder filters and archive-folder comparisons. The locked
+offline all-target Rust suite passed 197 tests, with eight optional diagnostics
+ignored plus one MockRuntime event test. Formatting and Clippy passed, with six
+existing warnings. The last synchronized head `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`
+passed Windows validation #84 and Dependency audit #79. Resume with residual A2
+format, sidecar and full-library behavior, then advance A3 and feasible A4/A5
+gates. Full case folding, real folder-tree runtime behavior, network shares,
+installer packaging, desktop launch and production acceptance remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

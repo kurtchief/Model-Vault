@@ -3,21 +3,21 @@
 ## Current branch and remote
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The latest synchronized checkpoint before this
-review is `5b800586ba87f4b1a48485f41ac7fb5223b71c31`, based on
+`codex/meshory-development`. The latest synchronized checkpoint before the A2
+search increment is `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`, based on
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
 `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` preserves the three formerly
 remote-only commits. The current local source head is
-`1f5d7f320d17a9eb299668aad9166522faee7377`, one commit ahead of that remote
-checkpoint and 381 commits beyond `main`. The complete outgoing tree has 211
-paths. The X11 source increment changes four paths, including the new
-`studio-service/meshory/gridfinity.py`. Publication of this reviewed increment
-is still pending at this review checkpoint.
+`dbaa38026cc8d8828d4d21076668b477b73f8c53`, one implementation commit ahead
+of that remote checkpoint and 383 commits beyond `main`. The complete outgoing
+tree has 211 paths. The A2 source increment changes four existing tracked
+paths. Publication is pending at this review checkpoint.
 
 A GitHub connector lookup confirmed open draft PR #1 targets `main` from
-`codex/meshory-development` at head
-`ebf701953be630f2be551850bdba08fbfc420de5`. The draft was updated after
-publication. Dependency audit #77 and Windows validation #82 both passed.
+`codex/meshory-development` at the prior synchronized head
+`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Dependency audit #79 and Windows
+validation #84 both passed on that head. The A2 source increment still needs
+its hosted workflow run.
 Windows validation #81 had failed because the expected destination retained an
 8.3 Windows directory alias while production canonicalized the destination
 root. The local test now derives the expected path through the same canonical
@@ -62,23 +62,26 @@ address. The sanitized audit contains repository findings and no unrelated
 library or infrastructure data. The denied operation's specific trigger
 remains unknown because its reason was not supplied in the session.
 
-The current source review covers the four tracked files changed by commit
+The earlier X11 source review covers the four tracked files changed by commit
 `1f5d7f3`. They contain a bounded Gridfinity-dimensioned organizer prototype,
 its STL/3MF gallery integration, and synthetic service tests. The prototype
 does not implement mating feet, a stacking socket, or hardware recesses and is
-not baseplate-compatible. A targeted scan of the new source diff found no
-credentials, private infrastructure addresses, personal data, private paths,
-or model-library content. The local test outputs, recovery bundle, virtual
+not baseplate-compatible. The current A2 source review covers four tracked
+files changed by commit `dbaa380`. They add the pinned Unicode normalization
+dependency and update shared search and folder-prefix behavior with synthetic
+regressions. A targeted scan of the A2 source diff found no credentials,
+private infrastructure addresses, personal data, private paths, or
+model-library content. The local test outputs, recovery bundle, virtual
 environment, and other `artifacts/` content are excluded from staging and
-publication. Documentation updates for this increment are reviewed separately
-in the same publication batch.
+publication. The accompanying documentation diff is reviewed in the same
+publication batch.
 
 At this review checkpoint, the synchronized branch head is
-`5b800586ba87f4b1a48485f41ac7fb5223b71c31`. Draft PR #1 remains open and
-points at that head. The one local source commit is awaiting a fresh reviewed
-push. Windows validation #83 and Dependency audit #78 passed on this head. The
-next published head will require new hosted validation. Approval for earlier
-pushes did not resolve the separate previous `create_blob` denial.
+`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Draft PR #1 remains open and
+points at that head. The A2 source commit is awaiting a fresh reviewed push.
+Windows validation #84 and Dependency audit #79 passed on the synchronized
+head. The next published head will require new hosted validation. Approval for
+earlier pushes did not resolve the separate previous `create_blob` denial.
 
 ## Public-safe scan
 
@@ -95,6 +98,12 @@ For the X11 increment, a separate scan of the source commit and pending
 documentation diff found no drive paths, credential assignments, private IPv4
 addresses, private-key headers, or email addresses. Manual review confirmed
 that the fixture data is synthetic and contains no model-library content.
+
+For the A2 increment, a separate scan of the source commit and documentation
+diff found no drive paths, credential assignments, private IPv4 addresses,
+private-key headers, or email addresses. Manual review confirmed the
+regression fixtures are synthetic and the documentation contains no private
+infrastructure or model-library details.
 
 ## Outgoing file inventory relative to main
 

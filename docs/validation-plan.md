@@ -2762,3 +2762,23 @@ including frontend, backend, and Studio service jobs. Dependency audit run #77
 also completed successfully. This hosted result covers commit
 `ebf701953be630f2be551850bdba08fbfc420de5`. The separate earlier
 `create_blob` denial was not retried or cleared by this push approval.
+
+## A2 canonical Unicode search, 2026-12-17
+
+Source commit `dbaa38026cc8d8828d4d21076668b477b73f8c53` adds the pinned
+`unicode-normalization` 0.1.25 dependency. Shared SQLite text search now
+normalizes to NFC around Unicode lowercase conversion. Library folder filters
+and archive-folder comparisons apply the same normalization while retaining
+path-component boundaries. Tests cover composed/decomposed accents, mixed-case
+query forms and similarly named sibling folders.
+
+From `src-tauri`, `cargo fmt --all -- --check` passed.
+`cargo test --locked --offline --all-targets` passed 197 library tests, with
+eight optional diagnostics ignored, plus one MockRuntime event test. The suite
+reported 119.24 seconds for the library tests. `cargo clippy --locked --offline
+--all-targets` passed with six existing warnings and no new warning from this
+change. `git diff --check` passed. Frontend and Studio-service sources were not
+changed by this increment. The prior synchronized checkpoint
+`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5` passed hosted Windows validation
+#84 and Dependency audit #79. Hosted checks for the A2 source commit remain
+pending publication.
