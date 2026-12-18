@@ -4,11 +4,13 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The latest synchronized remote head is
-`4a474292854a6b814f14e15017de8870638d1c78`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Local source commit `337dbf5`
-adds an A2 scheduled-retry retention fix and awaits final outgoing review.
-Draft PR #1 remains open against `main`. Windows validation #92 and Dependency
-audit #87 passed on synchronized commit `4a47429`. No merge to `main` occurred.
+`fb8e67d1d8b775449f91c3d33c9170d086753adf`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Source commit `337dbf5` adds an
+A2 scheduled-retry retention fix, published with its documentation checkpoint
+by normal fast-forward push. Draft PR #1 remains open against `main`. Windows
+validation #92 and Dependency audit #87 passed on the previous synchronized
+commit `4a47429`; Windows validation #93 and Dependency audit #88 are in
+progress on `fb8e67d`. No merge to `main` occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -45,8 +47,13 @@ public-safe project progress, feature, audit, validation and sync-review files.
 
 The A2 Unicode search, Cargo storage-management, filesystem sidecar-cache and
 resumable scan increments were pushed by normal fast-forward Git operations.
-The latest hosted workflows passed on `4a47429` (Windows validation #92 and
-Dependency audit #87). Their reviewed paths and scan results are recorded below.
+The latest completed hosted workflows passed on `4a47429` (Windows validation
+#92 and Dependency audit #87). The source commit `337dbf5` and documentation
+commit `fb8e67d` were reviewed and pushed as a fast-forward. Windows validation
+#93 and Dependency audit #88 are in progress on `fb8e67d`. The outgoing
+increment contains only
+`src-tauri/src/scanner.rs` plus six public-safe project documents. No secrets,
+private paths, model data or unrelated artifacts were found.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

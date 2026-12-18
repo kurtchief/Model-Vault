@@ -25,12 +25,12 @@ External hardware, network-share, signing, installer-tool and manual desktop
 checks may stay open only when they truly require those external resources.
 Missing implementable functionality cannot be labeled an external blocker.
 
-The latest synchronized checkpoint is `4a474292854a6b814f14e15017de8870638d1c78`
+The latest synchronized checkpoint is `fb8e67d1d8b775449f91c3d33c9170d086753adf`
 on `codex/meshory-development`. Windows validation #92 and Dependency audit
-#87 passed on that commit. Local source commit `337dbf5` adds scheduled-retry
-queue retention protection; its Rust suite, Cargo check, formatting and Clippy
-pass. A sanitized documentation checkpoint is pending publication review. A
-new progress checkpoint is in
+#87 passed on the previous commit `4a47429`. Local source commit `337dbf5` adds
+scheduled-retry queue retention protection; its Rust suite, Cargo check,
+formatting and Clippy pass. Windows validation #93 and Dependency audit #88
+are in progress on `fb8e67d`. A new progress checkpoint is in
 [progress](PROGRESS.md). Historical Stage B scope and evidence remain below and
 in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
 

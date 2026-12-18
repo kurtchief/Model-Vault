@@ -8,16 +8,17 @@
   Stage A completion gate is open; preserve every existing Meshory file and
   commit until Model-Vault reaches the standalone baseline.
 - Branch `codex/meshory-development`, application version 1.2.0. The latest
-  synchronized commit is `4a474292854a6b814f14e15017de8870638d1c78`; local
-  source commit `337dbf5` adds scheduled-work retention protection. Draft PR #1 remains open against
-  `main`. The
+  synchronized commit is `fb8e67d1d8b775449f91c3d33c9170d086753adf`; source
+  commit `337dbf5` adds scheduled-work retention protection. Draft PR #1 remains
+  open against `main`. The
   previous `create_blob` denial remains uncleared and has not been retried.
 - Stage A source commit `ce8374a` adds schema 30 and durable scheduler-origin
   tracking so bounded retries resume saved scheduled scan work. Focused
   regressions and the full Rust suite pass. Commit `337dbf5` prevents ordinary
   scan-history pruning from evicting eligible scheduled-retry queues, while
   retaining pruning for obsolete manual queues. Both increments are locally
-  committed; the latest source awaits outgoing review and push. Existing
+  committed. Source commit `337dbf5` and its documentation checkpoint were
+  published by a normal fast-forward push. Existing
   uncommitted Studio files and `artifacts/` remain preserved and excluded.
 - Scope-weighted functional estimates remain 68% for Stage A, 25% for Stage B,
   and 38% overall. Automated validation estimates remain 65% for Stage A and
@@ -50,8 +51,9 @@
   Studio environment. WiX/NSIS are unavailable here. The approved network test
   share does not resolve in this execution environment; no private path or
   unrelated share data was used.
-- GitHub Windows validation #92 and Dependency audit #87 passed on synchronized
-  head `4a474292854a6b814f14e15017de8870638d1c78`.
+- GitHub Windows validation #92 and Dependency audit #87 passed on the previous
+  head `4a474292854a6b814f14e15017de8870638d1c78`. Windows validation #93 and
+  Dependency audit #88 are in progress on synchronized head `fb8e67d`.
 
 ### Cargo build storage
 
@@ -85,11 +87,11 @@ sacrificed.
 
 The dedicated branch is `codex/meshory-development`, based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Synchronized remote is
-`4a474292854a6b814f14e15017de8870638d1c78`; source commit `337dbf5` is the
-local descendant awaiting publication review. Windows validation #92 and
-Dependency audit #87 passed on the synchronized head. Draft PR #1 remains open
-against `main`. No force push, rewrite, `main` merge or production release
-occurred.
+`fb8e67d1d8b775449f91c3d33c9170d086753adf`; source commit `337dbf5` and its
+sanitized documentation checkpoint are synchronized. Windows validation #92
+and Dependency audit #87 passed on the previous head `4a47429`; current runs
+#93 and #88 are in progress. Draft PR #1 remains open against `main`. No force
+push, rewrite, `main` merge or production release occurred.
 The previous `create_blob` denial is separate and was not retried. The dirty
 Studio source/tests and generated `artifacts/` remain excluded.
 ### Completion estimates and evidence
@@ -207,8 +209,8 @@ time. Do not rerun unchanged junction checks. Keep unavailable network and
 installer acceptance in the external checklist while progressing implementable
 Stage A work.
 Next major tasks, all Stage A:
-1. Publish and monitor the tested scheduled-retry queue-retention increment;
-   update draft PR #1 and resolve any new Actions failures.
+1. Update draft PR #1 with the synchronized queue-retention increment and
+   verify Actions for `fb8e67d`; investigate any failures.
 2. Continue high-impact A2 scan and library gaps, especially lifecycle cleanup
    and persistent recovery behavior.
 3. Finish remaining A1 geometry-identity requirements and precision evidence
@@ -224,13 +226,13 @@ waits.
 
 ### Current task and exact resume point
 
-Latest synchronized commit is `4a474292854a6b814f14e15017de8870638d1c78`;
-local source commit `337dbf5` protects eligible scheduled retry queues from
+Latest synchronized commit is `fb8e67d1d8b775449f91c3d33c9170d086753adf`;
+source commit `337dbf5` protects eligible scheduled retry queues from
 scan-history pruning and passes the full locked Rust suite, Cargo check,
-formatting and Clippy. Review and publish this increment using the normal
-fast-forward workflow, update PR #1 and inspect the resulting Actions checks.
-Continue A2 implementation; the Stage A gate remains open. Do not stage the
-preserved Stage B tree or `artifacts/`, and do not resume new Studio work.
+formatting and Clippy. Update PR #1 with the synchronized increment and inspect
+Actions for the current head. Continue A2 implementation; the Stage A gate
+remains open. Do not stage the preserved Stage B tree or `artifacts/`, and do
+not resume new Studio work.
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
 gates, see [the acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
