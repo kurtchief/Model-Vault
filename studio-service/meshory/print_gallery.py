@@ -1,0 +1,31 @@
+"""Executable print presets and the schemas used by their processing routes."""
+
+from .decorative_insert import DecorativeInsert
+from .image_tools import ImageRecipe
+from .nameplate import Nameplate
+from .phone_stand import PhoneStand
+from .multicolor_sign import MulticolorSign
+from .print_primitives import Coaster, Keychain, Spacer
+from .gridfinity import GridfinityBin
+from .trophy import Trophy
+
+
+def print_gallery(cutter_schema):
+    presets = [
+        ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
+        ("X01", "Custom photo magnet", "magnet", "Flat-backed image relief for a separately attached adhesive magnet.", ImageRecipe.model_json_schema()),
+        ("X06", "Lightbox diffuser panel", "lightbox", "Grayscale backlit image panel with a bounded thick perimeter. Enclosure and lighting hardware are separate.", ImageRecipe.model_json_schema()),
+        ("X07", "Layered filament relief", "layered_relief", "Brightness-quantized relief with real 3MF material assignments on discrete height layers.", ImageRecipe.model_json_schema()),
+        ("P31", "Instant cookie cutter maker", "svg", "Convex SVG outline with a tapered wall.", cutter_schema),
+        ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
+        ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),
+        ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),
+        ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
+        ("X09", "Trophy", "trophy", "Dimensioned single-piece trophy cup with an explicit opening and wall-thickness report. Handles and engraving are not included.", Trophy.model_json_schema()),
+        ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance.", Spacer.model_json_schema()),
+        ("X11", "Gridfinity organizer", "gridfinity", "42 mm pitch and 7 mm height-unit organizer prototype with an explicit fit report. Mating feet, a stacking lip, and magnet/screw recesses are not included.", GridfinityBin.model_json_schema()),
+        ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),
+        ("X15", "Decorative insert", "decorative_insert", "Patterned insert with per-side clearance.", DecorativeInsert.model_json_schema()),
+    ]
+    return [{"id":id, "name":name, "version":1, "editor":editor, "description":description,
+             "parameter_schema":schema} for id,name,editor,description,schema in presets]

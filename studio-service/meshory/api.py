@@ -1,0 +1,474 @@
+"""Authenticated versioned API for the isolated Studio worker."""
+
+import hashlib
+import hmac
+import json
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Path as ApiPath, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .mesh import MAX_BYTES
+from .artifact_store import ArtifactDigestError, ArtifactQuotaError, ArtifactSizeError
+from .generation import DEVICE_IDS, TripoAdapter
+from .queue import Queue, QueueCapacityError
+from .models import registry as provider_registry
+from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
+from .print_primitives import Primitive
+from .image_tools import ImageRecipe
+from .print_gallery import print_gallery
+from .background_removal import BackgroundRemover
+from .comfy_image import ComfyImageProvider
+
+Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
+JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
+
+
+class JobRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    operation: Literal["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl"]
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
+    translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    iterations: Annotated[int, Field(ge=1, le=10)] = 1
+    strength: Annotated[float, Field(gt=0, le=1)] = 0.25
+    cell_size: Annotated[float, Field(ge=0, le=1_000_000)] = 0
+
+    @model_validator(mode="after")
+    def validate_transform(self):
+        if any(abs(v) > 1_000_000 for v in self.translation):
+            raise ValueError("Translation exceeds supported bounds")
+        if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
+            raise ValueError("Analysis does not accept transforms")
+        if self.operation == "inspect_print" and any(self.translation):
+            raise ValueError("Print checks do not accept translation")
+        if self.operation in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl") and (self.scale != 1 or any(self.translation)):
+            raise ValueError("Mesh edits do not accept transforms")
+        if (self.operation == "cluster_stl" and self.cell_size < 0.000001) or (self.operation != "cluster_stl" and self.cell_size != 0):
+            raise ValueError("Cell size requires a clustering operation and must be at least 0.000001")
+        if self.operation != "smooth_stl" and (self.iterations != 1 or self.strength != 0.25):
+            raise ValueError("Smoothing parameters require a smoothing operation")
+        return self
+
+
+class GenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
+    resolution: Literal[128, 256] = 128
+    seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
+
+
+class TextSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    prompt: Annotated[str, Field(min_length=1, max_length=2048)]
+    negative: Annotated[str, Field(max_length=1024)] = ""
+    seed: Annotated[int, Field(ge=0, le=2**31-1)] = 0
+    steps: Annotated[int, Field(ge=1, le=40)] = 20
+
+    @model_validator(mode="after")
+    def validate_text(self):
+        if any(ord(c) < 32 and c not in "\n\t" for c in self.prompt+self.negative):
+            raise ValueError("Prompt contains control characters")
+        return self
+
+
+class TextImageRequest(TextSettings):
+    width: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+    height: Annotated[int, Field(ge=256, le=1024, multiple_of=64)] = 512
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
+
+
+class InpaintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    mask_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    settings: TextSettings
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
+
+
+class ImageTransformRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    settings: TextSettings
+    strength: Annotated[float, Field(ge=0.05, le=0.95)] = 0.65
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
+
+
+class TextMeshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    image: TextImageRequest
+    device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
+    resolution: Literal[128, 256] = 128
+    seed: Annotated[int, Field(ge=0, le=2**31-1)] = 0
+    checkpoint: Annotated[str | None, Field(max_length=128)] = None
+
+
+class ImageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    recipe: ImageRecipe
+
+
+class BatchWorkflow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sources: Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]], Field(min_length=1, max_length=32)]
+    steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def validate_steps(self):
+        Workflow(sha256=self.sources[0], steps=self.steps)
+        return self
+
+
+class ScheduleRequest(Workflow):
+    interval_seconds: Annotated[int, Field(ge=60, le=86400)]
+
+
+class RecipeDocument(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[1]
+    name: Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")]
+    steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def validate_steps(self):
+        Workflow(sha256="0"*64, steps=self.steps)
+        return self
+
+
+class SvgRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    width_mm: Annotated[float, Field(ge=1, le=500)]
+    height_mm: Annotated[float, Field(ge=0.1, le=100)]
+
+
+class CutterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    width_mm: Annotated[float, Field(ge=1, le=490)]
+    height_mm: Annotated[float, Field(ge=3, le=50)]
+    wall_mm: Annotated[float, Field(ge=0.6, le=5)]
+    tip_mm: Annotated[float, Field(ge=0.2, le=5)]
+
+    @model_validator(mode="after")
+    def validate_wall(self):
+        if self.tip_mm > self.wall_mm:
+            raise ValueError("Tip thickness cannot exceed wall thickness")
+        return self
+
+
+def create_app(root: Path | None = None, token: str | None = None,
+               artifact_quota_bytes: int | None = None) -> FastAPI:
+    root = root or Path(os.environ.get("MESHORY_DATA_DIR", ".data"))
+    token = token or os.environ.get("MESHORY_API_TOKEN", "")
+    if len(token) < 32:
+        raise RuntimeError("MESHORY_API_TOKEN must contain at least 32 characters")
+    generator = TripoAdapter.from_environment()
+    background_remover = BackgroundRemover.from_environment()
+    text_provider = ComfyImageProvider.from_environment()
+    queue = Queue(root, generator=generator, background_remover=background_remover, text_provider=text_provider,
+                  artifact_quota_bytes=artifact_quota_bytes)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        queue.start()
+        try:
+            yield
+        finally:
+            queue.close()
+
+    def authenticate(authorization: Annotated[str | None, Header()] = None):
+        provided = authorization.removeprefix("Bearer ") if authorization and authorization.startswith("Bearer ") else ""
+        if not hmac.compare_digest(provided.encode(), token.encode()):
+            raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
+
+    app = FastAPI(title="Meshory Studio Service", version="0.1.0", lifespan=lifespan,
+                  dependencies=[Depends(authenticate)], docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.exception_handler(QueueCapacityError)
+    def queue_capacity_error(_request, error):
+        return JSONResponse(status_code=429, content={"detail": str(error)})
+
+    @app.exception_handler(ArtifactQuotaError)
+    def artifact_quota_error(_request, error):
+        return JSONResponse(status_code=507, content={"detail": str(error)})
+
+    def require_artifact(sha256):
+        path = queue.artifacts / sha256
+        if not path.is_file():
+            raise HTTPException(404, "Artifact not found")
+        return path
+
+    def require_job(job_id):
+        job = queue.get(job_id)
+        if job is None:
+            raise HTTPException(404, "Job not found")
+        return job
+
+    @app.get("/v1/health")
+    def health():
+        return {"api_version": 1, "service_version": "0.1.0", "worker_ready": queue.worker_ready(),
+                "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
+                           ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
+                             for d in generator.devices if d["id"] != "cpu"] if generator else []),
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "image_edit", "image_relief"], "max_artifact_bytes": MAX_BYTES,
+                "generation_available": generator is not None,
+                "background_removal_available": background_remover is not None,
+                "text_image_available": text_provider is not None,
+                "text_image_checkpoint": text_provider.checkpoint if text_provider else None,
+                "text_image_checkpoints": list(text_provider.checkpoint_names) if text_provider else [],
+                "generation_devices": generator.devices if generator else [],
+                "queue_capacity": queue.capacity(),
+                "worker_capacity": queue.worker_capacity(),
+                "artifact_capacity": queue.artifact_store.capacity(),
+                "history_retention": queue.history_status()}
+
+    @app.get("/v1/diagnostics")
+    def diagnostics():
+        return {"api_version": 1, "service_version": "0.1.0", **queue.diagnostics()}
+
+    @app.get("/v1/models")
+    def models():
+        return provider_registry(generator, background_remover, text_provider)
+
+    @app.put("/v1/artifacts/{sha256}", status_code=201)
+    async def upload(sha256: Digest, request: Request):
+        length = request.headers.get("content-length")
+        if length:
+            try:
+                if int(length) > MAX_BYTES or int(length) < 0:
+                    raise HTTPException(413, "Artifact exceeds size limit")
+            except ValueError:
+                raise HTTPException(400, "Invalid content length") from None
+        try:
+            size = await queue.artifact_store.upload(sha256, request.stream(), MAX_BYTES)
+        except ArtifactQuotaError as exc:
+            raise HTTPException(507, str(exc)) from None
+        except ArtifactSizeError as exc:
+            raise HTTPException(413, str(exc)) from None
+        except ArtifactDigestError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return {"sha256": sha256, "bytes": size}
+
+    @app.get("/v1/artifacts/{sha256}")
+    def download(sha256: Digest):
+        return FileResponse(require_artifact(sha256), media_type="application/octet-stream",
+                            headers={"X-Content-SHA256": sha256})
+
+    @app.post("/v1/jobs", status_code=201)
+    def submit(body: JobRequest):
+        require_artifact(body.sha256)
+        return queue.create(body.model_dump(mode="json"))
+
+    @app.get("/v1/templates")
+    def templates():
+        return {"templates": [{"id": key, **value, "parameter_schema": TemplateParameters.model_json_schema()}
+                              for key, value in TEMPLATES.items()],
+                "print_templates": print_gallery(CutterRequest.model_json_schema())}
+
+    @app.post("/v1/templates/{template_id}/run", status_code=201)
+    def run_template(template_id: str, body: TemplateParameters):
+        if template_id not in TEMPLATES:
+            raise HTTPException(404, "Template not found")
+        try:
+            workflow = template_workflow(template_id, body)
+        except ValueError:
+            raise HTTPException(422, "Invalid template parameters") from None
+        require_artifact(workflow.sha256)
+        request = {"operation": "workflow", **workflow.model_dump(mode="json"),
+                   "template": {"id": template_id, "version": TEMPLATES[template_id]["version"]}}
+        return queue.create(request)
+
+    @app.post("/v1/workflows/run", status_code=201)
+    def run_custom(body: Workflow):
+        require_artifact(body.sha256)
+        return queue.create({"operation": "workflow", **body.model_dump(mode="json")})
+
+    @app.post("/v1/workflows/batch", status_code=201)
+    def run_batch(body: BatchWorkflow):
+        requests = []
+        for source in body.sources:
+            require_artifact(source)
+            workflow = Workflow(sha256=source, steps=body.steps)
+            requests.append({"operation":"workflow", **workflow.model_dump(mode="json")})
+        return queue.create_batch(requests)
+
+    @app.post("/v1/schedules", status_code=201)
+    def create_schedule(body: ScheduleRequest):
+        require_artifact(body.sha256)
+        request = {"operation":"workflow", **body.model_dump(mode="json", exclude={"interval_seconds"})}
+        try:
+            return queue.create_schedule(request, body.interval_seconds)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.get("/v1/recipes")
+    def list_recipes():
+        return {"recipes":queue.list_recipes()}
+
+    @app.post("/v1/recipes", status_code=201)
+    def create_recipe(body: RecipeDocument):
+        try:
+            return queue.save_recipe(body.model_dump(mode="json"))
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.get("/v1/recipes/{recipe_id}")
+    def get_recipe(recipe_id: JobId, version: Annotated[int | None, Query(ge=1, le=32)] = None):
+        recipe = queue.recipe(recipe_id, version)
+        if recipe is None:
+            raise HTTPException(404, "Recipe version not found")
+        return recipe
+
+    @app.post("/v1/recipes/{recipe_id}/versions", status_code=201)
+    def version_recipe(recipe_id: JobId, body: RecipeDocument):
+        try:
+            return queue.save_recipe(body.model_dump(mode="json"), recipe_id)
+        except KeyError:
+            raise HTTPException(404, "Recipe not found") from None
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+
+    @app.get("/v1/schedules")
+    def list_schedules():
+        return {"schedules": queue.list_schedules()}
+
+    @app.post("/v1/schedules/{schedule_id}/{action}")
+    def change_schedule(schedule_id: JobId, action: Literal["pause", "resume", "delete"]):
+        if not queue.change_schedule(schedule_id, action):
+            raise HTTPException(404, "Schedule not found")
+        return {"ok":True}
+
+    @app.post("/v1/generation/triposr", status_code=201)
+    def generate_image(body: GenerationRequest):
+        if generator is None:
+            raise HTTPException(503, "TripoSR is unavailable")
+        if body.device not in {d["id"] for d in generator.devices}:
+            raise HTTPException(422, "Requested device is unavailable")
+        require_artifact(body.sha256)
+        return queue.create({"operation": "image_to_3d", **body.model_dump(mode="json")})
+
+    @app.post("/v1/generation/text-image", status_code=201)
+    def generate_text_image(body: TextImageRequest):
+        if text_provider is None:
+            raise HTTPException(503, "Local text-to-image provider is unavailable")
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
+        recipe = {**body.model_dump(mode="json"), "checkpoint":checkpoint}
+        encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
+        checksum = hashlib.sha256(encoded).hexdigest()
+        queue.artifact_store.put_bytes(encoded)
+        return queue.create({"operation":"text_to_image","sha256":checksum,"recipe":recipe})
+
+    @app.post("/v1/generation/text-mesh", status_code=201)
+    def generate_text_mesh(body: TextMeshRequest):
+        if text_provider is None or generator is None:
+            raise HTTPException(503, "Local text-to-image and image-to-3D providers are required")
+        if body.device not in {device["id"] for device in generator.devices}:
+            raise HTTPException(422, "Requested generation device is unavailable")
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
+        recipe = {**body.model_dump(mode="json"), "checkpoint":checkpoint}
+        encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
+        checksum = hashlib.sha256(encoded).hexdigest()
+        queue.artifact_store.put_bytes(encoded)
+        return queue.create({"operation":"text_to_3d","sha256":checksum,"recipe":recipe})
+
+    @app.post("/v1/images/inpaint", status_code=201)
+    def inpaint_image(body: InpaintRequest):
+        if text_provider is None:
+            raise HTTPException(503, "Local image generation provider is unavailable")
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
+        require_artifact(body.sha256)
+        require_artifact(body.mask_sha256)
+        return queue.create({"operation":"image_inpaint", **body.model_dump(mode="json"),
+                             "checkpoint":checkpoint})
+
+    @app.post("/v1/images/transform", status_code=201)
+    def transform_image(body: ImageTransformRequest):
+        if text_provider is None:
+            raise HTTPException(503, "Local image generation provider is unavailable")
+        checkpoint = body.checkpoint or text_provider.checkpoint
+        if checkpoint not in text_provider.checkpoint_names:
+            raise HTTPException(422, "Requested local checkpoint is unavailable")
+        require_artifact(body.sha256)
+        return queue.create({"operation":"image_transform", **body.model_dump(mode="json"),
+                             "checkpoint":checkpoint})
+
+    @app.post("/v1/print/primitives", status_code=201)
+    def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
+        if body.shape == "multicolor_sign" and output_format != "3mf":
+            raise HTTPException(422, "Multicolor signs require 3MF output")
+        recipe = body.model_dump(mode="json")
+        encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
+        checksum = hashlib.sha256(encoded).hexdigest()
+        queue.artifact_store.put_bytes(encoded)
+        return queue.create({"operation": "create_print", "sha256": checksum, "recipe": recipe, "output_format":output_format})
+
+    @app.post("/v1/images/process", status_code=201)
+    def process_image(body: ImageRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
+        require_artifact(body.sha256)
+        if body.recipe.operation == "remove_background" and background_remover is None:
+            raise HTTPException(503, "Background removal provider is unavailable")
+        if body.recipe.template_id == "X07" and output_format != "3mf":
+            raise HTTPException(422, "Layered filament relief requires 3MF output")
+        if output_format == "3mf" and body.recipe.operation != "relief":
+            raise HTTPException(422, "3MF requires a relief operation")
+        operation = "image_relief" if body.recipe.operation == "relief" else "image_edit"
+        return queue.create({"operation":operation, "sha256":body.sha256, "recipe":body.recipe.model_dump(mode="json"),
+                             "output_format":output_format})
+
+    @app.post("/v1/print/svg", status_code=201)
+    def extrude(body: SvgRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
+        if require_artifact(body.sha256).stat().st_size > 256 * 1024:
+            raise HTTPException(413, "SVG exceeds 256 KiB")
+        return queue.create({"operation":"svg_extrude", **body.model_dump(mode="json"), "output_format":output_format})
+
+    @app.post("/v1/print/cookie-cutter", status_code=201)
+    def cookie_cutter(body: CutterRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
+        if require_artifact(body.sha256).stat().st_size > 256 * 1024:
+            raise HTTPException(413, "SVG exceeds 256 KiB")
+        return queue.create({"operation":"cookie_cutter", **body.model_dump(mode="json"), "output_format":output_format})
+
+    @app.get("/v1/jobs")
+    def list_jobs(limit: Annotated[int, Query(ge=1, le=100)] = 25,
+                  offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0):
+        return {"jobs": queue.list_jobs(limit, offset)}
+
+    @app.get("/v1/jobs/{job_id}")
+    def get_job(job_id: JobId):
+        return require_job(job_id)
+
+    @app.post("/v1/jobs/{job_id}/cancel")
+    def cancel(job_id: JobId):
+        require_job(job_id)
+        if not queue.change(job_id, "cancel"):
+            raise HTTPException(409, "Job cannot be cancelled in its current state")
+        return require_job(job_id)
+
+    @app.post("/v1/jobs/{job_id}/resume")
+    def resume(job_id: JobId):
+        require_job(job_id)
+        if not queue.change(job_id, "resume"):
+            raise HTTPException(409, "Only interrupted jobs can be resumed")
+        return require_job(job_id)
+
+    @app.post("/v1/jobs/{job_id}/retry", status_code=201)
+    def retry(job_id: JobId):
+        job = require_job(job_id)
+        if job["status"] not in ("failed", "cancelled", "interrupted"):
+            raise HTTPException(409, "Only unsuccessful jobs can be retried")
+        require_artifact(job["request"]["sha256"])
+        return queue.create(job["request"], parent=job_id, batch_id=job["batch_id"], schedule_id=job["schedule_id"])
+
+    return app

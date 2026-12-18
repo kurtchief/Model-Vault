@@ -1,0 +1,100 @@
+import {useMemo} from 'react';
+
+type WorkflowCondition={step:string;metric:'triangles'|'degenerate_triangles';operator:'gt'|'lt'|'eq';value:number};
+export type MeshStep={id:string;operation:'analyze_stl'|'transform_stl';input:string;scale:number;translation:[number,number,number];condition:WorkflowCondition|null};
+const idPattern=/^[a-z][a-z0-9_]{0,31}$/;
+
+export function parseWorkflowSteps(json:string):MeshStep[]{
+ const raw:unknown=JSON.parse(json);
+ if(!Array.isArray(raw)||raw.length<1||raw.length>16)throw Error('Use 1 to 16 steps');
+ const meshes=new Set(['$source']), ids=new Set<string>(), analyses=new Set<string>();
+ return raw.map((item:unknown)=>{
+  if(!item||typeof item!=='object'||Array.isArray(item))throw Error('Invalid step');
+  const s=item as Record<string,unknown>;
+  if(Object.keys(s).some(k=>!['id','operation','input','scale','translation','condition'].includes(k)))throw Error('Unknown step field');
+  const {id,operation}=s, input=s.input??'$source', scale=s.scale??1, translation=s.translation??[0,0,0];
+  if(typeof id!=='string'||!idPattern.test(id)||ids.has(id)||
+   (operation!=='analyze_stl'&&operation!=='transform_stl')||typeof input!=='string'||!meshes.has(input))throw Error('Invalid step or mesh connection');
+  if(typeof scale!=='number'||!Number.isFinite(scale)||scale<=0||scale>1_000_000||!Array.isArray(translation)||translation.length!==3||
+   translation.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>1_000_000)||
+   (operation==='analyze_stl'&&(scale!==1||translation.some(v=>v!==0))))throw Error('Invalid transform parameters');
+  let condition:WorkflowCondition|null=null;
+  if(s.condition!=null){
+   if(typeof s.condition!=='object'||Array.isArray(s.condition))throw Error('Invalid condition');
+   const c=s.condition as Record<string,unknown>;
+   if(Object.keys(c).some(k=>!['step','metric','operator','value'].includes(k))||typeof c.step!=='string'||!analyses.has(c.step)||
+    (c.metric!=='triangles'&&c.metric!=='degenerate_triangles')||(c.operator!=='gt'&&c.operator!=='lt'&&c.operator!=='eq')||
+    typeof c.value!=='number'||!Number.isInteger(c.value)||c.value<0||c.value>2_000_000)throw Error('Invalid analysis condition');
+   condition={step:c.step,metric:c.metric,operator:c.operator,value:c.value};
+  }
+  ids.add(id);if(operation==='transform_stl')meshes.add(id);else analyses.add(id);
+  return {id,operation,input,scale,translation:translation as [number,number,number],condition};
+ });
+}
+
+export function parseRecipeDocument(json:string):{schema_version:1;name:string;steps:MeshStep[]}{
+ if(json.length>32768)throw Error('Recipe document is too large');
+ const value:unknown=JSON.parse(json);
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid recipe document');
+ const doc=value as Record<string,unknown>;
+ if(Object.keys(doc).some(k=>!['schema_version','name','steps'].includes(k))||doc.schema_version!==1||
+  typeof doc.name!=='string'||!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$/.test(doc.name))throw Error('Invalid recipe name or schema version');
+ return {schema_version:1,name:doc.name,steps:parseWorkflowSteps(JSON.stringify(doc.steps))};
+}
+
+export function removeWorkflowStep(steps:MeshStep[],id:string):MeshStep[]{
+ const removed=steps.find(s=>s.id===id);
+ if(!removed||steps.length===1||steps.some(s=>s.condition?.step===id))return steps;
+ return steps.filter(s=>s.id!==id).map(s=>s.input===id?{...s,input:removed.input}:s);
+}
+
+export function addWorkflowStep(steps:MeshStep[],operation:MeshStep['operation']):MeshStep[]{
+ if(steps.length>=16)return steps;
+ let n=1;while(steps.some(s=>s.id==='step_'+n))n++;
+ const input=[...steps].reverse().find(s=>s.operation==='transform_stl')?.id??'$source';
+ return [...steps,{id:'step_'+n,operation,input,scale:1,translation:[0,0,0],condition:null}];
+}
+
+export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:string)=>void}){
+ const parsed=useMemo(()=>{try{return {steps:parseWorkflowSteps(value),error:''}}catch(e){return {steps:[] as MeshStep[],error:String(e)}}},[value]);
+ const steps=parsed.steps;
+ function publish(next:MeshStep[]){onChange(JSON.stringify(next,null,2))}
+ function update(index:number,patch:Partial<MeshStep>){
+  let next=steps.map((s,i)=>i===index?{...s,...patch}:s);
+  if(patch.operation==='analyze_stl'){
+   const old=steps[index];
+   next=next.map((s,i)=>i>index&&s.input===old.id?{...s,input:old.input}:s);
+   next[index]={...next[index],scale:1,translation:[0,0,0]};
+  }
+  publish(next);
+ }
+ if(parsed.error)return <p role="alert">{parsed.error}. Switch to JSON to correct the workflow.</p>;
+ return <section aria-label="Visual workflow editor">
+  <p>Nodes receive the source mesh or an earlier transform output. A skipped transform passes its input through. A skipped analysis has no measurement.</p>
+  {steps.map((s,i)=><article className="panel" key={s.id}>
+   <strong>{i+1}. {s.id}</strong>
+   <label>Operation<select value={s.operation} disabled={steps.some(p=>p.condition?.step===s.id)} onChange={e=>update(i,{operation:e.target.value as MeshStep['operation']})}>
+    <option value="transform_stl">Transform mesh</option><option value="analyze_stl">Analyze mesh</option>
+   </select></label>
+   <label>Mesh input<select value={s.input} onChange={e=>update(i,{input:e.target.value})}>
+    <option value="$source">Source mesh</option>{steps.slice(0,i).filter(p=>p.operation==='transform_stl').map(p=><option key={p.id} value={p.id}>{p.id}</option>)}
+   </select></label>
+   <label>Run when<select value={s.condition?.step??''} onChange={e=>update(i,{condition:e.target.value?{step:e.target.value,metric:'triangles',operator:'gt',value:0}:null})}>
+    <option value="">Always</option>{steps.slice(0,i).filter(p=>p.operation==='analyze_stl').map(p=><option key={p.id} value={p.id}>{p.id} matches</option>)}
+   </select></label>
+   {s.condition&&<><label>Measurement<select value={s.condition.metric} onChange={e=>update(i,{condition:{...s.condition!,metric:e.target.value as WorkflowCondition['metric']}})}>
+    <option value="triangles">Triangles</option><option value="degenerate_triangles">Degenerate triangles</option></select></label>
+    <label>Comparison<select value={s.condition.operator} onChange={e=>update(i,{condition:{...s.condition!,operator:e.target.value as WorkflowCondition['operator']}})}>
+     <option value="gt">Greater than</option><option value="lt">Less than</option><option value="eq">Equal to</option></select></label>
+    <label>Threshold<input type="number" min="0" max="2000000" value={s.condition.value} onChange={e=>update(i,{condition:{...s.condition!,value:Math.min(2_000_000,Math.max(0,Math.floor(Number(e.target.value))))}})}/></label></>}
+   {s.operation==='transform_stl'&&<><label>Scale<input type="number" min="0.000001" max="1000000" step="any" value={s.scale}
+    onChange={e=>update(i,{scale:Math.min(1_000_000,Math.max(0.000001,Number(e.target.value)))})}/></label>
+    {(['X','Y','Z'] as const).map((axis,j)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={s.translation[j]}
+     onChange={e=>{const translation=[...s.translation] as MeshStep['translation'];translation[j]=Math.min(1_000_000,Math.max(-1_000_000,Number(e.target.value)));update(i,{translation})}}/></label>)}
+   </>}
+   <button className="secondary" disabled={steps.length===1||steps.some(p=>p.condition?.step===s.id)} onClick={()=>publish(removeWorkflowStep(steps,s.id))}>Remove node</button>
+  </article>)}
+  <div className="view-angles">{(['transform_stl','analyze_stl'] as const).map(op=><button key={op} disabled={steps.length>=16}
+   onClick={()=>publish(addWorkflowStep(steps,op))}>Add {op==='transform_stl'?'transform':'analysis'}</button>)}</div>
+ </section>;
+}

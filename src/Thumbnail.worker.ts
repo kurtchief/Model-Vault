@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import {parseModel} from './Formats';
+import {DeferredFbxThumbnailError} from './FbxResources';
+import {DeferredGltfThumbnailError} from './GltfResources';
+import {DeferredObjThumbnailError} from './ObjMaterials';
+import {parseModelForWorker} from './Formats';
 self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
  let obj:THREE.Object3D|undefined;
  try{
-  obj=await parseModel(e.data.raw,e.data.format);
+  obj=await parseModelForWorker(e.data.raw,e.data.format);
   obj.updateMatrixWorld(true);
   const meshes:{kind:string;positions:Float32Array;normals?:Float32Array;colors?:Float32Array;indices?:Uint32Array;matrix:number[];color:number}[]=[];
   const transfer:Transferable[]=[];let budget=0;
@@ -19,5 +22,5 @@ self.onmessage=async(e:MessageEvent<{raw:ArrayBuffer;format:string}>)=>{
   });
   if(!meshes.length)throw Error('Empty thumbnail geometry');
   self.postMessage({meshes},{transfer});
- }catch(e){self.postMessage({error:String(e)})}
+ }catch(e){if(e instanceof DeferredGltfThumbnailError)self.postMessage({deferred:e.reason});else if(e instanceof DeferredFbxThumbnailError)self.postMessage({deferred:'external-textures'});else if(e instanceof DeferredObjThumbnailError)self.postMessage({deferred:'external-materials'});else self.postMessage({error:String(e)})}
 };

@@ -1,0 +1,1286 @@
+import hashlib
+import struct
+import sys
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from meshory.api import create_app
+from meshory.mesh import Cancelled, process_stl
+from meshory.queue import Queue, QueueCapacityError
+
+TOKEN = "test-token-" + "x" * 32
+AUTH = {"Authorization": "Bearer " + TOKEN}
+
+
+def stl(triangles=1):
+    record = struct.pack("<12fH", 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0)
+    return b"test".ljust(80, b"\0") + struct.pack("<I", triangles) + record * triangles
+
+
+def wait_for(client, job_id, statuses=("completed", "failed", "cancelled", "interrupted")):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        job = client.get("/v1/jobs/" + job_id, headers=AUTH).json()
+        if job["status"] in statuses:
+            return job
+        time.sleep(0.02)
+    raise AssertionError("Job did not finish")
+
+
+def upload(client, data):
+    digest = hashlib.sha256(data).hexdigest()
+    response = client.put("/v1/artifacts/" + digest, content=data, headers=AUTH)
+    assert response.status_code == 201
+    return digest
+
+
+def test_authentication_and_validation(tmp_path):
+    with pytest.raises(RuntimeError):
+        create_app(tmp_path, "short")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/health").status_code == 401
+        health = client.get("/v1/health", headers=AUTH).json()
+        assert health["worker_ready"] and not health["generation_available"]
+        assert health["worker_capacity"] == {
+            "cpu": {"limit": 1, "running": 0},
+            "provider": {"limit": 1, "running": 0},
+        }
+        assert health["artifact_capacity"]["max_bytes"] == 10 * 1024 * 1024 * 1024
+        assert health["history_retention"]["retention_days"] == 90
+        assert health["history_retention"]["max_terminal_jobs"] == 10_000
+        assert health["history_retention"]["max_events_per_job"] == 100
+        assert client.put("/v1/artifacts/" + "0" * 64, content=b"wrong", headers=AUTH).status_code == 422
+        assert client.get("/v1/artifacts/invalid", headers=AUTH).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": "0" * 64}).status_code == 404
+        digest = upload(client, stl())
+        assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest, "scale": 2}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "scale": -1}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "extra": True}).status_code == 422
+
+
+def test_diagnostics_require_auth_and_omit_local_paths(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/diagnostics").status_code == 401
+        response = client.get("/v1/diagnostics", headers=AUTH)
+        assert response.status_code == 200
+        diagnostics = response.json()
+        assert diagnostics["api_version"] == 1 and diagnostics["service_version"] == "0.1.0"
+        assert diagnostics["worker_alive"] is True
+        assert diagnostics["jobs_by_status"] == {}
+        assert str(tmp_path) not in response.text
+        assert TOKEN not in response.text
+
+
+def test_artifact_quota_rejects_growth_and_retains_failed_job_provenance(tmp_path):
+    source = b"full quota fixture"
+    digest = hashlib.sha256(source).hexdigest()
+    with TestClient(create_app(tmp_path, TOKEN, artifact_quota_bytes=len(source))) as client:
+        first = client.put("/v1/artifacts/" + digest, content=source, headers=AUTH)
+        duplicate = client.put("/v1/artifacts/" + digest, content=source, headers=AUTH)
+        rejected = client.put("/v1/artifacts/" + hashlib.sha256(b"different").hexdigest(),
+                              content=b"different", headers=AUTH)
+        assert first.status_code == duplicate.status_code == 201
+        assert rejected.status_code == 507
+        capacity = client.get("/v1/health", headers=AUTH).json()["artifact_capacity"]
+        assert capacity == {"used_bytes": len(source), "reserved_bytes": 0,
+                            "max_bytes": len(source), "available_bytes": 0}
+
+        submitted = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation": "transform_stl", "sha256": digest})
+        job = wait_for(client, submitted.json()["id"])
+        assert job["status"] == "failed" and "quota" in job["error"].lower()
+        assert job["request"]["sha256"] == digest
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+
+
+def test_transform_artifacts_and_provenance(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        original = stl()
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest,
+                                                              "scale": 2, "translation": [1, 2, 3]})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert job["result"]["bounds_min"] == [1, 2, 3]
+        assert job["result"]["bounds_max"] == [3, 4, 3]
+        assert [e["message"] for e in job["events"]] == ["queued", "running", "completed"]
+        output_hash = job["result"]["sha256"]
+        result = client.get("/v1/artifacts/" + output_hash, headers=AUTH)
+        assert hashlib.sha256(result.content).hexdigest() == output_hash
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        capacity = client.get("/v1/health", headers=AUTH).json()["artifact_capacity"]
+        assert capacity["used_bytes"] == sum(
+            path.stat().st_size for path in (tmp_path / "artifacts").iterdir() if path.is_file())
+        assert capacity["reserved_bytes"] == 0
+        assert client.post("/v1/jobs/" + job["id"] + "/cancel", headers=AUTH).status_code == 409
+        assert client.get("/v1/jobs?limit=1", headers=AUTH).json()["jobs"][0]["id"] == job["id"]
+        assert client.get("/v1/jobs?limit=101", headers=AUTH).status_code == 422
+
+
+def test_corrupted_artifact_is_rejected(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        (tmp_path / "artifacts" / digest).write_bytes(stl(2))
+        job_id = client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest}).json()["id"]
+        job = wait_for(client, job_id)
+        assert job["status"] == "failed" and "checksum" in job["error"]
+
+
+def test_running_job_can_be_cancelled(tmp_path, monkeypatch):
+    import meshory.queue as queue_module
+
+    entered = threading.Event()
+
+    def slow_process(source, destination, scale, translation, progress, cancelled):
+        entered.set()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if cancelled():
+                raise Cancelled()
+            time.sleep(0.01)
+        raise AssertionError("Cancellation was not received")
+
+    monkeypatch.setattr(queue_module, "process_stl", slow_process)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        job_id = client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest}).json()["id"]
+        assert entered.wait(5)
+        assert client.post("/v1/jobs/" + job_id + "/cancel", headers=AUTH).status_code == 200
+        assert wait_for(client, job_id)["status"] == "cancelled"
+
+
+def test_versioned_templates_and_typed_workflows(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        templates = client.get("/v1/templates", headers=AUTH).json()["templates"]
+        assert {t["id"] for t in templates} == {"inspect_stl", "transform_stl", "transform_inspect"}
+        assert all(t["version"] == 1 for t in templates)
+        response = client.post("/v1/templates/transform_inspect/run", headers=AUTH,
+                               json={"sha256": digest, "scale": 2, "translation": [1, 0, 0]})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert job["request"]["template"] == {"id": "transform_inspect", "version": 1}
+        assert job["result"]["bounds_max"] == [3, 2, 0]
+        assert len(job["result"]["steps"]) == 2
+        assert "sha256" in job["result"]["steps"][0]["result"]
+        assert job["result"]["sha256"] == job["result"]["steps"][0]["result"]["sha256"]
+        assert client.post("/v1/templates/inspect_stl/run", headers=AUTH, json={"sha256": digest, "scale": 2}).status_code == 422
+        assert client.post("/v1/templates/missing/run", headers=AUTH, json={"sha256": digest}).status_code == 404
+        invalid = {"sha256": digest, "steps": [{"id": "report", "operation": "analyze_stl"},
+                                               {"id": "bad", "operation": "transform_stl", "input": "report"}]}
+        assert client.post("/v1/workflows/run", headers=AUTH, json=invalid).status_code == 422
+        valid = {"sha256": digest, "steps": [{"id": "scaled", "operation": "transform_stl", "scale": 3},
+                                             {"id": "inspect", "operation": "analyze_stl", "input": "scaled"}]}
+        custom_id = client.post("/v1/workflows/run", headers=AUTH, json=valid).json()["id"]
+        assert wait_for(client, custom_id)["result"]["bounds_max"] == [3, 3, 0]
+
+
+def test_optional_generation_adapter_protocol(tmp_path, monkeypatch):
+    import meshory.generation as generation
+
+    # This fixture tests process and artifact handling without model weights.
+    runner = tmp_path / "runner.py"
+    runner.write_text("import sys,struct,json\np=sys.argv[sys.argv.index('--output')+1]\n"
+                      "j=json.dumps({'asset':{'version':'2.0'},'meshes':[{'primitives':[{}]}]}).encode()\n"
+                      "j+=b' '*((-len(j))%4)\n"
+                      "open(p,'wb').write(b'glTF'+struct.pack('<II',2,20+len(j))+struct.pack('<I',len(j))+b'JSON'+j)\n", encoding="utf-8")
+    monkeypatch.setattr(generation, "RUNNER", runner)
+    adapter = generation.TripoAdapter(sys.executable, tmp_path, [{"id": "cpu", "kind": "cpu"}])
+    monkeypatch.setattr(generation.TripoAdapter, "from_environment", lambda: adapter)
+    with TestClient(create_app(tmp_path / "data", TOKEN)) as client:
+        assert client.get("/v1/health", headers=AUTH).json()["generation_available"]
+        digest = upload(client, b"image fixture")
+        assert client.post("/v1/generation/triposr", headers=AUTH,
+                           json={"sha256": digest, "device": "cuda:1"}).status_code == 422
+        response = client.post("/v1/generation/triposr", headers=AUTH, json={"sha256": digest, "seed": 42})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["format"] == "glb"
+        assert client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content[:4] == b"glTF"
+        runner.write_text("import sys\nsys.exit(42)\n", encoding="utf-8")
+        response = client.post("/v1/generation/triposr", headers=AUTH, json={"sha256": digest})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed" and "memory" in job["error"]
+
+
+def test_generation_is_disabled_without_opt_in(tmp_path, monkeypatch):
+    monkeypatch.delenv("MESHORY_TRIPOSR_ENABLED", raising=False)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, b"image fixture")
+        assert not client.get("/v1/health", headers=AUTH).json()["generation_available"]
+        assert client.post("/v1/generation/triposr", headers=AUTH, json={"sha256": digest}).status_code == 503
+
+
+def test_print_topology_closed_open_and_scaled(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
+    faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]
+
+    def binary(triangles):
+        return b"tetra".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+            struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in triangles)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, binary(faces))
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":digest, "scale":2})
+        result = wait_for(client, response.json()["id"])["result"]
+        assert result["closed_consistent_edges"] and result["dimensions_mm"] == [2,2,2]
+        assert result["signed_volume_mm3"] == pytest.approx(8/6)
+        digest = upload(client, binary(faces[:-1]))
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":digest})
+        result = wait_for(client, response.json()["id"])["result"]
+        assert not result["closed_consistent_edges"] and result["boundary_edges"] == 3
+
+
+def test_mesh_edits_preserve_source_and_fill_only_triangular_boundary(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
+    faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]
+
+    def binary(triangles):
+        return b"tetra".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+            struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in triangles)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        original = binary(faces[:-1])
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH, json={"operation":"fill_triangle_holes", "sha256":digest})
+        filled = wait_for(client, response.json()["id"])
+        assert filled["status"] == "completed" and filled["result"]["added_triangles"] == 1
+        output = filled["result"]["sha256"]
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":output})
+        assert wait_for(client, check.json()["id"])["result"]["closed_consistent_edges"]
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"smooth_stl", "sha256":output, "iterations":2, "strength":0.1})
+        smoothed = wait_for(client, response.json()["id"])
+        assert smoothed["status"] == "completed" and smoothed["result"]["sha256"] != output
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"smooth_stl", "sha256":digest, "iterations":11}).status_code == 422
+
+
+def test_dimensioned_print_primitives_are_closed(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for recipe in ({"shape":"plate", "width":40, "depth":20, "height":3},
+                       {"shape":"disc", "diameter":30, "height":3},
+                       {"shape":"disc", "diameter":30, "height":3, "hole_diameter":4}):
+            response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["units"] == "mm"
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            topology = wait_for(client, check.json()["id"])["result"]
+            assert topology["closed_consistent_edges"] and topology["signed_volume_mm3"] > 0
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={"shape":"disc", "diameter":10, "height":2, "hole_diameter":10}).status_code == 422
+
+
+def test_material_3mf_contains_two_closed_solids(tmp_path):
+    import io
+    from collections import defaultdict
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+
+    recipe = {"shape":"disc", "diameter":30, "hole_diameter":4, "height":3,
+              "materials":{"base_color":"#123456", "top_color":"#ABCDEF", "top_height":1}}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        job = wait_for(client, client.post("/v1/print/primitives", headers=AUTH, json=recipe).json()["id"])
+        assert job["status"] == "completed" and job["result"]["format"] == "3mf"
+        data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert package.testzip() is None
+            assert set(package.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            model = ET.fromstring(package.read("3D/3dmodel.model"))
+        ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        assert model.attrib["unit"] == "millimeter"
+        assert len(model.findall("m:resources/m:basematerials/m:base", ns)) == 2
+        objects = model.findall("m:resources/m:object", ns)
+        assert len(objects) == 3 and objects[2].find("m:components", ns) is not None
+        for index, obj in enumerate(objects[:2]):
+            assert obj.attrib["pindex"] == str(index)
+            vertices = obj.findall("m:mesh/m:vertices/m:vertex", ns)
+            zs = {float(v.attrib["z"]) for v in vertices}
+            assert zs == ({0,2} if index == 0 else {2,3})
+            edges = defaultdict(list)
+            for face in obj.findall("m:mesh/m:triangles/m:triangle", ns):
+                a,b,c = (int(face.attrib[key]) for key in ("v1","v2","v3"))
+                assert len({a,b,c}) == 3 and max(a,b,c) < len(vertices)
+                for x,y in ((a,b),(b,c),(c,a)):
+                    edges[tuple(sorted((x,y)))].append((x,y))
+            assert all(len(pair) == 2 and pair[0] == pair[1][::-1] for pair in edges.values())
+        recipe["materials"]["top_height"] = 3
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_clustering_reduces_faces_and_rejects_empty_output(tmp_path):
+    triangles = [((0,0,0),(1,0,0),(0,1,0)), ((0,0,0),(0.01,0,0),(0,0.01,0))]
+    original = b"cluster".ljust(80,b"\0") + struct.pack("<I",2) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for p in face for v in p), 0) for face in triangles)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        request = {"operation":"cluster_stl", "sha256":digest, "cell_size":0.1}
+        job = wait_for(client, client.post("/v1/jobs", headers=AUTH, json=request).json()["id"])
+        assert job["status"] == "completed" and job["result"]["removed_triangles"] == 1
+        assert job["result"]["triangles"] == 1
+        request["cell_size"] = 10
+        failed = wait_for(client, client.post("/v1/jobs", headers=AUTH, json=request).json()["id"])
+        assert failed["status"] == "failed"
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        request["cell_size"] = 0
+        assert client.post("/v1/jobs", headers=AUTH, json=request).status_code == 422
+
+
+def test_image_tools_and_relief_preserve_source(tmp_path):
+    import io
+    from PIL import Image
+
+    image = Image.new("RGB", (4, 3), (0, 255, 0))
+    image.putpixel((1, 1), (255, 0, 0))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    original = buffer.getvalue()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        outputs = {}
+        for operation in ("resize", "adjust", "chroma_key", "relief"):
+            response = client.post("/v1/images/process", headers=AUTH,
+                                   json={"sha256":digest,"recipe":{"operation":operation,"width":8,"resolution":4}})
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            outputs[operation] = job["result"]
+        assert outputs["resize"]["dimensions_px"] == [8, 6]
+        png = client.get("/v1/artifacts/" + outputs["chroma_key"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(png)) as result:
+            assert result.getpixel((0,0))[3] == 0 and result.getpixel((1,1))[3] == 255
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":outputs["relief"]["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["signed_volume_mm3"] > 0
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        bad = upload(client, b"not an image")
+        response = client.post("/v1/images/process", headers=AUTH, json={"sha256":bad,"recipe":{"operation":"resize"}})
+        assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
+def test_phone_stand_profile_is_closed_and_validates_fit(tmp_path):
+    recipe = {"shape":"phone_stand", "width":60, "depth":120, "height":55,
+              "slot":12, "base":4, "wall":4, "lip":10, "tilt":15}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for tilt in (0, 15, 30):
+            recipe["tilt"] = tilt
+            response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            assert report["dimensions_mm"] == pytest.approx([60,120,55])
+        recipe["depth"] = 10
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+        recipe["depth"], recipe["lip"] = 120, 3
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_batch_is_validated_before_enqueue_and_retains_group_on_retry(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        first = upload(client, stl())
+        second = upload(client, stl(2))
+        body = {"sources":[first, second], "steps":[{"id":"move", "operation":"transform_stl", "scale":2},
+                                                   {"id":"check", "operation":"analyze_stl", "input":"move"}]}
+        bad = {**body, "sources":[first, "0"*64]}
+        assert client.post("/v1/workflows/batch", headers=AUTH, json=bad).status_code == 404
+        assert client.get("/v1/jobs", headers=AUTH).json()["jobs"] == []
+        invalid = {**body, "steps":[{"id":"bad", "operation":"analyze_stl", "input":"missing"}]}
+        assert client.post("/v1/workflows/batch", headers=AUTH, json=invalid).status_code == 422
+        response = client.post("/v1/workflows/batch", headers=AUTH, json=body)
+        assert response.status_code == 201
+        batch = response.json()
+        assert len(batch["job_ids"]) == 2
+        for job_id, digest in zip(batch["job_ids"], (first, second)):
+            job = wait_for(client, job_id)
+            assert job["status"] == "completed" and job["batch_id"] == batch["id"]
+            assert job["request"]["sha256"] == digest
+        broken = upload(client, b"invalid STL")
+        failed_batch = client.post("/v1/workflows/batch", headers=AUTH, json={**body, "sources":[broken]}).json()
+        failed_id = failed_batch["job_ids"][0]
+        assert wait_for(client, failed_id)["status"] == "failed"
+        retry = client.post("/v1/jobs/" + failed_id + "/retry", headers=AUTH).json()
+        assert retry["parent"] == failed_id and retry["batch_id"] == failed_batch["id"]
+
+
+def test_conditional_workflows_skip_and_pass_mesh_through(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        steps = [
+            {"id":"measure", "operation":"analyze_stl"},
+            {"id":"skip", "operation":"transform_stl", "scale":2,
+             "condition":{"step":"measure", "metric":"triangles", "operator":"gt", "value":10}},
+            {"id":"apply", "operation":"transform_stl", "input":"skip", "scale":3,
+             "condition":{"step":"measure", "metric":"triangles", "operator":"eq", "value":1}},
+            {"id":"check", "operation":"analyze_stl", "input":"apply"},
+        ]
+        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps})
+        assert response.status_code == 201
+        result = wait_for(client, response.json()["id"])["result"]
+        assert result["steps"][1]["result"] == {"skipped":True,"sha256":digest,"format":"stl"}
+        assert result["sha256"] != digest and result["steps"][2]["result"]["sha256"] == result["sha256"]
+        steps[1]["condition"]["step"] = "apply"
+        assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps}).status_code == 422
+
+
+def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
+    import io
+    import json
+    from zipfile import ZipFile
+    from PIL import Image
+
+    image = Image.new("RGB", (32,32))
+    image.putdata([(x*7,y*7,(x+y)*3) for y in range(32) for x in range(32)])
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, buffer.getvalue())
+        recipe = {"operation":"texture", "width":32, "normal_strength":2}
+        outputs = []
+        for _ in range(2):
+            response = client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["format"] == "zip"
+            outputs.append(job["result"]["sha256"])
+        assert outputs[0] == outputs[1]
+        data = client.get("/v1/artifacts/" + outputs[0], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert set(package.namelist()) == {"color.png", "normal.png", "roughness.png", "manifest.json"}
+            assert json.loads(package.read("manifest.json"))["normal_convention"] == "OpenGL"
+            for name in ("color.png", "normal.png", "roughness.png"):
+                with Image.open(io.BytesIO(package.read(name))) as result:
+                    assert result.size == (32,32)
+            with Image.open(io.BytesIO(package.read("color.png"))) as color:
+                assert all(color.getpixel((0,y)) == color.getpixel((31,y)) for y in range(32))
+                assert all(color.getpixel((x,0)) == color.getpixel((x,31)) for x in range(32))
+        recipe["width"] = 8
+        assert client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe}).status_code == 422
+
+
+def test_svg_extrusion_rejects_unsafe_or_unsupported_shapes(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for shape in ('<polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/>',
+                      '<path d="M0 0 H10 V10 H0 Z"/>'):
+            source = ('<svg xmlns="http://www.w3.org/2000/svg">' + shape + '</svg>').encode()
+            digest = upload(client, source)
+            response = client.post("/v1/print/svg", headers=AUTH, json={"sha256":digest,"width_mm":20,"height_mm":3})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            assert report["dimensions_mm"] == pytest.approx([20,20,3])
+        for source in (b'<!DOCTYPE svg><svg/>', b'<svg><path d="M0 0 C1 2 3 4 5 6 Z"/></svg>',
+                       b'<svg><polygon points="0,0 10,10 0,10 10,0"/></svg>',
+                       b'<svg><polygon transform="scale(2)" points="0,0 1,0 0,1"/></svg>'):
+            digest = upload(client, source)
+            response = client.post("/v1/print/svg", headers=AUTH, json={"sha256":digest,"width_mm":20,"height_mm":3})
+            assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
+def test_nameplate_template_embosses_closed_geometry(tmp_path):
+    recipe = {"shape":"nameplate", "text":"Workshop 12", "width":100, "depth":30, "base":2, "relief":1}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X03"
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([100,30,3])
+        recipe["text"] = "!!!"
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_lithophane_template_requires_inverted_relief(tmp_path):
+    import io
+    from PIL import Image
+
+    image = Image.new("L", (2,2), 255)
+    image.putpixel((0,0), 0)
+    data = io.BytesIO()
+    image.save(data, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, data.getvalue())
+        recipe = {"operation":"relief", "template_id":"P11", "resolution":4, "invert":False}
+        assert client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe}).status_code == 422
+        recipe["invert"] = True
+        response = client.post("/v1/images/process", headers=AUTH, json={"sha256":digest,"recipe":recipe})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["template"] == "P11"
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        heights = [v for record in struct.iter_unpack("<12fH", output[84:]) for v in (record[5],record[8],record[11])]
+        assert min(heights) == 0 and max(heights) == pytest.approx(5)
+
+
+def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
+    import io
+    from PIL import Image
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        image = io.BytesIO()
+        Image.new("L", (2, 2), 128).save(image, format="PNG")
+        source_bytes = image.getvalue()
+        source = upload(client, source_bytes)
+        recipe = {"operation":"relief", "template_id":"X01", "width_mm":60,
+                  "base_mm":2, "relief_mm":1.5, "resolution":8, "invert":False}
+        for output_format in ("stl", "3mf"):
+            response = client.post("/v1/images/process?format=" + output_format,
+                                   headers=AUTH, json={"sha256":source,"recipe":recipe})
+            assert response.status_code == 201
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["template"] == "X01"
+            assert job["result"]["format"] == output_format
+            if output_format == "stl":
+                check = client.post("/v1/jobs", headers=AUTH,
+                                    json={"operation":"inspect_print","sha256":job["result"]["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"]
+                assert report["dimensions_mm"] == pytest.approx([60, 60, 2 + 1.5 * 128 / 255])
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
+
+        for invalid in (
+            {**recipe, "invert":True},
+            {**recipe, "width_mm":151},
+            {**recipe, "base_mm":0.9},
+            {**recipe, "relief_mm":5.1},
+            {**recipe, "operation":"resize"},
+        ):
+            assert client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":invalid}).status_code == 422
+
+
+def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from PIL import Image
+
+    image = Image.new("RGBA", (4, 2), (20, 80, 160, 255))
+    image.putpixel((0, 0), (255, 0, 0, 0))
+    image.putpixel((3, 1), (250, 250, 250, 255))
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    source_bytes = encoded.getvalue()
+    recipe = {"operation":"relief", "template_id":"X06", "width_mm":120,
+              "base_mm":1.2, "relief_mm":1.8, "resolution":96,
+              "border_mm":6, "invert":True}
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, source_bytes)
+        stl_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/images/process?format=stl", headers=AUTH,
+                                   json={"sha256":source,"recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["template"] == "X06" and result["format"] == "stl"
+            assert result["limitations"] == [
+                "The output is a grayscale diffuser panel, not an enclosure",
+                "Light source, power supply, cable routing, and mounting hardware are not included",
+                "Verify the panel in the intended enclosure and with the intended light source",
+            ]
+            stl_hashes.append(result["sha256"])
+            check = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"inspect_print","sha256":result["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            assert report["dimensions_mm"] == pytest.approx([120, 65.6842105263, 3])
+            assert result["fit_report"] == pytest.approx({
+                "width_mm":120, "height_mm":65.6842105263,
+                "image_width_mm":107.368421053, "image_height_mm":53.052631579,
+                "perimeter_border_mm":6.315789474,
+                "minimum_thickness_mm":1.2, "maximum_thickness_mm":3,
+            })
+        assert stl_hashes[0] == stl_hashes[1]
+
+        outputs = []
+        for _ in range(2):
+            response = client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                   json={"sha256":source,"recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["template"] == "X06" and result["format"] == "3mf"
+            package_bytes = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+            with ZipFile(io.BytesIO(package_bytes)) as package:
+                assert set(package.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+                model = ET.fromstring(package.read("3D/3dmodel.model"))
+                ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+                assert model.attrib["unit"] == "millimeter"
+                assert len(model.findall(".//m:triangle", ns)) > 4
+            outputs.append(result["sha256"])
+        assert outputs[0] == outputs[1]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
+
+        for invalid in (
+            {**recipe, "invert":False}, {**recipe, "width_mm":301},
+            {**recipe, "base_mm":0.9}, {**recipe, "relief_mm":3.1},
+            {**recipe, "resolution":31}, {**recipe, "border_mm":2},
+            {**recipe, "border_mm":21}, {**recipe, "operation":"resize"},
+        ):
+            assert client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":invalid}).status_code == 422
+
+
+def test_lightbox_large_source_has_bounded_mesh_size(tmp_path):
+    import io
+    from PIL import Image
+
+    encoded = io.BytesIO()
+    Image.new("L", (2048, 2048), 127).save(encoded, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":{
+                                   "operation":"relief", "template_id":"X06", "width_mm":120,
+                                   "base_mm":1.2, "relief_mm":1.8, "resolution":96,
+                                   "border_mm":6, "invert":True,
+                               }})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["triangles"] < 40_000
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
+
+
+def test_cancelled_lightbox_processing_leaves_no_partial_artifact(tmp_path, monkeypatch):
+    import io
+    import meshory.image_tools as image_tools
+    from PIL import Image
+
+    entered = threading.Event()
+
+    def wait_for_cancellation(image, destination, recipe, progress, cancelled):
+        entered.set()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not cancelled():
+            time.sleep(0.01)
+        if cancelled():
+            raise Cancelled()
+        raise AssertionError("Cancellation was not received")
+
+    monkeypatch.setattr(image_tools, "lightbox_panel", wait_for_cancellation)
+    encoded = io.BytesIO()
+    Image.new("L", (8, 4), 128).save(encoded, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH, json={"sha256":source,"recipe":{
+            "operation":"relief", "template_id":"X06", "width_mm":120,
+            "base_mm":1.2, "relief_mm":1.8, "resolution":96,
+            "border_mm":6, "invert":True,
+        }})
+        assert response.status_code == 201
+        assert entered.wait(5)
+        job_id = response.json()["id"]
+        assert client.post(f"/v1/jobs/{job_id}/cancel", headers=AUTH).status_code == 200
+        assert wait_for(client, job_id)["status"] == "cancelled"
+        artifact_files = list((tmp_path / "artifacts").iterdir())
+        assert [path.name for path in artifact_files] == [source]
+
+
+def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        square = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
+        recipe = {"sha256":square, "width_mm":30, "height_mm":15, "wall_mm":1.5, "tip_mm":0.5}
+        response = client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["template"] == "P31"
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([33,33,15])
+        recipe["tip_mm"] = 2
+        assert client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe).status_code == 422
+        recipe["tip_mm"] = 0.5
+        recipe["sha256"] = upload(client, b'<svg><polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/></svg>')
+        response = client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe)
+        assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
+def test_single_material_3mf_exports_are_closed_and_reproducible(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from PIL import Image
+
+    def check_package(client, response):
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["format"] == "3mf"
+        data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert set(package.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            model = ET.fromstring(package.read("3D/3dmodel.model"))
+            ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+            vertices = model.findall(".//m:vertex", ns)
+            triangles = model.findall(".//m:triangle", ns)
+            assert model.attrib["unit"] == "millimeter" and len(triangles) >= 4
+            edges = {}
+            for triangle in triangles:
+                face = [int(triangle.attrib[k]) for k in ("v1","v2","v3")]
+                assert len(set(face)) == 3 and max(face) < len(vertices)
+                for a,b in zip(face, face[1:] + face[:1]):
+                    edge = tuple(sorted((a,b)))
+                    edges[edge] = edges.get(edge,0) + (1 if a < b else -1)
+            assert all(winding == 0 for winding in edges.values())
+        return job["result"]["sha256"]
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"phone_stand","width":80,"depth":100,"height":35,"slot":12,
+                  "base":4,"wall":4,"lip":8,"tilt":15}
+        hashes = [check_package(client, client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe))
+                  for _ in range(2)]
+        assert hashes[0] == hashes[1]
+        coaster = {"shape":"coaster", "diameter":100, "height":4, "rim_height":1.2, "rim_width":2.5}
+        check_package(client, client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=coaster))
+        svg = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
+        check_package(client, client.post("/v1/print/cookie-cutter?format=3mf", headers=AUTH,
+                                          json={"sha256":svg,"width_mm":30,"height_mm":15,"wall_mm":1.5,"tip_mm":0.5}))
+        check_package(client, client.post("/v1/print/svg?format=3mf", headers=AUTH,
+                                          json={"sha256":svg,"width_mm":20,"height_mm":3}))
+        image = io.BytesIO()
+        Image.new("L", (2,2), 128).save(image, format="PNG")
+        source = upload(client, image.getvalue())
+        check_package(client, client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                          json={"sha256":source,"recipe":{"operation":"relief","resolution":4}}))
+        assert client.post("/v1/images/process?format=3mf", headers=AUTH,
+                           json={"sha256":source,"recipe":{"operation":"resize"}}).status_code == 422
+        assert client.post("/v1/print/primitives?format=invalid", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_3mf_conversion_rejects_open_and_cancelled_meshes(tmp_path):
+    from meshory.print_3mf import stl_to_3mf
+
+    source = tmp_path / "open.stl"
+    source.write_bytes(stl())
+    with pytest.raises(ValueError, match="closed"):
+        stl_to_3mf(source, tmp_path / "open.3mf", lambda _: None, lambda: False)
+    with pytest.raises(Cancelled):
+        stl_to_3mf(source, tmp_path / "cancelled.3mf", lambda _: None, lambda: True)
+
+
+def test_keychain_has_offset_hole_and_closed_geometry(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"keychain","width":35,"depth":18,"height":3,"hole_diameter":4,"edge":2}
+        for format in ("stl", "3mf"):
+            response = client.post("/v1/print/primitives?format=" + format, headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["template"] == "X02"
+            assert job["result"]["format"] == format
+            if format == "stl":
+                check = client.post("/v1/jobs", headers=AUTH,
+                                    json={"operation":"inspect_print","sha256":job["result"]["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+                assert report["dimensions_mm"] == pytest.approx([35,18,3])
+        recipe["edge"] = 8
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,"clearance":0.2,"height":8}
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X10"
+        assert job["result"]["fit_report"] == pytest.approx({"bore_diameter_mm":6.2,
+            "radial_wall_mm":2.9,"diametral_clearance_mm":0.2})
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print",
+                            "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([12,12,8])
+        recipe["outer_diameter"] = 7
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_coaster_template_has_bounded_rim_and_closed_mesh(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        templates = client.get("/v1/templates", headers=AUTH).json()["print_templates"]
+        coaster = next(template for template in templates if template["id"] == "X05")
+        assert coaster["editor"] == "coaster"
+        assert coaster["parameter_schema"]["properties"]["diameter"]["maximum"] == 150
+
+        recipe = {"shape":"coaster", "diameter":100, "height":4,
+                  "rim_height":1.2, "rim_width":2.5}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X05"
+        assert job["result"]["fit_report"] == pytest.approx({
+            "diameter_mm":100, "body_thickness_mm":4, "rim_height_mm":1.2, "rim_width_mm":2.5})
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([100,100,5.2])
+
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"rim_width":50}).status_code == 422
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"height":8,"rim_height":3}).status_code == 422
+
+
+def test_coaster_accepts_minimum_diameter_with_maximum_rim_width(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"coaster", "diameter":50, "height":4,
+                  "rim_height":1, "rim_width":12}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X05"
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"]
+        assert report["dimensions_mm"] == pytest.approx([50,50,5])
+
+
+def test_decorative_insert_respects_opening_and_pattern(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"decorative_insert","opening_width":40,"opening_depth":30,
+                  "clearance":0.3,"base":2,"relief":1,"pattern":"diamond","repeats":4}
+        hashes = []
+        for pattern in ("diamond","ribs"):
+            recipe["pattern"] = pattern
+            response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["template"] == "X15"
+            assert job["result"]["fit_report"] == pytest.approx({"width_mm":39.4,"depth_mm":29.4,
+                                                                 "clearance_per_side_mm":0.3})
+            hashes.append(job["result"]["sha256"])
+        assert hashes[0] != hashes[1]
+        recipe["repeats"] = 11
+        assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_schedules_validate_pause_and_delete(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl())
+        body = {"sha256":digest,"steps":[{"id":"inspect","operation":"analyze_stl"}],"interval_seconds":60}
+        assert client.post("/v1/schedules", json=body).status_code == 401
+        assert client.post("/v1/schedules", headers=AUTH, json={**body,"interval_seconds":59}).status_code == 422
+        response = client.post("/v1/schedules", headers=AUTH, json=body)
+        assert response.status_code == 201
+        schedule_id = response.json()["id"]
+        assert client.post(f"/v1/schedules/{schedule_id}/pause", headers=AUTH).status_code == 200
+        assert not client.get("/v1/schedules", headers=AUTH).json()["schedules"][0]["enabled"]
+        assert client.post(f"/v1/schedules/{schedule_id}/resume", headers=AUTH).status_code == 200
+        assert client.post(f"/v1/schedules/{schedule_id}/delete", headers=AUTH).status_code == 200
+        assert client.get("/v1/schedules", headers=AUTH).json()["schedules"] == []
+
+
+def test_schedules_coalesce_missed_runs_and_do_not_overlap(tmp_path):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    request = {"operation":"workflow","sha256":"0"*64,"steps":[{"id":"inspect","operation":"analyze_stl"}]}
+    schedule = queue.create_schedule(request, 60)
+    now = schedule["next_run"] + 3600
+    queue.enqueue_due(now)
+    queue.enqueue_due(now + 61)
+    jobs = queue.list_jobs(100, 0)
+    assert len(jobs) == 1 and jobs[0]["schedule_id"] == schedule["id"]
+    assert queue.schedule(schedule["id"])["next_run"] == now + 121
+    queue.change_schedule(schedule["id"], "pause")
+    queue.enqueue_due(now + 10000)
+    assert len(queue.list_jobs(100, 0)) == 1
+
+
+def test_durable_queue_capacity_bounds_individual_and_batch_admission(tmp_path, monkeypatch):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    monkeypatch.setattr(Queue, "MAX_ACTIVE_JOBS", 3)
+    request = {"operation":"analyze_stl", "sha256":"0"*64, "scale":1,
+               "translation":[0,0,0]}
+
+    queue.create(request)
+    batch = queue.create_batch([request, request])
+    assert len(batch["job_ids"]) == 2
+    with pytest.raises(QueueCapacityError):
+        queue.create(request)
+    with pytest.raises(QueueCapacityError):
+        queue.create_batch([request, request])
+
+    assert queue.capacity() == {"active":3, "max_active":3}
+    with queue.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM jobs WHERE status='queued'").fetchone()[0] == 3
+
+
+def test_resume_checks_capacity_and_succeeds_after_a_slot_is_released(tmp_path, monkeypatch):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    request = {"operation":"analyze_stl", "sha256":"0"*64, "scale":1,
+               "translation":[0,0,0]}
+    active = queue.create(request)
+    interrupted = queue.create(request)
+    with queue.connect() as db:
+        db.execute("UPDATE jobs SET status='interrupted' WHERE id=?", (interrupted["id"],))
+    monkeypatch.setattr(Queue, "MAX_ACTIVE_JOBS", 1)
+
+    with pytest.raises(QueueCapacityError):
+        queue.change(interrupted["id"], "resume")
+    assert queue.get(interrupted["id"])["status"] == "interrupted"
+    assert queue.change(active["id"], "cancel")
+    assert queue.change(interrupted["id"], "resume")
+    assert queue.capacity() == {"active":1, "max_active":1}
+
+
+def test_due_schedules_wait_without_advancing_when_queue_is_full(tmp_path, monkeypatch):
+    queue = Queue(tmp_path)
+    queue.start()
+    queue.close()
+    monkeypatch.setattr(Queue, "MAX_ACTIVE_JOBS", 1)
+    request = {"operation":"workflow", "sha256":"0"*64,
+               "steps":[{"id":"inspect", "operation":"analyze_stl"}]}
+    active = queue.create(request)
+    schedule = queue.create_schedule(request, 60)
+    due = schedule["next_run"] + 1
+
+    queue.enqueue_due(due)
+    assert queue.schedule(schedule["id"])["next_run"] == schedule["next_run"]
+    assert [job["id"] for job in queue.list_jobs(100, 0)] == [active["id"]]
+
+    assert queue.change(active["id"], "cancel")
+    queue.enqueue_due(due + 1)
+    jobs = queue.list_jobs(100, 0)
+    assert len(jobs) == 2
+    assert next(job for job in jobs if job["schedule_id"] == schedule["id"])["status"] == "queued"
+    assert queue.schedule(schedule["id"])["next_run"] == due + 61
+
+
+def test_queue_capacity_is_reported_as_too_many_requests(tmp_path, monkeypatch):
+    def reject(*_args, **_kwargs):
+        raise QueueCapacityError("The Studio job queue is at capacity.")
+
+    monkeypatch.setattr(Queue, "create", reject)
+    monkeypatch.setattr(Queue, "create_batch", reject)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/health", headers=AUTH).json()["queue_capacity"] == {
+            "active":0, "max_active":100}
+        digest = upload(client, stl())
+        job = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"analyze_stl", "sha256":digest})
+        assert job.status_code == 429
+        assert job.json()["detail"] == "The Studio job queue is at capacity."
+        batch = client.post("/v1/workflows/batch", headers=AUTH, json={
+            "sources":[digest], "steps":[{"id":"inspect", "operation":"analyze_stl"}]})
+        assert batch.status_code == 429
+
+
+def test_print_gallery_exposes_versioned_schemas(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.get("/v1/templates", headers=AUTH)
+        presets = response.json()["print_templates"]
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X14","X15"}
+        assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
+        assert len({p["editor"] for p in presets}) == len(presets)
+
+
+def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
+    import io
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        body = {
+            "shape": "gridfinity",
+            "cells_x": 2,
+            "cells_y": 2,
+            "height_units": 2,
+            "compartments_x": 2,
+            "compartments_y": 2,
+            "wall_mm": 1.2,
+            "floor_mm": 0.8,
+        }
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=body)
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X11"
+        assert job["result"]["format"] == "3mf"
+        assert job["result"]["units"] == "mm"
+        report = job["result"]["fit_report"]
+        assert report["grid_pitch_mm"] == 42
+        assert report["footprint_mm"] == [83.5, 83.5]
+        assert report["height_mm"] == 14
+        assert report["compartments"] == [2, 2]
+        assert report["mating_feet"] is False
+        assert report["stacking_lip"] is False
+        assert report["magnet_and_screw_recesses"] is False
+
+        package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
+        assert package.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+            model = ET.fromstring(archive.read("3D/3dmodel.model"))
+        assert model.attrib["unit"] == "millimeter"
+        mesh = model.find(".//{*}mesh")
+        assert mesh is not None
+        assert len(mesh.findall("{*}triangles/{*}triangle")) > 0
+
+
+def test_gridfinity_template_rejects_invalid_compartment_counts(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for body in (
+            {"shape": "gridfinity", "cells_x": 1, "cells_y": 1,
+             "compartments_x": 2},
+            {"shape": "gridfinity", "cells_x": 3, "cells_y": 2},
+        ):
+            response = client.post("/v1/print/primitives", headers=AUTH, json=body)
+            assert response.status_code == 422
+
+
+def test_gridfinity_generator_honors_cancellation_before_publication(tmp_path):
+    from meshory.gridfinity import GridfinityBin, create_gridfinity
+
+    destination = tmp_path / "cancelled-gridfinity.stl"
+    recipe = GridfinityBin(shape="gridfinity").model_dump(mode="json")
+    with pytest.raises(Cancelled):
+        create_gridfinity(recipe, destination, lambda _: None, lambda: True)
+    assert not destination.exists()
+
+
+def test_recessed_nameplate_inverts_text_and_preserves_base(tmp_path):
+    from collections import Counter
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"nameplate","text":"A","width":50,"depth":15,"base":2,"relief":1}
+        counts = []
+        for recessed in (False, True):
+            response = client.post("/v1/print/primitives", headers=AUTH, json={**recipe,"recessed":recessed})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["recessed"] == recessed
+            data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+            heights = Counter(round(v, 4) for record in struct.iter_unpack("<12fH",data[84:])
+                              for v in (record[5],record[8],record[11]) if v > 0)
+            assert min(heights) == 2 and max(heights) == 3
+            counts.append(heights)
+        assert counts[0][2] > counts[0][3]
+        assert counts[1][3] > counts[1][2]
+
+
+def test_background_removal_provider_protocol_and_unavailable_state(tmp_path, monkeypatch):
+    import io
+    from PIL import Image
+    import meshory.background_removal as removal
+
+    image = Image.new("RGB", (8,8), "red")
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    monkeypatch.setattr(removal.BackgroundRemover, "from_environment", lambda: None)
+    with TestClient(create_app(tmp_path / "disabled", TOKEN)) as client:
+        digest = upload(client, encoded.getvalue())
+        body = {"sha256":digest,"recipe":{"operation":"remove_background"}}
+        assert not client.get("/v1/health", headers=AUTH).json()["background_removal_available"]
+        assert client.post("/v1/images/process", headers=AUTH, json=body).status_code == 503
+
+    # Exercise the subprocess protocol without downloading or loading model weights.
+    runner = tmp_path / "runner.py"
+    runner.write_text(
+        "import sys\nfrom PIL import Image\n"
+        "im=Image.open(sys.argv[sys.argv.index('--input')+1]).convert('RGBA')\n"
+        "im.putpixel((0,0),(255,0,0,0))\n"
+        "with open(sys.argv[sys.argv.index('--output')+1],'xb') as out: im.save(out,format='PNG')\n",
+        encoding="utf-8")
+    monkeypatch.setattr(removal, "RUNNER", runner)
+    adapter = removal.BackgroundRemover(sys.executable, tmp_path / "model", "a"*64)
+    monkeypatch.setattr(removal.BackgroundRemover, "from_environment", lambda: adapter)
+    with TestClient(create_app(tmp_path / "enabled", TOKEN)) as client:
+        digest = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":{"operation":"remove_background"}})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["engine"] == "rembg-u2net"
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(output)) as result:
+            assert result.mode == "RGBA" and result.getpixel((0,0))[3] == 0
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == encoded.getvalue()
+
+
+def test_rembg_runner_uses_only_verified_local_model(tmp_path, monkeypatch):
+    import hashlib
+    import importlib.metadata
+    import types
+    from PIL import Image
+    import meshory.rembg_runner as runner
+
+    model = tmp_path / "model.onnx"
+    model.write_bytes(b"synthetic model")
+    source, output = tmp_path / "source.png", tmp_path / "output.png"
+    Image.new("RGBA", (4,4), (20,30,40,128)).save(source)
+    digest = hashlib.sha256(model.read_bytes()).hexdigest()
+    ort = types.SimpleNamespace(get_available_providers=lambda: ["CPUExecutionProvider"],
+                                SessionOptions=lambda: types.SimpleNamespace())
+    class FakeSession:
+        def __init__(self, name, options, providers):
+            assert self.download_models() == str(model)
+            assert providers == ["CPUExecutionProvider"]
+
+        def predict(self, image):
+            return [Image.new("L", image.size, 128)]
+
+    module = types.ModuleType("rembg.sessions.u2net")
+    module.U2netSession = FakeSession
+    monkeypatch.setitem(sys.modules, "onnxruntime", ort)
+    monkeypatch.setitem(sys.modules, "rembg.sessions.u2net", module)
+    monkeypatch.setattr(importlib.metadata, "version", lambda _: "2.0.88")
+    monkeypatch.setattr(sys, "argv", ["runner","--model",str(model),"--sha256",digest,
+                                      "--input",str(source),"--output",str(output)])
+    assert runner.main() == 0
+    with Image.open(output) as image:
+        assert image.getpixel((0,0))[3] == 64
+    monkeypatch.setattr(sys, "argv", ["runner","--model",str(model),"--sha256","0"*64,"--probe"])
+    assert runner.main() == 2
+
+
+def test_upscale_preserves_alpha_and_bounds_output(tmp_path):
+    import io
+    from PIL import Image
+
+    image = Image.new("RGBA", (8,6), (30,60,90,100))
+    data = io.BytesIO()
+    image.save(data, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, data.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":{"operation":"upscale","scale_factor":4}})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed" and job["result"]["dimensions_px"] == [32,24]
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with Image.open(io.BytesIO(output)) as result:
+            assert result.mode == "RGBA" and result.getchannel("A").getextrema() == (100,100)
+        assert client.post("/v1/images/process", headers=AUTH,
+                           json={"sha256":digest,"recipe":{"operation":"upscale","scale_factor":3}}).status_code == 422
+        oversized = io.BytesIO()
+        Image.new("RGB", (1025,1025)).save(oversized, format="PNG")
+        digest = upload(client, oversized.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":{"operation":"upscale","scale_factor":2}})
+        assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
+def test_saved_recipe_versions_validate_and_survive_restart(tmp_path):
+    document = {"schema_version":1,"name":"Scale and inspect","steps":[
+        {"id":"scale","operation":"transform_stl","scale":2},
+        {"id":"inspect","operation":"analyze_stl","input":"scale"}]}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.post("/v1/recipes", json=document).status_code == 401
+        response = client.post("/v1/recipes", headers=AUTH, json=document)
+        assert response.status_code == 201 and response.json()["version"] == 1
+        recipe_id = response.json()["id"]
+        updated = {**document,"steps":[{"id":"inspect","operation":"analyze_stl"}]}
+        assert client.post(f"/v1/recipes/{recipe_id}/versions", headers=AUTH,
+                           json={**updated,"name":"Other"}).status_code == 409
+        response = client.post(f"/v1/recipes/{recipe_id}/versions", headers=AUTH, json=updated)
+        assert response.status_code == 201 and response.json()["version"] == 2
+        assert client.post("/v1/recipes", headers=AUTH,
+                           json={**document,"steps":[{"id":"bad","operation":"analyze_stl","input":"missing"}]}).status_code == 422
+        assert client.post("/v1/recipes", headers=AUTH, json={**document,"schema_version":2}).status_code == 422
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/recipes", headers=AUTH).json()["recipes"][0]["version"] == 2
+        first = client.get(f"/v1/recipes/{recipe_id}?version=1", headers=AUTH).json()
+        assert first["document"]["steps"][0]["scale"] == 2
+        assert client.get(f"/v1/recipes/{recipe_id}", headers=AUTH).json()["version"] == 2
+        assert client.get(f"/v1/recipes/{recipe_id}?version=3", headers=AUTH).status_code == 404
+
+
+def test_segmentation_exports_edge_connected_parts(tmp_path):
+    import io
+    import json
+    from zipfile import ZipFile
+    from meshory.segmentation import split_stl
+
+    triangles = [((0,0,0),(1,0,0),(0,1,0)), ((1,0,0),(1,1,0),(0,1,0)),
+                 ((5,0,0),(6,0,0),(5,1,0))]
+    records = [struct.pack("<12fH",0,0,1,*(v for p in tri for v in p),0) for tri in triangles]
+    data = b"fixture".ljust(80,b"\0") + struct.pack("<I",len(records)) + b"".join(records)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, data)
+        hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH, json={"operation":"split_stl","sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed" and job["result"]["parts"] == 2
+            hashes.append(job["result"]["sha256"])
+        assert hashes[0] == hashes[1]
+        package = client.get("/v1/artifacts/" + hashes[0], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            assert [p["triangles"] for p in manifest["parts"]] == [2,1]
+            assert archive.read("part-001.stl")[84:] == b"".join(records[:2])
+            assert archive.read("part-002.stl")[84:] == records[2]
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"split_stl","sha256":digest,"scale":2}).status_code == 422
+    source = tmp_path / "source.stl"
+    source.write_bytes(data)
+    with pytest.raises(Cancelled):
+        split_stl(source, tmp_path / "partial.zip", lambda _:None, lambda:True)
+
+
+def test_invalid_input_and_retry_are_durable(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, b"invalid")
+        job_id = client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest}).json()["id"]
+        assert wait_for(client, job_id)["status"] == "failed"
+        retry_id = client.post("/v1/jobs/" + job_id + "/retry", headers=AUTH).json()["id"]
+        assert wait_for(client, retry_id)["parent"] == job_id
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/jobs/" + retry_id, headers=AUTH).json()["status"] == "failed"
+
+
+def test_interrupted_jobs_resume_and_lock_is_exclusive(tmp_path):
+    queue = Queue(tmp_path)
+    queue.start()
+    other = Queue(tmp_path)
+    try:
+        with pytest.raises(RuntimeError):
+            other.start()
+        job = queue.create({"operation": "analyze_stl", "sha256": "0" * 64, "scale": 1, "translation": [0, 0, 0]})
+    finally:
+        queue.close()
+    with queue.connect() as db:
+        db.execute("UPDATE jobs SET status='running' WHERE id=?", (job["id"],))
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/jobs/" + job["id"], headers=AUTH).json()["status"] == "interrupted"
+        assert client.post("/v1/jobs/" + job["id"] + "/resume", headers=AUTH).status_code == 200
+        assert wait_for(client, job["id"])["status"] == "failed"
+
+
+def test_mesh_bounds_degeneracy_and_cancel(tmp_path):
+    source = tmp_path / "source"
+    source.write_bytes(stl(2048))
+    with pytest.raises(Cancelled):
+        process_stl(source, tmp_path / "partial", 1, (0, 0, 0), lambda _: None, lambda: True)
+    malformed = bytearray(stl())
+    struct.pack_into("<f", malformed, 96, float("nan"))
+    source.write_bytes(malformed)
+    with pytest.raises(ValueError, match="non-finite"):
+        process_stl(source, None, 1, (0, 0, 0), lambda _: None, lambda: False)
+    source.write_bytes(b"\0" * 80 + struct.pack("<I", 1) + b"\0" * 50)
+    result = process_stl(source, None, 1, (0, 0, 0), lambda _: None, lambda: False)
+    assert result["degenerate_triangles"] == 1

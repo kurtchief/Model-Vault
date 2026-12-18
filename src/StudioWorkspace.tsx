@@ -1,0 +1,647 @@
+import {useEffect, useState} from 'react';
+import {invoke} from '@tauri-apps/api/core';
+import {open,save} from '@tauri-apps/plugin-dialog';
+import {Printing} from './Printing';
+import {BackgroundActivity} from './BackgroundActivity';
+import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
+
+type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Model={id:number;name:string;format:string;available:boolean};
+type Template={id:string;name:string;version:number;transform:boolean};
+type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
+export function filterPrintTemplates(templates:PrintTemplate[],query:string,favorites:string[],favoritesOnly:boolean){
+ const term=query.trim().toLowerCase();
+ return templates.filter(t=>(t.id+' '+t.name+' '+t.description).toLowerCase().includes(term)
+  &&(!favoritesOnly||favorites.includes('print:'+t.id)));
+}
+type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
+type SavedRecipe={id:string;name:string;version:number};
+type RecipeVersion={id:string;version:number;document:{schema_version:1;name:string;steps:unknown[]}};
+const sections=['AI Studio','Image Studio','Model Workshop','Printing Studio','Automation Studio','Processing Center'] as const;
+type Section=typeof sections[number];
+
+function PrintFormatChoice({value,onChange}:{value:'stl'|'3mf';onChange:(v:'stl'|'3mf')=>void}){
+ return <label>Output format<select value={value} onChange={e=>onChange(e.target.value as typeof value)}>
+  <option value="stl">STL</option><option value="3mf">3MF</option></select></label>;
+}
+
+export function validStudioTransform(scale:number,translation:number[]):boolean {
+ return Number.isFinite(scale)&&scale>0&&scale<=1_000_000&&translation.length===3&&translation.every(v=>Number.isFinite(v)&&Math.abs(v)<=1_000_000);
+}
+
+export function StudioWorkspace(){
+ const [section,setSection]=useState<Section>('AI Studio');
+ const [token,setToken]=useState('');
+ const [connected,setConnected]=useState(false);
+ const [health,setHealth]=useState<Health|null>(null);
+ const [jobs,setJobs]=useState<Job[]>([]);
+ const [moreJobs,setMoreJobs]=useState(false);
+ const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [query,setQuery]=useState('');
+ const [models,setModels]=useState<Model[]>([]);
+ const [selected,setSelected]=useState('');
+ const [scale,setScale]=useState(1);
+ const [translation,setTranslation]=useState([0,0,0]);
+ const [templates,setTemplates]=useState<Template[]>([]);
+ const [printTemplates,setPrintTemplates]=useState<PrintTemplate[]>([]);
+ const [printQuery,setPrintQuery]=useState('');
+ const [favoritesOnly,setFavoritesOnly]=useState(false);
+ const [templateQuery,setTemplateQuery]=useState('');
+ const [templateId,setTemplateId]=useState('inspect_stl');
+ const [favorites,setFavorites]=useState<string[]>(()=>{try{return typeof window==='undefined'?[]:JSON.parse(localStorage.getItem('meshory.templateFavorites')||'[]')}catch{return []}});
+ const [custom,setCustom]=useState(false);
+ const [visualWorkflow,setVisualWorkflow]=useState(true);
+ const [batch,setBatch]=useState(false);
+ const [batchModels,setBatchModels]=useState<string[]>([]);
+ const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
+ const [imagePath,setImagePath]=useState('');
+ const [maskPath,setMaskPath]=useState('');
+ const [editPrompt,setEditPrompt]=useState('');
+ const [editNegative,setEditNegative]=useState('');
+ const [editSeed,setEditSeed]=useState(0);
+ const [editSteps,setEditSteps]=useState(20);
+ const [styleStrength,setStyleStrength]=useState(0.65);
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'magnet'|'lightbox'|'layered_relief'|'remove_background'|'upscale'>('resize');
+ const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
+ const [imageWidth,setImageWidth]=useState(512);
+ const [brightness,setBrightness]=useState(1);
+ const [contrast,setContrast]=useState(1);
+ const [saturation,setSaturation]=useState(1);
+ const [keyColor,setKeyColor]=useState('#00ff00');
+ const [tolerance,setTolerance]=useState(30);
+ const [reliefWidth,setReliefWidth]=useState(100);
+ const [baseMm,setBaseMm]=useState(2);
+ const [reliefMm,setReliefMm]=useState(3);
+ const [lightboxBorderMm,setLightboxBorderMm]=useState(6);
+ const [reliefPalette,setReliefPalette]=useState(['#282828','#e65b3d','#f4d35e','#f6f1e8']);
+ const [reliefLayerCount,setReliefLayerCount]=useState(3);
+ const [reliefBaseColor,setReliefBaseColor]=useState('#303030');
+ const [grid,setGrid]=useState(64);
+ const [invert,setInvert]=useState(false);
+ const [normalStrength,setNormalStrength]=useState(1);
+ const [device,setDevice]=useState('cpu');
+ const [resolution,setResolution]=useState(128);
+ const [seed,setSeed]=useState(0);
+ const [prompt,setPrompt]=useState('');
+ const [negative,setNegative]=useState('');
+ const [textSeed,setTextSeed]=useState(0);
+ const [textWidth,setTextWidth]=useState(512);
+ const [textHeight,setTextHeight]=useState(512);
+ const [textSteps,setTextSteps]=useState(20);
+ const [checkpoint,setCheckpoint]=useState('');
+ const [printUnits,setPrintUnits]=useState(1);
+ const [printFormat,setPrintFormat]=useState<'stl'|'3mf'>('stl');
+ const [iterations,setIterations]=useState(1);
+ const [strength,setStrength]=useState(0.25);
+ const [cellSize,setCellSize]=useState(0.5);
+ const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'>('plate');
+ const [width,setWidth]=useState(40);
+ const [depth,setDepth]=useState(25);
+ const [height,setHeight]=useState(3);
+ const [diameter,setDiameter]=useState(30);
+ const [hole,setHole]=useState(0);
+ const [coasterRimHeight,setCoasterRimHeight]=useState(1.2);
+ const [coasterRimWidth,setCoasterRimWidth]=useState(2.5);
+ const [keyHole,setKeyHole]=useState(4);
+ const [keyEdge,setKeyEdge]=useState(2);
+ const [outerDiameter,setOuterDiameter]=useState(12);
+ const [nominalBore,setNominalBore]=useState(6);
+ const [clearance,setClearance]=useState(0.2);
+ const [insertClearance,setInsertClearance]=useState(0.3);
+ const [insertBase,setInsertBase]=useState(2);
+ const [insertRelief,setInsertRelief]=useState(1);
+ const [insertPattern,setInsertPattern]=useState<'diamond'|'ribs'>('diamond');
+ const [insertRepeats,setInsertRepeats]=useState(4);
+ const [slot,setSlot]=useState(12);
+ const [standBase,setStandBase]=useState(4);
+ const [wall,setWall]=useState(4);
+ const [lip,setLip]=useState(10);
+ const [tilt,setTilt]=useState(15);
+ const [plateText,setPlateText]=useState('Name');
+ const [plateBase,setPlateBase]=useState(2);
+ const [plateRelief,setPlateRelief]=useState(1);
+ const [signText,setSignText]=useState('MAKE THINGS');
+ const [signBase,setSignBase]=useState(2);
+ const [signRelief,setSignRelief]=useState(1);
+ const [signBaseColor,setSignBaseColor]=useState('#25324a');
+ const [signTextColor,setSignTextColor]=useState('#f3c969');
+ const [plateRecessed,setPlateRecessed]=useState(false);
+ const [svgPath,setSvgPath]=useState('');
+ const [svgWidth,setSvgWidth]=useState(60);
+ const [svgHeight,setSvgHeight]=useState(3);
+ const [cutter,setCutter]=useState(false);
+ const [cutterWall,setCutterWall]=useState(1.5);
+ const [cutterTip,setCutterTip]=useState(0.5);
+ const [layered,setLayered]=useState(false);
+ const [baseColor,setBaseColor]=useState('#334455');
+ const [topColor,setTopColor]=useState('#e0a040');
+ const [topHeight,setTopHeight]=useState(1);
+ const [schedules,setSchedules]=useState<Schedule[]>([]);
+ const [intervalSeconds,setIntervalSeconds]=useState(3600);
+ const [recipes,setRecipes]=useState<SavedRecipe[]>([]);
+ const [recipeId,setRecipeId]=useState('');
+ const [recipeVersion,setRecipeVersion]=useState(1);
+ const [recipeName,setRecipeName]=useState('My workflow');
+ const [recipeJson,setRecipeJson]=useState('');
+
+ async function refreshRecipes(){
+  const result=await invoke<{recipes:SavedRecipe[]}>('studio_recipes',{token,action:'list'});
+  setRecipes(result.recipes);
+ }
+ useEffect(()=>{if(connected&&section==='Automation Studio')void refreshRecipes().catch(e=>setError(String(e)));},
+  [connected,section,token]);
+ async function loadRecipe(){
+  if(!recipeId)return;
+  setBusy(true);setError('');try{
+   const result=await invoke<RecipeVersion>('studio_recipes',{token,action:'get',recipeId,version:recipeVersion});
+   const doc=parseRecipeDocument(JSON.stringify(result.document));
+   setRecipeName(doc.name);setSteps(JSON.stringify(doc.steps,null,2));setCustom(true);
+   setRecipeJson(JSON.stringify(doc,null,2));setNotice('Workflow version loaded');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function currentRecipe(){
+  return parseRecipeDocument(JSON.stringify({schema_version:1,name:recipeName,steps:parseWorkflowSteps(steps)}));
+ }
+ async function saveRecipe(newVersion:boolean){
+  let document;try{document=currentRecipe()}catch(e){setError(String(e));return}
+  setBusy(true);setError('');try{
+   const result=await invoke<RecipeVersion>('studio_recipes',{token,action:newVersion?'version':'create',
+    recipeId:newVersion?recipeId:null,document});
+   setRecipeId(result.id);setRecipeVersion(result.version);setRecipeJson(JSON.stringify(document,null,2));
+   await refreshRecipes();setNotice('Workflow recipe saved');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function importRecipe(){
+  try{
+   const doc=parseRecipeDocument(recipeJson);setRecipeName(doc.name);setSteps(JSON.stringify(doc.steps,null,2));
+   setRecipeId('');setRecipeVersion(1);setCustom(true);setNotice('Recipe JSON loaded into the editor');setError('');
+  }catch(e){setError(String(e))}
+ }
+
+ async function refreshSchedules(){
+  const result=await invoke<{schedules:Schedule[]}>('studio_schedules',{token,action:'list'});
+  setSchedules(result.schedules);
+ }
+ useEffect(()=>{if(connected&&section==='Automation Studio')void refreshSchedules().catch(e=>setError(String(e)));},
+  [connected,section,token]);
+ async function scheduleWorkflow(){
+  if(!connected||!selected||!Number.isInteger(intervalSeconds)||intervalSeconds<60||intervalSeconds>86400)return;
+  let parsed;try{parsed=parseWorkflowSteps(steps)}catch(e){setError(String(e));return}
+  if(!confirm('Copy this model to the local service and schedule recurring runs while it is active?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_schedules',{token,action:'create',assetId:Number(selected),steps:parsed,intervalSeconds});
+   await refreshSchedules();
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function changeSchedule(id:string,action:'pause'|'resume'|'delete'){
+  if(action==='delete'&&!confirm('Delete this recurring schedule? Existing jobs will remain.'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_schedules',{token,action,scheduleId:id});await refreshSchedules();
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+
+ async function refreshJobs(){
+  const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
+  setJobs(result.jobs);setMoreJobs(result.jobs.length===25);
+ }
+ async function loadMoreJobs(){try{
+  const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true,offset:jobs.length});
+  setJobs(old=>[...old,...result.jobs.filter(j=>!old.some(v=>v.id===j.id))]);setMoreJobs(result.jobs.length===25);
+ }catch(e){setError(String(e))}}
+ useEffect(()=>{
+  if(!connected)return;
+  let live=true,busyPoll=false;
+  const poll=async()=>{if(busyPoll)return;busyPoll=true;try{
+   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
+   if(live)setJobs(result.jobs);
+  }catch(e){if(live)setError(String(e))}finally{busyPoll=false}};
+  void poll();const timer=setInterval(()=>void poll(),3000);
+  return()=>{live=false;clearInterval(timer)};
+ },[connected,token]);
+ useEffect(()=>{if(!connected){setTemplates([]);return}let live=true;
+  void invoke<{templates:Template[];print_templates:PrintTemplate[]}>('studio_templates',{token}).then(v=>{if(live){setTemplates(v.templates);setPrintTemplates(v.print_templates??[])}}).catch(e=>{if(live)setError(String(e))});
+  return()=>{live=false};
+ },[connected,token]);
+
+ async function connect(){setBusy(true);setError('');try{
+  const h=await invoke<Health>('studio_status',{token,listJobs:false});
+  if(h.api_version!==1||!h.worker_ready)throw Error('Studio worker is not ready');
+  setHealth(h);setCheckpoint(h.text_image_checkpoint||h.text_image_checkpoints?.[0]||'');setConnected(true);
+ }catch(e){setError(String(e))}finally{setBusy(false)}}
+ async function search(){setBusy(true);setError('');try{
+  const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format:'stl',availability:'available',archives:'hide'}});
+  setModels(result.models);setSelected('');setBatchModels([]);
+ }catch(e){setError(String(e))}finally{setBusy(false)}}
+ async function submit(operation:'analyze_stl'|'transform_stl'){
+  if(!connected||!selected||!validStudioTransform(scale,translation))return;
+  if(!confirm('Send a copy of this model to the local Studio service? The original will remain unchanged.'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation,scale:operation==='analyze_stl'?1:scale,translation:operation==='analyze_stl'?[0,0,0]:translation});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function runWorkflow(){
+  if(!connected||!selected)return;
+  let customSteps:unknown;
+  try{if(custom)customSteps=parseWorkflowSteps(steps)}catch(e){setError('Invalid workflow JSON: '+String(e));return}
+  const selectedTemplate=templates.find(t=>t.id===templateId);
+  if(!custom&&!selectedTemplate)return;
+  const transform=custom||selectedTemplate?.transform;
+  if(!custom&&transform&&!validStudioTransform(scale,translation)){setError('Invalid transform parameters');return}
+  if(!confirm('Send a copy of this model to the local Studio service and run the workflow?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation:transform?'transform_stl':'analyze_stl',
+    scale:custom||!transform?1:scale,translation:custom||!transform?[0,0,0]:translation,
+    templateId:custom?null:templateId,steps:custom?customSteps:null});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function runBatch(){
+  if(!connected||!batchModels.length||batchModels.length>32)return;
+  let parsed;try{parsed=parseWorkflowSteps(steps)}catch(e){setError('Invalid workflow: '+String(e));return}
+  if(!confirm(`Send copies of ${batchModels.length} models to the local worker as one batch?`))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit_batch',{token,assetIds:batchModels.map(Number),steps:parsed});
+   setBatchModels([]);await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function inspectPrint(){
+  if(!connected||!selected||!validStudioTransform(printUnits,[0,0,0]))return;
+  if(!confirm('Send a copy of this model to the local worker for print checks?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation:'inspect_print',scale:printUnits,translation:[0,0,0]});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'split_stl'){
+  if(!connected||!selected)return;
+  if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
+  if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
+  if(!confirm('Send a copy of this model to the local worker for editing?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation,scale:1,translation:[0,0,0],
+    editOptions:operation==='smooth_stl'?{iterations,strength}:operation==='cluster_stl'?{iterations:1,strength:0.25,cell_size:cellSize}:null});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function createPrint(){
+  if(!connected)return;
+   const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
+   const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth}:
+    shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
+    shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
+    shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
+    shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
+    shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed}:
+    shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
+    shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
+  setBusy(true);setError('');try{
+   await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat});await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function extrudeSvg(){
+  if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100)return;
+  if(cutter&&(svgWidth>490||svgHeight<3||svgHeight>50||!Number.isFinite(cutterWall)||cutterWall<0.6||cutterWall>5||!Number.isFinite(cutterTip)||cutterTip<0.2||cutterTip>cutterWall))return;
+  if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,
+    cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null,outputFormat:printFormat});await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
+ function openPrintTemplate(template:PrintTemplate){
+  switch(template.editor){
+   case 'image':setImageOperation('lithophane');setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true);setSection('Image Studio');return;
+   case 'magnet':setImageOperation('magnet');setReliefWidth(60);setBaseMm(2);setReliefMm(1.5);setGrid(96);setInvert(false);setSection('Image Studio');return;
+   case 'lightbox':setImageOperation('lightbox');setReliefWidth(120);setBaseMm(1.2);setReliefMm(1.8);setLightboxBorderMm(6);setGrid(96);setInvert(true);setSection('Image Studio');return;
+   case 'layered_relief':setImageOperation('layered_relief');setReliefWidth(120);setBaseMm(2);setReliefMm(1.2);setGrid(64);setInvert(false);setPrintFormat('3mf');setSection('Image Studio');return;
+   case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
+   case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
+   case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
+   case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
+   case 'multicolor_sign':setShape('multicolor_sign');setWidth(120);setDepth(40);setPrintFormat('3mf');break;
+   case 'spacer':setShape('spacer');setHeight(8);break;
+   case 'phone_stand':setShape('phone_stand');setWidth(60);setDepth(80);setHeight(55);break;
+   case 'decorative_insert':setShape('decorative_insert');setWidth(40);setDepth(30);break;
+   default:return;
+  }
+  setLayered(false);setSection('Printing Studio');
+ }
+ async function action(id:string,action:'cancel'|'retry'|'resume'){
+  setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
+ }
+ async function exportJob(id:string,importToLibrary:boolean,format:string,intermediate=false){try{
+  setNotice('');setError('');
+   const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'?format:'stl';
+  const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
+  if(typeof destination==='string'){
+   await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary,intermediate});
+   setNotice(importToLibrary?'Model saved and linked to its source in the library.':'Model copy saved.');
+  }
+ }catch(e){setError(String(e))}}
+ async function generate(){
+  if(!connected||!health?.generation_available||!imagePath||!Number.isInteger(seed)||seed<0||seed>2147483647)return;
+  if(!confirm('Send the selected image to the local TripoSR worker for generation?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_generate',{token,imagePath,device,resolution,seed});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ const validText=!!prompt.trim()&&prompt.length<=2048&&negative.length<=1024&&
+  Number.isInteger(textSeed)&&textSeed>=0&&textSeed<=2147483647&&
+  [textWidth,textHeight].every(v=>Number.isInteger(v)&&v>=256&&v<=1024&&v%64===0)&&
+  Number.isInteger(textSteps)&&textSteps>=1&&textSteps<=40;
+ async function generateText(mesh:boolean){
+  if(!connected||!health?.text_image_available||!validText)return;
+  if(mesh&&!health.generation_available)return;
+  if(!confirm(mesh?'Generate a local ComfyUI image and pass it to TripoSR to create a mesh?':'Send this prompt to the configured local ComfyUI server to generate an image?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_generate_text',{token,checkpoint,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps},
+    mesh:mesh?{device,resolution,seed}:null});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ const validMagnet=imageOperation!=='magnet'||(Number.isFinite(reliefWidth)&&reliefWidth>=1&&reliefWidth<=150&&
+  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.1&&reliefMm<=5);
+ const validLightbox=imageOperation!=='lightbox'||(Number.isFinite(reliefWidth)&&reliefWidth>=80&&reliefWidth<=300&&
+  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.2&&reliefMm<=3&&
+  Number.isFinite(lightboxBorderMm)&&lightboxBorderMm>=3&&lightboxBorderMm<=20&&reliefWidth>2*lightboxBorderMm+10&&Number.isInteger(grid)&&grid>=32&&grid<=96);
+ const validLayeredRelief=imageOperation!=='layered_relief'||(Number.isFinite(reliefWidth)&&reliefWidth>=20&&reliefWidth<=200&&
+  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.4&&reliefMm<=20&&
+  Number.isInteger(grid)&&grid>=32&&grid<=64&&Number.isInteger(reliefLayerCount)&&reliefLayerCount>=2&&reliefLayerCount<=4&&
+  new Set([reliefBaseColor.toLowerCase(),...reliefPalette.slice(0,reliefLayerCount).map(v=>v.toLowerCase())]).size===reliefLayerCount+1);
+ async function processImage(){
+  if(!connected||!imagePath)return;
+  if(!validMagnet){setError('Custom magnet limits are 150 mm wide, a 1–10 mm base, and up to 5 mm relief.');return}
+  if(!validLightbox){setError('Lightbox panels require an 80–300 mm width, 3–20 mm border, 1–10 mm base, and up to 3 mm relief.');return}
+  if(!validLayeredRelief){setError('Layered relief requires a 20–200 mm width, 1–10 mm base, 0.4–20 mm relief, a 32–64 cell grid, and two to four distinct colors.');return}
+  if(!confirm('Send a copy of the selected image to the local worker?'))return;
+  const printRelief=imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief';
+  const recipe={operation:printRelief?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
+   width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,border_mm:lightboxBorderMm,
+   base_color:reliefBaseColor,palette:reliefPalette.slice(0,reliefLayerCount),
+   invert:imageOperation==='lithophane'||imageOperation==='lightbox'||(imageOperation==='relief'&&invert),
+   normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':imageOperation==='lightbox'?'X06':imageOperation==='layered_relief'?'X07':null};
+  setBusy(true);setError('');try{
+   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:imageOperation==='layered_relief'?'3mf':printRelief?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function inpaint(){
+  if(!connected||!health?.text_image_available||!imagePath||!maskPath||!editPrompt.trim()||
+   editPrompt.length>2048||editNegative.length>1024||!Number.isInteger(editSeed)||editSeed<0||editSeed>2147483647||
+   !Number.isInteger(editSteps)||editSteps<1||editSteps>40)return;
+  if(!confirm('Send copies of the image and mask to local ComfyUI for inpainting?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_inpaint',{token,imagePath,maskPath,checkpoint,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps}});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function transformImage(){
+  if(!connected||!health?.text_image_available||!imagePath||!editPrompt.trim()||editPrompt.length>2048||
+   editNegative.length>1024||!Number.isInteger(editSeed)||editSeed<0||editSeed>2147483647||
+   !Number.isInteger(editSteps)||editSteps<1||editSteps>40||!Number.isFinite(styleStrength)||styleStrength<0.05||styleStrength>0.95)return;
+  if(!confirm('Send a copy of the selected image to local ComfyUI for a seeded style transformation?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_transform_image',{token,imagePath,checkpoint,settings:{prompt:editPrompt,negative:editNegative,seed:editSeed,steps:editSteps,strength:styleStrength}});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ function chooseImage(){
+  void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)));
+ }
+
+ return <section className="panel"><h2>Meshory Studio</h2>
+  <nav aria-label="Studio sections" className="view-angles">{sections.map(s=><button key={s} aria-current={section===s?'page':undefined} className={section===s?'':'secondary'} onClick={()=>setSection(s)}>{s}</button>)}</nav>
+  {!connected?<form onSubmit={e=>{e.preventDefault();void connect()}}><h3>Connect local processing service</h3><p>The library remains available while Studio is offline. Start the service on 127.0.0.1:8765 and enter its session token.</p>
+   <label>Service token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} minLength={32} required/></label><button disabled={busy}>Connect</button></form>:
+   <div className="view-angles"><span className="pill">Local CPU worker connected</span><button className="secondary" onClick={()=>{setConnected(false);setToken('');setHealth(null);setJobs([])}}>Disconnect</button></div>}
+  {error&&<p role="alert">{error}</p>}
+  {notice&&<p role="status">{notice}</p>}
+  {section==='AI Studio'&&<><h3>Image to 3D</h3>{health?.generation_available?<>
+   <p>TripoSR generates a GLB from one PNG or JPEG image. Prepare a clear foreground on a plain background.</p>
+   <button onClick={chooseImage}>Choose image</button>
+   <p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
+   <label>Device<select value={device} onChange={e=>setDevice(e.target.value)}>{health.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
+   <label>Mesh resolution<select value={resolution} onChange={e=>setResolution(Number(e.target.value))}><option value={128}>128</option><option value={256}>256</option></select></label>
+   <label>Seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
+   <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
+  </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
+    <h3>Text to image</h3>{health?.text_image_available?<>
+     <label>Local checkpoint<select value={checkpoint} onChange={e=>setCheckpoint(e.target.value)}>{(health.text_image_checkpoints||[]).map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+     <p>Generate a PNG with the configured local ComfyUI checkpoint. Save the result in Processing Center to use it as an image-to-3D input.</p>
+     <label>Prompt<textarea maxLength={2048} value={prompt} onChange={e=>setPrompt(e.target.value)}/></label>
+     <label>Negative prompt<textarea maxLength={1024} value={negative} onChange={e=>setNegative(e.target.value)}/></label>
+     {([['Seed',textSeed,setTextSeed,0,2147483647,1],['Width (pixels)',textWidth,setTextWidth,256,1024,64],
+       ['Height (pixels)',textHeight,setTextHeight,256,1024,64],['Steps',textSteps,setTextSteps,1,40,1]] as const).map(([label,value,change,min,max,step])=>
+       <label key={label}>{label}<input type="number" min={min} max={max} step={step} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+     <button disabled={!validText||busy} onClick={()=>void generateText(false)}>Generate PNG</button>
+     {health.generation_available&&<><h3>Text to 3D via image</h3>
+      <p>ComfyUI creates an intermediate image for TripoSR. The image and recipe are retained in the local service.</p>
+      <label>Mesh device<select value={device} onChange={e=>setDevice(e.target.value)}>{health.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
+      <label>Mesh resolution<select value={resolution} onChange={e=>setResolution(Number(e.target.value))}><option value={128}>128</option><option value={256}>256</option></select></label>
+      <label>Mesh seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
+      <button disabled={!validText||busy||!Number.isInteger(seed)||seed<0||seed>2147483647} onClick={()=>void generateText(true)}>Generate GLB</button></>}
+    </>:<p>Configure the optional local ComfyUI provider to enable text-to-image.</p>}
+    <p>Multi-view and sketch generation remain unavailable.</p>
+    <button className="secondary" onClick={()=>setSection('Printing Studio')}>Browse print presets</button></>}
+  {section==='Image Studio'&&<section className="panel"><h3>Image processing</h3>
+   {health?.text_image_available&&<label>Local checkpoint<select value={checkpoint} onChange={e=>setCheckpoint(e.target.value)}>{(health.text_image_checkpoints||[]).map(name=><option key={name} value={name}>{name}</option>)}</select></label>}
+   <p>Local deterministic tools accept a single PNG or JPEG up to 4 megapixels.</p>
+   <button onClick={chooseImage}>Choose image</button><p>{imagePath?imagePath.split(/[\\/]/).pop():'No image selected'}</p>
+   <label>Operation<select value={imageOperation} onChange={e=>{const op=e.target.value as typeof imageOperation;setImageOperation(op);if(op==='lithophane'){setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true)}else if(op==='magnet'){setReliefWidth(Math.min(150,Math.max(1,reliefWidth)));setBaseMm(2);setReliefMm(1.5);setInvert(false)}else if(op==='lightbox'){setReliefWidth(120);setBaseMm(1.2);setReliefMm(1.8);setLightboxBorderMm(6);setGrid(96);setInvert(true)}else if(op==='layered_relief'){setReliefWidth(120);setBaseMm(2);setReliefMm(1.2);setGrid(64);setInvert(false);setPrintFormat('3mf')}else if(op==='relief'){setInvert(false)}}}>
+     <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option>
+     <option value="upscale">Upscale image</option>
+     <option value="remove_background" disabled={!health?.background_removal_available}>Remove background with U²-Net</option>
+     <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="magnet">Custom photo magnet · X01</option><option value="lightbox">Lightbox diffuser panel · X06</option><option value="layered_relief">Layered filament relief · X07</option><option value="texture">PBR texture package</option>
+   </select></label>
+    {!health?.background_removal_available&&<p>Semantic background removal requires the optional local rembg provider.</p>}
+   {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
+    {imageOperation==='upscale'&&<><p>Lanczos interpolation enlarges the image up to 4 megapixels.</p>
+     <label>Scale factor<select value={upscaleFactor} onChange={e=>setUpscaleFactor(Number(e.target.value) as 2|4)}>
+      <option value={2}>2×</option><option value={4}>4×</option></select></label></>}
+   {imageOperation==='texture'&&<><p>Creates square, border-blended color, normal and roughness maps. Roughness is estimated from inverse luminance.</p>
+    <label>Texture size (pixels)<input type="number" min="16" max="1024" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>
+    <label>Normal strength<input type="number" min="0.1" max="5" step="0.1" value={normalStrength} onChange={e=>setNormalStrength(Number(e.target.value))}/></label></>}
+   {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
+   {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
+    <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
+   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed, flat-backed image relief up to 150 mm wide. Attach a separate adhesive magnetic sheet or glue-on magnet. No magnetic insert is included.':imageOperation==='lightbox'?'Creates a grayscale diffuser panel with a thick perimeter. The enclosure, light source, power supply, cable routing, and mounting hardware are separate. Verify the panel against your enclosure and light source.':imageOperation==='layered_relief'?'Brightness is quantized into discrete Z layers with real 3MF material assignments. Use a multicolor slicer, inspect the material transitions, and verify the result before printing.': 'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
+    {([['Width (mm)',reliefWidth,setReliefWidth,imageOperation==='layered_relief'?20:1,imageOperation==='layered_relief'?200:imageOperation==='magnet'?150:imageOperation==='lightbox'?300:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'?1:0.1,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'?10:50],['Relief (mm)',reliefMm,setReliefMm,imageOperation==='layered_relief'?0.4:imageOperation==='lightbox'?0.2:0.1,imageOperation==='layered_relief'?20:imageOperation==='magnet'?5:imageOperation==='lightbox'?3:50],['Grid width',grid,setGrid,imageOperation==='lightbox'||imageOperation==='layered_relief'?32:2,imageOperation==='layered_relief'?64:96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    {imageOperation==='lightbox'&&<label>Perimeter border (mm)<input type="number" min="3" max="20" step="any" value={lightboxBorderMm} onChange={e=>setLightboxBorderMm(Number(e.target.value))}/></label>}
+    {imageOperation==='layered_relief'&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
+     <label>Relief color layers<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
+     {reliefPalette.slice(0,reliefLayerCount).map((color,index)=><label key={index}>Relief layer {index+1} color<input type="color" value={color} onChange={e=>setReliefPalette(old=>old.map((value,i)=>i===index?e.target.value:value))}/></label>)}
+     <p>The base color fills the bottom slab. Relief colors are assigned in ascending height bands. Palette entries without visible facets are omitted from the exported 3MF.</p></>}
+    {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
+   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
+   <button disabled={!connected||!imagePath||busy||!validMagnet||!validLightbox||!validLayeredRelief} onClick={()=>void processImage()}>{imageOperation==='lightbox'?'Create lightbox panel':imageOperation==='layered_relief'?'Create layered 3MF relief':'Process image copy'}</button>
+   <h3>Local masked image editing</h3>{health?.text_image_available?<>
+    <p>Select matching-size images. White areas in the mask are regenerated and gray areas are blended. Black areas preserve the original pixels.</p>
+    <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Mask image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setMaskPath(v)}).catch(e=>setError(String(e)))}>Choose mask</button>
+    <p>{maskPath?maskPath.split(/[\\/]/).pop():'No mask selected'}</p>
+    <label>Prompt<textarea maxLength={2048} value={editPrompt} onChange={e=>setEditPrompt(e.target.value)}/></label>
+    <label>Negative prompt<textarea maxLength={1024} value={editNegative} onChange={e=>setEditNegative(e.target.value)}/></label>
+    <label>Seed<input type="number" min="0" max="2147483647" value={editSeed} onChange={e=>setEditSeed(Number(e.target.value))}/></label>
+    <label>Steps<input type="number" min="1" max="40" value={editSteps} onChange={e=>setEditSteps(Number(e.target.value))}/></label>
+    <button disabled={!imagePath||!maskPath||!editPrompt.trim()||busy} onClick={()=>void inpaint()}>Generate edited image</button>
+    <h3>Image-to-image style transfer</h3>
+    <p>Creates a new PNG using the selected source as a latent image. The configured checkpoint must support the input dimensions, which are limited to 256–1024 pixels per side.</p>
+    <label>Change strength<input type="number" min="0.05" max="0.95" step="0.05" value={styleStrength} onChange={e=>setStyleStrength(Number(e.target.value))}/></label>
+    <button disabled={!imagePath||!editPrompt.trim()||busy} onClick={()=>void transformImage()}>Transform image copy</button>
+   </>:<p>Configure the optional local ComfyUI provider to enable masked editing.</p>}
+  </section>}
+  {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
+   <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+   <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
+   {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
+   <div className="view-angles"><button disabled={!connected||!selected||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div>
+   <h3>Mesh editing</h3><p>Supports up to 50,000 triangles. Smoothing pins boundary and nonmanifold edges. Hole filling handles triangular boundaries only.</p>
+   <label>Smoothing iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label>
+   <label>Smoothing strength<input type="number" min="0.01" max="1" step="any" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label>
+   <div className="view-angles"><button disabled={!connected||!selected||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
+     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill triangular holes</button></div>
+    <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
+    <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
+    <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
+    <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
+    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button></>}
+  {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
+   {!connected?<p>Connect to load executable presets.</p>:<>
+    <label>Search presets<input value={printQuery} onChange={e=>setPrintQuery(e.target.value)}/></label>
+    <label><input type="checkbox" checked={favoritesOnly} onChange={e=>setFavoritesOnly(e.target.checked)}/> Favorites only</label>
+    {filterPrintTemplates(printTemplates,printQuery,favorites,favoritesOnly).map(t=><article key={t.id}>
+      <strong>{t.id} · {t.name} v{t.version}</strong><p>{t.description}</p>
+      <button onClick={()=>openPrintTemplate(t)}>Open preset</button>
+      <button className="secondary" aria-label={'Favorite '+t.name} aria-pressed={favorites.includes('print:'+t.id)}
+       onClick={()=>favorite('print:'+t.id)}>{favorites.includes('print:'+t.id)?'★':'☆'}</button></article>)}
+   </>}
+  </section><section className="panel"><h3>Dimensioned print shapes</h3>
+   <p>Create a closed print shape in millimeters. The coaster preset includes an optional raised rim.</p>
+    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else{setHeight(3)}}}>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option></select></label>
+    {shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
+     {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>:
+     shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+     <label>{shape==='decorative_insert'?'Opening depth':'Depth'} (mm)<input type="number" min={shape==='multicolor_sign'?15:shape==='decorative_insert'?10:shape==='nameplate'?8:0.01} max={shape==='multicolor_sign'||shape==='nameplate'?150:shape==='decorative_insert'?300:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
+    <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:0.01} max={shape==='coaster'?150:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
+     {shape==='disc'&&<label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label>}</>}
+    {shape!=='nameplate'&&shape!=='decorative_insert'&&shape!=='multicolor_sign'&&<label>Height (mm)<input type="number" min={shape==='coaster'?2:0.01} max={shape==='coaster'?8:100} step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
+    {shape==='coaster'&&<><p>Rim width and rim height are bounded for a printable shallow lip. Check the finished diameter and total height before use.</p>
+     {([['Rim width (mm)',coasterRimWidth,setCoasterRimWidth,1,12],['Rim height (mm)',coasterRimHeight,setCoasterRimHeight,0,3]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    </>}
+    {shape==='decorative_insert'&&<><p>Clearance is subtracted from each side of the measured opening.</p>
+     {([['Clearance per side (mm)',insertClearance,setInsertClearance,0.1,2],['Base (mm)',insertBase,setInsertBase,1,20],['Relief (mm)',insertRelief,setInsertRelief,0.4,5],['Pattern repeats',insertRepeats,setInsertRepeats,2,10]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Pattern repeats'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+     <label>Pattern<select value={insertPattern} onChange={e=>setInsertPattern(e.target.value as typeof insertPattern)}><option value="diamond">Diamond</option><option value="ribs">Ribs</option></select></label></>}
+    {shape==='keychain'&&<><p>The attachment hole sits near the left end. Clearance is measured from the hole edge to the end of the blank.</p>
+     <label>Hole diameter (mm)<input type="number" min="2" max="12" step="any" value={keyHole} onChange={e=>setKeyHole(Number(e.target.value))}/></label>
+     <label>Edge clearance (mm)<input type="number" min="0.8" max="10" step="any" value={keyEdge} onChange={e=>setKeyEdge(Number(e.target.value))}/></label></>}
+    {shape==='nameplate'&&<><p>Text uses the bundled Aileron font. Use up to 24 Latin letters, digits or spaces and . _ -.</p>
+     <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
+     <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>
+     <label>Letter depth or height (mm)<input type="number" min="0.4" max="10" step="any" value={plateRelief} onChange={e=>setPlateRelief(Number(e.target.value))}/></label>
+     <label><input type="checkbox" checked={plateRecessed} onChange={e=>setPlateRecessed(e.target.checked)}/> Recessed lettering</label>
+     {plateRecessed&&<p>Base thickness is the material remaining beneath the deepest lettering.</p>}</>}
+    {shape==='multicolor_sign'&&<><p>Raised lettering is assigned a separate 3MF facet material. Confirm your slicer supports color-per-face assignments before printing.</p>
+     <label>Text<input maxLength={24} value={signText} onChange={e=>setSignText(e.target.value)}/></label>
+     <label>Base thickness (mm)<input type="number" min="0.8" max="10" step="any" value={signBase} onChange={e=>setSignBase(Number(e.target.value))}/></label>
+     <label>Raised lettering height (mm)<input type="number" min="0.4" max="3" step="any" value={signRelief} onChange={e=>setSignRelief(Number(e.target.value))}/></label>
+     <label>Sign body color<input type="color" value={signBaseColor} onChange={e=>setSignBaseColor(e.target.value)}/></label>
+     <label>Lettering color<input type="color" value={signTextColor} onChange={e=>setSignTextColor(e.target.value)}/></label></>}
+    {shape==='phone_stand'&&<><p>Set the slot to the device thickness including its case. Check fit and stability before printing.</p>
+     {([['Slot width (mm)',slot,setSlot,0.1,500],['Base thickness (mm)',standBase,setStandBase,0.1,100],['Wall thickness (mm)',wall,setWall,0.1,100],['Lip height (mm)',lip,setLip,0.1,100],['Back tilt (degrees)',tilt,setTilt,0,30]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    </>}
+    {(shape==='plate'||shape==='disc')&&<label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>}
+    {(shape==='plate'||shape==='disc')&&layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>
+     <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
+     <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
+    {!((shape==='plate'||shape==='disc')&&layered)&&shape!=='multicolor_sign'&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
+    <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
+  </section><section className="panel"><h3>SVG extrusion</h3>
+   <p>Supports one closed polygon or absolute straight-line path. Curves, holes, styles and transforms are rejected.</p>
+   <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Cookie cutter · P31</label>
+   {cutter&&<><p>Cookie cutters require a strictly convex outline. Width sets the inner opening.</p>
+    <label>Wall thickness (mm)<input type="number" min="0.6" max="5" step="any" value={cutterWall} onChange={e=>setCutterWall(Number(e.target.value))}/></label>
+    <label>Tip thickness (mm)<input type="number" min="0.2" max={cutterWall} step="any" value={cutterTip} onChange={e=>setCutterTip(Number(e.target.value))}/></label></>}
+   <button onClick={()=>void open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]}).then(v=>{if(typeof v==='string')setSvgPath(v)}).catch(e=>setError(String(e)))}>Choose SVG</button>
+   <p>{svgPath?svgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
+   <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
+   <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
+   <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
+   <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':'Extrude SVG copy'}</button>
+  </section><section className="panel"><h3>Binary STL print checks</h3>
+   <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
+   <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
+   <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+   <label>Millimeters per model unit<input type="number" min="0.000001" max="1000000" step="any" value={printUnits} onChange={e=>setPrintUnits(Number(e.target.value))}/></label>
+   <button disabled={!connected||!selected||busy||!validStudioTransform(printUnits,[0,0,0])} onClick={()=>void inspectPrint()}>Check print topology</button>
+  </section><Printing/></>}
+  {section==='Automation Studio'&&<><h3>Workflow templates</h3><p>Versioned recipes for the currently available binary STL operations.</p>
+   {!connected&&<p>Connect to load available templates.</p>}
+   <label>Search templates<input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label>
+   <div className="view-angles">{templates.filter(t=>t.name.toLowerCase().includes(templateQuery.toLowerCase())).map(t=><span key={t.id}>
+    <button className={templateId===t.id&&!custom?'':'secondary'} onClick={()=>{setTemplateId(t.id);setCustom(false)}}>{t.name} v{t.version}</button>
+    <button className="secondary" aria-label={'Favorite '+t.name} aria-pressed={favorites.includes(t.id)} onClick={()=>favorite(t.id)}>{favorites.includes(t.id)?'★':'☆'}</button>
+   </span>)}</div>
+   <label><input type="checkbox" checked={custom} onChange={e=>setCustom(e.target.checked)}/> Edit custom workflow</label>
+   {custom?<><label><input type="checkbox" checked={visualWorkflow} onChange={e=>setVisualWorkflow(e.target.checked)}/> Visual editor</label>
+    {visualWorkflow?<WorkflowEditor value={steps} onChange={setSteps}/>:<label>Workflow steps (JSON)<textarea rows={8} value={steps} onChange={e=>setSteps(e.target.value)}/></label>}</>:templates.find(t=>t.id===templateId)?.transform&&<>
+    <label>Uniform scale<input type="number" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
+    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
+   </>}
+   <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
+   {custom&&<label><input type="checkbox" checked={batch} onChange={e=>{setBatch(e.target.checked);setBatchModels([])}}/> Batch up to 32 models</label>}
+   {custom&&batch?<><fieldset><legend>Source models</legend>{models.map(m=><label key={m.id}><input type="checkbox" checked={batchModels.includes(String(m.id))}
+    disabled={batchModels.length>=32&&!batchModels.includes(String(m.id))} onChange={e=>setBatchModels(old=>e.target.checked?[...old,String(m.id)]:old.filter(id=>id!==String(m.id)))}/> {m.name}</label>)}</fieldset>
+    <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
+   <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+    <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
+    {custom&&connected&&<section className="panel"><h3>Saved workflow recipes</h3>
+     <label>Recipe<select value={recipeId} onChange={e=>{setRecipeId(e.target.value);
+      const selectedRecipe=recipes.find(r=>r.id===e.target.value);if(selectedRecipe){setRecipeName(selectedRecipe.name);setRecipeVersion(selectedRecipe.version)}}}>
+      <option value="">New recipe</option>{recipes.map(r=><option key={r.id} value={r.id}>{r.name} · v{r.version}</option>)}</select></label>
+     {recipeId&&<><label>Version<input type="number" min="1" max={recipes.find(r=>r.id===recipeId)?.version??1} step="1"
+      value={recipeVersion} onChange={e=>setRecipeVersion(Number(e.target.value))}/></label>
+      <button disabled={busy||!Number.isInteger(recipeVersion)||recipeVersion<1||recipeVersion>(recipes.find(r=>r.id===recipeId)?.version??1)}
+       onClick={()=>void loadRecipe()}>Load version</button></>}
+     <label>Recipe name<input maxLength={80} value={recipeName} onChange={e=>setRecipeName(e.target.value)}/></label>
+     <button disabled={busy} onClick={()=>void saveRecipe(false)}>Save as new recipe</button>
+     <button disabled={busy||!recipeId} onClick={()=>void saveRecipe(true)}>Save new version</button>
+     <label>Portable recipe JSON<textarea rows={6} value={recipeJson} onChange={e=>setRecipeJson(e.target.value)}/></label>
+     <button className="secondary" onClick={()=>{try{setRecipeJson(JSON.stringify(currentRecipe(),null,2));setError('')}catch(e){setError(String(e))}}}>Prepare JSON export</button>
+     <button className="secondary" onClick={importRecipe}>Load JSON into editor</button>
+    </section>}
+    {custom&&!batch&&<section className="panel"><h3>Recurring workflow</h3>
+     <p>Runs while the Studio service is active. Missed intervals are combined and overlapping runs are skipped.</p>
+     <label>Interval (seconds)<input type="number" min="60" max="86400" step="1" value={intervalSeconds} onChange={e=>setIntervalSeconds(Number(e.target.value))}/></label>
+     <button disabled={!connected||!selected||busy||!Number.isInteger(intervalSeconds)||intervalSeconds<60||intervalSeconds>86400} onClick={()=>void scheduleWorkflow()}>Create schedule</button>
+    </section>}
+    {connected&&<section className="panel"><h3>Saved schedules</h3><button className="secondary" onClick={()=>void refreshSchedules().catch(e=>setError(String(e)))}>Refresh</button>
+     {!schedules.length&&<p>No recurring workflows.</p>}
+     {schedules.map(s=><article key={s.id}><p>{s.enabled?'Active':'Paused'} · Every {s.interval_seconds} seconds</p>
+      {s.enabled&&<p>Next run {new Date(s.next_run*1000).toLocaleString()}</p>}
+      <button disabled={busy} onClick={()=>void changeSchedule(s.id,s.enabled?'pause':'resume')}>{s.enabled?'Pause':'Resume'}</button>
+      <button className="secondary" disabled={busy} onClick={()=>void changeSchedule(s.id,'delete')}>Delete schedule</button></article>)}
+    </section>}
+  </>}
+  {section==='Processing Center'&&<><h3>Studio jobs</h3>{!connected&&<p>Connect to view service jobs.</p>}{connected&&!jobs.length&&<p>No Studio jobs yet.</p>}
+   {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong>{j.batch_id&&<p>Batch {j.batch_id.slice(0,8)}</p>}<progress max={1} value={j.progress}/>
+    {j.error&&<p role="alert">{j.error}</p>}{j.result?.triangles!==undefined&&<p>{j.result.triangles.toLocaleString()} triangles · {j.result.degenerate_triangles} degenerate</p>}
+    {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
+     <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
+     {j.result.limitations?.map(v=><p key={v}>{v}</p>)}</div>}
+    <div className="view-angles">{['queued','running'].includes(j.status)&&<button onClick={()=>void action(j.id,'cancel')}>Cancel</button>}
+    {j.status==='interrupted'&&<button onClick={()=>void action(j.id,'resume')}>Resume</button>}
+    {['failed','cancelled','interrupted'].includes(j.status)&&<button onClick={()=>void action(j.id,'retry')}>Retry</button>}
+    {j.status==='completed'&&j.result?.sha256&&<>
+     <button onClick={()=>void exportJob(j.id,false,j.result?.format??'stl')}>Save output copy</button>
+     {j.result?.intermediate_image_sha256&&<button className="secondary" onClick={()=>void exportJob(j.id,false,'png',true)}>Save intermediate image</button>}
+     {!['png','zip'].includes(j.result?.format??'')&&<button onClick={()=>void exportJob(j.id,true,j.result?.format??'stl')}>Save and import to library</button>}
+    </>}</div>
+    <details><summary>Job events</summary>{j.events.map((e,i)=><p key={i}>{new Date(e.at*1000).toLocaleString()} · {e.message}</p>)}</details></article>)}
+   {moreJobs&&<button className="secondary" onClick={()=>void loadMoreJobs()}>Load more jobs</button>}
+   <BackgroundActivity/></>}
+ </section>
+}

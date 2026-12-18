@@ -1,0 +1,470 @@
+# GitHub synchronization review
+
+## Current branch and remote
+
+The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
+branch `codex/meshory-development`. The latest synchronized remote head is
+`2a2819e6ea899db6538b28aa639e39a3c7656604`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Source commit `337dbf5` adds an
+A2 scheduled-retry retention fix, published with its documentation checkpoint
+by normal fast-forward push. Draft PR #1 remains open against `main`. Windows
+validation #93 and Dependency audit #88 passed on source-containing commit
+`fb8e67d`; `2a2819e` is a documentation follow-up. No merge to `main` occurred.
+
+The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
+`docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
+`docs/validation-plan.md`, `package.json`, and
+`scripts/Invoke-CargoValidation.ps1`. The pending X13 Studio source and tests,
+generated `artifacts/`, virtual environment, Cargo target outputs, and recovery
+bundle are excluded. Stage B implementation is paused until the Stage A
+baseline gate passes.
+
+## A2 scheduled-retry source review
+
+Source commit `ce8374a` changes five paths: the schema-30 migration, catalog
+migration/backup version handling, scanner resume routing, scheduler recovery
+selection and cleanup, and Rust migration/scheduler regressions. All test data
+uses synthetic source names and paths. Review found no credentials, private
+infrastructure, personal information, model-library content, or unrelated
+environment details. The change does not include the local Studio work or
+generated artifacts. Local validation passed 207 Rust unit tests (eight
+optional diagnostics ignored), one MockRuntime event test, all-target Cargo
+check, formatting, and Clippy with six existing warnings. At the time of this
+checkpoint the Tauri no-bundle build had not been rerun for this schema
+revision; the subsequent committed-source A4 build is recorded below.
+
+## A2 scheduled-retry queue retention review
+
+Local source commit `337dbf5` changes only `src-tauri/src/scanner.rs`. It
+preserves older interrupted, partial or failed scheduled scan queues with
+remaining work when a new scan prunes history, while retaining cleanup for
+ordinary old queues. Its regression verifies both paths. The complete local
+Rust suite passed 208 tests, with eight optional diagnostics ignored, plus one
+MockRuntime event test; Cargo check and formatting passed, and Clippy passed
+with six existing warnings. Sensitive-content review found no private data in
+this source-only change. Its documentation checkpoint contains only public-safe
+project progress, feature, audit, validation and sync-review files. It was
+pushed in `fb8e67d`; `2a2819e` records the observed passing workflow results.
+
+The A2 Unicode search, Cargo storage-management, filesystem sidecar-cache and
+resumable scan increments were pushed by normal fast-forward Git operations.
+The latest completed hosted workflows passed on `4a47429` (Windows validation
+#92 and Dependency audit #87). The source commit `337dbf5` and documentation
+commit `fb8e67d` were reviewed and pushed as a fast-forward. Windows validation
+#93 and Dependency audit #88 also passed on `fb8e67d`. The outgoing
+increment contains only
+`src-tauri/src/scanner.rs` plus six public-safe project documents. No secrets,
+private paths, model data or unrelated artifacts were found.
+
+## A4 committed-source Windows no-bundle build
+
+The committed source snapshot `2a2819e` passed
+`npm.cmd run tauri -- build --no-bundle`. The clean build excluded uncommitted
+local Studio edits, reused the existing Cargo target directory, and produced an
+unsigned 24,799,744-byte executable with SHA-256
+`89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`. A
+checksum-verified preview copy is under `artifacts/preview/` and is not part
+of the outgoing Git change. The prior executable and a separately labeled
+working-tree build remain preserved. No installer was generated; interactive
+launch, clean install, upgrade, rollback, WebView2 and signing remain open.
+
+## A2 bounded scan-history maintenance review
+
+The increment adds transactional retention for scan activity outside the newest
+100 jobs. Active jobs and every job with persisted recovery work remain
+untouched; eligible old terminal jobs have their diagnostic rows removed before
+their parent rows. The regression covers saved scheduled work, active history,
+recent diagnostics and removal of an old terminal job. The complete outgoing
+increment is `src-tauri/src/scanner.rs` and the related roadmap, feature,
+progress, release-checklist, validation and synchronization documentation.
+Review found no credentials, private infrastructure information, personal data,
+model-library content, or generated build artifacts in the outgoing change.
+The working-tree Studio edits and all of `artifacts/` are excluded.
+
+Local recovery refs `codex/meshory-recovery-2026-12-17`,
+`codex/meshory-recovery-b2-capabilities`, and
+`codex/meshory-recovery-2026-12-17-deployment`, and
+`codex/meshory-recovery-2026-12-17-resource-lanes`, and
+`codex/meshory-recovery-2026-12-17-prepublish` preserve earlier and current
+checkpoints. A verified local all-refs bundle is also kept outside tracked
+source files under `artifacts/recovery/`.
+
+## Previous denied operation and review scope
+
+A previous Auto-review denied a GitHub `create_blob` operation for
+`docs/IMPLEMENTATION-AUDIT.md`. The repository owner authorized publication of
+reviewed project files and changed the permission mode to “Ask for approval.”
+Fresh Git push requests have since been submitted through the normal
+command-specific approval flow and explicitly permitted. A prior fetch and
+ancestry check preceded the fast-forward push. This current increment still
+requires its own reviewed push request. The earlier `create_blob` action was
+not retried. Approval for a Git push does not clear the separate denial for
+that content. The earlier denial had no reason code or content finding in the
+available session record, so its trigger remains unknown.
+
+The earlier full-history content review covered 210 outgoing paths, including
+208 UTF-8 text files and two icon assets, plus 61,488 added lines across local
+commits at the pre-merge source checkpoint. The three incoming remote commits were
+separately reviewed and contain CI configuration, test fixtures, and project
+documentation. No credential, private path, private
+IP, private domain, personal email, private key, or approved test-share path
+was found in the current outgoing tree. A synthetic test API token is formed
+from the clear test label `synthetic-test-` plus deterministic filler to meet
+the service's minimum test-token length. The historical commit range contains
+an earlier constructed dummy token in
+`studio-service/tests/test_multicolor_sign.py`. It was assembled from a test
+label and repeated `x` characters and is not a credential. Existing history is
+preserved. Local commit identities use the repository owner's GitHub noreply
+address. The sanitized audit contains repository findings and no unrelated
+library or infrastructure data. The denied operation's specific trigger
+remains unknown because its reason was not supplied in the session.
+
+The outgoing tree now contains 213 paths, including 211 UTF-8 text files and
+two icon assets. The two additional paths are the X09 source module and its
+synthetic test file.
+
+The earlier X11 source review covers the four tracked files changed by commit
+`1f5d7f3`. They contain a bounded Gridfinity-dimensioned organizer prototype,
+its STL/3MF gallery integration, and synthetic service tests. The prototype
+does not implement mating feet, a stacking socket, or hardware recesses and is
+not baseplate-compatible. The earlier A2 source review covers four tracked
+files changed by commit `dbaa380`. They add the pinned Unicode normalization
+dependency and update shared search and folder-prefix behavior with synthetic
+regressions. A targeted scan of the A2 source diff found no credentials,
+private infrastructure addresses, personal data, private paths, or
+model-library content. That increment was later published in the fast-forward
+to `e8d5c31`.
+
+The current X09 source review covers five changed paths from commit `8f914dd`.
+They define the original bounded CPU trophy geometry, schema/gallery
+integration, and synthetic topology, bounds, cancellation and API tests. The
+model intentionally has no handles or engraving. A targeted scan of the X09
+source and accompanying documentation diff found no credentials, private
+infrastructure addresses, personal data, private paths, or model-library
+content. The local test outputs, recovery bundle, virtual environment, and
+other `artifacts/` content are excluded from staging and publication.
+
+At the X09 review checkpoint, the synchronized branch head was
+`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. The X09 source and documentation
+were published by a normal fast-forward Git push and draft PR #1 was updated.
+Windows validation #86 and Dependency audit #81 passed on that head. The later
+Unicode search increment was also pushed and its current hosted checks passed.
+Prior permitted Git pushes do not clear the separate earlier `create_blob`
+denial.
+
+## Public-safe scan
+
+A fresh pattern scan covered all 208 outgoing UTF-8 text files and found no
+matches for home-directory paths, private IPv4 addresses, email addresses,
+private-key headers, likely credential assignments, or the approved test
+share path. The outgoing tree contains two non-text assets. This scan does
+not substitute for supported human review of the sanitized implementation
+audit and complete outgoing range. Private test locations, credentials,
+personal information, unrelated environment details, and private local file
+paths are excluded from repository documentation.
+
+For the X11 increment, a separate scan of the source commit and pending
+documentation diff found no drive paths, credential assignments, private IPv4
+addresses, private-key headers, or email addresses. Manual review confirmed
+that the fixture data is synthetic and contains no model-library content.
+
+For the A2 increment, a separate scan of the source commit and documentation
+diff found no drive paths, credential assignments, private IPv4 addresses,
+private-key headers, or email addresses. Manual review confirmed the
+regression fixtures are synthetic and the documentation contains no private
+infrastructure or model-library details.
+
+For the X09 increment, a separate scan of the source commit and documentation
+diff found no drive paths, credential assignments, private IPv4 addresses,
+private-key headers, or email addresses. Manual review confirmed the fixture
+is synthetic and the documentation includes no private user or system data.
+
+For the Unicode search increment, the outgoing pair changes nine tracked
+files. The three source/configuration files add a pinned Rust dependency, the
+shared text normalizer and synthetic tests. Six documentation files update the
+progress checkpoint, feature inventory, audit, roadmap, validation record and
+synchronization review. The files contain no user library data or private
+infrastructure paths. A fresh diff and pattern review found no configured
+sensitive-pattern matches.
+
+## Outgoing file inventory relative to main
+
+- .github/workflows/dependency-review.yml
+- .github/workflows/publish-candidate.yml
+- .github/workflows/windows-validation.yml
+- .gitignore
+- AGENTS.md
+- docs/AI-STUDIO-ARCHITECTURE.md
+- docs/AI-STUDIO-REQUIREMENTS.md
+- docs/DEVELOPMENT-HISTORY.md
+- docs/DEVELOPMENT-PREVIEW.md
+- docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md
+- docs/FEATURE-INVENTORY.md
+- docs/IMPLEMENTATION-AUDIT.md
+- docs/MASTER-ROADMAP.md
+- docs/PREVIEW-GUIDE.md
+- docs/PROGRESS.md
+- docs/RELEASE-CHECKLIST.md
+- docs/SYNC-REVIEW.md
+- docs/TEMPLATE-CATALOG.md
+- docs/advanced-duplicates.md
+- docs/archive-cache.md
+- docs/deployment.md
+- docs/file-organization.md
+- docs/meshory-linux-deployment.md
+- docs/model-sidecars.md
+- docs/studio-api.md
+- docs/studio-mcp.md
+- docs/studio-service.md
+- docs/validation-plan.md
+- package-lock.json
+- package.json
+- scripts/Build-Preview.ps1
+- scripts/Build-Windows.ps1
+- scripts/New-Icon.ps1
+- scripts/Studio-Service.ps1
+- scripts/benchmark_archive_hash.py
+- scripts/benchmark_catalog.mjs
+- scripts/benchmark_catalog.py
+- scripts/check-cad-engine.cjs
+- scripts/check-ipc-arguments.mjs
+- scripts/check-ipc.mjs
+- scripts/meshory-systemd.sh
+- scripts/studio-service.sh
+- scripts/test_benchmark_archive_hash.py
+- src-tauri/Cargo.lock
+- src-tauri/Cargo.toml
+- src-tauri/build.rs
+- src-tauri/capabilities/main.json
+- src-tauri/icons/icon.ico
+- src-tauri/icons/source.png
+- src-tauri/migrations/022_geometry_content_hash.sql
+- src-tauri/migrations/023_archive_content_hash.sql
+- src-tauri/migrations/024_copy_journal.sql
+- src-tauri/migrations/025_studio_provenance.sql
+- src-tauri/migrations/026_scheduled_scan_retries.sql
+- src-tauri/migrations/027_thumbnail_revisions.sql
+- src-tauri/migrations/028_copy_undo_recovery.sql
+- src-tauri/src/archive_catalog.rs
+- src-tauri/src/archive_duplicates.rs
+- src-tauri/src/archives.rs
+- src-tauri/src/auto_backup.rs
+- src-tauri/src/background.rs
+- src-tauri/src/cache.rs
+- src-tauri/src/duplicate_review.rs
+- src-tauri/src/duplicates.rs
+- src-tauri/src/file_operations.rs
+- src-tauri/src/file_operations/copy.rs
+- src-tauri/src/file_safety.rs
+- src-tauri/src/geometry_analysis.rs
+- src-tauri/src/lib.rs
+- src-tauri/src/local_ai.rs
+- src-tauri/src/main.rs
+- src-tauri/src/model_sets.rs
+- src-tauri/src/monitor.rs
+- src-tauri/src/organization.rs
+- src-tauri/src/portability.rs
+- src-tauri/src/power.rs
+- src-tauri/src/preview.rs
+- src-tauri/src/print_details.rs
+- src-tauri/src/printing.rs
+- src-tauri/src/relocation.rs
+- src-tauri/src/scanner.rs
+- src-tauri/src/scheduler.rs
+- src-tauri/src/studio.rs
+- src-tauri/src/thumbnail_jobs.rs
+- src-tauri/src/updates.rs
+- src-tauri/tauri.preview.conf.json
+- src-tauri/tests/common-controls-v6.manifest
+- src-tauri/tests/event_bus_harness.rs
+- src/Advanced.tsx
+- src/AiConsent.test.ts
+- src/AiConsent.ts
+- src/AmfGeometry.test.ts
+- src/AmfGeometry.ts
+- src/AmfLoader.test.ts
+- src/ArchiveCompanions.test.ts
+- src/ArchiveCompanions.ts
+- src/ArchiveDuplicateReview.test.tsx
+- src/ArchiveDuplicateReview.tsx
+- src/ArchiveFormat.test.ts
+- src/ArchivePreview.test.tsx
+- src/ArchivePreview.tsx
+- src/ArchivePreviewModel.test.ts
+- src/ArchivePreviewModel.ts
+- src/BackgroundActivity.test.tsx
+- src/BackgroundActivity.tsx
+- src/BackgroundObjDeferral.test.tsx
+- src/BackgroundThumbnails.tsx
+- src/BatchText.test.tsx
+- src/BatchText.tsx
+- src/DuplicateHashProgress.test.tsx
+- src/DuplicateHashProgress.tsx
+- src/Duplicates.tsx
+- src/FbxResources.test.ts
+- src/FbxResources.ts
+- src/FileOrganizationPlanner.tsx
+- src/FilesystemObjThumbnail.test.ts
+- src/Formats.ts
+- src/GeometryAnalysis.worker.ts
+- src/GeometryAnalysisClient.test.ts
+- src/GeometryAnalysisClient.ts
+- src/GeometryDuplicates.tsx
+- src/GeometryFingerprint.test.ts
+- src/GeometryFingerprint.ts
+- src/GeometrySourceHash.test.ts
+- src/GeometrySourceHash.ts
+- src/GltfLoader.test.ts
+- src/GltfResources.test.ts
+- src/GltfResources.ts
+- src/Library.tsx
+- src/ObjMaterials.test.ts
+- src/ObjMaterials.ts
+- src/ObjWorker.test.ts
+- src/Organization.tsx
+- src/Power.tsx
+- src/Preview.tsx
+- src/PrintDetails.tsx
+- src/Printing.tsx
+- src/RelocationReview.tsx
+- src/Safe3mf.ts
+- src/SafeAmf.test.ts
+- src/SafeAmf.ts
+- src/SemanticIndexProgress.test.tsx
+- src/SemanticIndexProgress.tsx
+- src/StudioLineage.tsx
+- src/StudioWorkspace.test.tsx
+- src/StudioWorkspace.tsx
+- src/ThreeMfGeometry.test.ts
+- src/ThreeMfGeometry.ts
+- src/ThreeMfLoader.test.ts
+- src/ThreeMfMetadata.test.ts
+- src/Thumbnail.worker.ts
+- src/ThumbnailCacheKey.test.ts
+- src/ThumbnailCacheKey.ts
+- src/ThumbnailDescription.test.ts
+- src/ThumbnailDescription.ts
+- src/ThumbnailGeometry.test.ts
+- src/ThumbnailGeometry.ts
+- src/ThumbnailRender.worker.ts
+- src/ThumbnailRenderPolicy.test.ts
+- src/ThumbnailRenderPolicy.ts
+- src/ThumbnailStaleResult.test.tsx
+- src/WorkflowEditor.test.ts
+- src/WorkflowEditor.tsx
+- src/main.tsx
+- studio-engines/rembg/pyproject.toml
+- studio-engines/rembg/uv.lock
+- studio-service/deploy/systemd/meshory-studio.service
+- studio-service/meshory/__init__.py
+- studio-service/meshory/api.py
+- studio-service/meshory/artifact_store.py
+- studio-service/meshory/background_removal.py
+- studio-service/meshory/comfy_image.py
+- studio-service/meshory/cookie_cutter.py
+- studio-service/meshory/decorative_insert.py
+- studio-service/meshory/generation.py
+- studio-service/meshory/gridfinity.py
+- studio-service/meshory/image_tools.py
+- studio-service/meshory/layered_relief.py
+- studio-service/meshory/maintenance.py
+- studio-service/meshory/mcp_bridge.py
+- studio-service/meshory/mesh.py
+- studio-service/meshory/mesh_edit.py
+- studio-service/meshory/models.py
+- studio-service/meshory/multicolor_sign.py
+- studio-service/meshory/nameplate.py
+- studio-service/meshory/phone_stand.py
+- studio-service/meshory/print_3mf.py
+- studio-service/meshory/print_checks.py
+- studio-service/meshory/print_gallery.py
+- studio-service/meshory/print_primitives.py
+- studio-service/meshory/queue.py
+- studio-service/meshory/rembg_runner.py
+- studio-service/meshory/segmentation.py
+- studio-service/meshory/svg_extrude.py
+- studio-service/meshory/textures.py
+- studio-service/meshory/trophy.py
+- studio-service/meshory/triposr_runner.py
+- studio-service/meshory/workflows.py
+- studio-service/pyproject.toml
+- studio-service/tests/test_artifact_store.py
+- studio-service/tests/test_comfy_image.py
+- studio-service/tests/test_maintenance.py
+- studio-service/tests/test_mcp_bridge.py
+- studio-service/tests/test_model_registry.py
+- studio-service/tests/test_multicolor_sign.py
+- studio-service/tests/test_queue_history.py
+- studio-service/tests/test_queue_resources.py
+- studio-service/tests/test_layered_relief.py
+- studio-service/tests/test_service.py
+- studio-service/tests/test_systemd_deployment.py
+- studio-service/tests/test_trophy.py
+- studio-service/uv.lock
+- vite.config.ts
+
+## Cargo storage-management increment, 2026-12-18
+
+The commits `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6` and
+`60dcc23b4344632956187d3f0f601ff2bce8f604` record the storage policy,
+validation wrapper and threshold-safety follow-up. Both are synchronized to
+the authorized development branch. Windows validation #88 and Dependency
+audit #83 passed. Formatting wrapper invocations passed; a forced low-threshold
+check preserved protected release output and skipped cleanup. The active Cargo
+target measured 4.62 GiB, below the 10 GiB target at the last recorded scan.
+
+## A2 sidecar-cache increment review, 2026-12-18
+
+The reviewed commit `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c` and status
+checkpoint `15327c35a22304e989e70fb6ef4b6f80e3312371` are synchronized on the
+authorized branch. The source commit was based on head
+`60dcc23b4344632956187d3f0f601ff2bce8f604`. Its Stage A source, tests and
+documentation paths are `src-tauri/src/cache.rs`,
+`src/FilesystemObjThumbnail.test.ts`, `src/Formats.ts`,
+`src/ModelContentFingerprint.test.ts`, `src/ModelContentFingerprint.ts`,
+`src/Preview.tsx`, `src/ThumbnailCacheKey.test.ts`,
+`src/ThumbnailCacheKey.ts`, `src/ThumbnailRenderPolicy.test.ts`,
+`src/ThumbnailRenderPolicy.ts`, `docs/FEATURE-INVENTORY.md`,
+`docs/IMPLEMENTATION-AUDIT.md`, `docs/PROGRESS.md`,
+`docs/validation-plan.md`, and `docs/SYNC-REVIEW.md`.
+
+These changes hash exact primary and companion bytes for persisted filesystem
+preview cache identity and validate the active location revision before cache
+writes. The outgoing diff was reviewed for credentials, access tokens,
+personal information, private paths, private network addresses,
+model-library data and unrelated environment information; none was found.
+Generated outputs, recovery bundles and all uncommitted Stage B files are
+excluded. Publication used the authorized normal fast-forward Git workflow;
+the denied `create_blob` operation was not used. GitHub confirms PR #1 at the
+new head. Inspect Actions runs #89 and #84 before the next release gate.
+
+## A2 durable scan-resume increment review, 2026-12-18
+
+Local commit `ea632a0699153964cff9261e839c5d2f5275ca67` is a direct child of
+the synchronized remote head `8a424e8714900f3156831edc6e7f8ac190d26a0e`.
+The reviewed outgoing paths are:
+
+- `src-tauri/migrations/029_resumable_scan_work.sql`
+- `src-tauri/src/lib.rs`
+- `src-tauri/src/portability.rs`
+- `src-tauri/src/scanner.rs`
+- `src/Library.tsx`
+- `docs/FEATURE-INVENTORY.md`
+- `docs/IMPLEMENTATION-AUDIT.md`
+- `docs/MASTER-ROADMAP.md`
+- `docs/validation-plan.md`
+
+The increment adds a durable per-scan work queue, resume controls, bounded
+queue writes, archive and geometry cache revalidation, and regression coverage.
+The staged diff and commit history were reviewed. A targeted sensitive-pattern
+scan found no credentials, access tokens, private paths, private network
+addresses, personal information, proprietary model-library content, or
+unrelated environment data. Synthetic archives and tests are generated at
+runtime; no user model files or network-share paths are published. Preserved
+dirty Studio files, virtual environment, build output, recovery bundles, and
+`artifacts/` are excluded.
+
+Publication has not yet been attempted for this commit. Use the authorized
+normal Git fast-forward flow and supported command review, then update PR #1
+and inspect the new Windows validation and dependency audit results. Do not use
+the separately denied `create_blob` operation.
