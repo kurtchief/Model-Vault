@@ -5,28 +5,27 @@
 ### At a glance
 
 - Branch `codex/meshory-development`, package version 1.2.0. Latest local
-  source commit `dbaa38026cc8d8828d4d21076668b477b73f8c53` follows synchronized
-  head `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5` and is 383 commits beyond
-  `main`. The published checkpoint is 382 commits beyond `main`. A reviewed
+  source commit `8f914ddac0a51a13e7962be1b406ad8f9ce6668c` follows synchronized
+  head `e8d5c317b41126f7cf90d0d826cfe1883a704b0d` and is 385 commits beyond
+  `main`. The published checkpoint is 384 commits beyond `main`. A reviewed
   publication previously advanced the remote by fast-forward after checking
   ancestry. Reconciliation preserved the three previously remote-only commits
-  without rewriting history. The public outgoing inventory has 211 paths, with
-  209 UTF-8 text files and two icon assets. This A2 source commit awaits its
-  separate reviewed publication. A recovery ref and verified local Git bundle
-  preserve history.
+  without rewriting history. The public outgoing inventory now has 213 paths,
+  with 211 UTF-8 text files and two icon assets. The X09 source commit awaits a
+  reviewed push. A recovery ref and verified local Git bundle preserve history.
 - Estimated functional implementation is 68% for Stage A, 25% for Stage B,
   and 38% overall. Acceptance and release validation is estimated at 40% by
-  scope, with 0 of 18 external checklist items cleared. These are broad
+  scope, with 0 of 19 external checklist items cleared. These are broad
   scope-weighted estimates. Incomplete or unverified functionality remains
   open.
-- Executable portions exist in 2 of 77 reference templates and 12 of 15
+- Executable portions exist in 2 of 77 reference templates and 13 of 15
   additional templates. Three optional AI provider adapters are cataloged for
   TripoSR, ComfyUI, and rembg. None has completed real inference or hardware
   acceptance. X07 is an additional deterministic image-to-3MF engine.
-- The full Studio service suite passed 99 tests in 135.03 seconds. A focused
-  four-test X11/gallery run also passed, covering cancellation, invalid layouts,
-  and 3MF output topology. Python byte-compilation and `git diff --check` passed.
-  The latest frontend gate
+- The full Studio service suite passed 102 tests in 140.97 seconds. The focused
+  X11/gallery suite passed four tests and the X09 suite passed three. Coverage
+  includes cancellation, bounds, closed STL/3MF topology and fit disclosures.
+  Python byte-compilation and `git diff --check` passed. The latest frontend gate
   remains 139 Vitest tests across 40 files. The focused geometry suite passed
   13 tests after remote-history reconciliation. The latest locked Rust gate
   passed 197 unit tests with eight opt-in diagnostics ignored plus one
@@ -55,8 +54,8 @@
   capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
   Linux and GPU acceptance remain unavailable here.
 - Draft PR #1 remains open and draft against `main` at synchronized head
-  `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Windows validation #84 and
-  Dependency audit #79 passed on that head. Windows validation #81 had failed because
+  `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Windows validation #85 and
+  Dependency audit #80 passed on that head. Windows validation #81 had failed because
   its expected path retained an 8.3 alias while production canonicalized the
   destination root. Test commit `3a38914` now derives its expectation through
   that canonical root resolver, and hosted run #82 passed. The denied
@@ -69,11 +68,11 @@
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
 the three formerly remote-only commits as ancestors. The latest synchronized
-checkpoint before the current A2 search increment is
-`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. The prior reviewed range was
+checkpoint before the X09 increment is
+`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. The prior reviewed range was
 fast-forwarded without rewriting history. Draft PR #1 remains open in draft
-state; Windows validation #84 and Dependency audit #79 passed on that
-checkpoint. Source commit `dbaa380` is the current local A2 implementation
+state; Windows validation #85 and Dependency audit #80 passed on that
+checkpoint. Source commit `8f914dd` is the current local X09 implementation
 increment and has not yet received hosted validation. See
 `docs/SYNC-REVIEW.md` for the outgoing content review. Recovery refs and the
 verified local Git bundle remain preserved.
@@ -116,7 +115,7 @@ workflows. Production release readiness remains provisional.
 | B9 | Planned | Most of the 35 reference printing workflows remain unimplemented. |
 | B10 | Planned | The 32 reference gaming workflows, including sound and voice, remain unimplemented. |
 | B11 | Planned | Product and branding reference workflows remain unimplemented. |
-| B12 | Partial | Twelve additional templates have executable portions. X11 now generates a flat-bottomed compartment organizer using the 42 mm pitch and 7 mm height units. Mating feet, stack lip, hardware recesses and baseplate compatibility remain unimplemented. Three additional templates and all external acceptance remain open. |
+| B12 | Partial | Thirteen additional templates have executable portions. X09 generates a dimensioned single-piece trophy cup in closed STL/3MF with an opening/wall fit report. Handles, engraving and physical strength acceptance remain open. X11 remains flat-bottomed and is not baseplate-compatible. X08 and X13 remain unimplemented, as does all external acceptance. |
 | B13 | Partial | Visual workflows, conditions, batches, recipes, and schedules exist. Broader typed nodes and restart recovery remain. |
 | B14 | Planned | Rigging, animation, audio/TTS, video, splats, live sculpting, and AR engines remain. |
 | B15 | Partial | Local REST, catalog import, and optional authenticated MCP exist. Remote registry, cost controls, and deployment guidance remain. |
@@ -135,9 +134,9 @@ Meshory work includes an isolated integrated workspace, authenticated durable
 Python service, bounded job and artifact storage, job history and diagnostics,
 provider inventory, workflow editing and execution, mesh and image processing,
 printable STL/3MF primitives, selected templates, REST/MCP integration, the
-X04 two-material wall sign, and the X11 Gridfinity-dimensioned organizer
-prototype. Template records distinguish partial local implementation from
-real inference and external acceptance.
+X04 two-material wall sign, the X09 trophy cup and the X11 Gridfinity-dimensioned
+organizer prototype. Template records distinguish partial local implementation
+from real inference and external acceptance.
 
 ### Latest actual validation
 
@@ -153,6 +152,12 @@ real inference and external acceptance.
   rejection, and cancellation before publication. Python byte-compilation
   passed. The generated organizer has no mating feet, stacking lip, or hardware
   recesses and is not baseplate-compatible.
+- The X09 trophy increment passed the full Studio service suite with 102 tests
+  in 140.97 seconds. Three focused trophy/gallery tests passed. They verify
+  bounded proportions, cancellation cleanup, a closed STL mesh, closed 3MF
+  topology and truthful fit-report fields. Python byte-compilation passed. The
+  cup has no handles or engraving, and structural strength and physical fit
+  were not validated.
 - Vitest last passed 139 tests across 40 files. The production frontend build
   passed with existing OpenCascade externalization and large-chunk warnings.
   Frontend source did not change in this increment. Rust tests did change, and
@@ -183,14 +188,13 @@ No critical automated regression is currently reproduced. Stage A and B still
 contain substantial P1 functionality gaps. Noncritical issues include six
 existing Clippy warnings and frontend externalization/chunk-size warnings.
 
-The A2 search source increment `dbaa38026cc8d8828d4d21076668b477b73f8c53`
-follows synchronized checkpoint
-`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Windows validation #84 and
-Dependency audit #79 passed on that preceding checkpoint. The local Rust suite
-passed 197 tests with eight optional diagnostics ignored plus one MockRuntime
-event test. The code and its status documentation are the current reviewed
-publication increment. The earlier denied blob action was not retried and
-remains a separate unresolved review decision. A
+The X09 source commit `8f914ddac0a51a13e7962be1b406ad8f9ce6668c` follows
+synchronized checkpoint `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Windows
+validation #85 and Dependency audit #80 passed on that preceding checkpoint.
+The local Studio suite passed 102 tests in 140.97 seconds, with three focused
+X09/gallery tests and Python byte-compilation passing. The current source and
+status documentation form the outgoing increment. The earlier denied blob
+action was not retried and remains a separate unresolved review decision. A
 manual preview launch, reachable
 approved share, Node 22 CI, installer tools, production signing, T4 hardware,
 representative slicers, and Linux/Proxmox validation are external gates.
@@ -210,8 +214,8 @@ Next major tasks:
 2. Continue locally executable A3 recovery cases and close feasible A4/A5
    gates. The preview remains provisional while installer and runtime acceptance
    are unavailable.
-3. Implement X11 mating feet/stacking and the remaining feasible B12 templates,
-   retaining the prototype's explicit compatibility limits until then.
+3. Implement the remaining feasible B12 templates X08 and X13, and improve
+   X11 mating interfaces while preserving its explicit current limits.
 4. Extend B2 with model setup and remote-worker lifecycle. Real inference,
    hardware and GPU memory validation need a reachable worker.
 5. Build reusable B3–B8 processing engines, then implement verified reference
@@ -224,16 +228,16 @@ waits.
 
 ### Current task and exact resume point
 
-The latest source commit is `dbaa38026cc8d8828d4d21076668b477b73f8c53`.
-It adds NFC canonical normalization plus Unicode lowercase for shared text
-search, library folder filters and archive-folder comparisons. The locked
-offline all-target Rust suite passed 197 tests, with eight optional diagnostics
-ignored plus one MockRuntime event test. Formatting and Clippy passed, with six
-existing warnings. The last synchronized head `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`
-passed Windows validation #84 and Dependency audit #79. Resume with residual A2
-format, sidecar and full-library behavior, then advance A3 and feasible A4/A5
-gates. Full case folding, real folder-tree runtime behavior, network shares,
-installer packaging, desktop launch and production acceptance remain open.
+The latest source commit is `8f914ddac0a51a13e7962be1b406ad8f9ce6668c`.
+It adds X09, a bounded local CPU trophy-cup generator with STL/3MF output. The
+full Studio service suite passed 102 tests in 140.97 seconds, and three focused
+X09/gallery tests passed. The last synchronized head
+`e8d5c317b41126f7cf90d0d826cfe1883a704b0d` passed Windows validation #85 and
+Dependency audit #80. Resume with residual A2 format, sidecar and full-library
+behavior, then advance A3 and feasible A4/A5 gates. X09 handles, engraving,
+strength and physical acceptance remain open. Full case folding, network
+shares, installer packaging, desktop launch and production acceptance also
+remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

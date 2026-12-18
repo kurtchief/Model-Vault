@@ -20,6 +20,11 @@ or 3MF with a dimensional fit report. It has no mating feet or stacking socket,
 so it must not be presented as compatible with a Gridfinity baseplate. Physical
 fit and slicer acceptance remain open.
 
+The print gallery also exposes the partial X09 trophy template. It builds a
+closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall
+report. Handles, engraving, structural strength and physical acceptance remain
+unverified.
+
 The sections below describe the target architecture. Baseline Model-Vault remains
 a local Tauri/React app with Rust commands and SQLite. It must remain useful when
 Python, network, GPU and AI providers are unavailable.

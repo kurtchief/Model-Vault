@@ -2780,5 +2780,27 @@ reported 119.24 seconds for the library tests. `cargo clippy --locked --offline
 change. `git diff --check` passed. Frontend and Studio-service sources were not
 changed by this increment. The prior synchronized checkpoint
 `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5` passed hosted Windows validation
-#84 and Dependency audit #79. Hosted checks for the A2 source commit remain
-pending publication.
+#84 and Dependency audit #79. The A2 source and documentation were then
+fast-forward synchronized at `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`.
+Windows validation #85 and Dependency audit #80 passed on that head.
+
+## B12 X09 trophy template, 2026-12-17
+
+Source commit `8f914ddac0a51a13e7962be1b406ad8f9ce6668c` adds a bounded local
+CPU trophy-cup generator with adjustable base, stem, cup and wall dimensions.
+It generates one closed tapered cup-and-base mesh and exports STL or 3MF. The
+fit report includes opening and wall dimensions and discloses that handles and
+engraving are absent.
+
+From `studio-service`, the focused command
+`.venv\Scripts\python.exe -m pytest tests/test_trophy.py tests/test_service.py -q -k 'trophy or print_gallery_exposes_versioned_schemas' --basetemp=..\artifacts\validation\pytest-x09-focused`
+passed 3 tests, with 52 deselected. It checks bounds, cancellation cleanup,
+closed STL/3MF edge topology, the template schema and the fit report. The full
+command
+`.venv\Scripts\python.exe -m pytest -q --basetemp=..\artifacts\validation\pytest-x09-full`
+passed 102 tests in 140.97 seconds. Python byte-compilation and
+`git diff --check` passed. Windows validation #85 and Dependency audit #80
+passed on the prior synchronized head
+`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. The X09 increment still needs
+hosted checks. Slicer compatibility, strength and physical acceptance remain
+open.

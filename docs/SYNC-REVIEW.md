@@ -3,20 +3,22 @@
 ## Current branch and remote
 
 The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The latest synchronized checkpoint before the A2
-search increment is `3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`, based on
+`codex/meshory-development`. The latest synchronized checkpoint before the X09
+increment is `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`, based on
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
 `bdc119b3b992939c7b8cef4c88ea9b4d06db0907` preserves the three formerly
 remote-only commits. The current local source head is
-`dbaa38026cc8d8828d4d21076668b477b73f8c53`, one implementation commit ahead
-of that remote checkpoint and 383 commits beyond `main`. The complete outgoing
-tree has 211 paths. The A2 source increment changes four existing tracked
-paths. Publication is pending at this review checkpoint.
+`8f914ddac0a51a13e7962be1b406ad8f9ce6668c`, one implementation commit ahead
+of that remote checkpoint and 385 commits beyond `main`. The complete outgoing
+tree has 213 paths. The X09 source increment changes five paths, including the
+new `studio-service/meshory/trophy.py` and
+`studio-service/tests/test_trophy.py`. Publication is pending at this review
+checkpoint.
 
 A GitHub connector lookup confirmed open draft PR #1 targets `main` from
 `codex/meshory-development` at the prior synchronized head
-`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Dependency audit #79 and Windows
-validation #84 both passed on that head. The A2 source increment still needs
+`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Windows validation #85 and
+Dependency audit #80 both passed on that head. The X09 source increment needs
 its hosted workflow run.
 Windows validation #81 had failed because the expected destination retained an
 8.3 Windows directory alias while production canonicalized the destination
@@ -62,24 +64,35 @@ address. The sanitized audit contains repository findings and no unrelated
 library or infrastructure data. The denied operation's specific trigger
 remains unknown because its reason was not supplied in the session.
 
+The outgoing tree now contains 213 paths, including 211 UTF-8 text files and
+two icon assets. The two additional paths are the X09 source module and its
+synthetic test file.
+
 The earlier X11 source review covers the four tracked files changed by commit
 `1f5d7f3`. They contain a bounded Gridfinity-dimensioned organizer prototype,
 its STL/3MF gallery integration, and synthetic service tests. The prototype
 does not implement mating feet, a stacking socket, or hardware recesses and is
-not baseplate-compatible. The current A2 source review covers four tracked
+not baseplate-compatible. The earlier A2 source review covers four tracked
 files changed by commit `dbaa380`. They add the pinned Unicode normalization
 dependency and update shared search and folder-prefix behavior with synthetic
 regressions. A targeted scan of the A2 source diff found no credentials,
 private infrastructure addresses, personal data, private paths, or
-model-library content. The local test outputs, recovery bundle, virtual
-environment, and other `artifacts/` content are excluded from staging and
-publication. The accompanying documentation diff is reviewed in the same
-publication batch.
+model-library content. That increment was later published in the fast-forward
+to `e8d5c31`.
+
+The current X09 source review covers five changed paths from commit `8f914dd`.
+They define the original bounded CPU trophy geometry, schema/gallery
+integration, and synthetic topology, bounds, cancellation and API tests. The
+model intentionally has no handles or engraving. A targeted scan of the X09
+source and accompanying documentation diff found no credentials, private
+infrastructure addresses, personal data, private paths, or model-library
+content. The local test outputs, recovery bundle, virtual environment, and
+other `artifacts/` content are excluded from staging and publication.
 
 At this review checkpoint, the synchronized branch head is
-`3d9a7a71a1b08531c40e3ef67ba4c8182f0278d5`. Draft PR #1 remains open and
-points at that head. The A2 source commit is awaiting a fresh reviewed push.
-Windows validation #84 and Dependency audit #79 passed on the synchronized
+`e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Draft PR #1 remains open and
+points at that head. The X09 source commit is awaiting a fresh reviewed push.
+Windows validation #85 and Dependency audit #80 passed on the synchronized
 head. The next published head will require new hosted validation. Approval for
 earlier pushes did not resolve the separate previous `create_blob` denial.
 
@@ -104,6 +117,11 @@ diff found no drive paths, credential assignments, private IPv4 addresses,
 private-key headers, or email addresses. Manual review confirmed the
 regression fixtures are synthetic and the documentation contains no private
 infrastructure or model-library details.
+
+For the X09 increment, a separate scan of the source commit and documentation
+diff found no drive paths, credential assignments, private IPv4 addresses,
+private-key headers, or email addresses. Manual review confirmed the fixture
+is synthetic and the documentation includes no private user or system data.
 
 ## Outgoing file inventory relative to main
 
@@ -302,6 +320,7 @@ infrastructure or model-library details.
 - studio-service/meshory/segmentation.py
 - studio-service/meshory/svg_extrude.py
 - studio-service/meshory/textures.py
+- studio-service/meshory/trophy.py
 - studio-service/meshory/triposr_runner.py
 - studio-service/meshory/workflows.py
 - studio-service/pyproject.toml
@@ -316,5 +335,6 @@ infrastructure or model-library details.
 - studio-service/tests/test_layered_relief.py
 - studio-service/tests/test_service.py
 - studio-service/tests/test_systemd_deployment.py
+- studio-service/tests/test_trophy.py
 - studio-service/uv.lock
 - vite.config.ts
