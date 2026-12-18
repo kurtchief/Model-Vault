@@ -1,24 +1,35 @@
 # Model-Vault / Meshory master roadmap
 
 The current implementation and test results are recorded in [progress](PROGRESS.md).
-Studio has an opt-in local workspace, a durable service, STL workflows and print
-checks, and a TripoSR adapter awaiting real inference validation. See
-[Studio requirements](AI-STUDIO-REQUIREMENTS.md) for remaining acceptance work.
 
-Live implementation commit `c631ec6443f589a6d31e506830bf226254416d1c` adds
-ICU4X Unicode 18 default full case folding to shared library search. The locked
-offline all-target Rust suite passed 199 library tests, with eight optional
-diagnostics ignored, plus one MockRuntime event test. Rust formatting and
-Clippy passed with six existing warnings, and the locked Windows release build
-passed. This commit is local and awaits reviewed synchronization. The preceding
-X09 commit is synchronized at `022cb714ace8cb6517f34a924ac73dcaf6c19e0c`.
-Windows validation #86 and Dependency audit #81 both passed on that head.
-Vitest remains at 139 tests across 40 files. X09
-strength and physical fit remain open. X11 is a partial flat-bottomed 42 mm
-pitch organizer without mating feet, stack lip or baseplate compatibility.
-Linux deployment and real GPU inference have not been run. The isolated
-Windows preview has no installer. Current estimates, full validation results
-and remaining work are kept in [progress](PROGRESS.md).
+## Mandatory development sequence, 2026-12-18
+
+Stage A Model-Vault has exclusive functional priority. Stage B Meshory AI Studio
+implementation is paused until the Stage A completion gate below is satisfied.
+Preserve all existing Stage B files, tests, documents and commits. Do not remove
+or revert them. During the pause, touch Stage B code only to fix a compilation
+failure, security issue or regression that affects Model-Vault. The partial X13
+multicolor-logo work in the local tree is preserved and is not counted as
+complete or published.
+
+The gate requires completion of all original Model-Vault functional
+requirements and ten v1.2 milestones; remaining library-management and safe
+physical-file-management work; passing feasible automated regression tests and
+frontend/Rust production builds; no known critical security or data-integrity
+defects; verified migration and recovery tests; a usable isolated Windows
+preview; installer packages where the environment permits; reviewed commits
+synchronized to the authorized development branch; reviewed GitHub Actions
+results; and a named standalone Model-Vault baseline commit. Track functional
+implementation, automated validation and external acceptance separately.
+External hardware, network-share, signing, installer-tool and manual desktop
+checks may stay open only when they truly require those external resources.
+Missing implementable functionality cannot be labeled an external blocker.
+
+The latest synchronized checkpoint is `62d6e153c1d1f57a2133470955f76b4309bded54`
+on `codex/meshory-development`. Windows validation #87 and Dependency audit
+#82 passed on that commit. A new Stage A only progress checkpoint is in
+[progress](PROGRESS.md). Historical Stage B scope and evidence remain below and
+in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
 
 ## Development execution order
 
@@ -100,17 +111,17 @@ Statuses mean: **implemented** = source is present; **verified** = the relevant 
 | A2 | Complete library and background functionality | partial | Archive cache identity uses complete-source SHA-256 and invalidates members, hashes, thumbnails, retries and metadata for same-size/same-time replacements. Tests cover changed members, interrupted publication, unavailable paths, reconnect, and a 32 MiB archive. The reachable synthetic share regression passed in debug and optimized profiles. Optimized 32 MiB replacement-write, changed-content reindex and unchanged-content verification/cache-reuse timings were 0.570, 1.691 and 0.228 seconds. Sidecar, package, parser and background-thumbnail paths have bounded fixtures. Shared search now uses NFC and ICU4X 2.4.0 default full case folding with Unicode 18 data. A failed first restore removes only its partial catalog and sidecars while retaining the staged backup. A subprocess regression now terminates inside an uncommitted first-install restore, verifies the staged backup and hot journal survive, and confirms the next startup restores and validates the catalog. Real power-loss and disk-full recovery, whole-share outages, WebView2, large-library runtime and cold-server throughput gates remain. |
 | A3 | Reviewed physical organization and recovery | partial | Copy plans, verified copy, durable journal, recovery and confirmed undo are implemented. Schema 28 journals a same-directory undo recovery path and phase, verifies content after quarantine, preserves changed output for manual review and resumes safely after interruption. Prepared, running, review and undoing plans remain visible beyond the 20-plan recent-history window. The latest locked all-target suite passed 199 library tests, with eight opt-in diagnostics ignored, plus one MockRuntime event test. Windows destination ancestors are held through review and undo, and recovery paths outside the reviewed folder are rejected. Mapped-share outage behavior, junction fixture assertions, blocked operating-system reads and real disk-full acceptance remain open. |
 | A4 | Release validation, security, performance and packaging | partial | On 2026-12-17 the Tauri release executable compiled successfully. MSI packaging failed when the isolated runner could not resolve GitHub to download WiX. The executable is unsigned and no installer was produced. Local test, build, archive and IPC/security checks passed, while installer install/upgrade/rollback, Node 22 CI, WebView2, signing and external runtime gates remain. |
-| A5 | Stable v1.x baseline | partial | Treat the current branch as a provisional implementation baseline for isolated Stage B work because all rerun local automated gates pass. Do not claim production readiness. A4 packaging and external runtime gates remain open, and any new core regression returns priority to Stage A. |
+| A5 | Standalone stable v1.x baseline | partial | The mandatory Stage A functional and release gate remains open. No standalone baseline commit has been identified. |
 
 ### Stage A validation gates
 
-The latest local and hosted gate results are summarized in [PROGRESS.md](PROGRESS.md). The Studio suite passed 102 tests in 140.97 seconds and three focused X09/gallery tests passed. Python byte-compilation passed. Vitest last passed 139 tests across 40 files. The latest locked Windows Cargo all-target suite passed 199 library tests, with eight optional diagnostics ignored, plus one MockRuntime event test. It includes full-casefold search regressions and a subprocess test that exits during an uncommitted first-install restore, then verifies recovery from the staged backup. Rust formatting and Clippy passed with six existing warnings, and the locked Windows release build passed. Windows validation #86 and Dependency audit #81 apply to X09 head `022cb714ace8cb6517f34a924ac73dcaf6c19e0c`; the full-casefold source commit awaits hosted checks. TypeScript/Vite, preview compilation, IPC/CSP and argument checks, CAD fixture smoke tests, and the cached offline npm audit passed at their recorded checkpoints. No installer was generated. Systemd installation, cold-server outage, real power-loss and disk-full restore, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The production baseline remains provisional.
+The latest local and hosted gate results are summarized in [PROGRESS.md](PROGRESS.md). Historical local gates include the full Studio, frontend, Rust, formatting, Clippy, build, IPC/CSP, CAD and restore-recovery tests described there. Hosted Windows validation #87 and Dependency audit #82 passed for synchronized head `62d6e153c1d1f57a2133470955f76b4309bded54`. After the Cargo debug-profile cleanup, the locked compact-profile all-target Rust suite passed 199 library tests, with eight optional diagnostics ignored, plus one MockRuntime event test. The locked Windows release build completed on the current tree. No installer was generated. Systemd installation, cold-server outage, real power-loss and disk-full restore, installer/upgrade/rollback, signing, Node 22 CI, WebView2, GPU and representative-output acceptance remain open. The standalone Stage A baseline has not been established.
 
 ## Stage B — integrated Meshory AI Studio
 
 Reference research was refreshed on 2026-12-17 from [3D AI Studio tools](https://www.3daistudio.com/Tools), its [template catalog](https://www.3daistudio.com/templates), [Flow docs](https://docs.3daistudio.com/flow/overview), and [API docs](https://www.3daistudio.com/Platform/API/Documentation/overview). The detailed template list enumerates 77 entries: 35 printing, 32 game development, 5 product/e-commerce, and 5 branding/marketing, while the live navigation still says 73 and labels printing as 31. The detailed entries remain the counting basis, and the live page discrepancy is recorded. See individually tracked rows in [TEMPLATE-CATALOG.md](TEMPLATE-CATALOG.md) and individually tracked named tools in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Names and broad input/output modalities are cataloged as public reference facts; proprietary artwork, prompts, implementation, and branding are not copied.
 
-Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Studio remains opt-in and the offline library remains available without its service. Stage A release acceptance is provisional. Milestones are:
+Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Existing Studio work remains preserved and the offline library remains available without its service. New Stage B implementation is paused until the mandatory Stage A gate passes. Milestones are:
 
 | Milestone | Target |
 |---|---|
@@ -136,8 +147,8 @@ Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREME
 2. Close A1 geometry safety and regression gaps, then complete A2 outstanding items.
 3. Implement A3 using explicit plans, copy verification, journaling, recovery and undo.
 4. Execute A4 and establish the provisional/stable boundary for A5.
-5. Continue B0 and isolated B1/B2 design while external gates remain blocked; implement only behind explicit availability and feature controls.
-6. Work through B3–B16 with real engines, per-entry acceptance evidence and honest blocked states. Do not claim gallery cards as implementations.
+5. Keep Stage B implementation paused while any Stage A functional requirement or feasible automated gate remains open.
+6. After the named standalone Stage A baseline passes the mandatory gate, resume the preserved B0–B16 plan without duplicating existing work.
 
 ## Priority and execution policy, 2026-12-17
 

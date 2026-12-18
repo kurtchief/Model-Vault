@@ -1,5 +1,59 @@
 # Post-implementation validation plan
 
+## Cargo build artifact cleanup and compact validation, 2026-12-18
+
+The initial Cargo target consumed 19.02 GiB. `target/debug` accounted for
+16.52 GiB, including 13.43 GiB in `debug/build` and 2.85 GiB in
+`debug/incremental`. The `debug/build/modelvault` subtree alone used 8.41 GiB
+across multiple fingerprints. `target/release` used 2.50 GiB, with 2.24 GiB
+in `release/build`. Debug/release `deps`, release incremental, and release
+bundle directories were absent or empty. There was one repository Cargo target
+directory and no `CARGO_TARGET_DIR` override.
+
+Before cleanup, the process check found no Cargo, rustc, pytest or Python test
+process. Cargo's dry run reported 16,522 files and 16.5 GiB for the dev profile.
+`cargo clean --profile dev --manifest-path src-tauri/Cargo.toml` removed only
+that generated profile. The target fell from 19.02 GiB to 2.50 GiB, and
+visible C: free space increased from 20.82 GiB to 37.38 GiB. The measured
+recovery was 16.56 GiB. The release executable and preview remained present;
+the cleanup policy's checksum check confirmed both files. No Cargo release
+bundle directory existed. Separate local installer artifacts are described
+below.
+
+Routine Rust validation is now available through `npm.cmd run cargo:test`,
+`cargo:check`, `cargo:build`, `cargo:clippy`, and `cargo:fmt` npm scripts. The
+PowerShell wrapper measures target profiles, reviews cleanup above a
+configurable 15 GiB threshold, runs Cargo's dry run, checks for active Cargo or
+rustc processes, and cleans only profile `dev`. Cargo metadata supplies the
+effective target path, which must stay inside this repository before cleanup
+is allowed. The default target is 10 GiB.
+Routine test/check/clippy commands set debug symbols to zero and disable
+incremental compilation for their child Cargo process. The separate
+`npm.cmd run cargo:test:debug` command retains full symbols and incremental
+compilation. No Cargo.toml profile defaults or dependency versions changed.
+
+Validation through the wrapper passed the locked all-target Rust suite with
+199 library tests, eight optional diagnostics ignored, and one MockRuntime
+event test. A clean compact-profile compile took 3 minutes 27 seconds, and the
+tests took 112.67 seconds. The compact debug target used 1.89 GiB with no
+incremental directory. `cargo fmt --all -- --check` passed. The optimized
+locked Windows Rust build completed in 1 minute 31 seconds. Clippy completed
+in 1 minute 25 seconds with six existing warnings. After Clippy, `target/debug`
+used 2.13 GiB and `target/release` used 2.50 GiB. The tree scan measured about
+4.62 GiB total, below the 10 GiB target. The current unsigned `modelvault.exe` is 20,805,632
+bytes with SHA-256
+`290761337E352B7FE71E3396185DE4FC65C4711AD65DDA1882CABD208B2AE2C6`.
+The isolated preview remains 24,492,544 bytes with SHA-256
+`A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
+The MSI/NSIS installer was not generated.
+
+The clean build comparison combines removal of stale profile fingerprints and
+the reduced-symbol/no-incremental profile, so it does not isolate each setting's
+individual savings. The full-debug wrapper path was exercised with formatting
+only. A full-symbol compilation was not run. Its command remains available for
+diagnosis. Compare cold and warm edit-build times
+at a later milestone before changing the default policy.
+
 ## B12 X07 layered filament relief, 2026-12-17
 
 Source/test commit `663c8df4afea9c445f645bb744685dcb73231910` adds the X07
@@ -2825,3 +2879,43 @@ library tests took 112.84 seconds. `cargo clippy --locked --offline
 22 seconds. This increment did not change frontend or Studio service code, so
 their suites were not rerun. Locale-specific Turkic behavior, large-catalog
 performance and search runtime acceptance remain open.
+
+## Cargo build storage review and cleanup, 2026-12-18
+
+Initial recursive measurement of `src-tauri/target` found 19.02 GiB. The
+`debug` profile used 16.52 GiB, including 13.43 GiB in `debug/build` and 2.85
+GiB in `debug/incremental`; `debug/build/modelvault` alone used 8.41 GiB across
+multiple fingerprints. The `release` profile used 2.50 GiB, including 2.24
+GiB in `release/build`. `deps`, `bundle`, and temporary output were absent or
+negligible at the initial scan. There was one Cargo target directory and no
+`CARGO_TARGET_DIR` override.
+
+With Cargo, rustc and project test processes checked idle, Cargo's
+`clean --profile dev --dry-run` estimated 16,522 files and 16.5 GiB. The
+approved-workspace guarded `cargo clean --profile dev` removed only generated
+dev-profile output. `target` decreased from 19.02 GiB to 2.50 GiB. Available C:
+space increased from 20.82 GiB to 37.38 GiB, recovering 16.56 GiB. The release
+executable and isolated preview SHA-256 values were checked before and after
+cleanup and remained intact. Source, installed packages, recovery bundle, Git
+history and artifacts outside Cargo's debug profile were not targeted.
+
+Routine locked all-target tests ran with process-local `debug=0` and
+`incremental=false` profile overrides. The full-debug wrapper path retains
+`debug=2` and incremental compilation, but a full-symbol build was not run.
+After tests and Clippy, the debug profile measured 2.13 GiB: 2.07 GiB under
+`debug/build`, no incremental directory, and the remainder in executable and
+dependency outputs. The release profile measured 2.50 GiB: 2.24 GiB under
+`release/build`, with no incremental directory. The current combined target is
+about 4.62 GiB, below the configurable 10 GiB target and 15 GiB cleanup-review
+threshold. Routine build and test took longer than the previous cache-rich
+build, so cleanup is threshold-driven and does not run after every Cargo
+command. `npm.cmd run cargo:fmt` passed through the wrapper. The Rust suite
+passed 199 library tests, with eight optional diagnostics ignored, and one
+MockRuntime event test. The optimized locked Windows executable build passed.
+Clippy passed with six existing warnings. The installer artifacts are outside
+Cargo's target directory and remain preserved.
+
+The workspace also contains a 12,324,864-byte MSI and a 9,118,050-byte NSIS
+installer dated 2026-12-15. Their source commit is not established. The NSIS
+executable is not signed, and neither package was installed or tested. They are
+not evidence of a successful current-source installation gate.

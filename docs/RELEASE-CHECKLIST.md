@@ -1,8 +1,47 @@
 # Release checklist
 
+## Mandatory standalone Stage A gate, 2026-12-18
+
+**Gate status: open. Stage B implementation is paused until this section is
+complete.** Preserve all existing Meshory AI Studio work. Resume it only after
+the standalone Model-Vault baseline commit is identified and every required
+Stage A implementation and feasible verification gate passes.
+
+| Requirement | Current status |
+|---|---|
+| Original Model-Vault functional requirements and ten v1.2 milestones | Incomplete. See the A0–A5 matrix in `MASTER-ROADMAP.md` and the evidence in `IMPLEMENTATION-AUDIT.md`. |
+| Library management and safe physical file management | Incomplete. Continue implementable A2 and A3 gaps. Keep external filesystem acceptance separately listed below. |
+| Automated regression tests, frontend build and Rust production build | The current locked compact-profile Rust suite passed 199 library tests, with eight optional diagnostics ignored, plus one MockRuntime event test. Frontend tests and build passed for the preserved X13 tree. The locked optimized Windows Rust build passed after the storage-policy change. Rebuild the standalone preview at the Stage A baseline checkpoint. |
+| Critical security and data-integrity defects | No critical automated regression currently reproduced. Continue the open migration, restore, archive and operation-journal regression gates. |
+| Database migration and recovery tests | Partial. Existing migration, backup and restore regressions pass at recorded checkpoints. Real abrupt power-loss and full-volume acceptance remain open. |
+| Usable isolated Windows preview | Built unsigned at the previously recorded path and checksum. Interactive launch and manual desktop verification remain open. |
+| Available installer packages | Local v1.2.0 MSI and NSIS artifacts exist in `artifacts/validation/` and are dated 2026-12-15. Their originating source commit is unknown, they are not signed, and installation, upgrade, rollback, and application behavior have not been tested. Rebuild packages from the Stage A baseline when packaging tools are available. |
+| Reviewed development commits and GitHub Actions | Synchronized through `62d6e153c1d1f57a2133470955f76b4309bded54`; Windows validation #87 and Dependency audit #82 passed. Future Stage A increments require the normal reviewed push workflow. |
+| Standalone Stage A baseline commit | Not established. Do not resume Stage B until this is recorded and the remaining gate rows pass. |
+
+Hardware, network-share, signing, installer-tool and manual desktop acceptance
+may remain outstanding only where they require unavailable external resources.
+These gates do not excuse missing functionality that can be implemented in the
+current environment. Record Stage A implementation, automated validation and
+external acceptance as separate measures in `PROGRESS.md`.
+
 Historical core validation checkpoint, 2026-12-17, at documentation commit `c6c794f371a1491b0e2ed53c052d5bf6e045ab21` and application source/test commit `6ed09c4e124874abfbf20a55728fe6de9d0ecd9c`. Node 26.15.0/npm 11.21.3 passed all 132 Vitest tests across 36 files, production build, IPC/CSP and argument checks, STEP/IGES smoke checks and offline npm audit. Locked offline Windows Rust validation passed 174 unit tests, eight opt-in diagnostics ignored, one MockRuntime event test, formatting, all-target check and Clippy correctness gate. Clippy retained six existing warnings. Python 3.12.16 passed 49 Studio service tests and compileall. `npm.cmd run tauri -- build` compiled an unsigned v1.2.0 executable of 24,414,720 bytes with SHA-256 `39B289695885522BF9FABE08500783DF82CF4FE46C983C54285B434C29C9B424`; NSIS packaging failed when the bundler could not resolve GitHub to download its tool. No installer was produced. This does not satisfy clean-install, upgrade, rollback, WebView2 or signing checks.
 
 Current release posture: **implementation candidate only; not production-ready**. Version 1.2.0 source exists; no signed or runtime-validated installer was produced in this work session.
+
+### Local installer artifact inventory, 2026-12-18
+
+The existing workspace contains `artifacts/validation/ModelVault_1.2.0_x64_en-US.msi`
+(12,324,864 bytes; SHA-256
+`8B5148D9A2B89C74E9920709030E2F3F38F9ABEDA1AD1CEE10B0C6C50CC77BD3`) and
+`artifacts/validation/ModelVault_1.2.0_x64-setup.exe` (9,118,050 bytes;
+SHA-256 `73FEF71F26006B8B0C91E531C579E8D05ED26FBB00C1C3785059AB85C8781EB7`).
+Both are dated 2026-12-15. The NSIS executable reports `NotSigned`. The
+packages' source commit is unknown, and no installation, upgrade, rollback,
+WebView2, or application-runtime check has been run against them. They are
+preserved as existing artifacts and are not treated as current release
+verification. Generate new packages from the eventual standalone Stage A
+baseline when the required bundler tools are available.
 
 ## Latest incremental validation, 2026-12-17
 

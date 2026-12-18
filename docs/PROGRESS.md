@@ -1,92 +1,131 @@
 # Development progress
 
-## Current status — 2026-12-17
+## Current status — 2026-12-18
 
 ### At a glance
 
-- Branch `codex/meshory-development`, package version 1.2.0. Latest local
-  implementation commit `c631ec6443f589a6d31e506830bf226254416d1c` follows
-  synchronized head `022cb714ace8cb6517f34a924ac73dcaf6c19e0c` and is 387
-  commits beyond `main`. The remote includes the two X09 commits and the earlier
-  history reconciliation. The X09 push fast-forwarded successfully, and draft
-  PR #1 was updated. The current Unicode search increment consists of source
-  commit `c631ec6` plus this progress, audit and validation update. These are
-  the outgoing commits pending a fresh command-specific push review. Keep
-  `artifacts/` untracked and out of publication. Recovery refs and the verified
-  local Git bundle preserve the complete development history.
-- Estimated functional implementation is 68% for Stage A, 25% for Stage B,
-  and 38% overall. Acceptance and release validation is estimated at 40% by
-  scope, with 0 of 19 external checklist items cleared. These are broad
-  scope-weighted estimates. Incomplete or unverified functionality remains
-  open.
+- **Sequence gate:** Stage B implementation is paused. The mandatory Stage A
+  completion gate is open. Preserve all existing Meshory source, tests, docs
+  and commits. Do not resume Stage B work before a standalone Model-Vault
+  baseline commit passes the gate in `AGENTS.md`.
+- Branch `codex/meshory-development`, package version 1.2.0. Local and cached
+  remote heads match at `62d6e153c1d1f57a2133470955f76b4309bded54`. The branch
+  is 388 commits beyond `main`. Windows validation #87 and Dependency audit #82
+  passed on this head. Draft PR #1 remains open and draft. Local X13 multicolor
+  logo work is uncommitted and preserved, along with `artifacts/`; it is not
+  counted as complete, committed or published. The earlier `create_blob`
+  denial remains uncleared and has not been retried.
+- Scope-weighted implementation estimates are 68% for Stage A, 25% for Stage
+  B, and 38% overall. Automated validation estimates are 65% for Stage A and
+  35% for Stage B, based on recorded regression coverage and build gates.
+  External acceptance is 0 of 12 Stage A checklist items and 0 of 5 Stage B
+  items. These estimates are separate from functional implementation. The
+  Stage A gate is not satisfied.
 - Executable portions exist in 2 of 77 reference templates and 13 of 15
   additional templates. Three optional AI provider adapters are cataloged for
   TripoSR, ComfyUI, and rembg. None has completed real inference or hardware
   acceptance. X07 is an additional deterministic image-to-3MF engine.
-- The full Studio service suite passed 102 tests in 140.97 seconds. The focused
-  X11/gallery suite passed four tests and the X09 suite passed three. Coverage
-  includes cancellation, bounds, closed STL/3MF topology and fit disclosures.
-  Python byte-compilation and `git diff --check` passed. The latest frontend gate
-  remains 139 Vitest tests across 40 files. The focused geometry suite passed
-  13 tests after remote-history reconciliation. Before this search change the
-  Rust gate passed 197 tests, with eight opt-in diagnostics ignored, plus one
-  MockRuntime event test. The latest Rust run on the Unicode case-folding
-  increment passed 199 library tests, ignored eight optional diagnostics, and
-  passed one MockRuntime event test. Formatting, Clippy, and the Windows
-  optimized release build passed. Clippy reports the same six existing
-  warnings. The release build was a Cargo application build, not an installer.
+- Latest service checks for the preserved local X13 changes passed 105 tests in
+  137.77 seconds, 139 Vitest tests across 40 files, the production frontend
+  build, and Python byte-compilation. Rust formatting passed. After disk cleanup,
+  the compact-profile locked all-target Rust suite passed 199 library tests,
+  with eight optional diagnostics ignored, plus one MockRuntime event test.
+  Rust compilation took 3 minutes 27 seconds and tests took 112.67 seconds.
+  Clippy passed with six existing warnings. The locked optimized Windows Rust
+  build completed in 1 minute 31 seconds. The release build is an application,
+  not an installer.
 - The isolated Windows no-bundle preview rebuilt successfully at
   `artifacts/preview/ModelVault-Preview.exe`, 24,492,544 bytes, SHA-256
   `A991C6269421465DE7216139AA5DEDA50A3B2213C3ADFD83FD6F90EFD8EEB122`.
-  It is unsigned and has no installer. MSI/NSIS packaging was not generated.
-- B2 now has a configurable 1–4 worker CPU pool, one single-job lane per
-  detected CUDA device, and a serialized provider lane. Provider work reserves
-  every reported CUDA lane while local ComfyUI device affinity is unknown.
-  Separate TripoSR requests can use different devices concurrently. Memory
-  reservation, real inference and hardware measurements remain open. Resume
-  with residual A2 format/runtime gaps, then A3 and feasible A4/A5 gates.
+  It is unsigned. Local v1.2.0 MSI and NSIS installer artifacts were found in
+  `artifacts/validation/`, dated 2026-12-15. Their source commit is not
+  established, and they have not been installed or tested. A newer optimized
+  executable was built after those packages, so they do not represent the
+  current source state.
+- **Current task:** work exclusively on outstanding Stage A functional
+  requirements. Resume with the A2 gaps in the implementation audit and feature
+  inventory, then complete A3 functionality and the feasible A4/A5 baseline
+  gates. Keep the partial X13 files unchanged until Stage B resumes.
+- Existing B2 worker scheduling remains preserved. Real inference, memory
+  reservation and hardware measurements remain unverified while Stage B is
+  paused.
 - Node.js 26.15.0, npm 11.21.3, Rust/Cargo 1.100.1, MSVC and the Windows SDK
   are accessible. A full Python test run needs a short repository-local
   `--basetemp` in this sandbox because the default temporary path exceeds the
   Windows limit when artifact names are expanded. Python 3.12.16 is accessible
   through the existing service virtual environment. `py`, `uv`, WiX and NSIS
-  are not available through this shell. Its visible C: volume reports about
-  7.95 GiB free, but host-level volume queries are denied, so physical-host
-  capacity cannot be confirmed. Network-share, desktop, installer, Node 22,
-  Linux and GPU acceptance remain unavailable here.
-- Draft PR #1 remains open and draft against `main`. Windows validation #86 and
-  Dependency audit #81 both passed for X09 head
-  `022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. Hosted
-  validation for the Unicode search commit will start after its reviewed push.
-  Earlier normal Git pushes were permitted through command-specific approval.
-  The prior `create_blob` denial remains uncleared and was not retried. It does
-  not block independently reviewed Git pushes. Manual preview and external
+  are not available through this shell. The visible C: volume currently reports
+  about 35.21 GiB free after the compact Rust checks and build. Network-share,
+  desktop, installer, Node 22, Linux and GPU acceptance remain unavailable
+  here.
+- Draft PR #1 remains open and draft against `main`. Windows validation #87 and
+  Dependency audit #82 passed on synchronized head
+  `62d6e153c1d1f57a2133470955f76b4309bded54`. Earlier normal Git pushes were
+  permitted through command-specific review. The prior `create_blob` denial
+  remains uncleared and was not retried. Manual preview and external
   acceptance, plus WiX/VBScript setup if MSI packaging is required, remain
   external gates.
+
+### Cargo build storage
+
+The initial scan measured `src-tauri/target` at 19.02 GiB, matching the user’s
+reported `src-tauri` total. Cargo debug output used 16.52 GiB, including 13.43
+GiB under `debug/build` and 2.85 GiB under `debug/incremental`. The
+`debug/build/modelvault` subtree alone used 8.41 GiB across multiple Cargo
+fingerprints. Release output used 2.50 GiB, including 2.24 GiB under
+`release/build`; it held a 20,783,616 byte Windows executable. No Cargo target
+bundle directory existed. Separate MSI and NSIS packages were later found in
+`artifacts/validation/`: `ModelVault_1.2.0_x64_en-US.msi` (12,324,864 bytes,
+SHA-256 `8B5148D9A2B89C74E9920709030E2F3F38F9ABEDA1AD1CEE10B0C6C50CC77BD3`)
+and `ModelVault_1.2.0_x64-setup.exe` (9,118,050 bytes, SHA-256
+`73FEF71F26006B8B0C91E531C579E8D05ED26FBB00C1C3785059AB85C8781EB7`). Both
+are dated 2026-12-15. Their originating commit and runtime behavior are
+unknown. `debug/deps`, `release/deps`, and the release incremental directory
+were absent or empty at the initial scan.
+
+After checking that no Cargo, rustc or project test process was active, the
+Cargo supported `cargo clean --profile dev` removed 16,522 generated files.
+`target` fell from 19.02 GiB to 2.50 GiB, and C: free space grew from 20.82 GiB
+to 37.38 GiB, a measured recovery of 16.56 GiB. The clean was limited to the
+debug profile. A cleanup-policy check verified the existing release executable
+and preview survived. The current compact-profile Rust checks use 2.13 GiB for
+`debug`, with zero incremental data, while `release` uses 2.50 GiB. The total
+target is about 4.62 GiB. The refreshed optimized executable is 20,805,632 bytes
+with SHA-256
+`290761337E352B7FE71E3396185DE4FC65C4711AD65DDA1882CABD208B2AE2C6`.
+Routine project validation now has a configurable 10 GiB target and a 15 GiB
+cleanup review. See `scripts/Invoke-CargoValidation.ps1` and `package.json`.
+`npm.cmd run cargo:test:debug` retains full debug symbols and incremental
+compilation when diagnosis requires them. The `-FullDebug` wrapper path was
+exercised with formatting only. A full-symbol compile was not run.
 
 ### Repository and synchronization
 
 The development branch is based on upstream `main`
 `18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Merge commit `bdc119b` preserves
 the three formerly remote-only commits as ancestors. The latest synchronized
-checkpoint is X09 documentation commit
-`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. The X09 source and docs were
-fast-forward pushed after the normal reviewed approval, without rewriting
-history, and draft PR #1 was updated. Windows validation #86 and Dependency
-audit #81 both passed on that head. Source commit `c631ec6` adds the current
-A2 search implementation. This source increment and its status documents are
-the outgoing range pending its own review. See `docs/SYNC-REVIEW.md` for the
-inventory. Recovery refs and the verified local Git bundle remain preserved.
+checkpoint is `62d6e153c1d1f57a2133470955f76b4309bded54`. The Unicode search
+source and documentation were fast-forward pushed, draft PR #1 was updated,
+and Windows validation #87 plus Dependency audit #82 passed. Source commit
+`c631ec6` added A2 full Unicode case folding. The current tree also contains
+preserved, unfinished X13 changes. Keep them out of Stage A commits and
+publication while the sequence gate is open. See `docs/SYNC-REVIEW.md` for the
+last outgoing inventory. Recovery refs and the verified local Git bundle
+remain preserved.
 
 ### Completion estimates and evidence
 
-The implementation estimates are scope-weighted planning measures based on
-implemented functionality. They account for all 77 reference and 15
-additional templates and discount incomplete or unverified behavior. The
-40% validation estimate reflects extensive local automation, build and static
-checks while clean installers, upgrades, desktop acceptance, hardware,
-network-share and representative-output checks remain open. External gates
-are tracked separately in `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`.
+The implementation and validation estimates are scope-weighted planning
+measures, not test pass rates. They account for all 77 reference and 15
+additional templates and discount incomplete or unverified behavior. Stage A
+automated validation is estimated at 65%, with regression suites and builds
+  covering much of the implemented code while scale benchmarks and remaining
+  failure-injection cases remain. Stage B
+automated validation is estimated at 35%, with broad service/frontend tests
+but limited end-to-end and real-engine coverage. External acceptance is counted
+by the 19 checklist items in `EXTERNAL-ACCEPTANCE-CHECKLIST.md`, split into 12
+Stage A and five Stage B items plus two publication-review items. All checklist
+items remain open at this checkpoint.
 
 The optional TripoSR inventory reports validated PyTorch and CUDA runtime
 versions and up to two independently addressable CUDA devices with sanitized
@@ -100,10 +139,10 @@ workflows. Production release readiness remains provisional.
 |---|---|---|
 | A0 | Partial | Audit is reconciled with source and history. External runtime, upstream CI, and release evidence remain. |
 | A1 | Partial | Identity, versioned fingerprints, transform invariance, similarity, cross-format parsing, cancellation, progress, and content-bound invalidation exist. Representative-corpus precision and supported-runtime review remain. |
-| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search now applies NFC normalization plus Unicode lowercase, including library folder filtering and archive-folder comparison. First-install restore failures now remove only their partial catalog output while retaining the staged backup. Core format/sidecar gaps and full-library behavior remain. |
+| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search applies NFC plus full Unicode case folding, including library folder filtering and archive-folder comparison. First-install restore failures now remove only their partial catalog output while retaining the staged backup. Core format/sidecar gaps and full-library behavior remain. |
 | A3 | Partial | Reviewed copy plans, checksums, journal recovery, retry, and undo exist. Some physical-management scope and external filesystem acceptance remain. |
 | A4 | Partial | Local builds, tests, static security checks, and diagnostics pass. Current installers, clean upgrade/rollback, signing, and Node 22 CI remain. |
-| A5 | Partial | Isolated development preview is built. Core implementation and external release gates are still open. |
+| A5 | Partial | The mandatory Stage A gate is open. No standalone baseline commit is established. |
 | B0 | Partial | Public reference research and per-template catalog exist. Engine, license, and acceptance evidence needs completion. |
 | B1 | Partial | Integrated optional Studio workspace and local connection exist. Broader lineage, accessibility, and review workflows remain. |
 | B2 | Partial | Authenticated durable local service, bounded jobs/artifacts, health, provider inventory, configurable CPU workers, individual GPU lanes, and multi-resource provider scheduling exist. The systemd unit and Linux lifecycle script have static tests only. Model installation, actual Linux deployment, real inference, GPU memory/throughput validation and T4 acceptance remain. |
@@ -116,7 +155,7 @@ workflows. Production release readiness remains provisional.
 | B9 | Planned | Most of the 35 reference printing workflows remain unimplemented. |
 | B10 | Planned | The 32 reference gaming workflows, including sound and voice, remain unimplemented. |
 | B11 | Planned | Product and branding reference workflows remain unimplemented. |
-| B12 | Partial | Thirteen additional templates have executable portions. X09 generates a dimensioned single-piece trophy cup in closed STL/3MF with an opening/wall fit report. Handles, engraving and physical strength acceptance remain open. X11 remains flat-bottomed and is not baseplate-compatible. X08 and X13 remain unimplemented, as does all external acceptance. |
+| B12 | Partial | Stage B is paused. Preserve existing template implementation and unfinished local X13 changes. |
 | B13 | Partial | Visual workflows, conditions, batches, recipes, and schedules exist. Broader typed nodes and restart recovery remain. |
 | B14 | Planned | Rigging, animation, audio/TTS, video, splats, live sculpting, and AR engines remain. |
 | B15 | Partial | Local REST, catalog import, and optional authenticated MCP exist. Remote registry, cost controls, and deployment guidance remain. |
@@ -185,9 +224,11 @@ from real inference and external acceptance.
 
 ### Defects, blockers, and effort
 
-No critical automated regression is currently reproduced. Stage A and B still
-contain substantial P1 functionality gaps. Noncritical issues include six
-existing Clippy warnings and frontend externalization/chunk-size warnings.
+No critical automated regression is currently reproduced. Stage A still has
+substantial P1 functional gaps. Stage B also has substantial gaps, and its
+implementation remains paused until the Stage A gate passes. Noncritical issues
+include six existing Clippy warnings and frontend externalization/chunk-size
+warnings.
 
 The X09 source commit `8f914ddac0a51a13e7962be1b406ad8f9ce6668c` follows
 synchronized checkpoint `e8d5c317b41126f7cf90d0d826cfe1883a704b0d`. Windows
@@ -209,18 +250,17 @@ full local Rust suite now passes its permitted junction tests. Do not repeat
 unchanged junction checks. Keep blocked network-share and installer acceptance
 in the external checklist while advancing independent P1 implementation.
 
-Next major tasks:
-1. Continue residual A2 format, sidecar, search, and full-library
-   functionality, prioritizing gaps with data-loss or indexing impact.
-2. Continue locally executable A3 recovery cases and close feasible A4/A5
-   gates. The preview remains provisional while installer and runtime acceptance
-   are unavailable.
-3. Implement the remaining feasible B12 templates X08 and X13, and improve
-   X11 mating interfaces while preserving its explicit current limits.
-4. Extend B2 with model setup and remote-worker lifecycle. Real inference,
-   hardware and GPU memory validation need a reachable worker.
-5. Build reusable B3–B8 processing engines, then implement verified reference
-   templates with per-entry evidence.
+Next major tasks, all Stage A:
+1. Reconcile remaining A2 functional gaps from the implementation audit and
+   feature inventory, then implement the highest-impact library requirement.
+2. Finish remaining A1 geometry-identification requirements and precision
+   evidence using the existing disposable fixture corpus.
+3. Complete implementable A2 indexing, format, background, recovery and
+   collection requirements.
+4. Finish A3 planning, verified copy, journaling, recovery, review and undo
+   functionality and its feasible regressions.
+5. Run the A4 validation plan, prepare available standalone Windows artifacts,
+   and establish the A5 baseline only after the gate passes.
 
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
 4–8 engineer-months for Stage B. This broad estimate assumes one experienced
@@ -229,16 +269,15 @@ waits.
 
 ### Current task and exact resume point
 
-The latest implementation commit is `c631ec6443f589a6d31e506830bf226254416d1c`.
-It adds full default Unicode case folding to the shared SQLite search function
-while retaining canonical normalization and an ASCII fast path. Focused tests
-cover sharp-s expansion, Greek sigma, ligatures and default dotted-I behavior.
-The locked offline Rust suite passed 199 tests, with eight optional diagnostics
-ignored, plus one MockRuntime event test. Formatting and Clippy passed, with six
-existing warnings. The locked Windows release build succeeded. Continue with
-remaining A2 format, sidecar and runtime gaps, then locally executable A3/A4
-work. Locale-specific matching, network shares, installer packaging, desktop
-launch and production acceptance remain open.
+The latest synchronized commit is `62d6e153c1d1f57a2133470955f76b4309bded54`.
+The partial X13 work remains uncommitted and preserved. After disk cleanup, the
+compact-profile Rust suite passed 199 tests, with eight optional diagnostics
+ignored, plus one MockRuntime event test. The locked Windows release build
+completed. Resume with an implementable A2 gap identified in
+`IMPLEMENTATION-AUDIT.md` and `FEATURE-INVENTORY.md`. Do not edit or publish
+Stage B files until the standalone Stage A gate passes. Manual preview,
+network-share, installer, desktop, signing, Node 22, GPU and external acceptance
+checks remain open.
 
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware

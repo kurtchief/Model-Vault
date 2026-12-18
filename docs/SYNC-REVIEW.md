@@ -2,29 +2,26 @@
 
 ## Current branch and remote
 
-The intended repository is https://github.com/kurtchief/Model-Vault on branch
-`codex/meshory-development`. The latest synchronized checkpoint is
-`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`, based on
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit
-`bdc119b3b992939c7b8cef4c88ea9b4d06db0907` preserves the three formerly
-remote-only commits. The current implementation commit is
-`c631ec6443f589a6d31e506830bf226254416d1c`, one commit ahead of the remote and
-387 commits beyond `main`. The outgoing tree remains 213 paths. The current
-increment adds a pinned ICU4X case-mapping dependency and shared full Unicode
-case folding, with two synthetic Rust regressions. A status and review update
-is covered by this updated outgoing-file review before its separate
-command-specific push request.
+The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
+branch `codex/meshory-development`. The current remote base is
+`62d6e153c1d1f57a2133470955f76b4309bded54`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit `bdc119b`
+preserves the three formerly remote-only commits. Draft PR #1 remains open
+against `main`. Windows validation #87 and Dependency audit #82 passed on the
+remote base. No merge to `main` has occurred.
 
-A GitHub connector lookup confirmed open draft PR #1 targets `main` from
-`codex/meshory-development` at synchronized X09 head
-`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. Windows validation #86 and
-Dependency audit #81 both passed. The Unicode
-search source commit will need hosted workflow runs after publication.
-Windows validation #81 had failed because the expected destination retained an
-8.3 Windows directory alias while production canonicalized the destination
-root. The local test now derives the expected path through the same canonical
-root resolver. Its focused Rust regression and the full locked Cargo suite pass.
-The branch publication and hosted validation are complete for this increment.
+The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
+`docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
+`docs/validation-plan.md`, `package.json`, and
+`scripts/Invoke-CargoValidation.ps1`. The pending X13 Studio source and tests,
+generated `artifacts/`, virtual environment, Cargo target outputs, and recovery
+bundle are excluded. Stage B implementation is paused until the Stage A
+baseline gate passes.
+
+The A2 Unicode search source and documentation were fast-forward pushed in
+`62d6e153c1d1f57a2133470955f76b4309bded54`. Its hosted Windows validation #87
+and Dependency audit #82 passed. The storage-policy increment has a separate
+local test record below and requires its own command-specific push approval.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and
@@ -89,13 +86,13 @@ infrastructure addresses, personal data, private paths, or model-library
 content. The local test outputs, recovery bundle, virtual environment, and
 other `artifacts/` content are excluded from staging and publication.
 
-At this review checkpoint, the synchronized branch head is
+At the X09 review checkpoint, the synchronized branch head was
 `022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. The X09 source and documentation
 were published by a normal fast-forward Git push and draft PR #1 was updated.
-Windows validation #86 and Dependency audit #81 passed on this head. The
-current Unicode search increment still needs a fresh, reviewed push
-request and new hosted validation. Prior permitted Git pushes do not clear the
-separate earlier `create_blob` denial.
+Windows validation #86 and Dependency audit #81 passed on that head. The later
+Unicode search increment was also pushed and its current hosted checks passed.
+Prior permitted Git pushes do not clear the separate earlier `create_blob`
+denial.
 
 ## Public-safe scan
 
@@ -347,3 +344,23 @@ sensitive-pattern matches.
 - studio-service/tests/test_trophy.py
 - studio-service/uv.lock
 - vite.config.ts
+
+## Current Cargo storage-management increment, 2026-12-18
+
+The next local Stage A documentation/configuration increment is limited to
+`AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/PROGRESS.md`,
+`docs/RELEASE-CHECKLIST.md`, `docs/SYNC-REVIEW.md`,
+`docs/validation-plan.md`, `package.json`, and
+`scripts/Invoke-CargoValidation.ps1`. The full-debug formatting invocation
+passed through the wrapper. It measured the active Cargo target at 4.62 GiB,
+below the 10 GiB target, with 35.21 GiB free on the visible build volume.
+
+The local MSI and NSIS packages, isolated preview, recovery bundle, Cargo
+outputs, and X13 changes are not included. Both existing v1.2.0 installers are
+ignored under `artifacts/validation/`. Their hashes and signature status are
+recorded in the release and validation documents. No package was installed.
+The wrapper resolves the effective Cargo target directory through `cargo
+metadata` and refuses cleanup outside the repository. The prior denied
+GitHub `create_blob` action for the implementation audit has not been retried
+and remains uncleared. This increment uses ordinary local Git history and a
+separately reviewed Git push request if publication remains permitted.
