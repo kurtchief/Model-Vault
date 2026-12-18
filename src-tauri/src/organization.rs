@@ -1,12 +1,17 @@
 use super::{db_err, Database};
+use icu_casemap::CaseMapper;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use unicode_normalization::UnicodeNormalization;
 
 pub fn normalize_search_text(text: &str) -> String {
-    let lowercase: String = text.nfc().flat_map(char::to_lowercase).collect();
-    lowercase.nfc().collect()
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    let canonical: String = text.nfc().collect();
+    let folded = CaseMapper::new().fold_string(&canonical);
+    folded.nfc().collect()
 }
 
 pub fn register_search_functions(conn: &Connection) -> Result<(), String> {
@@ -362,6 +367,38 @@ mod tests {
             let count: i64 = c.query_row(&sql, [query], |row| row.get(0)).unwrap();
             assert_eq!(count, 1, "{query}");
         }
+    }
+
+    #[test]
+    fn search_normalization_uses_full_unicode_case_folding() {
+        for (left, right) in [
+            ("Straße", "STRASSE"),
+            ("Σίσυφος", "σίσυφοσ"),
+            ("ﬃ model", "FFI MODEL"),
+        ] {
+            assert_eq!(normalize_search_text(left), normalize_search_text(right));
+        }
+        assert_eq!(normalize_search_text("Iİıi"), "ii\u{307}ıi");
+    }
+
+    #[test]
+    fn sqlite_search_matches_full_unicode_casefold_expansions() {
+        let c = Connection::open_in_memory().unwrap();
+        register_search_functions(&c).unwrap();
+        c.execute_batch(
+            "CREATE TABLE assets(id INTEGER,display_name TEXT,notes TEXT,description TEXT);
+             CREATE TABLE file_locations(asset_id INTEGER,path TEXT);
+             CREATE TABLE tags(id INTEGER,name TEXT);
+             CREATE TABLE asset_tags(asset_id INTEGER,tag_id INTEGER);
+             INSERT INTO assets VALUES(1,'Straße sculpture','','');
+             INSERT INTO file_locations VALUES(1,'C:/models/Straße.stl');",
+        )
+        .unwrap();
+        let sql = format!(
+            "SELECT count(*) FROM assets a JOIN file_locations f ON f.asset_id=a.id WHERE {SEARCH_TEXT}"
+        );
+        let count: i64 = c.query_row(&sql, ["STRASSE"], |row| row.get(0)).unwrap();
+        assert_eq!(count, 1);
     }
     #[test]
     fn migration_preserves_assets() {
