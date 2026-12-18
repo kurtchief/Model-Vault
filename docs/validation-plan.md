@@ -13,9 +13,8 @@ directory and no `CARGO_TARGET_DIR` override.
 Before cleanup, the process check found no Cargo, rustc, pytest or Python test
 process. Cargo's dry run reported 16,522 files and 16.5 GiB for the dev profile.
 `cargo clean --profile dev --manifest-path src-tauri/Cargo.toml` removed only
-that generated profile. The target fell from 19.02 GiB to 2.50 GiB, and
-visible C: free space increased from 20.82 GiB to 37.38 GiB. The measured
-recovery was 16.56 GiB. The release executable and preview remained present;
+that generated profile. The target fell from 19.02 GiB to 2.50 GiB, recovering
+16.56 GiB of disk space. The release executable and preview remained present;
 the cleanup policy's checksum check confirmed both files. No Cargo release
 bundle directory existed. Separate local installer artifacts are described
 below.
@@ -2901,7 +2900,8 @@ history and artifacts outside Cargo's debug profile were not targeted.
 
 Routine locked all-target tests ran with process-local `debug=0` and
 `incremental=false` profile overrides. The full-debug wrapper path retains
-`debug=2` and incremental compilation, but a full-symbol build was not run.
+`debug=2` and incremental compilation. It was exercised with formatting only,
+not a full-symbol compilation.
 After tests and Clippy, the debug profile measured 2.13 GiB: 2.07 GiB under
 `debug/build`, no incremental directory, and the remainder in executable and
 dependency outputs. The release profile measured 2.50 GiB: 2.24 GiB under
@@ -2909,13 +2909,18 @@ dependency outputs. The release profile measured 2.50 GiB: 2.24 GiB under
 about 4.62 GiB, below the configurable 10 GiB target and 15 GiB cleanup-review
 threshold. Routine build and test took longer than the previous cache-rich
 build, so cleanup is threshold-driven and does not run after every Cargo
-command. `npm.cmd run cargo:fmt` passed through the wrapper. The Rust suite
-passed 199 library tests, with eight optional diagnostics ignored, and one
-MockRuntime event test. The optimized locked Windows executable build passed.
-Clippy passed with six existing warnings. The installer artifacts are outside
-Cargo's target directory and remain preserved.
+command. `npm.cmd run cargo:fmt` passed through the wrapper. A forced threshold
+run, `npm.cmd run cargo:fmt -- -TargetGiB 1 -CleanupReviewGiB 2`, confirmed
+the wrapper skips cleaning when protected/release output alone remains above
+the review threshold. It reported the 2.50 GiB release profile, preserved the
+4.62 GiB target unchanged, and completed formatting. A full-debug formatting
+invocation also passed. The Rust suite passed 199 library tests, with eight
+optional diagnostics ignored, and one MockRuntime event test. The optimized
+locked Windows executable build passed. Clippy passed with six existing
+warnings. The installer artifacts are outside Cargo's target directory and
+remain preserved.
 
 The workspace also contains a 12,324,864-byte MSI and a 9,118,050-byte NSIS
-installer dated 2026-12-15. Their source commit is not established. The NSIS
-executable is not signed, and neither package was installed or tested. They are
-not evidence of a successful current-source installation gate.
+installer dated 2026-12-15. Their source commit is not established. Both report
+`NotSigned`, and neither package was installed or tested. They are not evidence
+of a successful current-source installation gate.

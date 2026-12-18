@@ -347,20 +347,25 @@ sensitive-pattern matches.
 
 ## Current Cargo storage-management increment, 2026-12-18
 
-The next local Stage A documentation/configuration increment is limited to
-`AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/PROGRESS.md`,
-`docs/RELEASE-CHECKLIST.md`, `docs/SYNC-REVIEW.md`,
-`docs/validation-plan.md`, `package.json`, and
-`scripts/Invoke-CargoValidation.ps1`. The full-debug formatting invocation
-passed through the wrapper. It measured the active Cargo target at 4.62 GiB,
-below the 10 GiB target, with 35.21 GiB free on the visible build volume.
+The local commit `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6` records the storage
+policy and validation wrapper. A follow-up in this working tree improves the
+threshold behavior and its report. It changes `AGENTS.md`,
+`docs/PROGRESS.md`, `docs/SYNC-REVIEW.md`, `docs/validation-plan.md`, and
+`scripts/Invoke-CargoValidation.ps1`. Normal and full-debug formatting wrapper
+invocations passed. The active Cargo target measured 4.62 GiB, below the 10
+GiB target. A forced low-threshold check reported that protected/release output
+alone exceeded the review limit and skipped cleanup, leaving the target size
+unchanged.
 
 The local MSI and NSIS packages, isolated preview, recovery bundle, Cargo
 outputs, and X13 changes are not included. Both existing v1.2.0 installers are
 ignored under `artifacts/validation/`. Their hashes and signature status are
 recorded in the release and validation documents. No package was installed.
 The wrapper resolves the effective Cargo target directory through `cargo
-metadata` and refuses cleanup outside the repository. The prior denied
+metadata`, reports examples and all target-root directories, protects existing
+installer/baseline hashes, and refuses cleanup outside the repository. It
+skips repeated debug cleanup if preserved release output alone exceeds the
+review limit. The prior denied
 GitHub `create_blob` action for the implementation audit has not been retried
 and remains uncleared. This increment uses ordinary local Git history and a
 separately reviewed Git push request if publication remains permitted.

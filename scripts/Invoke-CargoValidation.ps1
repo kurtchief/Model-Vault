@@ -42,10 +42,13 @@ function Get-Sha256([string]$Path) {
 function Write-CargoUsage([string]$Label) {
     $relativePaths = @(
         'debug', 'release',
-        'debug\incremental', 'debug\deps', 'debug\build', 'debug\bundle',
-        'release\incremental', 'release\deps', 'release\build', 'release\bundle',
+        'debug\incremental', 'debug\deps', 'debug\build', 'debug\bundle', 'debug\examples',
+        'release\incremental', 'release\deps', 'release\build', 'release\bundle', 'release\examples',
         'tmp'
     )
+    Get-ChildItem -LiteralPath $targetPath -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($relativePaths -notcontains $_.Name) { $relativePaths += $_.Name }
+    }
     $prefixes = @{}
     $sizes = @{}
     foreach ($relative in $relativePaths) {
@@ -64,6 +67,7 @@ function Write-CargoUsage([string]$Label) {
         }
     }
     $script:CargoTargetBytes = $targetBytes
+    $script:CargoDebugBytes = $sizes['debug']
     Write-Output "Cargo artifact sizes ($Label), GiB"
     foreach ($relative in $relativePaths) {
         Write-Output ("  {0,-20} {1,8:N2}" -f $relative, ($sizes[$relative] / 1GB))
@@ -122,27 +126,33 @@ if ($targetGiBBefore -gt $TargetGiB) {
 }
 
 if ($targetGiBBefore -gt $CleanupReviewGiB) {
-    $active = @(Get-Process -Name cargo, rustc -ErrorAction SilentlyContinue)
-    if ($active.Count -gt 0) {
-        $active | Select-Object ProcessName, Id | Format-Table -AutoSize | Out-String | Write-Output
-        throw 'Cleanup review triggered, but a Cargo or rustc process is active. No artifacts were removed.'
-    }
+    $nonDevGiB = ($targetBytesBefore - $script:CargoDebugBytes) / 1GB
+    if ($nonDevGiB -gt $CleanupReviewGiB) {
+        Write-Output ("Cleanup review triggered, but protected/release output alone is {0:N2} GiB. Keeping it and skipping a dev-profile clean that cannot bring usage below the review threshold." -f $nonDevGiB)
+    } else {
+        $active = @(Get-Process -Name cargo, rustc -ErrorAction SilentlyContinue)
+        if ($active.Count -gt 0) {
+            $active | Select-Object ProcessName, Id | Format-Table -AutoSize | Out-String | Write-Output
+            throw 'Cleanup review triggered, but a Cargo or rustc process is active. No artifacts were removed.'
+        }
 
-    $protectedBefore = Get-ProtectedArtifactHashes
-    $freeBefore = (Get-PSDrive -Name C).Free
-    Write-Output 'Cargo cleanup dry run, profile dev'
-    & cargo clean --profile dev --dry-run --manifest-path $manifestPath
-    if ($LASTEXITCODE -ne 0) { throw "cargo clean dry run failed with exit $LASTEXITCODE" }
-    Write-Output 'Cleaning only Cargo profile dev. Release builds, installers and preview files are protected.'
-    & cargo clean --profile dev --manifest-path $manifestPath
-    if ($LASTEXITCODE -ne 0) { throw "cargo clean failed with exit $LASTEXITCODE" }
-    Assert-ProtectedArtifactHashes $protectedBefore
-    $freeAfter = (Get-PSDrive -Name C).Free
-    Write-CargoUsage 'after cleanup'
-    $targetBytesAfterCleanup = $script:CargoTargetBytes
-    Write-Output ("Target GiB before cleanup {0:N2}" -f $targetGiBBefore)
-    Write-Output ("Target GiB after cleanup  {0:N2}" -f ($targetBytesAfterCleanup / 1GB))
-    Write-Output ("C: GiB recovered          {0:N2}" -f (($freeAfter - $freeBefore) / 1GB))
+        $protectedBefore = Get-ProtectedArtifactHashes
+        $targetDriveName = [System.IO.Path]::GetPathRoot($targetPath).TrimEnd('\').TrimEnd(':')
+        $freeBefore = (Get-PSDrive -Name $targetDriveName).Free
+        Write-Output 'Cargo cleanup dry run, profile dev'
+        & cargo clean --profile dev --dry-run --manifest-path $manifestPath
+        if ($LASTEXITCODE -ne 0) { throw "cargo clean dry run failed with exit $LASTEXITCODE" }
+        Write-Output 'Cleaning only Cargo profile dev. Release builds, installers, baselines and preview files are protected.'
+        & cargo clean --profile dev --manifest-path $manifestPath
+        if ($LASTEXITCODE -ne 0) { throw "cargo clean failed with exit $LASTEXITCODE" }
+        Assert-ProtectedArtifactHashes $protectedBefore
+        $freeAfter = (Get-PSDrive -Name $targetDriveName).Free
+        Write-CargoUsage 'after cleanup'
+        $targetBytesAfterCleanup = $script:CargoTargetBytes
+        Write-Output ("Target GiB before cleanup {0:N2}" -f $targetGiBBefore)
+        Write-Output ("Target GiB after cleanup  {0:N2}" -f ($targetBytesAfterCleanup / 1GB))
+        Write-Output (("{0}: GiB recovered          {1:N2}" -f $targetDriveName, (($freeAfter - $freeBefore) / 1GB)))
+    }
 }
 
 $environmentNames = @(

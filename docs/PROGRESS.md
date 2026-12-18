@@ -8,8 +8,10 @@
   completion gate is open. Preserve all existing Meshory source, tests, docs
   and commits. Do not resume Stage B work before a standalone Model-Vault
   baseline commit passes the gate in `AGENTS.md`.
-- Branch `codex/meshory-development`, package version 1.2.0. Local and cached
-  remote heads match at `62d6e153c1d1f57a2133470955f76b4309bded54`. The branch
+- Branch `codex/meshory-development`, package version 1.2.0. Local HEAD is
+  `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6`; remote PR head remains
+  `62d6e153c1d1f57a2133470955f76b4309bded54`. One reviewed maintenance commit
+  awaits synchronization. The branch
   is 388 commits beyond `main`. Windows validation #87 and Dependency audit #82
   passed on this head. Draft PR #1 remains open and draft. Local X13 multicolor
   logo work is uncommitted and preserved, along with `artifacts/`; it is not
@@ -54,8 +56,7 @@
   `--basetemp` in this sandbox because the default temporary path exceeds the
   Windows limit when artifact names are expanded. Python 3.12.16 is accessible
   through the existing service virtual environment. `py`, `uv`, WiX and NSIS
-  are not available through this shell. The visible C: volume currently reports
-  about 35.21 GiB free after the compact Rust checks and build. Network-share,
+  are not available through this shell. Network-share,
   desktop, installer, Node 22, Linux and GPU acceptance remain unavailable
   here.
 - Draft PR #1 remains open and draft against `main`. Windows validation #87 and
@@ -85,8 +86,7 @@ were absent or empty at the initial scan.
 
 After checking that no Cargo, rustc or project test process was active, the
 Cargo supported `cargo clean --profile dev` removed 16,522 generated files.
-`target` fell from 19.02 GiB to 2.50 GiB, and C: free space grew from 20.82 GiB
-to 37.38 GiB, a measured recovery of 16.56 GiB. The clean was limited to the
+`target` fell from 19.02 GiB to 2.50 GiB, recovering 16.56 GiB. The clean was limited to the
 debug profile. A cleanup-policy check verified the existing release executable
 and preview survived. The current compact-profile Rust checks use 2.13 GiB for
 `debug`, with zero incremental data, while `release` uses 2.50 GiB. The total
@@ -97,7 +97,9 @@ Routine project validation now has a configurable 10 GiB target and a 15 GiB
 cleanup review. See `scripts/Invoke-CargoValidation.ps1` and `package.json`.
 `npm.cmd run cargo:test:debug` retains full debug symbols and incremental
 compilation when diagnosis requires them. The `-FullDebug` wrapper path was
-exercised with formatting only. A full-symbol compile was not run.
+exercised with formatting only. A forced threshold review also confirmed that
+the wrapper skips a dev-profile clean when protected/release output alone
+exceeds the review limit. A full-symbol compile was not run.
 
 ### Repository and synchronization
 
@@ -218,9 +220,7 @@ from real inference and external acceptance.
   10.0.26100.0 are accessible. Python 3.12.16 is available through the
   service virtual environment. The `py` launcher and `uv` are absent from this
   shell. WiX and NSIS are absent from the standard locations checked. The
-  shell-visible C: volume reports 7.95 GiB free, while host-level CIM and
-  `fsutil` queries are denied. Physical-host capacity is unknown. This shell
-  cannot reach the authorized mapped test folder.
+  authorized mapped test folder is unavailable from this shell.
 
 ### Defects, blockers, and effort
 
