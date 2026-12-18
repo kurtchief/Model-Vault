@@ -3,12 +3,15 @@
 ## Current branch and remote
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
-branch `codex/meshory-development`. The current synchronized remote head is
-`15327c35a22304e989e70fb6ef4b6f80e3312371`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Reconciliation commit `bdc119b`
-preserves the three formerly remote-only commits. Draft PR #1 remains open
-against `main`. Windows validation #89 and Dependency audit #84 are running on
-the current synchronized head. No merge to `main` has occurred.
+branch `codex/meshory-development`. The latest synchronized remote head is
+`8a424e8714900f3156831edc6e7f8ac190d26a0e`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Local source commit
+`ea632a0699153964cff9261e839c5d2f5275ca67` is its direct child and remains
+awaiting a normal fast-forward publication request. Draft PR #1 remains open
+against `main`. Windows validation #89 and Dependency audit #84 passed on the
+prior tested source checkpoint `15327c35a22304e989e70fb6ef4b6f80e3312371`;
+no new workflow runs have started for the current local commit. No merge to
+`main` has occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -381,3 +384,34 @@ Generated outputs, recovery bundles and all uncommitted Stage B files are
 excluded. Publication used the authorized normal fast-forward Git workflow;
 the denied `create_blob` operation was not used. GitHub confirms PR #1 at the
 new head. Inspect Actions runs #89 and #84 before the next release gate.
+
+## A2 durable scan-resume increment review, 2026-12-18
+
+Local commit `ea632a0699153964cff9261e839c5d2f5275ca67` is a direct child of
+the synchronized remote head `8a424e8714900f3156831edc6e7f8ac190d26a0e`.
+The reviewed outgoing paths are:
+
+- `src-tauri/migrations/029_resumable_scan_work.sql`
+- `src-tauri/src/lib.rs`
+- `src-tauri/src/portability.rs`
+- `src-tauri/src/scanner.rs`
+- `src/Library.tsx`
+- `docs/FEATURE-INVENTORY.md`
+- `docs/IMPLEMENTATION-AUDIT.md`
+- `docs/MASTER-ROADMAP.md`
+- `docs/validation-plan.md`
+
+The increment adds a durable per-scan work queue, resume controls, bounded
+queue writes, archive and geometry cache revalidation, and regression coverage.
+The staged diff and commit history were reviewed. A targeted sensitive-pattern
+scan found no credentials, access tokens, private paths, private network
+addresses, personal information, proprietary model-library content, or
+unrelated environment data. Synthetic archives and tests are generated at
+runtime; no user model files or network-share paths are published. Preserved
+dirty Studio files, virtual environment, build output, recovery bundles, and
+`artifacts/` are excluded.
+
+Publication has not yet been attempted for this commit. Use the authorized
+normal Git fast-forward flow and supported command review, then update PR #1
+and inspect the new Windows validation and dependency audit results. Do not use
+the separately denied `create_blob` operation.
