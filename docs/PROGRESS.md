@@ -8,9 +8,10 @@
   Stage A completion gate is open; preserve every existing Meshory file and
   commit until Model-Vault reaches the standalone baseline.
 - Branch `codex/meshory-development`, application version 1.2.0. The latest
-  synchronized commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`; source
-  commit `829e155` adds bounded scan-activity retention. Draft PR #1 remains
-  open against `main`. The
+  remote commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`. Local commit
+  `201aaf6dc1d2664175e83daa07b505a3135f09d9` adds the A2 source-removal
+  lifecycle fix; it is one commit ahead. Draft PR #1 remains open against
+  `main`. The
   previous `create_blob` denial remains uncleared and has not been retried.
 - Stage A source commit `ce8374a` adds schema 30 and durable scheduler-origin
   tracking so bounded retries resume saved scheduled scan work. Focused
@@ -236,15 +237,14 @@ time. Do not rerun unchanged junction checks. Keep unavailable network and
 installer acceptance in the external checklist while progressing implementable
 Stage A work.
 Next major tasks, all Stage A:
-1. Commit and publish the A2 source-removal lifecycle and Vitest artifact
-   discovery fixes, then monitor Actions for that source head.
-2. Continue high-impact A2 format, sidecar and full-library gaps, plus
-   persistent recovery and activity behavior.
-3. Finish remaining A1 geometry-identity requirements and precision evidence
+1. Continue the A2 format, sidecar and full-library gaps, including persistent
+   recovery and activity behavior; the latest source head still needs hosted CI
+   once publication is permitted.
+2. Finish remaining A1 geometry-identity requirements and precision evidence
    without repeating already-passing synthetic negatives.
-4. Complete implementable A2 and A3 functionality with focused regressions,
+3. Complete implementable A2 and A3 functionality with focused regressions,
    especially physical file management and recovery gaps.
-5. Run remaining feasible A4 security and scale checks. Keep installer, launch,
+4. Run remaining feasible A4 security and scale checks. Keep installer, launch,
    upgrade, rollback and signing gates open until they can be verified safely or
    the required tools become available; establish A5 only after the gate passes.
 Estimated effort is about 2–4 engineer-weeks for remaining Stage A work and
@@ -254,14 +254,18 @@ waits.
 
 ### Current task and exact resume point
 
-Latest synchronized commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`;
-Windows validation #97 and Dependency audit #92 passed on that head. The next
-local A2 increment cleans unrecoverable saved work on source removal and
-excludes generated artifact snapshots from Vitest. The full Rust suite passed
+Local HEAD is `201aaf6dc1d2664175e83daa07b505a3135f09d9`, directly above remote
+`829e155dc16b8be8e2f46a8403bc3962d592f579`; the latest remote branch was
+verified read-only. One reviewed local commit is awaiting synchronization.
+Windows validation #97 and Dependency audit #92 passed on the remote head; no
+hosted run exists for the local commit. Source removal now transactionally
+clears unrecoverable scan work while retaining catalog history and original
+files, and generated snapshots are excluded from Vitest. The Rust suite passed
 210 tests, Vitest passed 144 tests, and build, IPC/CSP, CAD, Cargo check,
 formatting and Clippy passed. The no-bundle Tauri build from committed snapshot
 `2a2819e` passed and its isolated preview is checksum-verified, but predates
-these changes. The Stage A gate remains open.
+these changes. The previous publication denial remains uncleared; no publish
+retry or alternative write path was used. The Stage A gate remains open.
 Do not stage the preserved Stage B tree or `artifacts/`, and do not resume new
 Studio work.
 For complete historical checkpoints, see

@@ -11,6 +11,15 @@ PR #1 remains open against `main`. Windows validation #97 and Dependency audit
 #92 passed for `829e155`; #93/#88 passed on source-containing commit
 `fb8e67d`. No merge to `main` occurred.
 
+Local commit `201aaf6dc1d2664175e83daa07b505a3135f09d9` is a direct child of
+the verified remote and is the sole outgoing commit. It contains the reviewed
+source-removal lifecycle fix, test discovery exclusion, cleanup guard update,
+and public-safe project documentation. PR #1 remains on `829e155`. No hosted
+workflow has run for the local commit. This synchronization attempt was not
+submitted: the earlier `create_blob` denial remains uncleared and no supported
+manual clearance control is available in the current session. No alternate
+publication mechanism was used.
+
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
 `docs/validation-plan.md`, `package.json`, and
@@ -83,8 +92,8 @@ The working-tree Studio edits and all of `artifacts/` are excluded.
 
 ## A2 source-removal lifecycle, artifact discovery, and storage guard follow-up
 
-The pending source change clears saved scan-work and automatic-resume rows for
-a source in the same transaction that removes it. It retains job/error history,
+Commit `201aaf6` clears saved scan-work and automatic-resume rows for a source
+in the same transaction that removes it. It retains job/error history,
 indexed locations and original files; active scans block the operation. The
 confirmation text states these effects. Vitest configuration now appends the
 generated-artifacts exclusion to the standard default excludes. This prevents
@@ -100,7 +109,9 @@ The cleanup wrapper also now hashes every preview and baseline file and all
 named installer packages under the approved artifact directory before a
 threshold cleanup. Cargo metadata/manifest discovery found one active target
 at 7.48 GiB, below the target, so this increment reclaimed no additional disk
-space. The local Studio edits and generated `artifacts/` remain excluded.
+space. The local Studio edits and generated `artifacts/` remain excluded. The
+commit is local-only pending supported clearance of the previous publication
+denial; its outgoing diff received a sensitive-pattern review with no matches.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

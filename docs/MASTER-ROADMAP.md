@@ -26,14 +26,17 @@ checks may stay open only when they truly require those external resources.
 Missing implementable functionality cannot be labeled an external blocker.
 
 The latest synchronized checkpoint is `829e155dc16b8be8e2f46a8403bc3962d592f579`
-on `codex/meshory-development`. Windows validation #93 and Dependency audit
+on `codex/meshory-development`; local commit
+`201aaf6dc1d2664175e83daa07b505a3135f09d9` is one commit ahead and has no
+hosted Actions run. Windows validation #93 and Dependency audit
 #88 passed on source-containing commit `fb8e67d`. Local source commit `337dbf5`
 adds scheduled-retry queue retention protection; its Rust suite, Cargo check,
 formatting and Clippy pass. A no-bundle Tauri build from committed snapshot
 `2a2819e` passed and the isolated preview is checksum-verified. Installer and
 interactive-runtime gates remain open. Windows validation #97 and Dependency
 audit #92 passed for source commit `829e155`. A new progress checkpoint is
-in [progress](PROGRESS.md). Historical Stage B scope and evidence remain below
+in [progress](PROGRESS.md). The latest source fix clears unrecoverable saved
+scan work transactionally when a source is removed. Historical Stage B scope and evidence remain below
 and in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
 
 ## Development execution order
