@@ -4,13 +4,11 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The latest synchronized remote head is
-`eab5ebb70e5468457d1ecff53e6a9b6a88812263`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. The local A2 source commit
-`ce8374a` and its accompanying documentation checkpoint descend from this head.
-Draft PR #1 remains open against `main`. Windows validation #91 and Dependency
-audit #86 passed on this head. The local increment adds A2 scheduled-resume
-behavior and awaits final outgoing review before publication. No merge to
-`main` occurred.
+`4a474292854a6b814f14e15017de8870638d1c78`, based on upstream `main`
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Local source commit `337dbf5`
+adds an A2 scheduled-retry retention fix and awaits final outgoing review.
+Draft PR #1 remains open against `main`. Windows validation #92 and Dependency
+audit #87 passed on synchronized commit `4a47429`. No merge to `main` occurred.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
@@ -33,10 +31,22 @@ optional diagnostics ignored), one MockRuntime event test, all-target Cargo
 check, formatting, and Clippy with six existing warnings. The current Tauri
 no-bundle build has not been rerun for this schema revision.
 
+## A2 scheduled-retry queue retention review
+
+Local source commit `337dbf5` changes only `src-tauri/src/scanner.rs`. It
+preserves older interrupted, partial or failed scheduled scan queues with
+remaining work when a new scan prunes history, while retaining cleanup for
+ordinary old queues. Its regression verifies both paths. The complete local
+Rust suite passed 208 tests, with eight optional diagnostics ignored, plus one
+MockRuntime event test; Cargo check and formatting passed, and Clippy passed
+with six existing warnings. Sensitive-content review found no private data in
+this source-only change. The pending documentation checkpoint is limited to
+public-safe project progress, feature, audit, validation and sync-review files.
+
 The A2 Unicode search, Cargo storage-management, filesystem sidecar-cache and
 resumable scan increments were pushed by normal fast-forward Git operations.
-The latest hosted workflows passed on `eab5ebb`. Their reviewed paths and scan
-results are recorded below.
+The latest hosted workflows passed on `4a47429` (Windows validation #92 and
+Dependency audit #87). Their reviewed paths and scan results are recorded below.
 
 Local recovery refs `codex/meshory-recovery-2026-12-17`,
 `codex/meshory-recovery-b2-capabilities`, and

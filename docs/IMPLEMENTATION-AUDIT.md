@@ -811,3 +811,20 @@ plus one MockRuntime event test. Schema migration and backup-version acceptance
 now extend through version 30. This verifies selection and persistent recovery
 state; it does not simulate an actual scheduler-thread restart during a live
 filesystem scan.
+
+## A2 scheduled-retry queue retention, 2026-12-18
+
+Source commit `337dbf5` corrects a scan-work retention edge: starting newer
+manual scans previously allowed the four-job cleanup to delete a still-eligible
+scheduled retry queue. The pruning transaction now preserves older failed,
+partial or interrupted scheduled jobs while they retain queued work. It still
+prunes obsolete manual work and clears scheduled markers when no work remains.
+A regression verifies that an old scheduled queue remains selectable after
+pruning while an equally old manual queue is removed and the four newest queues
+remain.
+
+The locked offline Rust suite passed 208 tests, with eight opt-in diagnostics
+ignored, plus one MockRuntime event test. Cargo check and formatting passed;
+Clippy passed with six existing warnings. The frontend and production build were
+not rerun for this Rust-only increment. Cargo target usage stayed at 7.48 GiB,
+below the configured 10 GiB target, so no cleanup ran.

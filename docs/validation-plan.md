@@ -3037,3 +3037,21 @@ not simulate a scheduler-thread restart during a live filesystem scan or prove
 network-share recovery. A current-source Tauri no-bundle build and installer
 generation remain open for the A4 release gate; the already-protected prior
 executable and isolated preview were not overwritten during this A2 increment.
+
+## A2 scheduled-retry queue retention, 2026-12-18
+
+Source commit `337dbf5` protects old scheduled scan queues with pending work
+from the bounded scan-history prune. The regression confirms ordinary old
+manual queue work is still pruned and the four newest queues are retained.
+
+- `npm.cmd run cargo:test`: 208 passed, 0 failed, 8 optional diagnostics
+  ignored, plus one MockRuntime event test.
+- `npm.cmd run cargo:check`: passed.
+- `npm.cmd run cargo:fmt`: passed.
+- `npm.cmd run cargo:clippy`: passed with six existing warnings.
+- Cargo target before and after validation: 7.48 GiB; no cleanup was needed.
+
+This Rust-only change did not rerun Vitest, the frontend build, or a Tauri
+no-bundle build. Windows validation and Dependency audit #92/#87 passed on the
+previous synchronized head `4a474292854a6b814f14e15017de8870638d1c78`; the
+current source commit still needs hosted checks after publication.
