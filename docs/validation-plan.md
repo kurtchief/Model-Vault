@@ -3172,3 +3172,22 @@ suite then passed 214 tests with eight optional diagnostics ignored, plus one
 MockRuntime event test. Cargo target usage measured 7.48 GiB both before and
 after; no cleanup was triggered. This does not verify abrupt power loss,
 corruption inside an open SQLite transaction, or network-filesystem failure.
+
+## A2 portable custom-thumbnail metadata, 2026-12-18
+
+Portable records encode custom PNG/JPEG thumbnails as Base64. Export rejects
+signature/MIME mismatches, images over 4 MiB, and aggregate thumbnail bytes
+over 24 MiB. Import rejects oversized encoded fields before decoding, validates
+decoded bytes and the aggregate total before starting a transaction, and only
+replaces a thumbnail for a catalog path that resolves. An absent field leaves
+the destination thumbnail unchanged. Preview is read-only.
+
+The focused portable suite passed 9/9. It verifies export/import image-byte
+round trip, preview preservation, legacy JSON, bad encoding, MIME mismatch,
+per-image and aggregate size limits, and existing relationship checks. The
+complete locked offline Rust suite passed 215 tests, eight optional diagnostics
+ignored, plus one MockRuntime event test. `npm.cmd test -- --reporter=dot`
+passed 144 tests across 41 files. `npm.cmd run build` passed with existing
+OpenCascade externalization and chunk-size warnings. Cargo check, formatting and
+Clippy passed; Clippy reports the same six existing warnings. Rust target
+usage was 7.48 GiB before and after validation, so no cleanup ran.

@@ -532,3 +532,20 @@ catalog. No user files or network shares are read. The full locked Rust suite
 passed 214 tests, eight opt-in diagnostics were ignored, and the MockRuntime
 event test passed. This local change remains subject to the same uncleared
 publication denial; do not attempt synchronization through another route.
+
+## Current local A2 portable-thumbnail increment
+
+The Stage A paths are `src-tauri/src/portability.rs`, `src/Advanced.tsx`, and
+the portable metadata sections of the roadmap, feature inventory, audit,
+progress, validation plan and this review. PNG/JPEG bytes are limited to 4 MiB
+per image and 24 MiB total and are validated before import writes. Tests use
+synthetic signatures and bytes; no real user images, models or library were
+read or published. The outgoing diff scan found no credentials, tokens,
+personal information, private paths, infrastructure addresses or proprietary
+library data. Pending Stage B files and generated artifacts remain excluded.
+The focused portable suite passed 9/9, and the full locked Rust suite passed
+215 tests plus one MockRuntime event test (eight opt-in diagnostics ignored).
+
+This review does not clear the earlier denied GitHub publication. The local
+commit must remain unpublished until the supported approval mechanism clears
+that decision.

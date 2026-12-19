@@ -77,9 +77,24 @@ restores version links only when both models resolve, and updates labels only
 for an already-linked companion with one unambiguous same-owner filename. It
 never copies companion files or accepts imported file paths. Legacy JSON stays
 compatible. The current focused tests cover round-trip, preview, remapping,
-legacy input, self-links, ambiguous resolution, and transaction rollback. Full
-portable thumbnails and physical file transfer remain outside this format.
+legacy input, self-links, ambiguous resolution, and transaction rollback.
+The follow-up portable-thumbnail increment carries validated PNG/JPEG bytes
+with a 4 MiB per-image and 24 MiB total cap. Preview does not mutate the
+destination, and apply only replaces a matching record's thumbnail when one
+is present. Physical companion-file transfer remains outside this format.
 The A2 milestone remains partial.
+
+## A2 portable custom thumbnails, 2026-12-18
+
+Portable metadata now serializes user-selected custom thumbnails as Base64
+PNG/JPEG bytes. Import verifies encoding, MIME signature, per-image size and
+aggregate size before starting the catalog transaction; data is then upserted
+only for matched models. Older records without thumbnails remain valid, and
+absent thumbnail fields leave destination images unchanged. This does not
+transfer companion files. The focused portable suite passes 9 tests and the
+complete locked Rust suite passes 215 tests (eight optional diagnostics
+ignored) plus one MockRuntime event test. The frontend suite and production
+build pass. Larger image collections should use full catalog backup/restore.
 
 ## A2 abrupt scan-process recovery checkpoint, 2026-12-18
 

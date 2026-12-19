@@ -1,5 +1,7 @@
 use super::{db_err, Database};
-use rusqlite::{params, Connection, OpenFlags};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -7,6 +9,11 @@ use std::{
     path::{Path, PathBuf},
 };
 use tauri::State;
+
+const MAX_PORTABLE_THUMBNAIL_BYTES: usize = 4 * 1024 * 1024;
+const MAX_PORTABLE_THUMBNAILS_TOTAL_BYTES: usize = 24 * 1024 * 1024;
+const MAX_PORTABLE_THUMBNAIL_BASE64_BYTES: usize = 4 * MAX_PORTABLE_THUMBNAIL_BYTES.div_ceil(3);
+
 #[derive(Serialize, Deserialize, Clone)]
 struct Record {
     path: String,
@@ -20,6 +27,8 @@ struct Record {
     companions: Vec<PortableCompanion>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     versions: Vec<PortableVersion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    thumbnail: Option<PortableThumbnail>,
 }
 #[derive(Serialize, Deserialize, Clone)]
 struct PortableCompanion {
@@ -31,6 +40,44 @@ struct PortableVersion {
     path: String,
     label: String,
 }
+#[derive(Serialize, Deserialize, Clone)]
+struct PortableThumbnail {
+    mime: String,
+    data: String,
+}
+
+fn validate_thumbnail_data(mime: &str, data: &[u8]) -> Result<(), String> {
+    if data.is_empty() || data.len() > MAX_PORTABLE_THUMBNAIL_BYTES {
+        return Err("Portable thumbnail must be non-empty and no larger than 4 MiB".into());
+    }
+    match mime {
+        "image/png" if data.starts_with(b"\x89PNG\r\n\x1a\n") => Ok(()),
+        "image/jpeg" if data.starts_with(&[255, 216, 255]) => Ok(()),
+        _ => Err("Portable thumbnail type does not match supported PNG/JPEG bytes".into()),
+    }
+}
+
+fn decode_portable_thumbnail(thumbnail: &PortableThumbnail) -> Result<Vec<u8>, String> {
+    if thumbnail.data.len() > MAX_PORTABLE_THUMBNAIL_BASE64_BYTES {
+        return Err("Portable thumbnail exceeds 4 MiB".into());
+    }
+    let bytes = BASE64
+        .decode(&thumbnail.data)
+        .map_err(|_| "Invalid portable thumbnail encoding")?;
+    validate_thumbnail_data(&thumbnail.mime, &bytes)?;
+    Ok(bytes)
+}
+
+fn account_portable_thumbnail_bytes(total: &mut usize, bytes: usize) -> Result<(), String> {
+    *total = total
+        .checked_add(bytes)
+        .ok_or("Portable thumbnails exceed the 24 MiB total limit")?;
+    if *total > MAX_PORTABLE_THUMBNAILS_TOTAL_BYTES {
+        return Err("Portable thumbnails exceed the 24 MiB total limit".into());
+    }
+    Ok(())
+}
+
 fn names(statement: &mut rusqlite::Statement<'_>, id: i64) -> Result<Vec<String>, String> {
     let rows = statement.query_map([id], |r| r.get(0)).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
@@ -60,8 +107,12 @@ fn export_portable_records(c: &Connection) -> Result<Vec<Record>, String> {
     let mut version_statement = c
         .prepare("SELECT f.path,v.label FROM model_versions v JOIN file_locations f ON f.id=(SELECT min(id) FROM file_locations WHERE asset_id=v.related_id) WHERE v.asset_id=?1 ORDER BY v.related_id")
         .map_err(db_err)?;
+    let mut thumbnail_statement = c
+        .prepare("SELECT mime,data FROM custom_thumbnails WHERE asset_id=?1")
+        .map_err(db_err)?;
     let mut rows = s.query([]).map_err(db_err)?;
     let mut out = vec![];
+    let mut thumbnail_total = 0usize;
     while let Some(r) = rows.next().map_err(db_err)? {
         let id = r.get(0).map_err(db_err)?;
         let companion_rows = companion_statement
@@ -92,6 +143,22 @@ fn export_portable_records(c: &Connection) -> Result<Vec<Record>, String> {
         let versions = version_rows
             .collect::<Result<Vec<_>, _>>()
             .map_err(db_err)?;
+        let thumbnail_row = thumbnail_statement
+            .query_row([id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
+            })
+            .optional()
+            .map_err(db_err)?;
+        let thumbnail = if let Some((mime, data)) = thumbnail_row {
+            validate_thumbnail_data(&mime, &data)?;
+            account_portable_thumbnail_bytes(&mut thumbnail_total, data.len())?;
+            Some(PortableThumbnail {
+                mime,
+                data: BASE64.encode(data),
+            })
+        } else {
+            None
+        };
         out.push(Record {
             path: r.get(1).map_err(db_err)?,
             name: r.get(2).map_err(db_err)?,
@@ -102,6 +169,7 @@ fn export_portable_records(c: &Connection) -> Result<Vec<Record>, String> {
             collections: names(&mut collection_statement, id)?,
             companions,
             versions,
+            thumbnail,
         });
     }
     Ok(out)
@@ -142,6 +210,8 @@ fn import_portable_records(
     to_prefix: Option<&str>,
 ) -> Result<(usize, usize), String> {
     let mut seen = std::collections::HashSet::new();
+    let mut thumbnail_total = 0usize;
+    let mut thumbnails = Vec::with_capacity(records.len());
     for r in &mut records {
         r.path = remap_portable_path(&r.path, from_prefix, to_prefix)?;
         let source_key = portable_path_key(&r.path);
@@ -153,6 +223,14 @@ fn import_portable_records(
                 return Err("Invalid or duplicate model-version relationship".into());
             }
         }
+        let thumbnail_bytes = if let Some(thumbnail) = &r.thumbnail {
+            let data = decode_portable_thumbnail(thumbnail)?;
+            account_portable_thumbnail_bytes(&mut thumbnail_total, data.len())?;
+            Some(data)
+        } else {
+            None
+        };
+        thumbnails.push(thumbnail_bytes);
         if !seen.insert(portable_path_key(&r.path))
             || r.description.len() > 16384
             || r.notes.len() > 65536
@@ -213,7 +291,7 @@ fn import_portable_records(
     let tx = c.transaction().map_err(db_err)?;
     let mut matched = 0;
     let mut missing = 0;
-    for (r, id) in records.iter().zip(&asset_ids) {
+    for ((r, id), thumbnail_bytes) in records.iter().zip(&asset_ids).zip(&thumbnails) {
         let Some(id) = id else {
             missing += 1;
             continue;
@@ -225,6 +303,13 @@ fn import_portable_records(
                 params![r.description, r.notes, r.favorite, id],
             )
             .map_err(db_err)?;
+            if let (Some(thumbnail), Some(bytes)) = (&r.thumbnail, thumbnail_bytes) {
+                tx.execute(
+                    "INSERT INTO custom_thumbnails(asset_id,mime,data) VALUES(?1,?2,?3) ON CONFLICT(asset_id) DO UPDATE SET mime=excluded.mime,data=excluded.data",
+                    params![id, thumbnail.mime, bytes],
+                )
+                .map_err(db_err)?;
+            }
             for n in &r.tags {
                 tx.execute("INSERT OR IGNORE INTO tags(name) VALUES(?1)", [&n])
                     .map_err(db_err)?;
@@ -555,7 +640,12 @@ mod path_remapping_tests {
 
 #[cfg(test)]
 mod portable_import_tests {
-    use super::{export_portable_records, import_portable_records, PortableVersion, Record};
+    use super::{
+        account_portable_thumbnail_bytes, decode_portable_thumbnail, export_portable_records,
+        import_portable_records, validate_thumbnail_data, PortableThumbnail, PortableVersion,
+        Record, MAX_PORTABLE_THUMBNAILS_TOTAL_BYTES, MAX_PORTABLE_THUMBNAIL_BASE64_BYTES,
+        MAX_PORTABLE_THUMBNAIL_BYTES,
+    };
     use rusqlite::Connection;
     use std::path::Path;
 
@@ -579,7 +669,8 @@ mod portable_import_tests {
                  INSERT INTO collections(id,name) VALUES(1,'Existing collection');
                  INSERT INTO collection_items(collection_id,asset_id) VALUES(1,1);
                  CREATE TABLE companions(id INTEGER PRIMARY KEY,asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,path TEXT NOT NULL,label TEXT NOT NULL,UNIQUE(asset_id,path));
-                 CREATE TABLE model_versions(asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,related_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,label TEXT NOT NULL,PRIMARY KEY(asset_id,related_id),CHECK(asset_id<>related_id));",
+                 CREATE TABLE model_versions(asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,related_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,label TEXT NOT NULL,PRIMARY KEY(asset_id,related_id),CHECK(asset_id<>related_id));
+                 CREATE TABLE custom_thumbnails(asset_id INTEGER PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,mime TEXT NOT NULL,data BLOB NOT NULL);",
             )
             .unwrap();
         let location = Path::new(destination_root).join("Project").join("part.stl");
@@ -604,7 +695,29 @@ mod portable_import_tests {
             collections: vec!["Imported collection".into()],
             companions: vec![],
             versions: vec![],
+            thumbnail: None,
         }
+    }
+
+    #[test]
+    fn portable_thumbnail_mime_and_size_limits_are_enforced() {
+        let png = b"\x89PNG\r\n\x1a\nsynthetic image";
+        assert!(validate_thumbnail_data("image/jpeg", png).is_err());
+        assert!(
+            validate_thumbnail_data("image/png", &vec![0; MAX_PORTABLE_THUMBNAIL_BYTES + 1])
+                .is_err()
+        );
+
+        let oversized_encoding = PortableThumbnail {
+            mime: "image/png".into(),
+            data: "A".repeat(MAX_PORTABLE_THUMBNAIL_BASE64_BYTES + 1),
+        };
+        assert!(decode_portable_thumbnail(&oversized_encoding).is_err());
+
+        let mut total = MAX_PORTABLE_THUMBNAILS_TOTAL_BYTES;
+        assert!(account_portable_thumbnail_bytes(&mut total, 1).is_err());
+        let mut overflow = usize::MAX;
+        assert!(account_portable_thumbnail_bytes(&mut overflow, 1).is_err());
     }
 
     #[test]
@@ -641,11 +754,24 @@ mod portable_import_tests {
                 [],
             )
             .unwrap();
+        let source_thumbnail = b"\x89PNG\r\n\x1a\nportable thumbnail";
+        source
+            .execute(
+                "INSERT INTO custom_thumbnails(asset_id,mime,data) VALUES(1,'image/png',?1)",
+                [source_thumbnail.as_slice()],
+            )
+            .unwrap();
 
         let records = export_portable_records(&source).unwrap();
         assert_eq!(records.len(), 2);
         assert_eq!(records[0].companions[0].file_name, "guide.pdf");
         assert_eq!(records[0].versions[0].path, source_revision);
+        let portable_thumbnail = records[0].thumbnail.as_ref().unwrap();
+        assert_eq!(portable_thumbnail.mime, "image/png");
+        assert_eq!(
+            decode_portable_thumbnail(portable_thumbnail).unwrap(),
+            source_thumbnail
+        );
 
         let mut destination = database(&destination_root);
         let destination_revision = Path::new(&destination_root)
@@ -665,6 +791,12 @@ mod portable_import_tests {
                     .as_ref()],
             )
             .unwrap();
+        destination
+            .execute(
+                "INSERT INTO custom_thumbnails(asset_id,mime,data) VALUES(1,'image/png',?1)",
+                [b"\x89PNG\r\n\x1a\nold thumbnail".as_slice()],
+            )
+            .unwrap();
 
         let preview = import_portable_records(
             &mut destination,
@@ -681,6 +813,17 @@ mod portable_import_tests {
             })
             .unwrap();
         assert_eq!(before, "Old label", "preview does not alter relationships");
+        assert_eq!(
+            destination
+                .query_row(
+                    "SELECT data FROM custom_thumbnails WHERE asset_id=1",
+                    [],
+                    |row| row.get::<_, Vec<u8>>(0)
+                )
+                .unwrap(),
+            b"\x89PNG\r\n\x1a\nold thumbnail",
+            "preview does not alter thumbnails"
+        );
         assert_eq!(
             destination
                 .query_row("SELECT count(*) FROM model_versions", [], |row| row
@@ -716,6 +859,26 @@ mod portable_import_tests {
                 .unwrap(),
             "Revision"
         );
+        assert_eq!(
+            destination
+                .query_row(
+                    "SELECT mime FROM custom_thumbnails WHERE asset_id=1",
+                    [],
+                    |row| row.get::<_, String>(0)
+                )
+                .unwrap(),
+            "image/png"
+        );
+        assert_eq!(
+            destination
+                .query_row(
+                    "SELECT data FROM custom_thumbnails WHERE asset_id=1",
+                    [],
+                    |row| row.get::<_, Vec<u8>>(0)
+                )
+                .unwrap(),
+            source_thumbnail
+        );
     }
 
     #[test]
@@ -724,6 +887,7 @@ mod portable_import_tests {
         let parsed: Record = serde_json::from_str(legacy).unwrap();
         assert!(parsed.companions.is_empty());
         assert!(parsed.versions.is_empty());
+        assert!(parsed.thumbnail.is_none());
 
         let root = std::env::temp_dir()
             .join("portable-self-version")
@@ -750,6 +914,42 @@ mod portable_import_tests {
                 })
                 .unwrap(),
             "old description"
+        );
+
+        let mut invalid_thumbnail = record(
+            Path::new(&root)
+                .join("Project")
+                .join("part.stl")
+                .to_string_lossy()
+                .into_owned(),
+            "invalid thumbnail must not apply",
+        );
+        invalid_thumbnail.thumbnail = Some(PortableThumbnail {
+            mime: "image/png".into(),
+            data: "not-base64!".into(),
+        });
+        assert!(import_portable_records(
+            &mut connection,
+            vec![invalid_thumbnail],
+            true,
+            None,
+            None
+        )
+        .is_err());
+        assert_eq!(
+            connection
+                .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+            "old description"
+        );
+        assert_eq!(
+            connection
+                .query_row("SELECT count(*) FROM custom_thumbnails", [], |row| row
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
         );
 
         connection

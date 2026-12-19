@@ -39,7 +39,9 @@
   assets resolve. Missing targets contribute to the missing count; ambiguity,
   duplicate edges, and self-links reject the transactional batch. Legacy JSON
   remains valid. No companion files or arbitrary imported paths are copied or
-  stored; custom thumbnails remain outside portable JSON.
+  stored. Portable JSON includes validated custom PNG/JPEG thumbnails within
+  4 MiB per image and 24 MiB total; apply replaces an existing thumbnail only
+  when a matching imported record supplies one.
 - A2 crash-recovery coverage now starts a child process on a synthetic catalog,
   waits for the scan queue's file batch to commit, forcibly terminates the
   process, reopens the real SQLite database, and resumes that exact queued
@@ -160,7 +162,7 @@ workflows. Production release readiness remains provisional.
 |---|---|---|
 | A0 | Partial | Audit is reconciled with source and history. External runtime, upstream CI, and release evidence remain. |
 | A1 | Partial | Identity, versioned fingerprints, transform invariance, similarity, cross-format parsing, cancellation, progress, and content-bound invalidation exist. Representative-corpus precision and supported-runtime review remain. |
-| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Transactional history maintenance retains the latest 100 jobs plus active or recoverable jobs and their diagnostics. Removing a source clears its unrecoverable queue and retry marker while preserving catalog history and original files. Portable JSON now carries companion-name/label and model-version metadata with conservative path resolution; physical sidecar transfer and thumbnails remain outside it. Remaining format/sidecar gaps, Tauri-host, power-loss and network acceptance, and full-library behavior remain. |
+| A2 | Partial | Indexing, archive processing, schedules, recovery, metadata, backups, printing records, and sidecar previews exist. Shared search uses NFC and full Unicode case folding. Migrations 029–030 add resumable scan work and durable scheduled-job origin tracking; scheduled retries resume saved work, while manual jobs remain excluded. Transactional history maintenance retains the latest 100 jobs plus active or recoverable jobs and their diagnostics. Removing a source clears its unrecoverable queue and retry marker while preserving catalog history and original files. Portable JSON carries companion/version metadata and bounded validated PNG/JPEG custom thumbnails; physical sidecar transfer remains outside it. Remaining format/sidecar gaps, Tauri-host, power-loss and network acceptance, and full-library behavior remain. |
 | A3 | Partial | Reviewed copy plans, checksums, journal recovery, retry, and undo exist. Some physical-management scope and external filesystem acceptance remain. |
 | A4 | Partial | Local builds, tests, static security checks, and diagnostics pass. Current installers, clean upgrade/rollback, signing, and Node 22 CI remain. |
 | A5 | Partial | The mandatory Stage A gate is open. No standalone baseline commit is established. |
@@ -274,23 +276,25 @@ waits.
 
 The latest read-only remote head is
 `829e155dc16b8be8e2f46a8403bc3962d592f579`. Local source commit `8046016`
-adds portable relationship metadata. The follow-up A2 test increment forcibly
-terminates a child scan after its durable queue batch is committed, verifies
-startup recovery and resumes that work. Existing local commits after the
-remote remain preserved. The full locked offline Rust suite
-passed 214 tests, with eight optional diagnostics ignored, plus one MockRuntime
-event test. The portable group passed 8/8 and the process-kill recovery test
-passed 1/1. Cargo check, formatting and Clippy passed (six existing warnings);
-Vitest passed 144 tests across 41 files, frontend build and IPC/CSP checks
-passed. The Rust target measured 7.48 GiB before and after tests; no cleanup
-ran. The Tauri executable preview predates these increments. The earlier
-publication denial remains uncleared and no write retry or alternative path
-was used. Stage A remains open. Do not stage preserved Stage B files or
+adds portable relationship metadata, and `516c2c0` verifies durable scan
+recovery after a forced child-process exit. The current A2 increment carries
+custom PNG/JPEG thumbnails with validated MIME, per-image and total byte caps;
+preview is read-only and apply updates only a matching record's supplied
+thumbnail. Existing local commits after the remote remain preserved. The full
+locked offline Rust suite passed 215 tests, with eight optional diagnostics
+ignored, plus one MockRuntime event test. Portable import/export passed 9/9;
+the process-kill recovery test passed 1/1. Cargo check, formatting and Clippy
+passed (six existing warnings); Vitest passed 144 tests across 41 files, and
+the frontend build passed with existing OpenCascade externalization and chunk
+size warnings. The Rust target measured 7.48 GiB before and after validation;
+no cleanup ran. The Tauri executable preview predates these increments. The
+earlier publication denial remains uncleared and no write retry or alternative
+path was used. Stage A remains open. Do not stage preserved Stage B files or
 `artifacts/`, and do not resume new Studio work.
 
-Next task: continue implementable A2 companion/sidecar lifecycle gaps and
-proceed through outstanding A1 and A3 work. Do not repeat completed audits
-without a new source or acceptance trigger.
+Next task: continue implementable A2 format/sidecar gaps, then proceed through
+outstanding A1 and A3 work. Do not repeat completed audits without a new source
+or acceptance trigger.
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
 gates, see [the acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
