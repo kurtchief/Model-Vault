@@ -555,3 +555,7 @@ that decision.
 This increment changes only `src-tauri/src/portability.rs`, `src/Advanced.tsx`, and the project roadmap, feature inventory, implementation audit, progress, validation, and synchronization review documents. Import results contain counts derived from synthetic catalog records and generated test bytes. No user library, network share, credentials, private paths, model data, or generated artifacts are included. Pending Studio files remain excluded. The focused portable suite passed 9/9; the full offline Rust suite, Vitest, frontend build, Cargo check, formatting, and Clippy passed as recorded in `PROGRESS.md`.
 
 This review is a content inventory only and does not clear the previous publication denial. The increment remains local and must not be synchronized through another route.
+
+## Current local A2 AMF cache-invalidation fix
+
+The implementation diff is limited to `src-tauri/src/scanner.rs` and the related public-safe progress, roadmap, feature inventory, audit, validation, and synchronization review documents. It adds AMF to the existing 64 MiB bounded geometry-content verification and resume policy, with synthetic regression fixtures only. No user models, network-share files, private paths, credentials, or generated artifacts are included. The complete locked Rust suite passed 216 tests, with eight opt-in diagnostics ignored, plus one MockRuntime event test; Cargo check, Clippy, and formatting passed. The earlier GitHub publication denial remains uncleared; this local review does not authorize synchronization.

@@ -145,3 +145,7 @@ Source commit 794f74d79960206deec0f69900da29b88d6460c8 keeps every prepared, run
 ## A2 portable import preview
 
 Portable import preview returns named counts for matched models, missing references, thumbnail records, existing companion-label updates, and resolvable version links. Preview and apply share the same reference-resolution rules; preview is read-only. Exact-count, parity, and no-mutation regressions pass in the Rust portable-import suite.
+
+## A1/A2 AMF cache identity
+
+AMF participates in the same bounded source-content hash and stale-fingerprint/thumbnail invalidation path as STL, OBJ, PLY, OFF, and 3MF. The shared scanner predicate is used during ordinary scans, unavailable-source reconnects, and interrupted-work resume. Synthetic regressions cover same-size/same-timestamp edits in all three paths.

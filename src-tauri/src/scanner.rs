@@ -50,6 +50,15 @@ pub struct Job {
 static PAUSED_SCANS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 static SCAN_CANCELLATION: LazyLock<Mutex<HashMap<i64, Arc<AtomicBool>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+const MAX_GEOMETRY_IDENTITY_BYTES: u64 = 64 * 1024 * 1024;
+
+fn geometry_identity_format(ext: &str) -> bool {
+    matches!(ext, "stl" | "obj" | "ply" | "off" | "3mf" | "amf")
+}
+
+fn bounded_geometry_identity(ext: &str, size: u64) -> bool {
+    geometry_identity_format(ext) && (1..=MAX_GEOMETRY_IDENTITY_BYTES).contains(&size)
+}
 
 fn scan_paused(id: i64) -> bool {
     PAUSED_SCANS
@@ -495,7 +504,7 @@ fn invalidate_changed_geometry_cache(
     modified: Option<&str>,
     known_hash: Option<&str>,
 ) -> Result<(), String> {
-    if !matches!(ext, "stl" | "obj" | "ply" | "off" | "3mf") || !(1..=67108864).contains(&size) {
+    if !geometry_identity_format(ext) || !(1..=MAX_GEOMETRY_IDENTITY_BYTES as i64).contains(&size) {
         return Ok(());
     }
     let path_text = path.to_str().ok_or("Unsupported non-Unicode path")?;
@@ -895,8 +904,7 @@ fn validate_completed_scan_work(
                 .and_then(|value| value.to_str())
                 .map(str::to_ascii_lowercase)
                 .unwrap_or_default();
-            let geometry_identity = matches!(ext.as_str(), "stl" | "obj" | "ply" | "off" | "3mf")
-                && (1..=67108864).contains(&metadata.len());
+            let geometry_identity = bounded_geometry_identity(&ext, metadata.len());
             // Archive bytes must be rehashed after interruption even when their
             // metadata is unchanged. The archive indexer streams the digest and
             // skips member extraction when the content hash still matches.
@@ -1090,8 +1098,7 @@ where
                 .modified()
                 .ok()
                 .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
-            let bounded_geometry = matches!(ext.as_str(), "stl" | "obj" | "ply" | "off" | "3mf")
-                && (1..=67108864).contains(&size);
+            let bounded_geometry = bounded_geometry_identity(&ext, meta.len());
             let known: bool = {
                 let c = db.lock().map_err(db_err)?;
                 c.query_row(
@@ -1251,6 +1258,28 @@ mod tests {
         assert!(format(Path::new("notes.txt")).is_none());
     }
     #[test]
+    fn geometry_identity_bounds_cover_all_supported_mesh_formats() {
+        for ext in ["stl", "obj", "ply", "off", "3mf", "amf"] {
+            assert!(
+                geometry_identity_format(ext),
+                "{ext} should be fingerprinted"
+            );
+            assert!(bounded_geometry_identity(ext, 1));
+            assert!(bounded_geometry_identity(ext, MAX_GEOMETRY_IDENTITY_BYTES));
+            assert!(!bounded_geometry_identity(ext, 0));
+            assert!(!bounded_geometry_identity(
+                ext,
+                MAX_GEOMETRY_IDENTITY_BYTES + 1
+            ));
+        }
+        for ext in ["zip", "step", "gltf", "txt"] {
+            assert!(
+                !geometry_identity_format(ext),
+                "{ext} is not mesh identity data"
+            );
+        }
+    }
+    #[test]
     fn streamed_hash_observes_cancellation_between_chunks() {
         use std::cell::Cell;
 
@@ -1279,7 +1308,7 @@ mod tests {
             chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
         ));
         fs::create_dir_all(&root).unwrap();
-        let path = root.join("model.stl");
+        let path = root.join("model.amf");
         fs::write(&path, b"content-AAA").unwrap();
         let before = fs::symlink_metadata(&path).unwrap();
         let modified = before.modified().unwrap();
@@ -1294,9 +1323,9 @@ mod tests {
         .unwrap();
         c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
             .unwrap();
-        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,0)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
-        c.execute("INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",params![size,modified_text,"a".repeat(64),old_hash]).unwrap();
-        c.execute("INSERT INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) VALUES(1,1,?1,?2,'old failure','stl',?3)",params![size,modified_text,old_hash]).unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'amf',?4,0)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
+        c.execute("INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'amf',1,?3,'[]',?4)",params![size,modified_text,"a".repeat(64),old_hash]).unwrap();
+        c.execute("INSERT INTO geometry_analysis_failures(location_id,algorithm,size_bytes,modified_at,message,format,source_sha256) VALUES(1,1,?1,?2,'old failure','amf',?3)",params![size,modified_text,old_hash]).unwrap();
         c.execute(
             "INSERT INTO generated_thumbnails(asset_id,cache_key,data,accessed) VALUES(1,'old-thumbnail-cache-key',x'01',0)",
             [],
@@ -1529,7 +1558,7 @@ mod tests {
             chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
         ));
         fs::create_dir_all(&root).unwrap();
-        let path = root.join("model.stl");
+        let path = root.join("model.amf");
         fs::write(&path, b"content-AAA").unwrap();
         let before = fs::symlink_metadata(&path).unwrap();
         let modified = before.modified().unwrap();
@@ -1544,7 +1573,7 @@ mod tests {
         .unwrap();
         c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
             .unwrap();
-        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'stl',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
+        c.execute("INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available) VALUES(1,1,1,?1,?2,?3,'amf',?4,1)",params![path.to_string_lossy().as_ref(),size,modified_text,old_hash]).unwrap();
         c.execute(
             "INSERT INTO generated_thumbnails(asset_id,cache_key,data,accessed) VALUES(1,'old-thumbnail-cache-key',x'01',0)",
             [],
@@ -2603,7 +2632,7 @@ mod resumable_scan_tests {
     fn same_metadata_geometry_change_on_resume_invalidates_fingerprints_and_thumbnails() {
         let fixture = Fixture::new("geometry");
         fixture.add_completed_job();
-        let path = fixture.library.join("model.stl");
+        let path = fixture.library.join("model.amf");
         fs::write(&path, b"content-AAA").unwrap();
         let before = fs::metadata(&path).unwrap();
         let modified = before.modified().unwrap();
@@ -2615,12 +2644,12 @@ mod resumable_scan_tests {
             c.execute("INSERT INTO assets(id,display_name) VALUES(1,'model')", [])
                 .unwrap();
             c.execute(
-                "INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available,seen_job) VALUES(1,1,1,?1,?2,?3,'stl',?4,1,1)",
+                "INSERT INTO file_locations(id,asset_id,source_id,path,size_bytes,modified_at,format,sha256,available,seen_job) VALUES(1,1,1,?1,?2,?3,'amf',?4,1,1)",
                 params![path.to_string_lossy().as_ref(), size, modified_text, old_hash],
             )
             .unwrap();
             c.execute(
-                "INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'stl',1,?3,'[]',?4)",
+                "INSERT INTO geometry_fingerprints(location_id,algorithm,size_bytes,modified_at,format,triangle_count,fingerprint,descriptor,source_sha256) VALUES(1,1,?1,?2,'amf',1,?3,'[]',?4)",
                 params![size, modified_text, "a".repeat(64), old_hash],
             )
             .unwrap();

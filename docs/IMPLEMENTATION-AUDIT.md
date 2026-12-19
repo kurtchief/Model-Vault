@@ -927,3 +927,9 @@ externalization and chunk-size warnings.
 Portable import now returns a structured summary instead of an ambiguous two-number tuple. It reports matched models, missing model or relationship references, supplied thumbnail records, same-owner companion labels that resolve unambiguously, and version links whose targets resolve. Preview and apply share this calculation; the preview path performs no writes. The UI renders the named JSON result and explains read-only preview behavior.
 
 The focused portable suite passed 9/9 and checks exact counts, preview/apply parity, and unchanged destination state after preview. The full locked Rust suite passed 215 tests, eight optional diagnostics ignored, plus one MockRuntime event test. Vitest passed 144 tests across 41 files; production build, Cargo check, formatting, and Clippy passed. Clippy retains six existing warnings. No Tauri package build was run for this increment. The A2 milestone remains partial.
+
+## A2/A1 AMF source-content identity correction, 2026-12-18
+
+Source inspection found that geometry analysis included AMF while `scanner.rs` omitted it from three content-identity paths: cache invalidation for changed content, normal rehashing of cached geometry, and interrupted-scan resume. This mismatch could leave AMF fingerprints and thumbnails stale after a same-size/same-timestamp replacement or skip completed AMF entries during resume. A shared bounded-format predicate now includes AMF alongside STL/OBJ/PLY/OFF/3MF at the existing 64 MiB limit.
+
+Tests cover all supported format bounds and AMF replacement during unavailable-source reconnect, normal rescan, and saved-work resume. The full locked Rust suite passed 216 tests, eight opt-in diagnostics ignored, plus one MockRuntime event test. Cargo check and formatting passed; Clippy passed with six existing warnings. The Stage A gate remains open.

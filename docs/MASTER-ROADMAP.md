@@ -298,3 +298,7 @@ At source commit `6a76a5d`, copy undo records a recovery filename and phase in s
 ## A2 structured portable import result, 2026-12-18
 
 Portable import now returns named counts for matched and missing references, supplied thumbnail updates, existing companion-label updates, and resolvable version links. Preview and apply share the same resolution/count logic, with preview remaining read-only. Focused tests confirm exact counts and preview/apply parity. See [validation-plan.md](validation-plan.md) for command results. A2 remains partial.
+
+## A2 AMF cache invalidation, 2026-12-18
+
+AMF was included in geometry-analysis candidate selection but missing from scanner content verification and interrupted-resume eligibility. The scanner now shares a bounded supported-geometry predicate across normal scans, cached-content invalidation, and resume, so same-size/same-timestamp AMF edits invalidate geometry fingerprints and thumbnail cache data. Regressions cover source reconnection, ordinary scan, and interrupted resume; all use synthetic files. The locked Rust suite passed 216 tests with eight opt-in diagnostics ignored plus the MockRuntime event test. A2 remains partial.
