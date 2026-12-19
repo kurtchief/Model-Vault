@@ -559,3 +559,7 @@ This review is a content inventory only and does not clear the previous publicat
 ## Current local A2 AMF cache-invalidation fix
 
 The implementation diff is limited to `src-tauri/src/scanner.rs` and the related public-safe progress, roadmap, feature inventory, audit, validation, and synchronization review documents. It adds AMF to the existing 64 MiB bounded geometry-content verification and resume policy, with synthetic regression fixtures only. No user models, network-share files, private paths, credentials, or generated artifacts are included. The complete locked Rust suite passed 216 tests, with eight opt-in diagnostics ignored, plus one MockRuntime event test; Cargo check, Clippy, and formatting passed. The earlier GitHub publication denial remains uncleared; this local review does not authorize synchronization.
+
+## Current local A2 OFF parser follow-up
+
+The increment changes `src/Formats.ts`, adds synthetic regression fixtures in `src/Formats.test.ts`, and updates the public-safe roadmap, feature inventory, audit, progress, validation, and synchronization review. It validates concave OFF triangulation and Float32 coordinate bounds; no library data, model files, private paths, credentials, generated build output, or Stage B files are included. Focused tests passed 2/2; the full Vitest suite passed 146 tests across 42 files; the production build passed with existing warnings. This review does not clear the previous GitHub publication denial, so the increment remains local.

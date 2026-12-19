@@ -302,3 +302,7 @@ Portable import now returns named counts for matched and missing references, sup
 ## A2 AMF cache invalidation, 2026-12-18
 
 AMF was included in geometry-analysis candidate selection but missing from scanner content verification and interrupted-resume eligibility. The scanner now shares a bounded supported-geometry predicate across normal scans, cached-content invalidation, and resume, so same-size/same-timestamp AMF edits invalidate geometry fingerprints and thumbnail cache data. Regressions cover source reconnection, ordinary scan, and interrupted resume; all use synthetic files. The locked Rust suite passed 216 tests with eight opt-in diagnostics ignored plus the MockRuntime event test. A2 remains partial.
+
+## A2 OFF parser boundary and concave-face fixture, 2026-12-18
+
+OFF coordinates are now checked against the actual Float32 representation used by `BufferGeometry`, preventing finite double-precision inputs from becoming infinite vertex data. A concave L-shaped face regression confirms triangulation preserves its area and notch. Focused tests passed 2/2, full Vitest passed 146 tests across 42 files, and the production frontend build passed. The A2 format matrix remains partial.

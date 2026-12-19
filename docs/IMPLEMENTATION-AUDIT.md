@@ -933,3 +933,7 @@ The focused portable suite passed 9/9 and checks exact counts, preview/apply par
 Source inspection found that geometry analysis included AMF while `scanner.rs` omitted it from three content-identity paths: cache invalidation for changed content, normal rehashing of cached geometry, and interrupted-scan resume. This mismatch could leave AMF fingerprints and thumbnails stale after a same-size/same-timestamp replacement or skip completed AMF entries during resume. A shared bounded-format predicate now includes AMF alongside STL/OBJ/PLY/OFF/3MF at the existing 64 MiB limit.
 
 Tests cover all supported format bounds and AMF replacement during unavailable-source reconnect, normal rescan, and saved-work resume. The full locked Rust suite passed 216 tests, eight opt-in diagnostics ignored, plus one MockRuntime event test. Cargo check and formatting passed; Clippy passed with six existing warnings. The Stage A gate remains open.
+
+## A2 OFF format follow-up, 2026-12-18
+
+The OFF parser uses Three.js polygon triangulation, but prior validation covered only triangular faces. A concave six-vertex L-shaped face regression now verifies the triangulated area matches the input polygon and does not fill the concavity. The parser also rejects coordinates whose JavaScript number is finite but whose Float32 representation is infinite. Focused tests passed 2/2, full Vitest passed 146 tests across 42 files, and the production build passed with existing externalization/chunk warnings. Broader OFF corpus and runtime validation remain open.

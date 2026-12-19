@@ -149,3 +149,7 @@ Portable import preview returns named counts for matched models, missing referen
 ## A1/A2 AMF cache identity
 
 AMF participates in the same bounded source-content hash and stale-fingerprint/thumbnail invalidation path as STL, OBJ, PLY, OFF, and 3MF. The shared scanner predicate is used during ordinary scans, unavailable-source reconnects, and interrupted-work resume. Synthetic regressions cover same-size/same-timestamp edits in all three paths.
+
+## A2 OFF parser safety and concave polygons
+
+OFF parsing rejects coordinates outside finite Float32 range before constructing geometry. A concave L-shaped polygon regression verifies the triangulator preserves the original face area. The focused tests and full frontend suite pass; broad OFF corpus/runtime acceptance remains open.
