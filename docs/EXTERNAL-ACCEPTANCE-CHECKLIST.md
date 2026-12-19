@@ -15,8 +15,8 @@ open and is not counted as a passed test.
   packages using disposable catalog data. Confirm user files and the separate
   installed Model-Vault catalog remain unchanged.
 - [ ] Validate updater manifests and signing with externally managed keys only.
-- [ ] Run the pinned Node.js 22 workflow and attach its result to the release
-  record.
+- [x] Run the pinned Node.js 22 Windows validation workflow and attach its
+  result to the release record (workflow #98 on `2c0c80a`, successful).
 
 ## Storage and file operations
 
@@ -50,13 +50,14 @@ open and is not counted as a passed test.
 
 ## Publication review
 
-- [ ] Refresh the authorized development branch and verify ancestry before
-  publication. The last live branch read was `829e155`; the current local
-  branch is a fast-forward descendant with ten unpublished commits.
-- [ ] Review the complete outgoing commit range and public-safe file inventory,
-  then submit a new, command-specific fast-forward `git push` for approval.
-- [ ] Update draft PR #1 and review Windows validation and dependency-audit
-  workflows for the synchronized head.
+- [x] Reviewed and fast-forward-pushed the public-safe development increment
+  through `2c0c80a0742e68e95bf30b77082735d87a859153`; local and remote branch
+  heads match, with zero unpublished commits.
+- [x] Updated draft PR #1 and reviewed Windows validation #98 and Dependency
+  audit #93; all reported jobs passed on the synchronized head.
+- [ ] Repeat outgoing-history/content review and command-specific push approval
+  for the next increment. The completed review above does not pre-approve a
+  future push.
 
 The earlier `create_blob` denial was followed by successful, explicitly
 approved Git pushes, so it is not recorded as a blanket synchronization ban.

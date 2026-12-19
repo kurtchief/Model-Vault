@@ -1,6 +1,6 @@
 # Release checklist
 
-## Mandatory standalone Stage A gate, 2026-12-18
+## Mandatory standalone Stage A gate, 2026-12-19
 
 **Gate status: open. Stage B implementation is paused until this section is
 complete.** Preserve all existing Meshory AI Studio work. Resume it only after
@@ -11,12 +11,12 @@ Stage A implementation and feasible verification gate passes.
 |---|---|
 | Original Model-Vault functional requirements and ten v1.2 milestones | 19/19 finite functional packages are complete by the register's implementation and deterministic-test criteria. See `STAGE-A-COMPLETION.md`. Manual and release acceptance remain tracked separately; this does not establish the A5 baseline. |
 | Library management and safe physical file management | Original functional packages are implemented and have regression coverage. Real mapped-share outage, ACL, junction/reparse-point and full-volume acceptance remain open in the external checklist. |
-| Automated regression tests, frontend build and Rust production build | Latest recorded locked offline Rust suite: 216 passed, eight optional diagnostics ignored, plus one MockRuntime event test. Vitest: 146 tests across 42 files; frontend production build, Cargo check, formatting and Clippy passed (six existing Clippy warnings). A current-source Windows Tauri executable was not rebuilt after the latest changes; the no-bundle build from committed snapshot `2a2819e` is older evidence. |
+| Automated regression tests, frontend build and Rust production build | Current locked offline Rust suite: 216 passed, eight optional/network diagnostics ignored, plus one MockRuntime event test. Vitest: 146 tests across 42 files; frontend production build, IPC/CSP, STEP/IGES checks, Cargo check, formatting and Clippy passed (six existing warnings). Clean committed snapshot `2c0c80a` built successfully with the Windows Tauri no-bundle configuration. |
 | Critical security and data-integrity defects | No critical automated regression currently reproduced. Continue the open migration, restore, archive and operation-journal regression gates. |
 | Database migration and recovery tests | Automated migration, backup/restore failure injection and child-process recovery regressions pass at recorded checkpoints. Real abrupt power-loss and full-volume acceptance remain open. |
-| Usable isolated Windows preview | Clean committed-source preview is checksum-verified at `artifacts/preview/ModelVault-Preview-1.2.0-StageA-source-2a2819e.exe` (24,799,744 bytes, SHA-256 `89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`). Interactive launch and manual desktop verification remain open. |
-| Available installer packages | Local v1.2.0 MSI and NSIS artifacts dated 2026-12-15 remain preserved, but their source commit is unknown, they are unsigned, and install/upgrade/rollback behavior is untested. No installer was generated from the current source because WiX and NSIS tooling are unavailable here. |
-| Reviewed development commits and GitHub Actions | The live remote and draft PR #1 are at `829e155dc16b8be8e2f46a8403bc3962d592f579`; local source HEAD `0adecb45543bf50daf9eb7bb1b84f7af4020113b` is ten commits ahead before the current documentation increment. Windows validation #97 and Dependency audit #92 passed on the remote head; no hosted run exists for local changes. Prior permitted fast-forward pushes followed the older `create_blob` denial, so it is not a blanket push restriction. Submit a new public-safe fast-forward push through command-specific approval and review its hosted workflows. |
+| Usable isolated Windows preview | Clean committed-source preview is checksum-verified at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes, SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`). It uses the separate `app.modelvault.preview` identifier. Interactive launch and manual desktop verification remain open. |
+| Available installer packages | Older v1.2.0 MSI and NSIS artifacts dated 2026-12-15 remain preserved, unsigned, and of unknown source commit. No installer was generated from current source: WiX v3, NSIS, and the Tauri tools cache are absent from this environment. Current-source install/upgrade/rollback behavior remains open. |
+| Reviewed development commits and GitHub Actions | Local and remote development branches and draft PR #1 are at `2c0c80a0742e68e95bf30b77082735d87a859153`; there are zero unpublished commits. Windows validation #98 and Dependency audit #93 completed successfully on this head, including Node.js 22 workflow jobs. A reviewed fast-forward push was permitted. The older `create_blob` denial remains specific to that operation and was not retried. |
 | Standalone Stage A baseline commit | Not established. Do not resume Stage B until this is recorded and the remaining gate rows pass. |
 
 Hardware, network-share, signing, installer-tool and manual desktop acceptance
@@ -29,15 +29,16 @@ Historical core validation checkpoint, 2026-12-17, at documentation commit `c6c7
 
 Current release posture: **implementation candidate only; not production-ready**. Version 1.2.0 source exists; no signed or runtime-validated installer was produced in this work session.
 
-## Current committed-source Windows build, 2026-12-18
+## Current committed-source Windows build, 2026-12-19
 
-`npm.cmd run tauri -- build --no-bundle` passed from committed snapshot
-`2a2819e6ea899db6538b28aa639e39a3c7656604`, excluding uncommitted local Studio
-edits. The unsigned v1.2.0 executable is 24,799,744 bytes with SHA-256
-`89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`. A
-checksum-verified copy is preserved as the isolated preview listed above. The
-previous protected executable remains preserved. No installer was generated;
-interactive launch, clean install, upgrade, rollback, WebView2 runtime and
+`npm.cmd run tauri -- build --no-bundle --config
+src-tauri/tauri.preview.conf.json` passed from clean committed snapshot
+`2c0c80a0742e68e95bf30b77082735d87a859153`, excluding uncommitted local Studio
+edits. The unsigned v1.2.0 executable is 24,782,336 bytes with SHA-256
+`0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`. A
+checksum-matched copy is preserved as the isolated preview listed above; the
+previous protected executable remains preserved. No installer was generated.
+Interactive launch, clean install, upgrade, rollback, WebView2 runtime and
 signing remain open.
 
 ### Local installer artifact inventory, 2026-12-18

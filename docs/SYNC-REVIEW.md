@@ -1,46 +1,30 @@
 # GitHub synchronization review
 
-## Current branch and remote
+## Latest synchronization checkpoint — 2026-12-19
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
-branch `codex/meshory-development`. The latest live GitHub branch read is
-`829e155dc16b8be8e2f46a8403bc3962d592f579`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Draft PR #1 remains open against
-`main`. Windows validation #97 and Dependency audit #92 passed for `829e155`;
-#93/#88 passed on source-containing commit `fb8e67d`. No merge to `main`
-occurred.
+branch `codex/meshory-development`. The local branch and the freshly fetched
+remote branch both point to `2c0c80a0742e68e95bf30b77082735d87a859153`; there
+are zero unpublished commits and no divergent remote-only commits. Draft PR #1
+is open/draft at the same head. Its body was updated for the Stage A register
+and current validation status. No merge to `main` occurred.
 
-Local source HEAD is `0adecb45543bf50daf9eb7bb1b84f7af4020113b`, a fast-forward
-descendant of the remote, with 10 unpublished commits before this documentation
-increment. The documentation increment adds one coherent commit, for 11 local
-commits after it is committed. The source range includes source-removal
-lifecycle, scan recovery and retention, portable metadata and thumbnail
-support, AMF cache invalidation, and OFF parsing safety. Stage B working-tree
-edits and generated `artifacts/` are excluded. No hosted workflow has run for
-the unpublished source range.
+The reviewed fast-forward push from `829e155` through `2c0c80a` was explicitly
+permitted by the command-specific approval flow and succeeded. Windows
+validation #98 and Dependency audit #93 both completed with all reported jobs
+successful, including Node.js 22 frontend/backend workflow jobs and JavaScript
+and Rust audit jobs. The older `create_blob` Auto-review denial did not remain
+a blanket Git synchronization ban; later permitted pushes corroborate this.
+The denied `create_blob` action itself was not retried, and no new denial
+occurred during this publication.
 
-The history records successful, explicitly permitted normal fast-forward Git
-pushes after the earlier `create_blob` Auto-review denial, including the A2
-synchronization checkpoint at `15327c35a22304e989e70fb6ef4b6f80e3312371` and
-later pushes leading to `829e155`. This proves the earlier denial did not
-remain a blanket synchronization restriction. No new publication denial is
-recorded in the current session. The GitHub connector permission currently
-reads “Allow all actions” and does not itself prompt; a separately reviewed,
-command-specific `git push` request is the supported approval route. The old
-`create_blob` operation is not being retried. If a new push request is denied,
-record that specific result and continue locally.
-
-Before requesting the next push, review all ten outgoing commits and the new
-documentation diff for secrets, private paths, private infrastructure, user
-data, or unrelated artifacts. Refresh the remote, check ancestry, then request
-only a fast-forward push and update draft PR #1 after approval. Preserve all
-local history if approval is not granted.
-
-### Current outgoing public-safe inventory
-
-The reviewed range contains only these 18 tracked project paths; generated
-outputs, recovery bundles, local model data, virtual environments, and all
-uncommitted Stage B work are excluded:
+The full outgoing history and net diff were reviewed for user-profile and
+approved test-share paths, private IPv4 ranges, credential-like assignments,
+private-key headers, email addresses, user/model data and unrelated files.
+The source/test fixture content is synthetic and all reviewed documentation is
+project-specific and sanitized. The outgoing inventory contained these 18
+tracked project paths; generated outputs, recovery bundles, local model data,
+virtual environments, and uncommitted Stage B work were excluded:
 
 - `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`
 - `docs/FEATURE-INVENTORY.md`
@@ -61,20 +45,35 @@ uncommitted Stage B work are excluded:
 - `src/main.tsx`
 - `vite.config.ts`
 
-The full outgoing history and net diff were scanned for user-profile and
-approved test-share paths, private IPv4 ranges, credential-like assignments,
-private-key headers and email addresses; all pattern counts were zero. Manual
-scope review confirms the source fixtures are synthetic and the documentation
-contains project findings only. The implementation audit is a sanitized
-repository-source audit; the prior denied blob action is not retried.
+The latest published source-safe inventory is synchronized. Before a future
+publication, refresh remote state, review the new outgoing range and files,
+run affected tests, request a normal fast-forward push through command-specific
+approval, verify the new head, update draft PR #1, and review its workflows.
+Do not retry the old `create_blob` action or publish any excluded local data.
+Stage B implementation remains paused until the Stage A baseline gate passes.
 
-The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
-`docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,
-`docs/validation-plan.md`, `package.json`, and
-`scripts/Invoke-CargoValidation.ps1`. The pending X13 Studio source and tests,
-generated `artifacts/`, virtual environment, Cargo target outputs, and recovery
-bundle are excluded. Stage B implementation is paused until the Stage A
-baseline gate passes.
+The documentation checkpoint being prepared from base `2c0c80a` changes only
+`docs/DEVELOPMENT-PREVIEW.md`, `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`,
+`docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, and this file. It records the
+current clean-snapshot build/tests, the 19/19 functional checklist, completed
+publication/CI state, and the remaining external Stage A gates. `git diff
+--check` passes; added-text scans found zero user-profile paths, private IPv4
+addresses, credential assignments, private-key headers, or email addresses.
+All dirty Studio files, `artifacts/`, Cargo output, and recovery files are
+excluded. This docs-only increment does not change application binaries or
+tests; affected code tests are recorded in `PROGRESS.md`.
+
+### Prior synchronization checkpoint (superseded)
+
+The following historical review records the prior remote state at `829e155`.
+It is retained to preserve the audit trail; its old unpublished-commit count
+and inventory are superseded by the latest checkpoint above.
+
+The local source range at that time included source-removal lifecycle, scan
+recovery and retention, portable metadata and thumbnail support, AMF cache
+invalidation, and OFF parsing safety. Stage B working-tree edits and generated
+`artifacts/` were excluded. A separately reviewed documentation commit later
+closed the range and was pushed as `2c0c80a`.
 
 ## A2 scheduled-retry source review
 

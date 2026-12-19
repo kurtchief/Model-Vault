@@ -19,11 +19,24 @@ files beside the executable. The desktop requires Microsoft Edge WebView2.
 The local development computer already has the Windows C++ build tools used to
 produce it. The preview is not an installer, is unsigned, and has no updater.
 
+The latest clean committed Stage A preview was built from commit `2c0c80a`
+using `src-tauri/tauri.preview.conf.json` and is preserved as
+`artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes,
+SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`).
+It has not yet been interactively launched in this environment. Preserve this
+named file as the checkpoint baseline when rebuilding the generic preview path.
+
 Close the installed app if desired, then launch the preview executable directly
 or from PowerShell:
 
 ```powershell
 Start-Process -FilePath (Join-Path (Get-Location) 'artifacts/preview/ModelVault-Preview.exe')
+```
+
+To launch the current committed checkpoint directly, use:
+
+```powershell
+Start-Process -FilePath (Join-Path (Get-Location) 'artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe')
 ```
 
 The preview database is `modelvault.db` inside the Tauri app-data directory
