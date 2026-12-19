@@ -3,22 +3,70 @@
 ## Current branch and remote
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
-branch `codex/meshory-development`. The latest synchronized remote head is
+branch `codex/meshory-development`. The latest live GitHub branch read is
 `829e155dc16b8be8e2f46a8403bc3962d592f579`, based on upstream `main`
-`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Source commit `829e155` adds an
-A2 scan-history retention fix, published by normal fast-forward push. Draft
-PR #1 remains open against `main`. Windows validation #97 and Dependency audit
-#92 passed for `829e155`; #93/#88 passed on source-containing commit
-`fb8e67d`. No merge to `main` occurred.
+`18679a9d3533fe4eaa1e3dce06c5b810fbd60c4c`. Draft PR #1 remains open against
+`main`. Windows validation #97 and Dependency audit #92 passed for `829e155`;
+#93/#88 passed on source-containing commit `fb8e67d`. No merge to `main`
+occurred.
 
-Local source commit `201aaf6dc1d2664175e83daa07b505a3135f09d9` is a direct child
-of the verified remote. It contains the reviewed source-removal lifecycle fix,
-test discovery exclusion, and public-safe implementation documentation.
-Follow-up local checkpoints update progress and extend the Cargo cleanup guard;
-all remain unpublished. PR #1 remains on `829e155`. No hosted workflow has run
-for local changes. Synchronization is paused because the earlier `create_blob`
-denial remains uncleared and no supported manual clearance control is
-available in this session. No alternate publication mechanism was used.
+Local source HEAD is `0adecb45543bf50daf9eb7bb1b84f7af4020113b`, a fast-forward
+descendant of the remote, with 10 unpublished commits before this documentation
+increment. The documentation increment adds one coherent commit, for 11 local
+commits after it is committed. The source range includes source-removal
+lifecycle, scan recovery and retention, portable metadata and thumbnail
+support, AMF cache invalidation, and OFF parsing safety. Stage B working-tree
+edits and generated `artifacts/` are excluded. No hosted workflow has run for
+the unpublished source range.
+
+The history records successful, explicitly permitted normal fast-forward Git
+pushes after the earlier `create_blob` Auto-review denial, including the A2
+synchronization checkpoint at `15327c35a22304e989e70fb6ef4b6f80e3312371` and
+later pushes leading to `829e155`. This proves the earlier denial did not
+remain a blanket synchronization restriction. No new publication denial is
+recorded in the current session. The GitHub connector permission currently
+reads “Allow all actions” and does not itself prompt; a separately reviewed,
+command-specific `git push` request is the supported approval route. The old
+`create_blob` operation is not being retried. If a new push request is denied,
+record that specific result and continue locally.
+
+Before requesting the next push, review all ten outgoing commits and the new
+documentation diff for secrets, private paths, private infrastructure, user
+data, or unrelated artifacts. Refresh the remote, check ancestry, then request
+only a fast-forward push and update draft PR #1 after approval. Preserve all
+local history if approval is not granted.
+
+### Current outgoing public-safe inventory
+
+The reviewed range contains only these 18 tracked project paths; generated
+outputs, recovery bundles, local model data, virtual environments, and all
+uncommitted Stage B work are excluded:
+
+- `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`
+- `docs/FEATURE-INVENTORY.md`
+- `docs/IMPLEMENTATION-AUDIT.md`
+- `docs/MASTER-ROADMAP.md`
+- `docs/PROGRESS.md`
+- `docs/RELEASE-CHECKLIST.md`
+- `docs/STAGE-A-COMPLETION.md`
+- `docs/SYNC-REVIEW.md`
+- `docs/validation-plan.md`
+- `scripts/Invoke-CargoValidation.ps1`
+- `src-tauri/src/lib.rs`
+- `src-tauri/src/portability.rs`
+- `src-tauri/src/scanner.rs`
+- `src/Advanced.tsx`
+- `src/Formats.test.ts`
+- `src/Formats.ts`
+- `src/main.tsx`
+- `vite.config.ts`
+
+The full outgoing history and net diff were scanned for user-profile and
+approved test-share paths, private IPv4 ranges, credential-like assignments,
+private-key headers and email addresses; all pattern counts were zero. Manual
+scope review confirms the source fixtures are synthetic and the documentation
+contains project findings only. The implementation audit is a sanitized
+repository-source audit; the prior denied blob action is not retried.
 
 The storage-policy increment contains `AGENTS.md`, `docs/MASTER-ROADMAP.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, this review file,

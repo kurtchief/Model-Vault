@@ -2,96 +2,78 @@
 
 ## Current status — 2026-12-18
 
-### At a glance
+### Live checkpoint
 
-- **Sequence gate:** Stage B implementation remains paused. The mandatory
-  Stage A completion gate is open; preserve every existing Meshory file and
-  commit until Model-Vault reaches the standalone baseline.
-- Branch `codex/meshory-development`, application version 1.2.0. The latest
-  remote commit is `829e155dc16b8be8e2f46a8403bc3962d592f579`. Local commit
-  `201aaf6dc1d2664175e83daa07b505a3135f09d9` adds the A2 source-removal
-  lifecycle fix directly on the remote. Subsequent progress/sync checkpoints
-  and the current storage-guard follow-up are local only. Draft PR #1 remains
-  open against `main`. The
-  previous `create_blob` denial remains uncleared and has not been retried.
-- Stage A source commit `ce8374a` adds schema 30 and durable scheduler-origin
-  tracking so bounded retries resume saved scheduled scan work. Focused
-  regressions and the full Rust suite pass. Commit `337dbf5` prevents ordinary
-  scan-history pruning from evicting eligible scheduled-retry queues, while
-  retaining pruning for obsolete manual queues. Both increments are locally
-  committed. Source commit `337dbf5` and its documentation checkpoint were
-  published by a normal fast-forward push. Existing
-  uncommitted Studio files and `artifacts/` remain preserved and excluded.
-- Source commit `829e155` bounds scan-job activity history to the latest 100
-  entries while preserving active jobs and every job with saved recovery work.
-  Old scan-error rows are removed before eligible terminal job rows, inside
-  the scan-start transaction. Its focused regression and full Rust suite pass.
-- The following A2 lifecycle change clears saved work and scheduled-resume
-  markers when a source is removed, because detached jobs cannot be resumed.
-  It preserves scan errors, activity rows, catalog locations and original
-  files. The UI confirmation explains the effect; active scans still block
-  removal. A separate follow-up also excludes generated `artifacts/` snapshots
-  from Vitest discovery while retaining Vitest's default exclusions.
-- The A2 portability increment exports companion filename
-  and label metadata, plus model-version target paths and labels in portable
-  JSON. Import only updates same-owner companion links already present by an
-  unambiguous filename match and restores version edges after both catalog
-  assets resolve. Missing targets contribute to the missing count; ambiguity,
-  duplicate edges, and self-links reject the transactional batch. Legacy JSON
-  remains valid. No companion files or arbitrary imported paths are copied or
-  stored. Portable JSON includes validated custom PNG/JPEG thumbnails within
-  4 MiB per image and 24 MiB total; apply replaces an existing thumbnail only
-  when a matching imported record supplies one.
-- A2 crash-recovery coverage now starts a child process on a synthetic catalog,
-  waits for the scan queue's file batch to commit, forcibly terminates the
-  process, reopens the real SQLite database, and resumes that exact queued
-  work to completion. The checkpoint is test-only. The full locked Rust suite
-  passed 214 tests with eight optional diagnostics ignored plus one
-  MockRuntime event test.
-- Scope-weighted functional estimates remain 68% for Stage A, 25% for Stage B,
-  and 38% overall. Automated validation estimates remain 65% for Stage A and
-  35% for Stage B. These planning estimates do not imply completion. The Stage
-  A gate remains unsatisfied.
-- A2 persists bounded per-scan work in migration 029 and exposes Resume and
-  Start over controls. Resuming re-enumerates directories, revalidates
-  same-metadata archives and bounded geometry, retries failed items, and delays
-  availability changes until a complete pass. Six focused Rust regressions
-  cover same-metadata archive/member and geometry/cache changes, catalog reopen,
-  unavailable-source reconnect, 16 MiB archive revalidation and 10,000 queued
-  files. The current increment adds migration 030 and routes scheduled retries
-  to the newest eligible interrupted/partial/failed scheduled job with saved
-  work. Manual scans are not selected. This remains partial A2 work, not
-  completion of the milestone.
-- Current local validation: 210 locked offline Rust unit tests passed, eight
-  optional diagnostics were ignored, and the MockRuntime event test passed.
-  Cargo check, formatting and Clippy passed; Clippy has six existing warnings.
-  Vitest passed 144 tests across 41 files with generated artifact snapshots
-  excluded. The frontend production build, IPC/CSP checks and STEP/IGES CAD
-  smoke test passed. A no-bundle Tauri build from committed snapshot `2a2819e`
-  passed after schema 30 and scheduled-queue retention, but predates the
-  current scan-history/source-removal changes. The clean-source
-  executable is 24,799,744 bytes, SHA-256
-  `89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`; its
-  checksum-verified preview is under `artifacts/preview/`. The prior executable
-  is preserved. A separate working-tree build that included pending local
-  Studio edits is clearly labeled and is not Stage A baseline evidence. No
-  installer was generated, and interactive launch remains unverified.
-- The threshold-aware Cargo workflow measured the target at 7.48 GiB after
-  validation (debug 4.65 GiB, release 2.83 GiB), below the 10 GiB target. No
-  cleanup ran. The permanent policy in `AGENTS.md` and
-  `scripts/Invoke-CargoValidation.ps1` remains active; the earlier one-time
-  cleanup recovered 16.56 GiB.
-- Node.js 26.15.0/npm 11.21.3, Rust/Cargo 1.100.1, MSVC and Windows SDK
-  10.0.26100.0 are accessible. Python 3.12.16 is available in the existing
-  Studio environment. WiX/NSIS are unavailable here. The approved network test
-  share does not resolve in this execution environment; no private path or
-  unrelated share data was used.
-- GitHub Windows validation #93 and Dependency audit #88 passed on source
-  commit `fb8e67d`. Windows validation #97 and Dependency audit #92 passed on
-  source commit `829e155`. Documentation-only heads `2a2819e` and `676b526`
-  had no reported runs.
-  Windows validation #92 and Dependency audit #87 passed on the earlier
-  head `4a474292854a6b814f14e15017de8870638d1c78`. Windows validation #93 and
+- **Branch/commit:** `codex/meshory-development` at
+  `0adecb45543bf50daf9eb7bb1b84f7af4020113b`; application version `1.2.0`.
+  Existing local recovery branches and the recovery bundle are preserved.
+- **Remote/sync:** the live GitHub branch read is
+  `829e155dc16b8be8e2f46a8403bc3962d592f579`; local branch is a fast-forward
+  descendant with **10 unpublished commits**. Draft PR #1 is open. History
+  records permitted pushes after the older `create_blob` denial, so that
+  denial is not a blanket ban on Git synchronization. No new denial occurred
+  in this checkpoint. The GitHub connector currently says “Allow all actions”
+  and will not prompt; request publication through the supported
+  command-specific approval for a reviewed `git push`. The specific old
+  `create_blob` action will not be retried.
+- **Stage A countdown:** **19/19 finite functional acceptance packages
+  complete; zero original functional packages remain outstanding.** The
+  sidecar-aware visible preview path and typed background deferral satisfy the
+  original thumbnail contract; rendering those sidecars inside background
+  workers is tracked separately as an optional optimization. The exact
+  register and evidence are in
+  [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). Stage A functional package
+  completion is 100% by item count; weighted Stage A readiness remains 68%
+  because A4/A5 validation, preview/installer artifacts, synchronization and
+  external acceptance gates remain open. The Stage A gate is open.
+- **Stage B:** implementation paused. Last audited scope reports executable
+  portions in 2/77 reference templates and 13/15 additional templates; three
+  optional provider integrations are registered (TripoSR, ComfyUI and rembg),
+  but real inference remains unverified. Existing dirty Studio work is
+  preserved and excluded from Stage A changes. Scope-weighted Stage B estimate
+  remains 25%; overall estimate remains 38%.
+- **Latest actual local validation:** Rust `cargo test --locked --offline
+  --all-targets` passed 216 tests, eight optional diagnostics ignored, plus
+  one MockRuntime event test; Cargo check, formatting and Clippy passed with
+  six existing warnings. Vitest passed 146 tests across 42 files; frontend
+  production build passed with known externalization/chunk warnings. A current
+  source Tauri executable was not rebuilt after the latest changes. No current
+  installer was generated.
+- **Cargo storage:** latest measured target is 7.48 GiB (debug 4.65 GiB,
+  release 2.83 GiB), below the 10 GiB target and 15 GiB review threshold. No
+  cleanup ran; the earlier approved Cargo cleanup recovered 16.56 GiB. Protected
+  preview/install artifacts and automatic threshold checks remain in place.
+- **Current task:** A4 validation against a clean committed Stage A source
+  snapshot; the full latest Rust, Vitest, frontend build, formatting, check and
+  Clippy evidence is recorded, but a Tauri executable was not rebuilt after
+  the latest changes.
+- **Next major tasks:** establish a clean current-source validation snapshot;
+  rerun the applicable integration/build gates; prepare the isolated preview
+  and available installers; resolve A5 synchronization and hosted validation;
+  then resume preserved Stage B work only after the mandatory gate passes.
+- **External blockers:** live WebView2/tray/desktop acceptance, true mapped
+  network and reparse-point tests, WiX/NSIS packaging tools, Node 22 CI, and
+  signing/installer acceptance. User involvement is needed only for desktop,
+  mapped-share/host capabilities or tool installation that cannot be supplied
+  here; publication can be submitted for command-specific review.
+
+### Recent completed increments
+
+- `201aaf6` clears detached-source resume markers transactionally; `8046016`
+  preserves companion/version edges in portable metadata; `516c2c0` tests
+  interrupted scan recovery; `b9a2afc` adds bounded custom-thumbnail metadata;
+  `34e3316` reports structured portable-import results; `bd3ad4b` includes AMF
+  in archive/geometry cache invalidation; `0adecb4` rejects non-Float32 OFF
+  coordinates and fixes concave polygon coverage.
+- The reviewed tree and commit history must exclude uncommitted Studio files
+  and generated `artifacts/`; these remain preserved in the working tree.
+
+### GitHub hosted evidence
+
+- Windows validation #97 and Dependency audit #92 passed on `829e155`.
+  Windows validation #93 and Dependency audit #88 passed on `fb8e67d`.
+- The last synchronized PR head is not current-source CI evidence. No hosted
+  workflow has run on the ten local commits.
 
 ### Cargo build storage
 
@@ -287,10 +269,12 @@ the process-kill recovery test passed 1/1. Cargo check, formatting and Clippy
 passed (six existing warnings); Vitest passed 144 tests across 41 files, and
 the frontend build passed with existing OpenCascade externalization and chunk
 size warnings. The Rust target measured 7.48 GiB before and after validation;
-no cleanup ran. The Tauri executable preview predates these increments. The
-earlier publication denial remains uncleared and no write retry or alternative
-path was used. Stage A remains open. Do not stage preserved Stage B files or
-`artifacts/`, and do not resume new Studio work.
+no cleanup ran. The Tauri executable preview predates these increments. At
+that historical checkpoint no publication request had been made for this
+increment. The prior `create_blob` denial still applies to retrying that exact
+operation; later approved Git pushes are recorded in the live checkpoint above.
+Stage A remains open. Do not stage preserved Stage B files or `artifacts/`, and
+do not resume new Studio work.
 
 Next task: continue implementable A2 format/sidecar gaps, then proceed through
 outstanding A1 and A3 work. Do not repeat completed audits without a new source
@@ -319,9 +303,11 @@ Cargo target usage stayed at 7.48 GiB before and after validation, so no
 cleanup ran. A Windows Tauri build was not rerun for this UI/backend contract
 change; no installer was generated.
 
-The earlier GitHub publication denial remains uncleared. This A2 source and
-documentation increment is local only; the separate pre-existing Studio work
-and generated artifacts remain excluded. Stage A is still the active gate.
+At this historical checkpoint, this A2 source and documentation increment was
+local only. The earlier denied blob action was not cleared for retry; later
+approved Git pushes are recorded in the live checkpoint above. The separate
+pre-existing Studio work and generated artifacts remain excluded. Stage A is
+still the active gate.
 Next implementation task: continue an identified A2 format/sidecar gap with a
 focused regression, then proceed to outstanding A1 and A3 requirements.
 

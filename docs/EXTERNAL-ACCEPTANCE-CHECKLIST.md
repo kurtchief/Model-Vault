@@ -50,8 +50,16 @@ open and is not counted as a passed test.
 
 ## Publication review
 
-- [ ] Have the prior GitHub `create_blob` Auto-review denial explicitly cleared
-  by the supported reviewer or approval workflow.
-- [ ] Fetch and review the current development remote, reconcile its three
-  cached remote-only commits, and verify the public-safe outgoing inventory
-  before synchronization.
+- [ ] Refresh the authorized development branch and verify ancestry before
+  publication. The last live branch read was `829e155`; the current local
+  branch is a fast-forward descendant with ten unpublished commits.
+- [ ] Review the complete outgoing commit range and public-safe file inventory,
+  then submit a new, command-specific fast-forward `git push` for approval.
+- [ ] Update draft PR #1 and review Windows validation and dependency-audit
+  workflows for the synchronized head.
+
+The earlier `create_blob` denial was followed by successful, explicitly
+approved Git pushes, so it is not recorded as a blanket synchronization ban.
+The denied `create_blob` action itself remains unapproved and must not be
+retried. No fresh denial has occurred for the current outgoing range. See
+`SYNC-REVIEW.md` for the publication history and current approval route.
