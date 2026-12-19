@@ -3191,3 +3191,7 @@ passed 144 tests across 41 files. `npm.cmd run build` passed with existing
 OpenCascade externalization and chunk-size warnings. Cargo check, formatting and
 Clippy passed; Clippy reports the same six existing warnings. Rust target
 usage was 7.48 GiB before and after validation, so no cleanup ran.
+
+## A2 structured portable import result, 2026-12-18
+
+The follow-up structured import result reports matched and missing references, thumbnail updates, existing companion-label updates, and resolvable version links. Preview and apply use the same resolution/count logic; preview remains read-only. The focused portable suite passed 9/9, including exact result counts for relationship and thumbnail records and preview/apply count parity. The full locked Rust suite passed 215 tests, with eight opt-in diagnostics ignored, plus one MockRuntime event test. `npm.cmd test -- --reporter=dot` passed 144 tests across 41 files; `npm.cmd run build` passed with existing OpenCascade and chunk-size warnings. Cargo check, Clippy, and `cargo fmt --check` passed; Clippy reported six existing warnings. Cargo target usage was 7.48 GiB before and after validation, so cleanup did not run. A Windows Tauri build was not rerun for this command/UI response change; no installer was generated.

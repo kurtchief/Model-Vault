@@ -921,3 +921,9 @@ locked Rust suite passed 215 tests with eight optional diagnostics ignored,
 plus one MockRuntime event test. Vitest passed 144 tests across 41 files, and
 the TypeScript/Vite production build passed with existing OpenCascade
 externalization and chunk-size warnings.
+
+## A2 portable import-preview summary, 2026-12-18
+
+Portable import now returns a structured summary instead of an ambiguous two-number tuple. It reports matched models, missing model or relationship references, supplied thumbnail records, same-owner companion labels that resolve unambiguously, and version links whose targets resolve. Preview and apply share this calculation; the preview path performs no writes. The UI renders the named JSON result and explains read-only preview behavior.
+
+The focused portable suite passed 9/9 and checks exact counts, preview/apply parity, and unchanged destination state after preview. The full locked Rust suite passed 215 tests, eight optional diagnostics ignored, plus one MockRuntime event test. Vitest passed 144 tests across 41 files; production build, Cargo check, formatting, and Clippy passed. Clippy retains six existing warnings. No Tauri package build was run for this increment. The A2 milestone remains partial.

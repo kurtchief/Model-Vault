@@ -45,6 +45,14 @@ struct PortableThumbnail {
     mime: String,
     data: String,
 }
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct PortableImportSummary {
+    matched: usize,
+    missing: usize,
+    thumbnail_updates: usize,
+    companion_label_updates: usize,
+    version_links: usize,
+}
 
 fn validate_thumbnail_data(mime: &str, data: &[u8]) -> Result<(), String> {
     if data.is_empty() || data.len() > MAX_PORTABLE_THUMBNAIL_BYTES {
@@ -181,7 +189,7 @@ pub fn import_portable(
     from_prefix: Option<String>,
     to_prefix: Option<String>,
     db: State<'_, Database>,
-) -> Result<(usize, usize), String> {
+) -> Result<PortableImportSummary, String> {
     let mut bytes = vec![];
     fs::File::open(path)
         .map_err(db_err)?
@@ -208,7 +216,7 @@ fn import_portable_records(
     apply: bool,
     from_prefix: Option<&str>,
     to_prefix: Option<&str>,
-) -> Result<(usize, usize), String> {
+) -> Result<PortableImportSummary, String> {
     let mut seen = std::collections::HashSet::new();
     let mut thumbnail_total = 0usize;
     let mut thumbnails = Vec::with_capacity(records.len());
@@ -291,12 +299,18 @@ fn import_portable_records(
     let tx = c.transaction().map_err(db_err)?;
     let mut matched = 0;
     let mut missing = 0;
+    let mut thumbnail_updates = 0;
+    let mut companion_label_updates = 0;
+    let mut version_links = 0;
     for ((r, id), thumbnail_bytes) in records.iter().zip(&asset_ids).zip(&thumbnails) {
         let Some(id) = id else {
             missing += 1;
             continue;
         };
         matched += 1;
+        if r.thumbnail.is_some() {
+            thumbnail_updates += 1;
+        }
         if apply {
             tx.execute(
                 "UPDATE assets SET description=?1,notes=?2,favorite=?3 WHERE id=?4",
@@ -350,14 +364,16 @@ fn import_portable_records(
             }
             match matches.as_slice() {
                 [] => missing += 1,
-                [companion_id] if apply => {
-                    tx.execute(
-                        "UPDATE companions SET label=?1 WHERE id=?2 AND asset_id=?3",
-                        params![companion.label, companion_id, id],
-                    )
-                    .map_err(db_err)?;
+                [companion_id] => {
+                    companion_label_updates += 1;
+                    if apply {
+                        tx.execute(
+                            "UPDATE companions SET label=?1 WHERE id=?2 AND asset_id=?3",
+                            params![companion.label, companion_id, id],
+                        )
+                        .map_err(db_err)?;
+                    }
                 }
-                [_] => {}
                 _ => return Err("Portable companion filename matches multiple links".into()),
             }
         }
@@ -370,6 +386,7 @@ fn import_portable_records(
             missing += 1;
             continue;
         };
+        version_links += 1;
         if apply {
             tx.execute(
                 "INSERT INTO model_versions(asset_id,related_id,label) VALUES(?1,?2,?3) ON CONFLICT(asset_id,related_id) DO UPDATE SET label=excluded.label",
@@ -379,7 +396,13 @@ fn import_portable_records(
         }
     }
     tx.commit().map_err(db_err)?;
-    Ok((matched, missing))
+    Ok(PortableImportSummary {
+        matched,
+        missing,
+        thumbnail_updates,
+        companion_label_updates,
+        version_links,
+    })
 }
 
 fn resolve_catalog_paths(
@@ -642,9 +665,9 @@ mod path_remapping_tests {
 mod portable_import_tests {
     use super::{
         account_portable_thumbnail_bytes, decode_portable_thumbnail, export_portable_records,
-        import_portable_records, validate_thumbnail_data, PortableThumbnail, PortableVersion,
-        Record, MAX_PORTABLE_THUMBNAILS_TOTAL_BYTES, MAX_PORTABLE_THUMBNAIL_BASE64_BYTES,
-        MAX_PORTABLE_THUMBNAIL_BYTES,
+        import_portable_records, validate_thumbnail_data, PortableImportSummary, PortableThumbnail,
+        PortableVersion, Record, MAX_PORTABLE_THUMBNAILS_TOTAL_BYTES,
+        MAX_PORTABLE_THUMBNAIL_BASE64_BYTES, MAX_PORTABLE_THUMBNAIL_BYTES,
     };
     use rusqlite::Connection;
     use std::path::Path;
@@ -806,7 +829,16 @@ mod portable_import_tests {
             Some(&destination_root),
         )
         .unwrap();
-        assert_eq!(preview, (2, 0));
+        assert_eq!(
+            preview,
+            PortableImportSummary {
+                matched: 2,
+                missing: 0,
+                thumbnail_updates: 1,
+                companion_label_updates: 1,
+                version_links: 1,
+            }
+        );
         let before: String = destination
             .query_row("SELECT label FROM companions WHERE asset_id=1", [], |row| {
                 row.get(0)
@@ -840,7 +872,7 @@ mod portable_import_tests {
             Some(&destination_root),
         )
         .unwrap();
-        assert_eq!(applied, (2, 0));
+        assert_eq!(applied, preview);
         assert_eq!(
             destination
                 .query_row("SELECT label FROM companions WHERE asset_id=1", [], |row| {
@@ -1089,7 +1121,16 @@ mod portable_import_tests {
         )
         .unwrap();
 
-        assert_eq!(result, (1, 0));
+        assert_eq!(
+            result,
+            PortableImportSummary {
+                matched: 1,
+                missing: 0,
+                thumbnail_updates: 0,
+                companion_label_updates: 0,
+                version_links: 0,
+            }
+        );
         let description: String = connection
             .query_row("SELECT description FROM assets WHERE id=1", [], |row| {
                 row.get(0)
@@ -1225,7 +1266,16 @@ mod portable_import_tests {
             Some(&destination_root),
         )
         .unwrap();
-        assert_eq!(preview, (1, 1));
+        assert_eq!(
+            preview,
+            PortableImportSummary {
+                matched: 1,
+                missing: 1,
+                thumbnail_updates: 0,
+                companion_label_updates: 0,
+                version_links: 0,
+            }
+        );
         let before: (String, String, i64, i64, i64) = connection
             .query_row(
                 "SELECT description,notes,favorite,
@@ -1257,7 +1307,7 @@ mod portable_import_tests {
             Some(&destination_root),
         )
         .unwrap();
-        assert_eq!(applied, (1, 1));
+        assert_eq!(applied, preview);
         let after: (String, String, i64, i64, i64) = connection
             .query_row(
                 "SELECT description,notes,favorite,

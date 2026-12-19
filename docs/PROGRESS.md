@@ -298,3 +298,29 @@ or acceptance trigger.
 For complete historical checkpoints, see
 [development history](DEVELOPMENT-HISTORY.md). For external manual and hardware
 gates, see [the acceptance checklist](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
+
+## Latest A2 portable import-preview follow-up — 2026-12-18
+
+Portable import preview and apply now return named counts for matched models,
+missing references, supplied thumbnail updates, unambiguous existing companion
+label updates, and resolvable version links. Preview follows the same resolution
+rules as apply and remains read-only. The UI displays the structured result.
+Regression coverage asserts the full count object for relationship and
+thumbnail imports, verifies preview and apply counts agree, and checks that
+preview leaves destination data unchanged.
+
+Verification on the current working tree: the focused portable suite passed
+9/9; the complete locked offline Cargo suite passed 215 tests, with eight
+opt-in diagnostics ignored, plus one MockRuntime event test; `cargo check`,
+Clippy, and formatting passed. Clippy reported the same six existing warnings.
+Vitest passed 144 tests across 41 files, and the frontend production build
+passed with existing OpenCascade externalization and chunk-size warnings.
+Cargo target usage stayed at 7.48 GiB before and after validation, so no
+cleanup ran. A Windows Tauri build was not rerun for this UI/backend contract
+change; no installer was generated.
+
+The earlier GitHub publication denial remains uncleared. This A2 source and
+documentation increment is local only; the separate pre-existing Studio work
+and generated artifacts remain excluded. Stage A is still the active gate.
+Next implementation task: continue an identified A2 format/sidecar gap with a
+focused regression, then proceed to outstanding A1 and A3 requirements.

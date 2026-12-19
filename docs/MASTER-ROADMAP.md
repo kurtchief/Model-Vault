@@ -294,3 +294,7 @@ Test commit `6ee3269` adds a source-directory junction replacement case to the c
 ### A3 durable undo recovery checkpoint, 2026-12-17
 
 At source commit `6a76a5d`, copy undo records a recovery filename and phase in schema migration 028 before moving the destination. Undo verifies the moved bytes and removes only that verified recovery file. Changed bytes remain available through the journal-visible path for manual review. Resume tests cover interruption after quarantine and after verification. A third test removes the destination catalog row after verification and confirms recovery can still finish without deleting a new destination file. Schema 28 is included in restore validation. The rest of A3 physical-management validation remains in progress, including mapped-share outages, reparse-point fixtures, interrupted cross-volume transfers, permissions and real disk-full behavior.
+
+## A2 structured portable import result, 2026-12-18
+
+Portable import now returns named counts for matched and missing references, supplied thumbnail updates, existing companion-label updates, and resolvable version links. Preview and apply share the same resolution/count logic, with preview remaining read-only. Focused tests confirm exact counts and preview/apply parity. See [validation-plan.md](validation-plan.md) for command results. A2 remains partial.

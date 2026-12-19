@@ -549,3 +549,9 @@ The focused portable suite passed 9/9, and the full locked Rust suite passed
 This review does not clear the earlier denied GitHub publication. The local
 commit must remain unpublished until the supported approval mechanism clears
 that decision.
+
+## Current local A2 portable import-preview follow-up
+
+This increment changes only `src-tauri/src/portability.rs`, `src/Advanced.tsx`, and the project roadmap, feature inventory, implementation audit, progress, validation, and synchronization review documents. Import results contain counts derived from synthetic catalog records and generated test bytes. No user library, network share, credentials, private paths, model data, or generated artifacts are included. Pending Studio files remain excluded. The focused portable suite passed 9/9; the full offline Rust suite, Vitest, frontend build, Cargo check, formatting, and Clippy passed as recorded in `PROGRESS.md`.
+
+This review is a content inventory only and does not clear the previous publication denial. The increment remains local and must not be synchronized through another route.

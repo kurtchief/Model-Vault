@@ -141,3 +141,7 @@ junction, disk-full, installer and production-scale acceptance remain open.
 ## A3 persistent journal discoverability, 2026-12-17
 
 Source commit 794f74d79960206deec0f69900da29b88d6460c8 keeps every prepared, running, review and undoing copy plan in the history response, alongside the 20 most recent plans. The regression creates 21 newer completed entries and confirms an older interrupted undo remains visible and can be resumed. The complete all-target Rust suite passed 182 unit tests, with eight ignored diagnostics, plus one MockRuntime event test. Formatting, all-target checking and Clippy passed with six existing warnings. The follow-up Windows no-bundle release build passed.
+
+## A2 portable import preview
+
+Portable import preview returns named counts for matched models, missing references, thumbnail records, existing companion-label updates, and resolvable version links. Preview and apply share the same reference-resolution rules; preview is read-only. Exact-count, parity, and no-mutation regressions pass in the Rust portable-import suite.
