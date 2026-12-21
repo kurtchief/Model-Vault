@@ -4,26 +4,27 @@
 
 The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`. The local branch and the freshly fetched
-remote branch both point to `2c0c80a0742e68e95bf30b77082735d87a859153`; there
+remote branch both point to `10112a7b7237426349f56aa2a49f8488da09d449`; there
 are zero unpublished commits and no divergent remote-only commits. Draft PR #1
 is open/draft at the same head. Its body was updated for the Stage A register
-and current validation status. No merge to `main` occurred.
+and current validation status. Windows validation #99 and Dependency audit #94
+passed on this head. No merge to `main` occurred.
 
-The reviewed fast-forward push from `829e155` through `2c0c80a` was explicitly
-permitted by the command-specific approval flow and succeeded. Windows
-validation #98 and Dependency audit #93 both completed with all reported jobs
-successful, including Node.js 22 frontend/backend workflow jobs and JavaScript
-and Rust audit jobs. The older `create_blob` Auto-review denial did not remain
-a blanket Git synchronization ban; later permitted pushes corroborate this.
-The denied `create_blob` action itself was not retried, and no new denial
-occurred during this publication.
+The reviewed fast-forward push from `2c0c80a` to `10112a7` was explicitly
+permitted by command-specific approval and succeeded. Windows validation #99
+and Dependency audit #94 completed with all reported jobs successful, including
+Node.js 22 frontend/backend workflow jobs and JavaScript/Rust audit jobs. The
+older `create_blob` Auto-review denial did not remain a blanket Git
+synchronization ban; later permitted pushes corroborate this. The denied
+`create_blob` action itself was not retried, and no new denial occurred.
 
 The full outgoing history and net diff were reviewed for user-profile and
 approved test-share paths, private IPv4 ranges, credential-like assignments,
 private-key headers, email addresses, user/model data and unrelated files.
 The source/test fixture content is synthetic and all reviewed documentation is
-project-specific and sanitized. The outgoing inventory contained these 18
-tracked project paths; generated outputs, recovery bundles, local model data,
+project-specific and sanitized. The preceding reviewed range ending at
+`2c0c80a` contained these 18 tracked project paths; generated outputs,
+recovery bundles, local model data,
 virtual environments, and uncommitted Stage B work were excluded:
 
 - `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`
@@ -52,11 +53,12 @@ approval, verify the new head, update draft PR #1, and review its workflows.
 Do not retry the old `create_blob` action or publish any excluded local data.
 Stage B implementation remains paused until the Stage A baseline gate passes.
 
-The documentation checkpoint being prepared from base `2c0c80a` changes only
+The documentation checkpoint being prepared from base `10112a7` changes only
 `docs/DEVELOPMENT-PREVIEW.md`, `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`,
 `docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, and this file. It records the
-current clean-snapshot build/tests, the 19/19 functional checklist, completed
-publication/CI state, and the remaining external Stage A gates. `git diff
+verified preview launch/isolation, current clean-snapshot build/tests, the
+19/19 functional checklist, latest publication/CI state, and remaining
+external Stage A gates. `git diff
 --check` passes; added-text scans found zero user-profile paths, private IPv4
 addresses, credential assignments, private-key headers, or email addresses.
 All dirty Studio files, `artifacts/`, Cargo output, and recovery files are

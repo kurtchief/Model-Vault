@@ -23,8 +23,12 @@ The latest clean committed Stage A preview was built from commit `2c0c80a`
 using `src-tauri/tauri.preview.conf.json` and is preserved as
 `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes,
 SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`).
-It has not yet been interactively launched in this environment. Preserve this
-named file as the checkpoint baseline when rebuilding the generic preview path.
+The preview was launched in the current Windows desktop profile. Its Settings
+view reported a catalog directory under `app.modelvault.preview`, and its
+welcome screen showed zero models with no source configured. The exact profile
+path is kept local. Preserve this named file as the checkpoint baseline when
+rebuilding the generic preview path. Clean-profile WebView2 acceptance remains
+open.
 
 Close the installed app if desired, then launch the preview executable directly
 or from PowerShell:
@@ -41,10 +45,8 @@ Start-Process -FilePath (Join-Path (Get-Location) 'artifacts/preview/ModelVault-
 
 The preview database is `modelvault.db` inside the Tauri app-data directory
 for `app.modelvault.preview`. On a standard Windows profile this is expected
-under `%APPDATA%\app.modelvault.preview`. Use the application's About page to
-confirm the exact directory on the target computer before
-testing. The external acceptance checklist keeps this confirmation open until
-the app has been launched manually. Do not point the preview at an existing
+under `%APPDATA%\app.modelvault.preview`. The current desktop launch confirmed
+the app-specific catalog directory. Do not point the preview at an existing
 production library. Use a disposable folder and synthetic files.
 
 ## Available functionality

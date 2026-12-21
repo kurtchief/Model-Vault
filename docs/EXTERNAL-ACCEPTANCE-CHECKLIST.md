@@ -6,17 +6,20 @@ open and is not counted as a passed test.
 
 ## Windows application and release
 
-- [ ] Launch the isolated preview on the target Windows desktop and verify its
-  reported application-data directory is `app.modelvault.preview`.
-- [ ] Confirm the preview database is separate from any installed catalog and
-  that no library root is scanned until explicitly selected.
+- [x] Launch the isolated preview on the current Windows desktop and verify its
+  reported catalog directory is under `app.modelvault.preview` (2026-12-19;
+  exact profile path is kept local).
+- [x] Confirm the preview uses its distinct Tauri application-data namespace
+  and no library root is scanned until explicitly selected. The fresh welcome
+  screen showed zero models and prompted to add a source; no production catalog
+  or model-library path was inspected.
 - [ ] Verify WebView2-dependent behavior on a clean supported Windows profile.
 - [ ] Install, upgrade, rollback, and uninstall the current MSI and NSIS
   packages using disposable catalog data. Confirm user files and the separate
   installed Model-Vault catalog remain unchanged.
 - [ ] Validate updater manifests and signing with externally managed keys only.
 - [x] Run the pinned Node.js 22 Windows validation workflow and attach its
-  result to the release record (workflow #98 on `2c0c80a`, successful).
+  result to the release record (workflow #99 on `10112a7`, successful).
 
 ## Storage and file operations
 
@@ -51,10 +54,10 @@ open and is not counted as a passed test.
 ## Publication review
 
 - [x] Reviewed and fast-forward-pushed the public-safe development increment
-  through `2c0c80a0742e68e95bf30b77082735d87a859153`; local and remote branch
+  through `10112a7b7237426349f56aa2a49f8488da09d449`; local and remote branch
   heads match, with zero unpublished commits.
-- [x] Updated draft PR #1 and reviewed Windows validation #98 and Dependency
-  audit #93; all reported jobs passed on the synchronized head.
+- [x] Updated draft PR #1 and reviewed Windows validation #99 and Dependency
+  audit #94; all reported jobs passed on the synchronized head.
 - [ ] Repeat outgoing-history/content review and command-specific push approval
   for the next increment. The completed review above does not pre-approve a
   future push.

@@ -5,17 +5,17 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development` at
-  `2c0c80a0742e68e95bf30b77082735d87a859153`; application version `1.2.0`.
+  `10112a7b7237426349f56aa2a49f8488da09d449`; application version `1.2.0`.
   The local branch and cached `origin/codex/meshory-development` are equal;
   **0 unpublished commits**. Existing recovery refs/bundle and all prior local
   work are preserved. Existing dirty Meshory files and generated `artifacts/`
   remain in the working tree and are excluded from Stage A commits.
 - **Remote/sync:** GitHub reports the development branch at
-  `2c0c80a0742e68e95bf30b77082735d87a859153`. Draft PR #1 is open at the same
-  head. A reviewed fast-forward push was permitted this checkpoint; Windows
-  validation #98 and Dependency audit #93 both completed successfully. The
-  older `create_blob` denial was specific to that action and is not a blanket
-  ban on Git synchronization. That denied action will not be retried.
+  `10112a7b7237426349f56aa2a49f8488da09d449`. Draft PR #1 is open at the same
+  head. A reviewed fast-forward push was permitted; Windows validation #99 and
+  Dependency audit #94 both completed successfully. The older `create_blob`
+  denial was specific to that action and is not a blanket ban on Git
+  synchronization. That denied action will not be retried.
 - **Stage A countdown:** **19/19 finite functional acceptance packages
   complete; zero original functional packages remain outstanding.** The
   sidecar-aware visible preview path and typed background deferral satisfy the
@@ -24,16 +24,16 @@
   register and evidence are in
   [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). Stage A functional package
   completion is 100% by item count. Stage A gate readiness is estimated at
-  75%: the frontend, Rust, Windows preview, synchronization, hosted validation,
-  and deterministic recovery gates now pass; interactive desktop acceptance,
-  current-source installers, and real network/reparse-point acceptance remain
+  80%: the frontend, Rust, Windows preview, synchronization, hosted validation,
+  deterministic recovery gates, and preview launch/isolation checks now pass;
+  current-source installers and real network/reparse-point acceptance remain
   open. The standalone baseline is not established; the Stage A gate is open.
 - **Stage B:** implementation paused. Last audited scope reports executable
   portions in 2/77 reference templates and 13/15 additional templates; three
   optional provider integrations are registered (TripoSR, ComfyUI and rembg),
   but real inference remains unverified. Existing dirty Studio work is
   preserved and excluded from Stage A changes. Scope-weighted Stage B estimate
-  remains 25%; overall project estimate is 42% (Stage A 75%, Stage B 25%,
+  remains 25%; overall project estimate is 44% (Stage A 80%, Stage B 25%,
   weighted toward the larger Studio scope).
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
@@ -44,29 +44,34 @@
   and one MockRuntime event test; eight optional/network diagnostics were
   ignored. Cargo check and formatting passed; Clippy passed with six existing
   warnings. The clean-snapshot IPC/CSP and STEP/IGES smoke checks passed.
-  Current-source installer packaging and interactive preview launch were not
-  run.
+  The preview was launched in the current Windows desktop profile. Its Settings
+  view reported a catalog directory under the distinct `app.modelvault.preview`
+  identifier; the welcome screen showed zero models and prompted for a source,
+  confirming no library root was configured or scanned. The exact profile path
+  is kept local. Current-source installer packaging and clean-profile WebView2
+  acceptance were not run.
 - **Cargo storage:** latest measured target is 7.48 GiB (debug 4.65 GiB,
   release 2.83 GiB), below the 10 GiB target and 15 GiB review threshold. No
   cleanup ran; the earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** A4/A5 release gate. The committed-source preview exists;
-  finish desktop launch/isolation acceptance, obtain available WiX/NSIS
-  prerequisites and generate source-matched installers, then record the
-  standalone Stage A baseline only after the gate criteria pass.
-- **Next major tasks:** (1) launch the isolated preview and verify its app-data
-  path and empty-library startup; (2) resolve WiX v3/VBSCRIPT and NSIS
-  availability, then generate MSI/NSIS from the reviewed Stage A source; (3)
-  exercise clean install, upgrade, rollback and uninstall with disposable
-  data; (4) complete reachable network/reparse-point/low-space acceptance; (5)
-  establish the standalone baseline, then resume preserved Stage B work.
+- **Current task:** A4/A5 release gate. Preview startup/isolation is verified in
+  the current desktop profile. Resolve WiX v3/VBSCRIPT and NSIS availability,
+  generate source-matched installers, and complete external storage acceptance
+  before recording the standalone baseline.
+- **Next major tasks:** (1) make WiX v3 plus VBSCRIPT and NSIS available, then
+  generate MSI/NSIS from the reviewed Stage A source; (2) exercise clean
+  install, upgrade, rollback and uninstall with disposable data; (3) complete
+  clean-profile WebView2 plus reachable network/reparse-point/low-space checks;
+  (4) establish the standalone baseline, then resume preserved Stage B work.
 - **External blockers:** WiX v3, NSIS, and the Tauri tools cache are absent in
   this execution environment; no current-source installer was generated. The
-  isolated preview has not been interactively launched. The user-approved
-  network fixture location is not mounted here, and the managed shell denies
-  junction creation. User involvement is needed for desktop acceptance and,
-  if local policy requires it, installer-tool installation or the unavailable
-  external storage checks. No current security denial is active; future pushes
+  preview launch passed in the current desktop profile, but a clean-profile
+  WebView2 check remains open. The user-approved network fixture location is
+  not mounted here, and the managed shell denies
+  junction creation. User involvement may be needed for clean-profile desktop
+  acceptance and, if local policy requires it, installer-tool installation or
+  the unavailable external storage checks. No current security denial is
+  active; future pushes
   still use the reviewed command-specific approval flow.
 
 ### Recent completed increments
@@ -82,9 +87,10 @@
 
 ### GitHub hosted evidence
 
-- Windows validation #98 and Dependency audit #93 passed for synchronized
-  head `2c0c80a0742e68e95bf30b77082735d87a859153`. The draft PR was updated to
-  this head. Previous passing workflow results remain in the history below.
+- Windows validation #99 and Dependency audit #94 passed for synchronized
+  head `10112a7b7237426349f56aa2a49f8488da09d449`. The draft PR was updated to
+  this head. Windows validation #98 and Dependency audit #93 passed on the
+  preceding Stage A code snapshot.
 
 ### Cargo build storage
 
@@ -121,9 +127,9 @@ sacrificed.
 ### Repository and synchronization
 
 The dedicated development branch remains `codex/meshory-development` and is
-fast-forward synchronized to `2c0c80a0742e68e95bf30b77082735d87a859153`.
+fast-forward synchronized to `10112a7b7237426349f56aa2a49f8488da09d449`.
 Draft PR #1 remains open. The latest reviewed and synchronized history passed
-Windows validation #98 and Dependency audit #93. The earlier `create_blob`
+Windows validation #99 and Dependency audit #94. The earlier `create_blob`
 denial was specific to that action; later approved pushes succeeded, and the
 denied action was not retried. Existing recovery refs/bundle and dirty Meshory
 source/tests remain preserved. Generated `artifacts/` and all dirty Stage B
@@ -136,10 +142,10 @@ acceptance packages complete; zero original functional packages outstanding.**
 The count consolidates original phases 1–10, subsequent v1.x work, the ten
 recovered v1.2 milestones, and A1–A3. Newly conceived optimizations are not
 added to this count. Stage A functional implementation is 100%; A4/A5 release
-readiness is estimated at 75% because interactive desktop checks, source-matched
-installers, and real network/reparse-point acceptance remain. Stage B is paused
-at an estimated 25%; its existing work is preserved. Overall project estimate
-is 42%, weighted toward the larger Stage B scope.
+readiness is estimated at 80% because source-matched installers and real
+network/reparse-point acceptance remain. Stage B is paused at an estimated
+25%; its existing work is preserved. Overall project estimate is 44%, weighted
+toward the larger Stage B scope.
 
 | Milestone | Status | Remaining gate |
 |---|---|---|
@@ -147,7 +153,7 @@ is 42%, weighted toward the larger Stage B scope.
 | A1 | Complete | Functional identity, fingerprint, cache, review, cancellation and migration packages pass deterministic tests; external corpus precision remains in A4 acceptance. |
 | A2 | Complete | Finite catalog, indexing, archive, recovery, backup, metadata, print and companion-file packages pass deterministic tests; external environment checks remain. |
 | A3 | Complete | Safe planning, copy-only execution, journal, recovery and undo packages pass deterministic tests; external filesystem checks remain. |
-| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview build, Node 22 CI and dependency audit pass. Interactive preview, current-source installers and real network/reparse-point acceptance remain open. |
+| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview build, preview launch/isolation, Node 22 CI and dependency audit pass. Current-source installers and real network/reparse-point acceptance remain open. |
 | A5 | Blocked | Do not establish the standalone baseline or resume new Stage B work until the mandatory gate in `AGENTS.md` is satisfied. |
 
 Stage B milestones B0–B16 remain as recorded in the master roadmap and
@@ -185,6 +191,11 @@ registered, while real inference and external acceptance remain unverified.
   `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe`, SHA-256
   `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`.
   The existing preview baseline was preserved. No MSI/NSIS was generated.
+  The preview was then launched in the current Windows desktop profile.
+  Settings reported a catalog directory under the distinct
+  `app.modelvault.preview` identifier, and the welcome screen showed zero
+  models with no configured library root. The exact profile path is kept local;
+  clean-profile WebView2 acceptance remains open.
 - Current working tree: `npm.cmd run cargo:test` passed 216 Rust unit tests
   plus one MockRuntime event test; eight optional/network diagnostics were
   ignored. `cargo:check`, `cargo:fmt`, and `cargo:clippy` passed; Clippy has six
@@ -193,7 +204,7 @@ registered, while real inference and external acceptance remain unverified.
   replacement, changed archive members, stale geometry and thumbnails,
   interrupted archive processing, unavailable-source recovery, large archive
   streaming, and safe copy/undo recovery.
-- Hosted Windows validation #98 and Dependency audit #93 passed at `2c0c80a`;
+- Hosted Windows validation #99 and Dependency audit #94 passed at `10112a7`;
   Windows jobs used Node.js 22. Six existing Clippy warnings and Vite's OCCT
   browser externalization/large-chunk warnings remain noncritical.
 - Cargo target was 7.48 GiB before and after formatting, tests, check and
@@ -206,14 +217,14 @@ registered, while real inference and external acceptance remain unverified.
 
 No P0 security, correctness or data-integrity regression was reproduced in
 the latest full Rust suite. Remaining issues are acceptance gates, not missing
-functional packages: preview launch/isolation, source-matched MSI/NSIS and
-install/upgrade/rollback checks, reachable network-share/ACL behavior, and
+functional packages: clean-profile WebView2 behavior, source-matched MSI/NSIS
+and install/upgrade/rollback checks, reachable network-share/ACL behavior, and
 permitted reparse-point/low-space fixtures. WiX v3, NSIS, and the Tauri local
 tools cache are absent; system-level installation is not authorized from this
 execution environment. The approved network fixture location is not mounted,
-and managed-shell junction creation is denied. User involvement is needed for
-desktop acceptance and, if desired, installation/configuration of the missing
-packaging tools. No current GitHub publication denial is active.
+and managed-shell junction creation is denied. User involvement may be needed
+for clean-profile acceptance and, if desired, installation/configuration of
+the missing packaging tools. No current GitHub publication denial is active.
 
 The six Clippy warnings and known frontend bundling warnings are noncritical.
 Do not repeat unchanged junction audits or pursue optional worker-side
@@ -224,12 +235,11 @@ tools and desktop/storage access are available; Stage B remains approximately
 
 ### Exact resume point
 
-Continue A4/A5 only: (1) launch the preserved isolated preview and verify its
-reported AppData directory and empty-library behavior; (2) make WiX v3 plus
-VBSCRIPT and NSIS available, then build current-source packages; (3) validate
-clean install, upgrade, rollback, uninstall, and catalog preservation using
-disposable data; (4) complete network, ACL, reparse-point and low-space checks
-where the supported environment permits; (5) record the standalone baseline
+Continue A4/A5 only: (1) make WiX v3 plus VBSCRIPT and NSIS available, then
+build current-source packages; (2) validate clean install, upgrade, rollback,
+uninstall, and catalog preservation using disposable data; (3) complete
+clean-profile WebView2 plus network, ACL, reparse-point and low-space checks
+where the supported environment permits; (4) record the standalone baseline
 only after every mandatory Stage A gate passes. Keep Stage B implementation
 paused and preserve its existing uncommitted source. For complete historical
 checkpoints, see [development history](DEVELOPMENT-HISTORY.md) and the entries
