@@ -1,21 +1,22 @@
 # Development progress
 
-## Current status — 2026-12-19
+## Current status — 2026-12-21
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development` at
-  `10112a7b7237426349f56aa2a49f8488da09d449`; application version `1.2.0`.
-  The local branch and cached `origin/codex/meshory-development` are equal;
-  **0 unpublished commits**. Existing recovery refs/bundle and all prior local
-  work are preserved. Existing dirty Meshory files and generated `artifacts/`
-  remain in the working tree and are excluded from Stage A commits.
+- **Branch/commit:** `codex/meshory-development`; latest validated and
+  synchronized implementation checkpoint `aaf6206168e97e9c2ff021036b7efda67e0286d0`;
+  application version `1.2.0`. The local branch and cached
+  `origin/codex/meshory-development` match at that checkpoint; **0 unpublished
+  commits**. Existing recovery refs/bundle and all prior local work are
+  preserved. Existing dirty Meshory files and generated `artifacts/` remain in
+  the working tree and are excluded from Stage A commits.
 - **Remote/sync:** GitHub reports the development branch at
-  `10112a7b7237426349f56aa2a49f8488da09d449`. Draft PR #1 is open at the same
-  head. A reviewed fast-forward push was permitted; Windows validation #99 and
-  Dependency audit #94 both completed successfully. The older `create_blob`
-  denial was specific to that action and is not a blanket ban on Git
-  synchronization. That denied action will not be retried.
+  `aaf6206168e97e9c2ff021036b7efda67e0286d0`. Draft PR #1 is open at the same
+  head. Windows validation #100 and Dependency audit #95 both completed
+  successfully on that commit. Reviewed fast-forward pushes were permitted.
+  The older `create_blob` denial was specific to that action and is not a
+  blanket ban on Git synchronization. That denied action will not be retried.
 - **Stage A countdown:** **19/19 finite functional acceptance packages
   complete; zero original functional packages remain outstanding.** The
   sidecar-aware visible preview path and typed background deferral satisfy the
@@ -48,7 +49,9 @@
   view reported a catalog directory under the distinct `app.modelvault.preview`
   identifier; the welcome screen showed zero models and prompted for a source,
   confirming no library root was configured or scanned. The exact profile path
-  is kept local. Current-source installer packaging and clean-profile WebView2
+  is kept local. GitHub Windows validation #100 passed frontend,
+  studio-service and backend jobs; Dependency audit #95 passed Rust and
+  JavaScript jobs. Current-source installer packaging and clean-profile WebView2
   acceptance were not run.
 - **Cargo storage:** latest measured target is 7.48 GiB (debug 4.65 GiB,
   release 2.83 GiB), below the 10 GiB target and 15 GiB review threshold. No
@@ -87,10 +90,10 @@
 
 ### GitHub hosted evidence
 
-- Windows validation #99 and Dependency audit #94 passed for synchronized
-  head `10112a7b7237426349f56aa2a49f8488da09d449`. The draft PR was updated to
-  this head. Windows validation #98 and Dependency audit #93 passed on the
-  preceding Stage A code snapshot.
+- Windows validation #100 and Dependency audit #95 passed for synchronized
+  head `aaf6206168e97e9c2ff021036b7efda67e0286d0`. The draft PR was updated to
+  this head. Windows validation #99 and Dependency audit #94 also passed on the
+  preceding documentation checkpoint.
 
 ### Cargo build storage
 
@@ -127,9 +130,10 @@ sacrificed.
 ### Repository and synchronization
 
 The dedicated development branch remains `codex/meshory-development` and is
-fast-forward synchronized to `10112a7b7237426349f56aa2a49f8488da09d449`.
-Draft PR #1 remains open. The latest reviewed and synchronized history passed
-Windows validation #99 and Dependency audit #94. The earlier `create_blob`
+fast-forward synchronized through the reviewed implementation checkpoint
+`aaf6206168e97e9c2ff021036b7efda67e0286d0`. Draft PR #1 remains open. The
+latest reviewed and synchronized history passed Windows validation #100 and
+Dependency audit #95. The earlier `create_blob`
 denial was specific to that action; later approved pushes succeeded, and the
 denied action was not retried. Existing recovery refs/bundle and dirty Meshory
 source/tests remain preserved. Generated `artifacts/` and all dirty Stage B
