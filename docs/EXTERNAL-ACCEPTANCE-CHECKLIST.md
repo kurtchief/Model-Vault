@@ -13,13 +13,18 @@ open and is not counted as a passed test.
   and no library root is scanned until explicitly selected. The fresh welcome
   screen showed zero models and prompted to add a source; no production catalog
   or model-library path was inspected.
+- [x] Generate an unsigned isolated NSIS preview installer from clean committed
+  Stage A snapshot `2c0c80a`. NSIS 3.13 was resolved by Tauri CLI 2.13.1; the
+  8,969,145-byte package and SHA-256 are recorded in `DEVELOPMENT-PREVIEW.md`.
+  Generation passed; installer execution and upgrade behavior remain open.
 - [ ] Verify WebView2-dependent behavior on a clean supported Windows profile.
-- [ ] Install, upgrade, rollback, and uninstall the current MSI and NSIS
-  packages using disposable catalog data. Confirm user files and the separate
+- [ ] Generate the current-source MSI after WiX v3 and VBSCRIPT are available;
+  install, upgrade, roll back, and uninstall both it and the generated NSIS
+  package using disposable catalog data. Confirm user files and the separate
   installed Model-Vault catalog remain unchanged.
 - [ ] Validate updater manifests and signing with externally managed keys only.
 - [x] Run the pinned Node.js 22 Windows validation workflow and attach its
-  result to the release record (workflow #99 on `10112a7`, successful).
+  result to the release record (workflow #101 on `c6d1ad8`, successful).
 
 ## Storage and file operations
 
@@ -54,10 +59,10 @@ open and is not counted as a passed test.
 ## Publication review
 
 - [x] Reviewed and fast-forward-pushed the public-safe development increment
-  through `10112a7b7237426349f56aa2a49f8488da09d449`; local and remote branch
-  heads match, with zero unpublished commits.
-- [x] Updated draft PR #1 and reviewed Windows validation #99 and Dependency
-  audit #94; all reported jobs passed on the synchronized head.
+  through `c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`; local and remote branch
+  heads matched with zero unpublished commits before this documentation update.
+- [x] Updated draft PR #1 and reviewed Windows validation #101 and Dependency
+  audit #96; all reported jobs passed on the synchronized code checkpoint.
 - [ ] Repeat outgoing-history/content review and command-specific push approval
   for the next increment. The completed review above does not pre-approve a
   future push.

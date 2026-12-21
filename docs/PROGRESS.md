@@ -4,17 +4,16 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest validated and
-  synchronized implementation checkpoint `aaf6206168e97e9c2ff021036b7efda67e0286d0`;
-  application version `1.2.0`. The local branch and cached
-  `origin/codex/meshory-development` match at that checkpoint; **0 unpublished
-  commits**. Existing recovery refs/bundle and all prior local work are
-  preserved. Existing dirty Meshory files and generated `artifacts/` remain in
-  the working tree and are excluded from Stage A commits.
-- **Remote/sync:** GitHub reports the development branch at
-  `aaf6206168e97e9c2ff021036b7efda67e0286d0`. Draft PR #1 is open at the same
-  head. Windows validation #100 and Dependency audit #95 both completed
-  successfully on that commit. Reviewed fast-forward pushes were permitted.
+- **Branch/commit:** `codex/meshory-development`; latest code-tested checkpoint
+  `c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`; application version `1.2.0`.
+  Local and remote branches are synchronized, with **0 unpublished commits**
+  after this status-only update is pushed. Existing
+  recovery refs/bundle and all prior local work are preserved. Existing dirty
+  Meshory files and generated `artifacts/` remain in the working tree and are
+  excluded from Stage A commits.
+- **Remote/sync:** Draft PR #1 is open and current. The latest code-tested
+  checkpoint passed Windows validation #101 and Dependency audit #96. The
+  earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
   blanket ban on Git synchronization. That denied action will not be retried.
 - **Stage A countdown:** **19/19 finite functional acceptance packages
@@ -26,9 +25,10 @@
   [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). Stage A functional package
   completion is 100% by item count. Stage A gate readiness is estimated at
   80%: the frontend, Rust, Windows preview, synchronization, hosted validation,
-  deterministic recovery gates, and preview launch/isolation checks now pass;
-  current-source installers and real network/reparse-point acceptance remain
-  open. The standalone baseline is not established; the Stage A gate is open.
+  deterministic recovery gates, preview launch/isolation, and isolated NSIS
+  packaging now pass; MSI generation and installer-use plus network/reparse-
+  point acceptance remain open. The standalone baseline is not established;
+  the Stage A gate is open.
 - **Stage B:** implementation paused. Last audited scope reports executable
   portions in 2/77 reference templates and 13/15 additional templates; three
   optional provider integrations are registered (TripoSR, ComfyUI and rembg),
@@ -49,27 +49,31 @@
   view reported a catalog directory under the distinct `app.modelvault.preview`
   identifier; the welcome screen showed zero models and prompted for a source,
   confirming no library root was configured or scanned. The exact profile path
-  is kept local. GitHub Windows validation #100 passed frontend,
-  studio-service and backend jobs; Dependency audit #95 passed Rust and
-  JavaScript jobs. Current-source installer packaging and clean-profile WebView2
-  acceptance were not run.
-- **Cargo storage:** latest measured target is 7.48 GiB (debug 4.65 GiB,
-  release 2.83 GiB), below the 10 GiB target and 15 GiB review threshold. No
-  cleanup ran; the earlier approved Cargo cleanup recovered 16.56 GiB. Protected
+  is kept local. GitHub Windows validation #101 passed frontend,
+  studio-service and backend jobs; Dependency audit #96 passed Rust and
+  JavaScript jobs. The clean `2c0c80a` Stage A snapshot also produced an
+  unsigned isolated NSIS preview installer (8,969,145 bytes; SHA-256
+  `8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`). MSI
+  generation, clean-profile WebView2 and install/upgrade/rollback acceptance
+  remain open.
+- **Cargo storage:** latest measured target after packaging is 7.49 GiB (debug
+  4.65 GiB, release 2.84 GiB), below the 10 GiB target and 15 GiB review
+  threshold. No cleanup ran; the earlier approved Cargo cleanup recovered
+  16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** A4/A5 release gate. Preview startup/isolation is verified in
-  the current desktop profile. Resolve WiX v3/VBSCRIPT and NSIS availability,
-  generate source-matched installers, and complete external storage acceptance
-  before recording the standalone baseline.
-- **Next major tasks:** (1) make WiX v3 plus VBSCRIPT and NSIS available, then
-  generate MSI/NSIS from the reviewed Stage A source; (2) exercise clean
-  install, upgrade, rollback and uninstall with disposable data; (3) complete
-  clean-profile WebView2 plus reachable network/reparse-point/low-space checks;
-  (4) establish the standalone baseline, then resume preserved Stage B work.
-- **External blockers:** WiX v3, NSIS, and the Tauri tools cache are absent in
-  this execution environment; no current-source installer was generated. The
-  preview launch passed in the current desktop profile, but a clean-profile
-  WebView2 check remains open. The user-approved network fixture location is
+- **Current task:** A4/A5 release gate. Preview startup/isolation and clean
+  snapshot NSIS packaging are verified. Generate the MSI after WiX v3 and
+  VBSCRIPT are available, then complete disposable install/upgrade/rollback
+  and external storage acceptance before recording the standalone baseline.
+- **Next major tasks:** (1) make WiX v3 plus VBSCRIPT available and generate the
+  source-matched MSI; (2) exercise NSIS and MSI clean install, upgrade, rollback
+  and uninstall with disposable data; (3) complete clean-profile WebView2 plus
+  reachable network/reparse-point/low-space checks; (4) establish the standalone
+  baseline, then resume preserved Stage B work.
+- **External blockers:** WiX v3 and VBSCRIPT are absent; no current-source MSI
+  was generated. The NSIS preview package was built, but install/upgrade/
+  rollback and clean-profile WebView2 checks remain open. The user-approved
+  network fixture location is
   not mounted here, and the managed shell denies
   junction creation. User involvement may be needed for clean-profile desktop
   acceptance and, if local policy requires it, installer-tool installation or
@@ -90,10 +94,10 @@
 
 ### GitHub hosted evidence
 
-- Windows validation #100 and Dependency audit #95 passed for synchronized
-  head `aaf6206168e97e9c2ff021036b7efda67e0286d0`. The draft PR was updated to
-  this head. Windows validation #99 and Dependency audit #94 also passed on the
-  preceding documentation checkpoint.
+- Windows validation #101 and Dependency audit #96 passed for synchronized
+  head `c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`. The draft PR was updated to
+  this head. Windows validation #100 and Dependency audit #95 also passed on
+  the preceding preview-evidence checkpoint.
 
 ### Cargo build storage
 
@@ -104,14 +108,14 @@ under `release/build`). The debug `build/modelvault` subtree alone consumed
 preceded `cargo clean --profile dev`; it removed 16,522 generated files and
 recovered 16.56 GiB while preserving protected release and preview outputs.
 
-The latest target measurement is 7.48 GiB: debug 4.65 GiB, release 2.83 GiB,
-debug build 4.32 GiB, release build 2.58 GiB, and debug incremental 0.27 GiB.
+The latest pre-packaging measurement was 7.48 GiB: debug 4.65 GiB, release
+2.83 GiB, debug build 4.32 GiB, release build 2.58 GiB, and debug incremental
+0.27 GiB.
 Deps, bundle, examples and tmp subdirectories measure 0.00 GiB at the displayed
 precision. This remains below the cleanup target. The optimized
 last successful pre-schema-30 executable is 24,686,592 bytes with SHA-256
 `7917EDAE288183B7FFF314EEF96DE3521D65C13A613A982F34A04C2A9C5F5EA8`. The
-release directory also contains reproducible build-script outputs; no installer
-was generated by this build.
+release directory also contains reproducible build-script outputs.
 
 Routine Rust validation uses reduced debug symbols and disables incremental
 compilation; `npm.cmd run cargo:test:debug` preserves full symbols and
@@ -125,15 +129,17 @@ rustc, and MSVC compiler processes while ignoring unrelated Node/Python
 processes and the current formatter wrapper. The full
 symbol compile was not run; the full-debug wrapper path was checked with
 formatting earlier. The measured target remained under 10 GiB before and after
-the latest validation, so no cleanup was needed and no build performance was
-sacrificed.
+the latest automated validation, so no cleanup was needed. Isolated NSIS
+preview packaging raised the target from 7.48 GiB to 7.49 GiB (debug 4.65 GiB,
+release 2.84 GiB), still below the configured target; no cleanup ran and no
+build performance was sacrificed.
 ### Repository and synchronization
 
 The dedicated development branch remains `codex/meshory-development` and is
 fast-forward synchronized through the reviewed implementation checkpoint
-`aaf6206168e97e9c2ff021036b7efda67e0286d0`. Draft PR #1 remains open. The
-latest reviewed and synchronized history passed Windows validation #100 and
-Dependency audit #95. The earlier `create_blob`
+`c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`. Draft PR #1 remains open. The
+latest reviewed and synchronized history passed Windows validation #101 and
+Dependency audit #96. The earlier `create_blob`
 denial was specific to that action; later approved pushes succeeded, and the
 denied action was not retried. Existing recovery refs/bundle and dirty Meshory
 source/tests remain preserved. Generated `artifacts/` and all dirty Stage B
@@ -146,8 +152,8 @@ acceptance packages complete; zero original functional packages outstanding.**
 The count consolidates original phases 1–10, subsequent v1.x work, the ten
 recovered v1.2 milestones, and A1–A3. Newly conceived optimizations are not
 added to this count. Stage A functional implementation is 100%; A4/A5 release
-readiness is estimated at 80% because source-matched installers and real
-network/reparse-point acceptance remain. Stage B is paused at an estimated
+readiness is estimated at 80% because MSI and installer-use acceptance plus
+real network/reparse-point validation remain. Stage B is paused at an estimated
 25%; its existing work is preserved. Overall project estimate is 44%, weighted
 toward the larger Stage B scope.
 
@@ -157,7 +163,7 @@ toward the larger Stage B scope.
 | A1 | Complete | Functional identity, fingerprint, cache, review, cancellation and migration packages pass deterministic tests; external corpus precision remains in A4 acceptance. |
 | A2 | Complete | Finite catalog, indexing, archive, recovery, backup, metadata, print and companion-file packages pass deterministic tests; external environment checks remain. |
 | A3 | Complete | Safe planning, copy-only execution, journal, recovery and undo packages pass deterministic tests; external filesystem checks remain. |
-| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview build, preview launch/isolation, Node 22 CI and dependency audit pass. Current-source installers and real network/reparse-point acceptance remain open. |
+| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview and NSIS preview installer, preview launch/isolation, Node 22 CI and dependency audit pass. MSI, installer-use and real network/reparse-point acceptance remain open. |
 | A5 | Blocked | Do not establish the standalone baseline or resume new Stage B work until the mandatory gate in `AGENTS.md` is satisfied. |
 
 Stage B milestones B0–B16 remain as recorded in the master roadmap and

@@ -182,11 +182,21 @@ If MSI generation reports that `light.exe` cannot run, enable VBSCRIPT under
 Settings, Apps, Optional features, More Windows features, then restart if
 Windows requests it. This change may require an administrator.
 
-NSIS is not present in the standard installation paths checked for this
-checkpoint. On Windows, Tauri can download its pinned NSIS compiler to its
-local tools cache when the compiler is absent. The current official NSIS
-release is 3.13. A network connection is needed for that first download.
-No system-wide NSIS installation is required for this path.
+An isolated NSIS preview package was generated from clean committed Stage A
+snapshot `2c0c80a` with the repository's Tauri preview configuration and Tauri
+CLI 2.13.1. The installer reports NSIS 3.13 in its embedded manifest and is
+preserved locally as
+`artifacts/preview/ModelVault-Preview-StageA-2c0c80a-setup.exe` (8,969,145
+bytes; SHA-256
+`8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`). This is
+an unsigned development preview; it has not been installed or used for upgrade,
+rollback, or uninstall acceptance.
+
+The build log did not state whether Tauri fetched the NSIS tool. No standalone
+`makensis.exe` remains in PATH or the standard Tauri cache paths checked after
+the build, so the tool's network-fetch requirement for this build is not
+confirmed. No system-wide NSIS tool was installed. Do not repeat the package
+build unchanged just to resolve that logging gap.
 
 Build one bundle at a time after the prerequisites are available:
 
@@ -204,7 +214,10 @@ about 7.95 GiB free on its visible C: volume. CIM and `fsutil` volume queries
 were denied, so this result cannot establish free space on the physical host
 volume. In a native desktop PowerShell session, inspect it with
 `Get-Volume -DriveLetter C | Select-Object DriveLetter,Size,SizeRemaining`.
-MSI, NSIS, clean-install, upgrade, rollback, and uninstall tests remain open.
+MSI generation remains open pending WiX v3 and VBSCRIPT availability. Clean
+install, upgrade, rollback, uninstall, and data-preservation acceptance for the
+generated NSIS preview and any MSI remain open. No production signing keys are
+needed for local unsigned validation.
 No signing keys are needed for local unsigned validation.
 
 Installer prerequisites were checked on 2026-12-17 against the [Tauri Windows

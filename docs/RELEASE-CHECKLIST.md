@@ -1,6 +1,6 @@
 # Release checklist
 
-## Mandatory standalone Stage A gate, 2026-12-19
+## Mandatory standalone Stage A gate, 2026-12-21
 
 **Gate status: open. Stage B implementation is paused until this section is
 complete.** Preserve all existing Meshory AI Studio work. Resume it only after
@@ -15,8 +15,8 @@ Stage A implementation and feasible verification gate passes.
 | Critical security and data-integrity defects | No critical automated regression currently reproduced. Restore, archive and operation-journal failure-injection regressions passed in the latest locked Rust suite. Real power-loss and full-volume acceptance remain open. |
 | Database migration and recovery tests | Migration, backup/restore failure injection, first-install restore rollback and child-process recovery regressions passed in the latest locked Rust suite. Real abrupt power-loss and full-volume acceptance remain open. |
 | Usable isolated Windows preview | Clean committed-source preview is checksum-verified at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes, SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`). It uses the separate `app.modelvault.preview` identifier. It launched in the current Windows profile, reported its isolated catalog directory, and displayed zero models with no source configured. Clean-profile WebView2 and broader desktop acceptance remain open. |
-| Available installer packages | Older v1.2.0 MSI and NSIS artifacts dated 2026-12-15 remain preserved, unsigned, and of unknown source commit. No installer was generated from current source: WiX v3, NSIS, and the Tauri tools cache are absent from this environment. Current-source install/upgrade/rollback behavior remains open. |
-| Reviewed development commits and GitHub Actions | Local and remote development branches and draft PR #1 are at `10112a7b7237426349f56aa2a49f8488da09d449`; there are zero unpublished commits. Windows validation #99 and Dependency audit #94 completed successfully on this head, including Node.js 22 workflow jobs. A reviewed fast-forward push was permitted. The older `create_blob` denial remains specific to that operation and was not retried. |
+| Available installer packages | An unsigned NSIS preview installer was generated from clean Stage A snapshot `2c0c80a` using Tauri CLI 2.13.1 and NSIS 3.13. The 8,969,145-byte package and SHA-256 are recorded below and in `DEVELOPMENT-PREVIEW.md`. MSI generation remains blocked by unavailable WiX v3/VBSCRIPT. No installer has been executed; clean install, upgrade, rollback and uninstall checks remain open. Older v1.2.0 packages remain preserved separately. |
+| Reviewed development commits and GitHub Actions | The latest code-tested checkpoint is `c6d1ad8`; the local branch, remote branch and draft PR #1 are synchronized after the status-only documentation update. There are zero unpublished commits. Windows validation #101 and Dependency audit #96 completed successfully on `c6d1ad8`, including Node.js 22 Windows jobs. The earlier `create_blob` denial remained specific to that operation and was not retried. |
 | Standalone Stage A baseline commit | Not established. Do not resume Stage B until this is recorded and the remaining gate rows pass. |
 
 Hardware, network-share, signing, installer-tool and manual desktop acceptance
@@ -39,8 +39,13 @@ edits. The unsigned v1.2.0 executable is 24,782,336 bytes with SHA-256
 checksum-matched copy is preserved as the isolated preview listed above; the
 previous protected executable remains preserved. No installer was generated.
 The preview has launched and confirmed isolated catalog startup in the current
-desktop profile. Clean-profile WebView2, current-source installer generation,
-install, upgrade, rollback and external signing remain open.
+desktop profile. The same clean source snapshot produced an NSIS preview
+installer at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a-setup.exe`
+(8,969,145 bytes, SHA-256
+`8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`). Tauri
+CLI was 2.13.1 and the installer manifest identifies NSIS 3.13. MSI generation,
+installer execution, upgrade, rollback, clean-profile WebView2 and external
+signing remain open.
 
 ### Local installer artifact inventory, 2026-12-18
 

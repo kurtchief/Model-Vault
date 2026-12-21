@@ -1,69 +1,46 @@
 # GitHub synchronization review
 
-## Latest synchronization checkpoint — 2026-12-19
+## Latest synchronization checkpoint — 2026-12-21
 
-The intended destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
-branch `codex/meshory-development`. The local branch and the freshly fetched
-remote branch both point to `10112a7b7237426349f56aa2a49f8488da09d449`; there
-are zero unpublished commits and no divergent remote-only commits. Draft PR #1
-is open/draft at the same head. Its body was updated for the Stage A register
-and current validation status. Windows validation #99 and Dependency audit #94
-passed on this head. No merge to `main` occurred.
+The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
+branch `codex/meshory-development`; draft PR #1 remains open and draft. The
+last code-tested checkpoint before this status-only documentation increment is
+`c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`. Windows validation #101 and
+Dependency audit #96 passed on that checkpoint, and its earlier fast-forward
+push was successful. No merge to `main` occurred.
 
-The reviewed fast-forward push from `2c0c80a` to `10112a7` was explicitly
-permitted by command-specific approval and succeeded. Windows validation #99
-and Dependency audit #94 completed with all reported jobs successful, including
-Node.js 22 frontend/backend workflow jobs and JavaScript/Rust audit jobs. The
-older `create_blob` Auto-review denial did not remain a blanket Git
-synchronization ban; later permitted pushes corroborate this. The denied
-`create_blob` action itself was not retried, and no new denial occurred.
+This reviewed increment contains only these five project documents:
 
-The full outgoing history and net diff were reviewed for user-profile and
-approved test-share paths, private IPv4 ranges, credential-like assignments,
-private-key headers, email addresses, user/model data and unrelated files.
-The source/test fixture content is synthetic and all reviewed documentation is
-project-specific and sanitized. The preceding reviewed range ending at
-`2c0c80a` contained these 18 tracked project paths; generated outputs,
-recovery bundles, local model data,
-virtual environments, and uncommitted Stage B work were excluded:
-
+- `docs/DEVELOPMENT-PREVIEW.md`
 - `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`
-- `docs/FEATURE-INVENTORY.md`
-- `docs/IMPLEMENTATION-AUDIT.md`
-- `docs/MASTER-ROADMAP.md`
 - `docs/PROGRESS.md`
 - `docs/RELEASE-CHECKLIST.md`
-- `docs/STAGE-A-COMPLETION.md`
 - `docs/SYNC-REVIEW.md`
-- `docs/validation-plan.md`
-- `scripts/Invoke-CargoValidation.ps1`
-- `src-tauri/src/lib.rs`
-- `src-tauri/src/portability.rs`
-- `src-tauri/src/scanner.rs`
-- `src/Advanced.tsx`
-- `src/Formats.test.ts`
-- `src/Formats.ts`
-- `src/main.tsx`
-- `vite.config.ts`
 
-The latest published source-safe inventory is synchronized. Before a future
-publication, refresh remote state, review the new outgoing range and files,
-run affected tests, request a normal fast-forward push through command-specific
-approval, verify the new head, update draft PR #1, and review its workflows.
-Do not retry the old `create_blob` action or publish any excluded local data.
+It records an unsigned NSIS preview installer generated from clean committed
+Stage A snapshot `2c0c80a`, the exact package size and hash, updated automated
+and hosted validation, and remaining MSI/install/storage gates. The installer
+is a local protected preview artifact and is excluded from Git. Sensitive
+review covered outgoing history and changed files for user-profile paths,
+approved test-share paths, private IPv4 ranges, credentials, private-key
+headers, personal information, user/model data and unrelated environment
+content. No sensitive findings were present. `git diff --check` passed. All
+dirty Studio files, generated artifacts, Cargo output, and recovery files are
+excluded from this documentation increment.
+
+Regular development publication remains permitted through the normal
+command-specific approval flow. The older `create_blob` Auto-review denial was
+specific to that action; successful later pushes corroborate this, and that
+denied action was not retried. For the current increment, the remote was
+refreshed before publication, its outgoing history was reviewed as
+fast-forward-only, and the existing draft PR was updated after synchronization.
 Stage B implementation remains paused until the Stage A baseline gate passes.
 
-The documentation checkpoint being prepared from base `10112a7` changes only
-`docs/DEVELOPMENT-PREVIEW.md`, `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`,
-`docs/PROGRESS.md`, `docs/RELEASE-CHECKLIST.md`, and this file. It records the
-verified preview launch/isolation, current clean-snapshot build/tests, the
-19/19 functional checklist, latest publication/CI state, and remaining
-external Stage A gates. `git diff
---check` passes; added-text scans found zero user-profile paths, private IPv4
-addresses, credential assignments, private-key headers, or email addresses.
-All dirty Studio files, `artifacts/`, Cargo output, and recovery files are
-excluded. This docs-only increment does not change application binaries or
-tests; affected code tests are recorded in `PROGRESS.md`.
+Before a future publication, refresh remote state, review the complete outgoing
+range and file contents, run affected tests, use the normal command-specific
+approval flow, verify synchronization, update the draft PR, and review its
+workflows. Do not retry the old `create_blob` action or include excluded local
+data.
 
 ### Prior synchronization checkpoint (superseded)
 
