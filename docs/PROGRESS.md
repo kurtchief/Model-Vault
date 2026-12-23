@@ -5,16 +5,17 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `495273c` (version `1.2.0`); T20 batch-remesh increment is local and not yet
-  committed. Earlier `8040a6b` adds bounded deterministic
+  `4738a39` (version `1.2.0`). T20 adds bounded batch simplification through
+  durable workflows. Earlier `8040a6b` adds bounded deterministic
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `495273c`; local work
-  is one coherent uncommitted increment. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `4738a39`; no local
+  commits are ahead. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
-  `c42b5ee`; check Actions for `495273c` and the next head after publication.
+  `c42b5ee`; Windows validation #139 and Dependency audit #134 are running for
+  `4738a39`.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -23,9 +24,9 @@
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
-  partial; 3 AI providers registered, 0 real-inference accepted. B5-T24,
-  B5-T48 and B5-T49 are partial; no template classification changes. Aggregate
-  register counts: 132 not started, 33 partial, 4 automated-validation complete.
+  partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T24,
+  T48 and T49 are partial; template classifications are unchanged. Aggregate
+  register counts: 131 not started, 34 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
@@ -58,10 +59,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** finish T20 build/diff review, commit and synchronize via the
-  normal reviewed workflow; inspect CI and immediately continue the next
-  unblocked P1 requirement. `495273c` is the latest published head; no run for
-  that head has yet been recorded in this checkpoint.
+- **Current task:** inspect Actions for `4738a39` and begin the next unblocked
+  P1 shared mesh processing requirement. The T20 implementation and review are
+  committed, published and reflected in draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,
