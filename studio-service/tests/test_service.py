@@ -348,6 +348,47 @@ def test_mesh_orientation_rejects_nonmanifold_edges(tmp_path):
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
 
 
+def test_lossless_stl_archive_is_deterministic_and_preserves_source(tmp_path):
+    import io
+    import json
+    from zipfile import ZipFile
+
+    original = stl(2)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        assert "compress_stl" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        archive_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"compress_stl", "sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["format"] == "zip" and result["lossless"]
+            assert result["input_bytes"] == len(original) and result["triangles"] == 2
+            archive_hashes.append(result["sha256"])
+            data = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+            assert result["archive_bytes"] == len(data)
+            with ZipFile(io.BytesIO(data)) as archive:
+                assert archive.testzip() is None
+                assert set(archive.namelist()) == {"model.stl", "manifest.json"}
+                assert archive.read("model.stl") == original
+                manifest = json.loads(archive.read("manifest.json"))
+                assert manifest["source_sha256"] == digest
+                assert manifest["lossless"] and manifest["triangles"] == 2
+        assert archive_hashes[0] == archive_hashes[1]
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"compress_stl", "sha256":digest, "scale":2}).status_code == 422
+    from meshory.mesh_archive import compress_stl
+    source = tmp_path / "compress-source.stl"
+    source.write_bytes(original)
+    cancelled_output = tmp_path / "cancelled.zip"
+    with pytest.raises(Cancelled):
+        compress_stl(source, cancelled_output, lambda _: None, lambda: True)
+    assert not cancelled_output.exists()
+
+
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):
     vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]

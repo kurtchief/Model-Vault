@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published commit
-  `5424789` (application version `1.2.0`). The decimation-report increment is
-  currently local. Preserve untracked generated `artifacts/`; do not stage.
-- **Remote/sync:** local and remote matched at `5424789` after normal
+  `30c7c29` (application version `1.2.0`). Lossless STL archiving is local.
+  Preserve untracked generated `artifacts/`; do not stage.
+- **Remote/sync:** local and remote matched at `30c7c29` after normal
   fast-forward publication and draft PR #1 was updated. GitHub run lookup
   returned no Actions runs for that head yet. The earlier denied `create_blob`
   action was not retried.
@@ -25,28 +25,26 @@
   11 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
   infrastructure remains partial. Stage B and overall estimates remain ~25%
   and ~44% by rough scope weight, separate from acceptance.
-- **Implemented this increment:** the existing STL repair job now ear-clips
-  simple planar boundary loops up to 256 vertices. It reports unresolved
-  nonplanar, malformed, self-intersecting or oversized loops instead of
-  silently implying full repair. Processing Center reports any remaining
-  holes. Synthetic regressions cover a planar quad, a concave six-edge loop,
-  a nonplanar loop, manifold closure/volume, and preservation of the uploaded
-  source. No physical or cross-format acceptance claim is made.
+- **Implemented this increment:** B5 mesh editing now fills simple planar STL
+  boundary loops (up to 256 vertices), reports unsupported holes, repairs
+  consistent winding and outward orientation for closed components, and
+  measures vertex-clustering displacement. A separate `compress_stl` job
+  creates a deterministic, lossless ZIP with a checksum manifest. These
+  operations preserve their source artifacts and have bounded synthetic tests.
 - **Latest actual validation:** the integrated full service suite passed
-  **130/130 in 154.93 seconds** on project Python 3.12.16. The focused
-  clustering, winding, hole and topology tests passed **6/6 in 10.06 seconds**;
-  `compileall` passes. Frontend tests passed **146/146 across 42 files** and
+  **131/131 in 154.01 seconds** on Python 3.12.16. The archive regression passed
+  **1/1 in 3.40 seconds** with deterministic output and cancellation checks.
+  The latest Rust run passed **217 unit tests + 1 MockRuntime event test**,
+  with 8 ignored, in 134.74 seconds; `cargo fmt --check` passed. Frontend
+  tests passed **146/146 across 42 files** and
   the production build passed with existing OCCT externalization and large
-  chunk warnings. Rust sources did not change; the latest prior Rust run passed
-  **216 unit tests + 1 MockRuntime event test**, with 8 ignored. `git diff
-  --check` passed. The full Python suite is scheduled at the next integration
-  boundary rather than repeated for this focused repair.
+  chunk warnings. Python `compileall` and `git diff --check` passed.
 - **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** commit and publish measured-displacement reporting for
-  vertex-clustering decimation, then continue with the next B5 requirement.
+- **Current task:** commit and publish the integrated lossless STL archive and
+  Tauri bridge update, then continue with the next B5 requirement.
 - **Next major tasks:** (1) extend bounded mesh inspection/repair coverage;
   (2) extend E07 operations and formats; (3) integrate reusable engines across more of
   the 92 template rows; (4) continue B2–B16 implementation while Stage A

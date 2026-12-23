@@ -992,3 +992,32 @@ build passed, with 146/146 Vitest tests. The full service suite passed
 130/130 in 154.93 seconds with both winding repair and displacement reporting
 present. No Rust files changed.
 `artifacts/` and pytest temp output remain excluded.
+
+## B5 lossless binary STL archive
+
+The Studio service now validates a bounded binary STL and packages the original
+bytes into a deterministic ZIP containing `model.stl` and a canonical manifest
+with source checksum, byte count, triangle count and lossless flag. The
+authenticated `compress_stl` operation streams input in bounded 1 MiB chunks,
+supports cancellation before publication, and returns the archive checksum and
+sizes. Processing Center exposes the action and reports archive details.
+
+Changed files: `studio-service/meshory/mesh_archive.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/PROGRESS.md`, and this review. The source and synthetic STL contain no
+user data, credentials, private paths, infrastructure details or generated
+artifacts.
+
+Validation: the archive regression passed 1/1 in 3.40 seconds. It verifies
+deterministic repeated output, ZIP integrity, exact extracted source bytes,
+manifest checksum/count, source preservation, transform rejection and
+cancellation without creating a partial destination. Python compileall passed.
+Vitest passed 146/146 and the production frontend build passed with existing
+OCCT externalization and large-chunk warnings. `cargo fmt --check` passed;
+locked offline Cargo passed 217 unit tests and one MockRuntime test, with eight
+ignored. The full service suite passed 131/131 in 154.01 seconds with archive
+support and cancellation tests included.
+Generated `artifacts/` and pytest temp output are excluded.

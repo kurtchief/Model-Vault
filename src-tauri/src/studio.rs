@@ -587,7 +587,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -1786,16 +1786,8 @@ pub async fn studio_submit(
     edit_options: Option<EditOptions>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
-    if !matches!(
-        operation.as_str(),
-        "analyze_stl"
-            | "transform_stl"
-            | "inspect_print"
-            | "smooth_stl"
-            | "fill_triangle_holes"
-            | "cluster_stl"
-            | "split_stl"
-    ) || !scale.is_finite()
+    if !studio_operation_allowed(&operation)
+        || !scale.is_finite()
         || scale <= 0.0
         || scale > 1_000_000.0
         || translation
@@ -1803,10 +1795,8 @@ pub async fn studio_submit(
             .any(|v| !v.is_finite() || v.abs() > 1_000_000.0)
         || (operation == "analyze_stl" && (scale != 1.0 || translation != [0.0; 3]))
         || (operation == "inspect_print" && translation != [0.0; 3])
-        || (matches!(
-            operation.as_str(),
-            "smooth_stl" | "fill_triangle_holes" | "cluster_stl" | "split_stl"
-        ) && (scale != 1.0 || translation != [0.0; 3]))
+        || (studio_operation_forbids_transform(&operation)
+            && (scale != 1.0 || translation != [0.0; 3]))
         || (operation == "smooth_stl"
             && !edit_options.is_some_and(|e| {
                 (1..=10).contains(&e.iterations)
@@ -1884,9 +1874,45 @@ pub async fn studio_submit(
     Ok(result)
 }
 
+fn studio_operation_allowed(operation: &str) -> bool {
+    matches!(
+        operation,
+        "analyze_stl"
+            | "transform_stl"
+            | "inspect_print"
+            | "smooth_stl"
+            | "fill_triangle_holes"
+            | "cluster_stl"
+            | "orient_stl"
+            | "compress_stl"
+            | "split_stl"
+    )
+}
+
+fn studio_operation_forbids_transform(operation: &str) -> bool {
+    matches!(
+        operation,
+        "smooth_stl"
+            | "fill_triangle_holes"
+            | "cluster_stl"
+            | "orient_stl"
+            | "compress_stl"
+            | "split_stl"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exposes_mesh_orientation_and_archive_operations_without_transforms() {
+        assert!(studio_operation_allowed("orient_stl"));
+        assert!(studio_operation_allowed("compress_stl"));
+        assert!(studio_operation_forbids_transform("orient_stl"));
+        assert!(studio_operation_forbids_transform("compress_stl"));
+        assert!(!studio_operation_allowed("arbitrary_operation"));
+    }
 
     #[test]
     fn rejects_invalid_credentials_and_job_ids() {

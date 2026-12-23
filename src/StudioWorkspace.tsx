@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
@@ -293,7 +293,7 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'split_stl'){
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'split_stl'){
   if(!connected||!selected)return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
   if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
@@ -553,7 +553,7 @@ export function StudioWorkspace(){
    <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
    <div className="view-angles"><button disabled={!connected||!selected||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div>
-   <h3>Mesh editing</h3><p>Supports up to 50,000 triangles. Smoothing pins boundary and nonmanifold edges. Hole filling handles triangular boundaries only.</p>
+   <h3>Mesh editing</h3><p>Supports up to 50,000 triangles. Smoothing pins boundary and nonmanifold edges. Hole fill is limited to simple planar loops.</p>
    <label>Smoothing iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label>
    <label>Smoothing strength<input type="number" min="0.01" max="1" step="any" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label>
    <div className="view-angles"><button disabled={!connected||!selected||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
@@ -563,7 +563,8 @@ export function StudioWorkspace(){
     <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
     <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
-    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button></>}
+    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>
+    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button></>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
    {!connected?<p>Connect to load executable presets.</p>:<>
     <label>Search presets<input value={printQuery} onChange={e=>setPrintQuery(e.target.value)}/></label>
@@ -714,6 +715,7 @@ export function StudioWorkspace(){
     {j.result?.unfilled_holes!==undefined&&j.result.unfilled_holes>0&&<p>{j.result.unfilled_holes} hole(s) left unfilled because the boundary is nonplanar or outside the supported limits.</p>}
     {j.result?.reoriented_faces!==undefined&&<p>Winding adjusted on {j.result.reoriented_faces} triangle(s) · {j.result.closed_components} closed component(s) oriented outward.</p>}
     {j.result?.max_vertex_displacement!==undefined&&<p>Clustering vertex displacement · max {j.result.max_vertex_displacement.toFixed(5)} · RMS {j.result.rms_vertex_displacement?.toFixed(5)}</p>}
+    {j.result?.lossless&&<p>Lossless STL archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · SHA-256 {j.result.source_sha256}</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
      <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
      {j.result.manifold_valid!==undefined&&<p>{j.result.manifold_valid?'Manifold backend: valid':'Manifold backend: rejected'}{j.result.manifold_valid&&j.result.manifold_volume_mm3!==undefined?` · ${j.result.manifold_components} component(s) · ${j.result.manifold_volume_mm3.toFixed(2)} mm³`:''}</p>}

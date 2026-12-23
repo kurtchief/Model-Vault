@@ -31,7 +31,7 @@ JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
 
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "split_stl"]
+    operation: Literal["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "split_stl"]
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -47,7 +47,7 @@ class JobRequest(BaseModel):
             raise ValueError("Analysis does not accept transforms")
         if self.operation == "inspect_print" and any(self.translation):
             raise ValueError("Print checks do not accept translation")
-        if self.operation in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "split_stl") and (self.scale != 1 or any(self.translation)):
+        if self.operation in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "split_stl") and (self.scale != 1 or any(self.translation)):
             raise ValueError("Mesh edits do not accept transforms")
         if (self.operation == "cluster_stl" and self.cell_size < 0.000001) or (self.operation != "cluster_stl" and self.cell_size != 0):
             raise ValueError("Cell size requires a clustering operation and must be at least 0.000001")
@@ -229,7 +229,7 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
                            ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
                              for d in generator.devices if d["id"] != "cpu"] if generator else []),
-                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "split_stl", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"], "max_artifact_bytes": MAX_BYTES,
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "split_stl", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,
                 "text_image_available": text_provider is not None,
