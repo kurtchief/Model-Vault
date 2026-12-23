@@ -5,15 +5,14 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published head
-  `183f1ae1f7134c604bdc21ccc34c63713a64de46`; application version `1.2.0`.
+  `6e8e64c9f4d837ab8b87aec8cec42b731f98fb6a`; application version `1.2.0`.
   Local and remote are synchronized at this commit. Recovery
   refs/bundle and protected installer artifacts remain preserved; generated
   `artifacts/` stays untracked and excluded.
 - **Remote/sync:** X12 and X11 increments are published and draft PR #1 is
-  current at `183f1ae`. The connected Actions lookup returned no run/status
-  records on its first check. The subsequent PR diagnostic reports JavaScript
-  passed; frontend, backend, studio-service and Rust jobs are still running.
-  Prior green runs are recorded below.
+  current at `6e8e64c`. All five applicable Actions checks for this commit are
+  queued (JavaScript, frontend, backend, studio-service and Rust). Prior green
+  runs are recorded below.
   The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
@@ -104,8 +103,8 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Review, document and commit X11's configurable clearance
-  increment. Stage A is
+- **Current task:** Continue X11 by implementing its stacking socket/lip
+  geometry and acceptance checks. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
 - **Next major tasks:** (1) implement and test the X11 stacking socket/lip;
