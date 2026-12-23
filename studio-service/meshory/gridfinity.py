@@ -28,6 +28,7 @@ class GridfinityBin(BaseModel):
     cells_y: Annotated[int, Field(ge=1, le=3)] = 1
     height_units: Annotated[int, Field(ge=2, le=8)] = 3
     xy_clearance_mm: Annotated[float, Field(ge=0.1, le=0.5)] = 0.25
+    include_stacking_lip: bool = False
     compartments_x: Annotated[int, Field(ge=1, le=3)] = 1
     compartments_y: Annotated[int, Field(ge=1, le=3)] = 1
     wall_mm: Annotated[float, Field(ge=1.0, le=3.0)] = 1.2
@@ -113,6 +114,38 @@ def _foot_triangles(center_x: float, center_y: float, clearance_mm: float = 0.25
         yield rings[-1][0], rings[-1][index], rings[-1][index+1]
 
 
+def _stacking_lip_triangles(width: float, depth: float, z_base: float):
+    """Emit a closed, truncated rectangular stacking socket/lip ring."""
+    outer_x, outer_y = width / 2, depth / 2
+    layers = ((0.0, 5.2), (0.7, 3.8), (2.5, 3.8), (4.4, 0.6))
+
+    def ring(half_x, half_y, z):
+        return ((-half_x, -half_y, z), (half_x, -half_y, z),
+                (half_x, half_y, z), (-half_x, half_y, z))
+
+    outer = [ring(outer_x, outer_y, z_base + z) for z, _ in layers]
+    inner = [ring((width-inset) / 2, (depth-inset) / 2, z_base + z)
+             for z, inset in layers]
+    for level in range(len(layers)-1):
+        for index in range(4):
+            nxt = (index + 1) % 4
+            a, b = outer[level][index], outer[level][nxt]
+            c, d = outer[level+1][nxt], outer[level+1][index]
+            yield a, b, c
+            yield a, c, d
+            a, b = inner[level][index], inner[level][nxt]
+            c, d = inner[level+1][nxt], inner[level+1][index]
+            yield b, a, d
+            yield b, d, c
+    for index in range(4):
+        nxt = (index + 1) % 4
+        # Bottom annulus faces down; top annulus faces up.
+        yield outer[0][index], inner[0][index], inner[0][nxt]
+        yield outer[0][index], inner[0][nxt], outer[0][nxt]
+        yield outer[-1][index], outer[-1][nxt], inner[-1][nxt]
+        yield outer[-1][index], inner[-1][nxt], inner[-1][index]
+
+
 def _occupancy(recipe: dict, xs: list[float], ys: list[float], zs: list[float],
                cancelled) -> bytearray:
     nx, ny, nz = len(xs) - 1, len(ys) - 1, len(zs) - 1
@@ -186,7 +219,10 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
         if occupied[(k * ny + j) * nx + i]
     )
     foot_count = validated["cells_x"] * validated["cells_y"]
-    triangle_count = face_count * 2 + foot_count * 60
+    width = validated["cells_x"] * PITCH_MM - 2 * validated["xy_clearance_mm"]
+    depth = validated["cells_y"] * PITCH_MM - 2 * validated["xy_clearance_mm"]
+    lip_count = 64 if validated["include_stacking_lip"] else 0
+    triangle_count = face_count * 2 + foot_count * 60 + lip_count
     if not triangle_count or triangle_count > 100_000:
         raise ValueError("Organizer output exceeds the bounded triangle limit")
 
@@ -226,7 +262,13 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                     output.write(struct.pack("<12fH", *normal(triangle),
                                              *(value for point in triangle for value in point), 0))
                     written += 1
-        if written != face_count * 2 + foot_count * 60:
+        if validated["include_stacking_lip"]:
+            for triangle in _stacking_lip_triangles(width, depth,
+                                                    validated["height_units"] * BASE_HEIGHT_MM):
+                output.write(struct.pack("<12fH", *normal(triangle),
+                                         *(value for point in triangle for value in point), 0))
+                written += 1
+        if written != face_count * 2 + foot_count * 60 + lip_count:
             raise RuntimeError("Organizer surface count changed during export")
         output.seek(80)
         output.write(struct.pack("<I", written))
@@ -244,7 +286,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
             "grid_pitch_mm": PITCH_MM,
             "footprint_mm": [validated["cells_x"] * PITCH_MM - 2 * validated["xy_clearance_mm"],
                              validated["cells_y"] * PITCH_MM - 2 * validated["xy_clearance_mm"]],
-            "height_mm": validated["height_units"] * BASE_HEIGHT_MM,
+            "height_mm": validated["height_units"] * BASE_HEIGHT_MM +
+                         (4.4 if validated["include_stacking_lip"] else 0),
             "height_units": validated["height_units"],
             "cells": [validated["cells_x"], validated["cells_y"]],
             "compartments": [validated["compartments_x"],
@@ -260,7 +303,13 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                                 "lower_chamfer": 0.8, "vertical_band": 1.8,
                                 "upper_chamfer": 2.15, "height": FOOT_HEIGHT_MM,
                                 "center_spacing": PITCH_MM},
-            "stacking_lip": False,
+            "stacking_lip": validated["include_stacking_lip"],
+            "stacking_lip_profile_mm": {"lower_chamfer": 0.7,
+                                        "vertical_band": 1.8,
+                                        "upper_chamfer": 1.9,
+                                        "height": 4.4,
+                                        "top_flat_mm": 0.6}
+                                      if validated["include_stacking_lip"] else None,
             "magnet_and_screw_recesses": False,
             "compatibility_note": "Foot dimensions follow the documented profile, but baseplate and physical fit are not validated. Stacking lip and hardware recesses are not included.",
         },

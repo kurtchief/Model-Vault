@@ -97,7 +97,16 @@ export function StudioWorkspace(){
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
- const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'>('plate');
+ const [gridCellsX,setGridCellsX]=useState(1);
+ const [gridCellsY,setGridCellsY]=useState(1);
+ const [gridHeightUnits,setGridHeightUnits]=useState(3);
+ const [gridClearance,setGridClearance]=useState(0.25);
+ const [gridCompartmentsX,setGridCompartmentsX]=useState(1);
+ const [gridCompartmentsY,setGridCompartmentsY]=useState(1);
+ const [gridWallMm,setGridWallMm]=useState(1.2);
+ const [gridFloorMm,setGridFloorMm]=useState(0.8);
+ const [gridStackingLip,setGridStackingLip]=useState(false);
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
@@ -293,6 +302,9 @@ export function StudioWorkspace(){
    const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
+    shape==='gridfinity'?{shape,cells_x:gridCellsX,cells_y:gridCellsY,height_units:gridHeightUnits,
+     xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
+     wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
     shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
     shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed}:
@@ -326,6 +338,8 @@ export function StudioWorkspace(){
    case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
    case 'multicolor_sign':setShape('multicolor_sign');setWidth(120);setDepth(40);setPrintFormat('3mf');break;
    case 'spacer':setShape('spacer');setHeight(8);break;
+   case 'gridfinity':setShape('gridfinity');setPrintFormat('3mf');setGridCellsX(1);setGridCellsY(1);
+    setGridHeightUnits(3);setGridClearance(0.25);setGridStackingLip(true);break;
    case 'phone_stand':setShape('phone_stand');setWidth(60);setDepth(80);setHeight(55);break;
    case 'decorative_insert':setShape('decorative_insert');setWidth(40);setDepth(30);break;
    default:return;
@@ -528,14 +542,24 @@ export function StudioWorkspace(){
   </section><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed print shape in millimeters. The coaster preset includes an optional raised rim.</p>
     <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option></select></label>
-    {shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option></select></label>
+    {shape==='gridfinity'?<><p>Gridfinity dimensions are generated in millimeters. Nominal clearance is 0.25 mm per side. Physical baseplate fit is not verified.</p>
+     <label>Grid cells wide<input type="number" min="1" max="3" step="1" value={gridCellsX} onChange={e=>setGridCellsX(Number(e.target.value))}/></label>
+     <label>Grid cells deep<input type="number" min="1" max="3" step="1" value={gridCellsY} onChange={e=>setGridCellsY(Number(e.target.value))}/></label>
+     <label>Height units<input type="number" min="2" max="8" step="1" value={gridHeightUnits} onChange={e=>setGridHeightUnits(Number(e.target.value))}/></label>
+     <label>XY clearance per side (mm)<input type="number" min="0.1" max="0.5" step="0.05" value={gridClearance} onChange={e=>setGridClearance(Number(e.target.value))}/></label>
+     <label>Compartments wide<input type="number" min="1" max={gridCellsX} step="1" value={gridCompartmentsX} onChange={e=>setGridCompartmentsX(Number(e.target.value))}/></label>
+     <label>Compartments deep<input type="number" min="1" max={gridCellsY} step="1" value={gridCompartmentsY} onChange={e=>setGridCompartmentsY(Number(e.target.value))}/></label>
+     <label>Wall thickness (mm)<input type="number" min="1" max="3" step="0.1" value={gridWallMm} onChange={e=>setGridWallMm(Number(e.target.value))}/></label>
+     <label>Floor thickness (mm)<input type="number" min="0.8" max="3" step="0.1" value={gridFloorMm} onChange={e=>setGridFloorMm(Number(e.target.value))}/></label>
+     <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label></>:
+     shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
      {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>:
      shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>{shape==='decorative_insert'?'Opening depth':'Depth'} (mm)<input type="number" min={shape==='multicolor_sign'?15:shape==='decorative_insert'?10:shape==='nameplate'?8:0.01} max={shape==='multicolor_sign'||shape==='nameplate'?150:shape==='decorative_insert'?300:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
     <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:0.01} max={shape==='coaster'?150:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
      {shape==='disc'&&<label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label>}</>}
-    {shape!=='nameplate'&&shape!=='decorative_insert'&&shape!=='multicolor_sign'&&<label>Height (mm)<input type="number" min={shape==='coaster'?2:0.01} max={shape==='coaster'?8:100} step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
+    {shape!=='nameplate'&&shape!=='decorative_insert'&&shape!=='multicolor_sign'&&shape!=='gridfinity'&&<label>Height (mm)<input type="number" min={shape==='coaster'?2:0.01} max={shape==='coaster'?8:100} step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
     {shape==='coaster'&&<><p>Rim width and rim height are bounded for a printable shallow lip. Check the finished diameter and total height before use.</p>
      {([['Rim width (mm)',coasterRimWidth,setCoasterRimWidth,1,12],['Rim height (mm)',coasterRimHeight,setCoasterRimHeight,0,3]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     </>}

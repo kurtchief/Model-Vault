@@ -166,6 +166,29 @@ open. This increment adds source/tests and sanitized register/status changes;
 it contains no user data, private infrastructure information, credentials or
 generated artifacts.
 
+## X11 stacking lip and Studio controls — 2026-12-23
+
+X11 now offers an optional closed rectangular stacking interface with the
+documented 0.7 mm lower chamfer, 1.8 mm straight band and 1.9 mm upper chamfer
+(4.4 mm total); its tip is truncated to a 0.6 mm flat in the generated mesh.
+The Studio gallery preset opens the Gridfinity parameter controls, selects 3MF
+and exposes the lip toggle, XY clearance, grid cells, compartments, wall and
+floor values. The fit report separates the 7 mm height-unit envelope from the
+optional added lip height. Hardware recesses and slicer/baseplate/physical
+acceptance remain open; generated geometry is not represented as physically
+verified.
+
+Validation passed: focused X11 tests 6/6; Python `compileall`; the full
+studio-service suite 111/111 in 188.19 seconds with a workspace-local pytest
+temp root; full Vitest 146/146; and the frontend production build (with the
+existing OCCT externalization and large-chunk warnings). Test temp files were
+removed after the run. Outgoing files are `studio-service/meshory/gridfinity.py`,
+`studio-service/meshory/print_gallery.py`, `studio-service/tests/test_service.py`,
+`src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`, and the Stage B
+register, catalog, progress and this review. They contain sanitized project
+code and public dimensions only, no user or production data, private paths,
+credentials or generated artifacts.
+
 ## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),

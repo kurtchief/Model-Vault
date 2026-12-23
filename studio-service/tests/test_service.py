@@ -1059,6 +1059,7 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
             "compartments_y": 2,
             "wall_mm": 1.2,
             "floor_mm": 0.8,
+            "include_stacking_lip": True,
         }
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=body)
         assert response.status_code == 201, response.text
@@ -1070,7 +1071,7 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
         report = job["result"]["fit_report"]
         assert report["grid_pitch_mm"] == 42
         assert report["footprint_mm"] == [83.5, 83.5]
-        assert report["height_mm"] == 14
+        assert report["height_mm"] == pytest.approx(18.4)
         assert report["floor_mm"] == 2.25
         assert report["requested_floor_mm"] == 0.8
         assert report["compartments"] == [2, 2]
@@ -1080,7 +1081,11 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
             "lower_chamfer": 0.8, "vertical_band": 1.8,
             "upper_chamfer": 2.15, "height": 4.75, "center_spacing": 42.0,
         }
-        assert report["stacking_lip"] is False
+        assert report["stacking_lip"] is True
+        assert report["stacking_lip_profile_mm"] == {
+            "lower_chamfer": 0.7, "vertical_band": 1.8,
+            "upper_chamfer": 1.9, "height": 4.4, "top_flat_mm": 0.6,
+        }
         assert report["magnet_and_screw_recesses"] is False
 
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
@@ -1091,6 +1096,25 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
         mesh = model.find(".//{*}mesh")
         assert mesh is not None
         assert len(mesh.findall("{*}triangles/{*}triangle")) > 0
+
+
+def test_gridfinity_stacking_lip_is_closed_and_has_documented_height():
+    from collections import Counter
+    from meshory.gridfinity import _stacking_lip_triangles
+
+    triangles = list(_stacking_lip_triangles(41.5, 41.5, 21))
+    assert len(triangles) == 64
+    edges = Counter()
+    points = [point for triangle in triangles for point in triangle]
+    for triangle in triangles:
+        for start, end in zip(triangle, (triangle[1], triangle[2], triangle[0])):
+            edges[tuple(sorted((start, end)))] += 1
+    assert set(edges.values()) == {2}
+    assert min(point[2] for point in points) == 21
+    assert max(point[2] for point in points) == pytest.approx(25.4)
+    assert min(point[0] for point in points) == pytest.approx(-20.75)
+    top_inner = [point for point in points if point[2] == pytest.approx(25.4)]
+    assert min(point[0] for point in top_inner if point[0] > 0) == pytest.approx(20.45)
 
 
 def test_gridfinity_template_rejects_invalid_compartment_counts(tmp_path):

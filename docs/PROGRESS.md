@@ -5,14 +5,14 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published head
-  `6e8e64c9f4d837ab8b87aec8cec42b731f98fb6a`; application version `1.2.0`.
-  Local and remote are synchronized at this commit. Recovery
+  `a520afe3227999f84fd4d72c30432e4c4f0cb290`; application version `1.2.0`.
+  Current local work adds optional X11 stacking geometry and UI. Recovery
   refs/bundle and protected installer artifacts remain preserved; generated
   `artifacts/` stays untracked and excluded.
-- **Remote/sync:** X12 and X11 increments are published and draft PR #1 is
-  current at `6e8e64c`. All five applicable Actions checks for this commit are
-  queued (JavaScript, frontend, backend, studio-service and Rust). Prior green
-  runs are recorded below.
+- **Remote/sync:** X12 and X11 foot/clearance increments are published and
+  draft PR #1 is current at `a520afe`. Its JavaScript check passed; frontend,
+  backend, studio-service and Rust checks were in progress at the last check.
+  The current stacking increment is local and will be published after review.
   The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
@@ -45,8 +45,8 @@
   inference remains unverified. X12 now uses a shared extrusion engine for up
   to 16 disjoint closed contours. X11 now has per-cell foot bands matching the
   documented dimensions and 7 mm total height units, with configurable
-  0.1–0.5 mm per-side XY clearance (0.25 mm nominal). The stacking interface,
-  hardware recesses and external fit remain open.
+  0.1–0.5 mm per-side XY clearance (0.25 mm nominal), and an optional closed
+  4.4 mm stacking lip. Hardware recesses and external fit remain open.
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
   build and the isolated Windows Tauri no-bundle build passed. The preview is
@@ -75,16 +75,13 @@
   the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
   `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
   audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
-- **Latest Stage B validation:** After adding XY clearance, focused Gridfinity
-  tests passed 5/5 and Python `compileall` passed. The preceding X11 increment's
-  full service suite passed **110/110 in 135.20s** using an explicitly fresh
-  workspace temp root. The default sandbox temp location first produced six
-  transient artifact upload failures; the isolated case and full suite passed
-  with the workspace temp setting. Owned test output was removed.
-  X11/gallery-focused service tests passed 6/6 for the previous increment.
-  X12-focused Vitest passed 3/3; frontend
-  production build passed with existing OCCT externalization and large-chunk
-  warnings. Five focused Python service tests passed, including multi-contour
+- **Latest Stage B validation:** X11 stacking tests passed 6/6; the complete
+  studio-service suite passed 111/111 in 188.19 seconds; full Vitest passed
+  146/146; Python `compileall` passed; and the frontend production build
+  passed (with existing OCCT externalization and large-chunk warnings). The
+  full Python suite used a workspace-local temp root, removed after the run.
+  Earlier X12-focused Vitest passed 3/3 and five focused Python tests passed,
+  including multi-contour
   closed 3MF output, nested-hole rejection, cookie-cutter regression and
   reproducible export; Python `compileall` passed. The initial frontend check
   asserted Printing Studio copy in an AI Studio-only server render; that
@@ -103,12 +100,13 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Continue X11 by implementing its stacking socket/lip
-  geometry and acceptance checks. Stage A is
+- **Current task:** Review, commit and publish the X11 stacking geometry and
+  its Printing Studio controls. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) implement and test the X11 stacking socket/lip;
-  (2) add supported hole/bridge semantics and raster
+- **Next major tasks:** (1) add remaining X11 hardware recesses and strengthen
+  model-level manifold checks; (2) add supported hole/bridge semantics and
+  raster
   vectorization to the shared SVG engine, then integrate X12; (3) advance other
   high-priority shared-engine and template requirements in
   `STAGE-B-COMPLETION.md`; (4) continue the consolidated Stage A external
