@@ -24,6 +24,14 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"reduce","operation":"simplify_stl","target_triangles":50000}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"check","operation":"analyze_stl","target_triangles":500}]')).toThrow();
  });
+ it('validates a strictly descending bounded LOD set and exposes it as a mesh output',()=>{
+  const steps=parseWorkflowSteps(JSON.stringify([{id:'levels',operation:'generate_lods',lod_targets:[20000,10000,5000]},
+   {id:'check',operation:'analyze_stl',input:'levels'}]));
+  expect(steps[0].lod_targets).toEqual([20000,10000,5000]);
+  expect(addWorkflowStep(steps,'generate_lods').at(-1)?.lod_targets).toEqual([20000,10000,5000]);
+  expect(()=>parseWorkflowSteps('[{"id":"levels","operation":"generate_lods","lod_targets":[500,500]}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"levels","operation":"generate_lods","lod_targets":[500]}]')).toThrow();
+ });
  it('branches from transforms and reconnects removed nodes to their input',()=>{
   const initial=parseWorkflowSteps('[{"id":"move","operation":"transform_stl"},{"id":"check","operation":"analyze_stl","input":"move"}]');
   const added=addWorkflowStep(initial,'transform_stl');

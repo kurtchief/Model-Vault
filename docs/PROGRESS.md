@@ -5,48 +5,47 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `4738a39` (version `1.2.0`). T20 adds bounded batch simplification through
+  `cf19e1d` (version `1.2.0`); T21 LOD-set work is local and uncommitted.
+  T20 adds bounded batch simplification through
   durable workflows. Earlier `8040a6b` adds bounded deterministic
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `4738a39`; no local
-  commits are ahead. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `cf19e1d`; this T21
+  increment is the only local implementation change. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
-  `c42b5ee`; Windows validation #139 and Dependency audit #134 are running for
-  `4738a39`.
+  `c42b5ee`; Windows validation #139 and Dependency audit #134 were running for
+  `4738a39`; check new runs for `cf19e1d`.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 51 not started and 9 partial. Template
+  accepted; tool classifications are now 50 not started and 10 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
-  partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T24,
-  T48 and T49 are partial; template classifications are unchanged. Aggregate
-  register counts: 131 not started, 34 partial, 4 automated-validation complete.
+  partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T21,
+  T24, T48 and T49 are partial; template classifications are unchanged. Aggregate
+  register counts: 130 not started, 35 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** B5-T20 reuses the bounded STL simplifier in
-  durable batch workflows. The editor accepts up to 32 binary STL inputs and a
-  bounded triangle ceiling; queue reservation now accounts for simplification
-  outputs. Each source gets an independent retained job/result, invalid items
-  do not discard successful results, and source files stay unchanged. T20 is
-  partial: quad remesh, broader formats, and external DCC validation remain.
-  T24 remains partial for broader format round trips; T48 remains partial for
-  GLB geometry optimization and external viewer acceptance.
-- **Latest actual validation:** full Studio service suite passed 80/80 using a
-  workspace-local pytest temp base; the default sandbox temp location caused
-  two artifact-upload path failures, while the affected generation test passed
-  in isolation with the local temp base. T20 batch service regression passed
-  1/1, covering
-  two successful simplifications plus one malformed input, output target bounds,
-  source preservation and rejection of an out-of-range target. Full Vitest
-  passed 148/148 across 42 files. `npm run build` passed (existing OCCT
-  externalization and large-chunk warnings). Python compileall passed. The prior
+- **Implemented this increment:** B5-T21 reuses the bounded STL simplifier to
+  generate a sequential two-to-eight-level LOD set in durable workflows. Each
+  output is staged, checksummed, retained and reported with measured triangle
+  count; the previous level feeds the next. The visual editor exposes strictly
+  descending target ceilings. T21 remains partial because formats beyond binary
+  STL, comparison/export packaging and external acceptance remain.
+- **Latest actual validation:** full Studio service suite passed 82/82 using a
+  workspace-local pytest temp base. T21 regressions cover descending outputs,
+  target bounds, readable per-level artifacts, source preservation and cleanup
+  when cancelled before publication. Focused WorkflowEditor Vitest passed 6/6.
+  `npm run build` passed (existing OCCT externalization and large-chunk
+  warnings). Python compileall passed. The
+  preceding T20 batch regression and full 80-test Studio suite passed; T20's
+  full Vitest passed 148/148. The default sandbox temp location caused two
+  artifact-upload failures; affected tests passed with the workspace-local base. The prior
   T24 service regressions passed 2/2, including full STL↔PLY triangle-record
   round trip and invalid-index rejection; Cargo format check and focused Tauri
   operation allowlist test passed. The preceding T48 integration had 138/138 full service
@@ -59,9 +58,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** inspect Actions for `4738a39` and begin the next unblocked
-  P1 shared mesh processing requirement. The T20 implementation and review are
-  committed, published and reflected in draft PR #1.
+- **Current task:** finish T21 diff and public-safety review, commit and publish
+  through the regular reviewed fast-forward; inspect CI, then begin the next
+  unblocked P1 processing capability. T20 is published at `4738a39`.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,

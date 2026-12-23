@@ -15,6 +15,7 @@ from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
 from meshory.mesh_edit import _triangulate_planar_hole
 from meshory.queue import Queue, QueueCapacityError
+from meshory.workflows import run_workflow
 
 TOKEN = "test-token-" + "x" * 32
 AUTH = {"Authorization": "Bearer " + TOKEN}
@@ -963,6 +964,58 @@ def test_batch_simplification_uses_shared_remesh_step_and_keeps_partial_results(
                               headers=AUTH).status_code == 200
         assert client.get("/v1/artifacts/" + first, headers=AUTH).content == stl(4)
         assert client.get("/v1/artifacts/" + second, headers=AUTH).content == stl(2)
+
+
+def test_workflow_generates_bounded_lod_set_and_preserves_source(tmp_path):
+    base = [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]
+    vertices = base + [(x+10,y,z) for x,y,z in base]
+    one = [(0,2,4),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,5),(3,1,5),(0,3,5)]
+    faces = one + [tuple(i+6 for i in face) for face in one]
+    original = b"octahedron".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, original)
+        body = {"sha256":source,"steps":[{"id":"levels","operation":"generate_lods",
+                                              "lod_targets":[10,8]}]}
+        assert client.post("/v1/workflows/run", headers=AUTH,
+                           json={"sha256":source,"steps":[{"id":"bad","operation":"generate_lods",
+                                                             "lod_targets":[8,8]}]}).status_code == 422
+        response = client.post("/v1/workflows/run", headers=AUTH, json=body)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        levels = job["result"]["steps"][0]["result"]["lods"]
+        assert len(levels) == 2
+        assert [item["target_triangles"] for item in levels] == [10,8]
+        assert levels[0]["triangles"] > levels[1]["triangles"]
+        for item in levels:
+            assert 1 <= item["triangles"] <= item["target_triangles"]
+            data = client.get("/v1/artifacts/" + item["sha256"], headers=AUTH).content
+            assert struct.unpack_from("<I", data, 80)[0] == item["triangles"]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == original
+
+
+def test_cancelled_lod_set_removes_all_staged_levels(tmp_path):
+    vertices = [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]
+    base_faces = [(0,2,4),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,5),(3,1,5),(0,3,5)]
+    vertices += [(x+10,y,z) for x,y,z in vertices.copy()]
+    faces = base_faces + [tuple(i+6 for i in face) for face in base_faces]
+    original = b"cancel-lods".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+    source = hashlib.sha256(original).hexdigest()
+    path = tmp_path / source
+    path.write_bytes(original)
+    stopped = False
+
+    def progress(value):
+        nonlocal stopped
+        stopped = stopped or value >= 0.5
+
+    with pytest.raises(Cancelled):
+        run_workflow(tmp_path, {"sha256":source,"steps":[
+            {"id":"levels","operation":"generate_lods","lod_targets":[10,8]}]},
+            progress, lambda: stopped)
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_texture_package_has_seamless_maps_and_manifest(tmp_path):

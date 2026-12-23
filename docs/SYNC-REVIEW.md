@@ -1,5 +1,36 @@
 # GitHub synchronization review
 
+## Stage B B5-T21 sequential LOD workflow increment — 2026-12-23
+
+This increment reuses the bounded STL simplifier to generate two to eight
+progressively lower-resolution STL artifacts from one source in a durable
+workflow. Levels are processed sequentially, staged before publication, then
+reported with per-level target, measured triangle count and SHA-256 checksum.
+Queue reservation accounts for each bounded output. Cancellation or a failed
+level removes staged output; the source stays unchanged. The visual workflow
+editor exposes strictly descending target ceilings. T21 remains partial because
+formats beyond binary STL, comparison/export packaging and external DCC/slicer
+acceptance remain outstanding. Outgoing files are `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated synthetic STL geometry only. No model-library files,
+production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. `artifacts/` and installers are
+excluded. Public-safety review of the named diff found no sensitive content.
+Validation: full Studio service suite passed 82/82 with a disposable
+workspace-local pytest temp base. T21 tests verify target validation,
+decreasing actual triangle counts, persisted readable level artifacts, source
+preservation and cleanup when cancelled before publication. Focused
+WorkflowEditor Vitest passed 6/6; `npm run build` and Python compileall passed.
+Frontend build retains existing OCCT externalization and large-chunk
+warnings. No Rust source changed, so Cargo was not rerun. Previous Cargo target
+measurement remains 11.15 GiB, below the 15 GiB cleanup-review trigger. The
+exact prior create_blob denial was not retried; publication uses the normal
+reviewed fast-forward process.
+
 ## Stage B B5-T20 batch remesh workflow increment — 2026-12-23
 
 This increment integrates the existing bounded STL simplifier into the

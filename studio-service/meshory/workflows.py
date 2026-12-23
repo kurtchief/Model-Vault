@@ -33,11 +33,12 @@ class Condition(BaseModel):
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: StepId
-    operation: Literal["analyze_stl", "transform_stl", "simplify_stl"]
+    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods"]
     input: str = "$source"
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
+    lod_targets: Annotated[list[Annotated[int, Field(ge=1, le=49_999)]], Field(min_length=2, max_length=8)] | None = None
     condition: Condition | None = None
 
     @model_validator(mode="after")
@@ -50,6 +51,10 @@ class Step(BaseModel):
             raise ValueError("Simplification does not accept transforms")
         if (self.operation == "simplify_stl") != (self.target_triangles is not None):
             raise ValueError("Target triangle count requires simplification")
+        if (self.operation == "generate_lods") != (self.lod_targets is not None):
+            raise ValueError("LOD targets require a generate_lods step")
+        if self.lod_targets is not None and any(a <= b for a, b in zip(self.lod_targets, self.lod_targets[1:])):
+            raise ValueError("LOD targets must be strictly descending")
         return self
 
 
@@ -68,7 +73,7 @@ class Workflow(BaseModel):
             if step.condition and step.condition.step not in analyses:
                 raise ValueError("Conditions require an earlier analysis step")
             ids.add(step.id)
-            if step.operation in ("transform_stl", "simplify_stl"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods"):
                 meshes.add(step.id)
             else:
                 analyses.add(step.id)
@@ -113,7 +118,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             raise Cancelled()
         if step.condition and not step.condition.matches(measurements):
             skipped = {"skipped": True}
-            if step.operation in ("transform_stl", "simplify_stl"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods"):
                 meshes[step.id] = meshes[step.input]
                 skipped.update({"sha256": meshes[step.input], "format": "stl"})
             results.append({"id": step.id, "operation": step.operation, "result": skipped})
@@ -122,7 +127,45 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
         temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl") else None
         try:
             step_progress = lambda value: progress((index + value) / count)
-            if step.operation == "simplify_stl":
+            if step.operation == "generate_lods":
+                current = meshes[step.input]
+                current_path = root / current
+                staged = []
+                try:
+                    for level, target in enumerate(step.lod_targets):
+                        if cancelled():
+                            raise Cancelled()
+                        level_temp = root / (uuid.uuid4().hex + ".partial")
+                        try:
+                            level_result = simplify_stl(
+                                current_path, level_temp, target,
+                                lambda value: progress((index + (level + value) / len(step.lod_targets)) / count),
+                                cancelled)
+                            digest = hashlib.sha256()
+                            with level_temp.open("rb") as stream:
+                                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                    if cancelled():
+                                        raise Cancelled()
+                                    digest.update(chunk)
+                            checksum = digest.hexdigest()
+                            staged.append((level_temp, checksum, {**level_result, "sha256": checksum}))
+                            current = checksum
+                            current_path = level_temp
+                        except Exception:
+                            level_temp.unlink(missing_ok=True)
+                            raise
+                    for level_temp, checksum, _ in staged:
+                        if publish:
+                            publish(level_temp, checksum)
+                        else:
+                            os.replace(level_temp, root / checksum)
+                    meshes[step.id] = current
+                    result = {"format": "stl", "sha256": current,
+                              "lods": [item[2] for item in staged]}
+                finally:
+                    for level_temp, _, _ in staged:
+                        level_temp.unlink(missing_ok=True)
+            elif step.operation == "simplify_stl":
                 result = simplify_stl(root / meshes[step.input], temporary,
                                       step.target_triangles, step_progress, cancelled)
             else:

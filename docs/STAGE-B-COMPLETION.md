@@ -12,7 +12,7 @@ completion. The reference page's listed-item count is 77; its conflicting
 older navigation counts remain documented in the catalog.
 
 **Current status:** 0/17 milestone scopes complete; 0/60 tool capabilities
-fully accepted (51 Not started, 9 Partially implemented); 0/92 templates
+fully accepted (50 Not started, 10 Partially implemented); 0/92 templates
 externally accepted. The 92 exclusive primary
 template classifications are: **76 Not started, 0 Catalog or interface only,
 12 Partially implemented, 0 Functionally complete, 4 Automated validation
@@ -29,10 +29,10 @@ acceptance is tracked separately and does not block this Stage B work.
 | Requirement family | Exact register size | Not started | Catalog/interface only | Partially implemented | Functionally complete | Automated validation complete | External acceptance complete |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Stage B milestones | 17 | 4 | 0 | 13 | 0 | 0 | 0 |
-| Named tool capabilities | 60 | 51 | 0 | 9 | 0 | 0 | 0 |
+| Named tool capabilities | 60 | 50 | 0 | 10 | 0 | 0 | 0 |
 | Reference templates | 77 | 75 | 0 | 1 | 0 | 1 | 0 |
 | Additional templates | 15 | 1 | 0 | 11 | 0 | 3 | 0 |
-| **Total: milestones, tools and templates** | **169** | **131** | **0** | **34** | **0** | **4** | **0** |
+| **Total: milestones, tools and templates** | **169** | **130** | **0** | **35** | **0** | **4** | **0** |
 
 Template validation evidence is recorded independently from the primary
 classification. Some partial templates have automated tests for their existing
@@ -127,7 +127,7 @@ Each named tool capability is individually tracked. Input/output, workflow, engi
 | B8-T18 | T18 — UV unwrap | planned | Input/output: Mesh → UV layout; workflow: inspect topology, unwrap, preserve maps, export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: UV bounds/overlap report and texture preservation fixture pass | E0 | P1 | planned |
 | B5-T19 | T19 — Quad remesh / retopology | planned | Input/output: Mesh + face target → quad mesh; workflow: choose count/topology, process, inspect/export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Face-count tolerance and topology report pass | E0 | P1 | planned |
 | B5-T20 | T20 — Batch remesh | partial | Input/output: up to 32 binary STL sources + common target triangle count → independent simplified STL jobs; workflow: reuse T49 bounded simplifier in durable workflow/batch queue, retain each result and allow item retry. Quad remesh, broader input formats and batch comparison are not implemented. | Acceptance test: Partial failures preserve successful outputs; source files remain unchanged; each target is bounded and each output is readable | E07; T49 | P1 | Service regression runs two successful simplifications and one failed item in one durable batch, checks target ceilings, linked output availability, source preservation and 422 rejection above the target bound. Local automated validation only; external DCC acceptance remains open. |
-| B5-T21 | T21 — LOD generation | planned | Input/output: Mesh + targets → LOD set; workflow: generate levels, compare, export package; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Triangle targets/monotonic levels and format exports validate | E0 | P1 | planned |
+| B5-T21 | T21 — LOD generation | partial | Input/output: binary STL + 2–8 descending triangle ceilings → independently retained sequential STL LOD artifacts; workflow: generate each level from the prior level, report checksums/counts, preserve source. | Acceptance test: targets are bounded/strictly descending, actual counts decrease and stay under each ceiling, every artifact reopens, cancellation does not publish a partial set, source remains unchanged | E07; T49 | P1 | Automated service tests cover a two-level fixture, target bounds, monotonic triangle counts, persisted/readable outputs, source preservation and cancellation cleanup before publishing the set. Visual workflow editor supports target selection. More formats, comparison tooling, export packaging and external DCC/slicer validation remain. |
 | B5-T22 | T22 — 3D segmentation | partial: edge-connected STL parts export with checksums and bounds; semantic segmentation remains | Input/output: Mesh → submeshes; workflow: split edge-connected parts, export; Complete the limitations stated in the current status and pass the catalogued acceptance test. | Acceptance test: Verify part coordinates, triangle preservation and manifest | Local binary STL segmentation | P1 | partial: edge-connected STL parts export with checksums and bounds; semantic segmentation remains |
 | B5-T23 | T23 — GLB compression | planned | Input/output: GLB + target settings → optimized GLB; workflow: inspect, compress, compare, export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Reopen compressed output and measure size/visual tolerance | E0 | P1 | planned |
 | B5-T24 | T24 — Format conversion | partial | Input/output: binary STL ↔ this service's bounded binary little-endian triangle PLY subset, plus STL → OBJ; workflow: validate, convert, report size/checksum and preserve source. Arbitrary PLY schemas, other formats and GLB conversion remain unsupported. | Acceptance test: Exact triangle/coordinate/index round-trip checks, deterministic output, malformed/oversized rejection, cancellation cleanup and source preservation; broader format matrix remains required | E07 | P1 | Focused service regressions verify deterministic PLY bytes, face records, normals, full PLY-source checksum, STL→PLY→STL triangle-record round trip, invalid-index rejection, cancellation and transform rejection; OBJ conversion retains its independent regression. External PLY interoperability and the full cross-format matrix remain incomplete. |

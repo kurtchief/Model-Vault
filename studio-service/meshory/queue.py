@@ -408,8 +408,10 @@ class Queue:
     def output_reservation(request):
         operation = request["operation"]
         if operation == "workflow":
-            mesh_outputs = sum(step["operation"] in ("transform_stl", "simplify_stl")
-                               for step in request["steps"])
+            mesh_outputs = sum(
+                len(step.get("lod_targets", [])) if step["operation"] == "generate_lods"
+                else int(step["operation"] in ("transform_stl", "simplify_stl"))
+                for step in request["steps"])
             return mesh_outputs * MAX_BYTES
         if operation in ("analyze_stl", "inspect_print"):
             return 0
