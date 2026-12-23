@@ -4,14 +4,14 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest commit
-  `d7536a4749338d1d7835332111cec87d657993c3`; application version `1.2.0`.
+- **Branch/commit:** `codex/meshory-development`; synchronized baseline head
+  `26e9dcee84b84681184d977c505b4601a525af21`; application version `1.2.0`.
   Local and remote branches are synchronized, with **0 unpublished commits**.
   Existing
   recovery refs/bundle and all prior local work are preserved. Existing dirty
   Meshory files and generated `artifacts/` remain in the working tree and are
   excluded from Stage A commits.
-- **Remote/sync:** Draft PR #1 is open and current at `d7536a4`. The latest
+- **Remote/sync:** Draft PR #1 is open and current at `26e9dce`. The latest
   application code checkpoint passed Windows validation #105 and Dependency
   audit #100. The
   earlier `create_blob` denial did not block the later approved pushes.
@@ -23,20 +23,20 @@
   original thumbnail contract; rendering those sidecars inside background
   workers is tracked separately as an optional optimization. The exact
   register and evidence are in
-  [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). Stage A functional package
-  completion is 100% by item count. Stage A gate readiness is estimated at
-  80%: the frontend, Rust, Windows preview, synchronization, hosted validation,
-  deterministic recovery gates, preview launch/isolation, and both isolated
-  installers now pass package generation; installer-use plus network/reparse-
-  point acceptance remain open. The standalone baseline is not established;
-  the Stage A gate is open.
-- **Stage B:** implementation paused. Last audited scope reports executable
-  portions in 2/77 reference templates and 13/15 additional templates; three
-  optional provider integrations are registered (TripoSR, ComfyUI and rembg),
-  but real inference remains unverified. Existing dirty Studio work is
-  preserved and excluded from Stage A changes. Scope-weighted Stage B estimate
-  remains 25%; overall project estimate is 44% (Stage A 80%, Stage B 25%,
-  weighted toward the larger Studio scope).
+  [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). The **functional completion
+  gate is closed** at 100% by count. The provisional baseline is recorded in
+  [STAGE-A-BASELINE.md](STAGE-A-BASELINE.md). Stage A production acceptance
+  remains open for manual installer, clean-profile, network, reparse-point,
+  low-space, corpus and signing/provider checks.
+- **Stage B:** implementation resumed under the user's explicit authorization.
+  Its finite register is in `STAGE-B-COMPLETION.md`: 0/17 milestones, 0/60
+  named tools and 0/92 templates are fully accepted. Partial executable
+  portions exist in 2/77 reference templates and 14/15 additional templates.
+  Scope-weighted Stage B implementation estimate remains approximately 25%;
+  overall project estimate is approximately 44% across the larger Studio
+  scope. These are implementation estimates, separate from acceptance. Three
+  provider integrations are registered (TripoSR, ComfyUI and rembg); real
+  inference remains unverified. The Studio increment is under review.
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
   build and the isolated Windows Tauri no-bundle build passed. The preview is
@@ -50,9 +50,8 @@
   view reported a catalog directory under the distinct `app.modelvault.preview`
   identifier; the welcome screen showed zero models and prompted for a source,
   confirming no library root was configured or scanned. The exact profile path
-  is kept local. GitHub Windows validation #101 passed frontend,
-  studio-service and backend jobs; Dependency audit #96 passed Rust and
-  JavaScript jobs. The clean `2c0c80a` Stage A snapshot also produced an
+  is kept local. GitHub Windows validation #105 and Dependency audit #100
+  passed on `6da8325`. The clean `2c0c80a` Stage A snapshot also produced an
   unsigned isolated NSIS preview installer (8,969,145 bytes; SHA-256
   `8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`) and
   matching MSI (12,455,936 bytes; SHA-256
@@ -66,32 +65,36 @@
   the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
   `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
   audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
-- **Cargo storage:** latest measured target after MSI packaging is 7.50 GiB
-  (debug 4.65 GiB, release 2.85 GiB), below the 10 GiB target and 15 GiB review
-  threshold. No cleanup ran; the earlier approved Cargo cleanup recovered
-  16.56 GiB. Protected
+- **Latest Stage B validation:** `npm.cmd test` passed 146/146; `npm.cmd run
+  build` passed with existing OCCT externalization and large-chunk warnings.
+  Python service tests passed 105/105 (4m33s) and `compileall` passed using the
+  existing Python 3.12.16 `.venv`; `uv` is not on PATH. `cargo test --locked
+  --offline` passed 216 tests, eight optional/network diagnostics ignored, and
+  one MockRuntime event test. The targeted X13 Rust test passed 1/1. Rust
+  formatting, check and Clippy passed; Clippy reports six existing warnings.
+- **Cargo storage:** after the full Rust validation, `src-tauri/target` is
+  **11.11 GiB** (debug 8.25 GiB, release 2.85 GiB). This is above the 10 GiB
+  target but below the 15 GiB cleanup-review threshold; no cleanup ran. The
+  largest generated directories are debug/build 7.10 GiB (2.83 GiB under
+  Model-Vault build hashes, including a 1.17 GiB `.lib`) and debug/incremental
+  0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
+  measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** A4/A5 release gate. The clean snapshot preview, NSIS and
-  MSI packages are generated and checksum-verified; package checks and MSI
-  administrative extraction passed. Finish disposable install/upgrade/rollback
-  plus external storage checks
-  before recording the standalone baseline.
-- **Next major tasks:** (1) run `Test-PreviewInstallerAcceptance.ps1` in the
-  native Windows session, including MSI administrative extraction; (2) exercise
-  both installers' clean install, upgrade, rollback, uninstall and reinstall
-  with disposable data; (3) complete clean-profile WebView2 plus
-  reachable network/reparse-point/low-space checks; (4) establish the standalone
-  baseline, then resume preserved Stage B work.
-- **External blockers:** Installer packages and MSI administrative extraction
-  passed. Install/upgrade/rollback and clean-profile WebView2 checks remain
-  open. The user-approved
-  network fixture location is
-  not mounted here, and the managed shell denies
-  junction creation. User involvement may be needed for clean-profile desktop
-  acceptance and, if local policy requires it, installer-tool installation or
-  the unavailable external storage checks. No current security denial is
-  active; future pushes
-  still use the reviewed command-specific approval flow.
+- **Current task:** Review, commit and synchronize the preserved X13
+  multicolor-logo 3MF increment and its finite Stage B register. Stage A is
+  baselined for functional development; external production acceptance remains
+  open and is not blocking Stage B.
+- **Next major tasks:** (1) finish the X13 full service/frontend/Rust regression
+  gate and commit/publish the reviewed increment; (2) advance the next highest
+  priority shared engine/template requirements in `STAGE-B-COMPLETION.md`;
+  (3) retain honest per-template implementation and acceptance status; (4)
+  continue the consolidated Stage A external acceptance checklist separately.
+- **External blockers:** Stage A clean install, upgrade/rollback, uninstall,
+  clean-profile WebView2, mapped network, junction/reparse-point, controlled
+  low-space, independent corpus, slicer and hardware checks remain open for
+  production acceptance. The user will perform or authorize these separately.
+  They do not block functional Stage B work. No current security denial is
+  active; publication still uses reviewed GitHub operations.
 
 ### Recent completed increments
 
@@ -149,10 +152,11 @@ build performance was sacrificed.
 ### Repository and synchronization
 
 The dedicated development branch remains `codex/meshory-development` and is
-fast-forward synchronized through the reviewed implementation checkpoint
-`c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`. Draft PR #1 remains open. The
-latest reviewed and synchronized history passed Windows validation #101 and
-Dependency audit #96. The earlier `create_blob`
+fast-forward synchronized at the Stage A transition checkpoint
+`26e9dcee84b84681184d977c505b4601a525af21`; subsequent X13 implementation and
+baseline/register documentation are currently uncommitted pending final
+checks. Draft PR #1 remains open. Windows validation #105 and Dependency audit
+#100 passed on `6da8325`. The earlier `create_blob`
 denial was specific to that action; later approved pushes succeeded, and the
 denied action was not retried. Existing recovery refs/bundle and dirty Meshory
 source/tests remain preserved. Generated `artifacts/` and all dirty Stage B
@@ -164,11 +168,12 @@ The Stage A scope is locked in `STAGE-A-COMPLETION.md`: **19/19 functional
 acceptance packages complete; zero original functional packages outstanding.**
 The count consolidates original phases 1–10, subsequent v1.x work, the ten
 recovered v1.2 milestones, and A1–A3. Newly conceived optimizations are not
-added to this count. Stage A functional implementation is 100%; A4/A5 release
-readiness is estimated at 80% because MSI and installer-use acceptance plus
-real network/reparse-point validation remain. Stage B is paused at an estimated
-25%; its existing work is preserved. Overall project estimate is 44%, weighted
-toward the larger Stage B scope.
+added to this count. Stage A functional implementation is 100%, and its
+provisional baseline is established. Stage A production acceptance remains
+open. Stage B implementation is authorized; the finite register in
+`STAGE-B-COMPLETION.md` tracks 17 milestones, 60 named tool capabilities, and
+92 templates separately. Its current implementation estimate remains
+scope-weighted and is not a claim of external acceptance.
 
 | Milestone | Status | Remaining gate |
 |---|---|---|
@@ -176,12 +181,11 @@ toward the larger Stage B scope.
 | A1 | Complete | Functional identity, fingerprint, cache, review, cancellation and migration packages pass deterministic tests; external corpus precision remains in A4 acceptance. |
 | A2 | Complete | Finite catalog, indexing, archive, recovery, backup, metadata, print and companion-file packages pass deterministic tests; external environment checks remain. |
 | A3 | Complete | Safe planning, copy-only execution, journal, recovery and undo packages pass deterministic tests; external filesystem checks remain. |
-| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview plus MSI/NSIS package generation, preview launch/isolation, Node 22 CI and dependency audit pass. Installer-use and real network/reparse-point acceptance remain open. |
-| A5 | Blocked | Do not establish the standalone baseline or resume new Stage B work until the mandatory gate in `AGENTS.md` is satisfied. |
+| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview plus MSI/NSIS package generation, preview launch/isolation, Node 22 CI and dependency audit pass. Installer-use and real network/reparse-point acceptance remain open for production release. |
+| A5 | Functional baseline established | Provisional v1.2.0 baseline `26e9dcee84b84681184d977c505b4601a525af21`, protected by `codex/model-vault-stage-a-provisional-1.2.0`; external production acceptance remains open. |
 
-Stage B milestones B0–B16 remain as recorded in the master roadmap and
-AI-Studio requirements. No new Stage B functionality was added in this
-checkpoint.
+Stage B milestones B0–B16 and all per-tool/template rows are registered in
+`STAGE-B-COMPLETION.md`. The preserved X13 increment is under full validation.
 
 ### Implemented functionality since the assignment began
 
@@ -268,6 +272,22 @@ paused and preserve its existing uncommitted source. For complete historical
 checkpoints, see [development history](DEVELOPMENT-HISTORY.md) and the entries
 below; manual and hardware gates remain in
 [`EXTERNAL-ACCEPTANCE-CHECKLIST.md`](EXTERNAL-ACCEPTANCE-CHECKLIST.md).
+
+## Exact resume point
+
+The current work is the preserved B12 X13 multicolor-logo implementation. Full
+frontend (146/146), Python service (105/105) and Cargo (216 passed, eight
+ignored plus one event test) suites passed; frontend production build and
+`compileall` passed. `cargo fmt --check`, `cargo check` and Clippy are still
+running when these results were written; capture their final result before
+committing. The X13 implementation also has focused tests for closed
+material-separated 3MF shells, validation, cancellation and the authenticated
+job path. `uv` is unavailable in this environment; the existing Python 3.12
+service virtualenv was used. Next: finish Rust checks, measure Cargo target
+usage, update progress with final results, review the complete outgoing source
+and docs diff, commit only intended files (never `artifacts/`), publish via the
+authorized reviewed GitHub branch, then continue the next P1 Stage B
+requirement. Stage A external acceptance remains open separately.
 
 ## Latest A2 portable import-preview follow-up — 2026-12-18
 

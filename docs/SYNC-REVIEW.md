@@ -1,6 +1,29 @@
 # GitHub synchronization review
 
-## Latest synchronization checkpoint — 2026-12-21
+## Provisional Stage A baseline review — 2026-12-23
+
+The user approved closure of Stage A functional completion and authorized
+Stage B to resume while external production acceptance remains open. The
+protected baseline is commit `26e9dcee84b84681184d977c505b4601a525af21`,
+version 1.2.0, with local ref
+`codex/model-vault-stage-a-provisional-1.2.0`. This reviewed documentation-only
+increment is based on that synchronized commit. Its outgoing files are
+`AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/PROGRESS.md`,
+`docs/RELEASE-CHECKLIST.md`, `docs/STAGE-A-COMPLETION.md`, this file, and new
+`docs/STAGE-A-BASELINE.md`.
+
+Sensitive review found no credentials, access tokens, private infrastructure
+addresses, personal information, model-library data, or unrelated environment
+details. Local installer artifacts, Cargo outputs, recovery bundles, generated
+`artifacts/`, and all dirty Studio source are excluded from this publication.
+This does not mark installer-use, WebView2, network/reparse-point, low-space,
+signing, provider, slicer, or other external checks as passed. Windows
+validation #105 and Dependency audit #100 passed on source-equivalent commit
+`6da8325`; no app/runtime source changed between that commit and the baseline.
+The exact previous `create_blob` operation remains denied and will not be
+retried; normal Git push uses the existing supported reviewed workflow.
+
+## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`; draft PR #1 remains open and draft. Before

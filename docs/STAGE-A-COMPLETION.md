@@ -10,16 +10,21 @@ are implemented. User-visible desktop, real network, installer/signing, and
 representative-corpus acceptance are tracked separately and do not inflate the
 functional count. No new feature ideas are added to this scope.
 
-## Countdown
+## Functional completion and release status
 
-- **19 of 19 functional packages complete.**
-- **0 original functional packages remain outstanding.**
-- The package count is not a scope-weighted estimate. Stage A remains at the
-  previously reported 68% weighted implementation/readiness estimate because
-  remaining release gates and external acceptance have materially different
-  effort and risk. The Stage A completion gate is **open**.
-- Stage B remains paused. Existing Meshory source, tests, documentation,
-  artifacts and commits are preserved.
+- **19 of 19 functional packages complete; zero original functional
+  requirements outstanding.**
+- The **Stage A functional completion gate is closed** by the user's explicit
+  approval. Provisional baseline: commit
+  `26e9dcee84b84681184d977c505b4601a525af21`, version `1.2.0`, protected by
+  local ref `codex/model-vault-stage-a-provisional-1.2.0`; details and artifact
+  checksums are in `STAGE-A-BASELINE.md`.
+- The **Stage A production release acceptance gate remains open**. Manual
+  installer use and upgrade/rollback, clean-profile WebView2, network-share,
+  reparse-point, low-space, representative-corpus and signing/provider checks
+  stay in the external checklist. Unperformed checks are not counted as pass.
+- Stage B is authorized to resume. Existing Meshory source, tests,
+  documentation, artifacts and commits are preserved.
 
 ## Functional requirement register
 
@@ -119,11 +124,11 @@ they do not change the 19/19 function count:
 - Review and synchronization of the local development branch, hosted CI, and
   standalone Stage A baseline.
 
-## Next task
+## Stage A baseline and next task
 
-There are no remaining functional packages in this finite register. Continue
-with A4 validation against a clean committed Stage A source snapshot, then
-resolve the A5 baseline gates. Keep the optional worker-side sidecar rendering
-improvement in the separate backlog; do not let it delay the baseline or
-expand the original scope. Do not start new Stage B implementation before the
-standalone baseline criteria are satisfied.
+There are no remaining functional packages in this finite register. The
+provisional functional baseline is recorded in `STAGE-A-BASELINE.md`.
+Production acceptance remains open, but does not block Stage B development.
+Keep the optional worker-side sidecar rendering improvement in the separate
+backlog; reopen Stage A only for a reproduced acceptance failure, security
+defect or data-integrity issue.

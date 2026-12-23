@@ -2,50 +2,35 @@
 
 The current implementation and test results are recorded in [progress](PROGRESS.md).
 
-## Mandatory development sequence, 2026-12-18
+## Development sequence and baseline, 2026-12-23
 
-Stage A Model-Vault has exclusive functional priority. Stage B Meshory AI Studio
-implementation is paused until the Stage A completion gate below is satisfied.
-Preserve all existing Stage B files, tests, documents and commits. Do not remove
-or revert them. During the pause, touch Stage B code only to fix a compilation
-failure, security issue or regression that affects Model-Vault. The partial X13
-multicolor-logo work in the local tree is preserved and is not counted as
-complete or published.
+The user approved closure of the **Stage A functional completion gate** and
+authorized Stage B implementation. The finite
+[Stage A register](STAGE-A-COMPLETION.md) is 19/19 complete. Its provisional
+functional baseline is commit `26e9dcee84b84681184d977c505b4601a525af21`,
+version 1.2.0, protected by local ref
+`codex/model-vault-stage-a-provisional-1.2.0`; evidence is in
+[STAGE-A-BASELINE.md](STAGE-A-BASELINE.md). Stage A production acceptance
+remains open for external installer, WebView2, network, reparse-point,
+low-space, corpus, slicer and signing/provider checks. Those external checks do
+not block Stage B, and none is represented as passed without evidence.
 
-The gate requires completion of all original Model-Vault functional
-requirements and ten v1.2 milestones; remaining library-management and safe
-physical-file-management work; passing feasible automated regression tests and
-frontend/Rust production builds; no known critical security or data-integrity
-defects; verified migration and recovery tests; a usable isolated Windows
-preview; installer packages where the environment permits; reviewed commits
-synchronized to the authorized development branch; reviewed GitHub Actions
-results; and a named standalone Model-Vault baseline commit. Track functional
-implementation, automated validation and external acceptance separately.
-External hardware, network-share, signing, installer-tool and manual desktop
-checks may stay open only when they truly require those external resources.
-Missing implementable functionality cannot be labeled an external blocker.
+Preserve the baseline and all prior Studio source, tests, documentation,
+artifacts and commits. Resume the preserved uncommitted Studio increment only
+after review and focused/full tests. The finite Stage B register is
+[STAGE-B-COMPLETION.md](STAGE-B-COMPLETION.md): B0–B16 plus 77 individually
+tracked reference templates and 15 additional templates. Do not count gallery
+entries as implemented. Keep template implementation, automated tests, real
+inference, manual app use and external acceptance as separate states.
 
-The finite [Stage A functional register](STAGE-A-COMPLETION.md) records 19/19
-functional acceptance packages complete and no original functional package
-outstanding. This does not close the A4/A5 release gate: current-source Tauri
-packaging, isolated preview and installer availability, manual desktop/network
-acceptance, synchronization and hosted Actions still need evidence.
-
-The latest live synchronized checkpoint is `829e155dc16b8be8e2f46a8403bc3962d592f579`
-on `codex/meshory-development`; local source HEAD is
-`0adecb45543bf50daf9eb7bb1b84f7af4020113b`, ten commits ahead before the
-current documentation increment. The outgoing commits contain scan lifecycle
-and recovery fixes, portable metadata, archive invalidation and OFF parser
-safety. Windows validation #97 and Dependency audit #92 passed for `829e155`;
-#93/#88 passed on `fb8e67d`. A no-bundle Tauri build from committed snapshot
-`2a2819e` passed and the isolated preview is checksum-verified, but this is not
-current-source build evidence. Installer and interactive-runtime gates remain
-open. Earlier command-reviewed Git pushes succeeded after the original
-`create_blob` denial; that denial is not a blanket prohibition on push. See the
-current sync review and progress checkpoint. The latest source fix clears
-unrecoverable saved scan work transactionally when a source is removed.
-Historical Stage B scope and evidence remain below
-and in [Studio requirements](AI-STUDIO-REQUIREMENTS.md).
+The synchronized baseline head at transition was
+`26e9dcee84b84681184d977c505b4601a525af21` on
+`codex/meshory-development`; local and remote had zero unpublished commits and
+draft PR #1 was current. Windows validation #105 and Dependency audit #100
+passed on `6da8325`; transition commits are documentation-only. The historical
+`create_blob` denial was respected; subsequent approved normal Git pushes
+succeeded and the denied action was not retried. See the baseline and sync
+review documents for current evidence.
 
 ## Development execution order
 
@@ -188,7 +173,7 @@ The latest local and hosted gate results are summarized in [PROGRESS.md](PROGRES
 
 Reference research was refreshed on 2026-12-17 from [3D AI Studio tools](https://www.3daistudio.com/Tools), its [template catalog](https://www.3daistudio.com/templates), [Flow docs](https://docs.3daistudio.com/flow/overview), and [API docs](https://www.3daistudio.com/Platform/API/Documentation/overview). The detailed template list enumerates 77 entries: 35 printing, 32 game development, 5 product/e-commerce, and 5 branding/marketing, while the live navigation still says 73 and labels printing as 31. The detailed entries remain the counting basis, and the live page discrepancy is recorded. See individually tracked rows in [TEMPLATE-CATALOG.md](TEMPLATE-CATALOG.md) and individually tracked named tools in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Names and broad input/output modalities are cataloged as public reference facts; proprietary artwork, prompts, implementation, and branding are not copied.
 
-Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md). Existing Studio work remains preserved and the offline library remains available without its service. New Stage B implementation is paused until the mandatory Stage A gate passes. Milestones are:
+Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREMENTS.md](AI-STUDIO-REQUIREMENTS.md) and the finite [Stage B completion register](STAGE-B-COMPLETION.md). Existing Studio work remains preserved and the offline library remains available without its service. Stage B is authorized after the provisional functional baseline is established; Stage A production acceptance remains separate and open. Milestones are:
 
 | Milestone | Target |
 |---|---|
@@ -210,12 +195,11 @@ Individual B milestone statuses and evidence are tracked in [AI-STUDIO-REQUIREME
 
 ## Work order
 
-1. Complete A0 inventory and baseline recovery; make tests runnable in a supported environment.
-2. Close A1 geometry safety and regression gaps, then complete A2 outstanding items.
-3. Implement A3 using explicit plans, copy verification, journaling, recovery and undo.
-4. Execute A4 and establish the provisional/stable boundary for A5.
-5. Keep Stage B implementation paused while any Stage A functional requirement or feasible automated gate remains open.
-6. After the named standalone Stage A baseline passes the mandatory gate, resume the preserved B0–B16 plan without duplicating existing work.
+1. Preserve the provisional Stage A baseline and keep its external production acceptance checklist current.
+2. Review, validate, commit and synchronize the preserved X13 Stage B increment.
+3. Continue the next P0/P1 requirements in the finite Stage B register without reopening completed Stage A scope unless a reproduced defect warrants it.
+4. Run per-tool and per-template automated gates at coherent integration points; record external inference, hardware, slicer and desktop acceptance separately.
+5. Maintain reviewed commits, recovery references, branch synchronization, CI monitoring and disk artifact thresholds throughout Stage B.
 
 ## Priority and execution policy, 2026-12-17
 

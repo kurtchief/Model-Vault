@@ -1,23 +1,24 @@
 # Release checklist
 
-## Mandatory standalone Stage A gate, 2026-12-21
+## Stage A functional baseline, 2026-12-23
 
-**Gate status: open. Stage B implementation is paused until this section is
-complete.** Preserve all existing Meshory AI Studio work. Resume it only after
-the standalone Model-Vault baseline commit is identified and every required
-Stage A implementation and feasible verification gate passes.
+**Functional completion gate: closed. Production release acceptance gate:
+open.** The user approved transition to Stage B with outstanding external
+acceptance recorded separately. Preserve all existing Meshory work. This is
+not a production-readiness claim or release approval. See
+`STAGE-A-BASELINE.md`.
 
 | Requirement | Current status |
 |---|---|
-| Original Model-Vault functional requirements and ten v1.2 milestones | 19/19 finite functional packages are complete by the register's implementation and deterministic-test criteria. See `STAGE-A-COMPLETION.md`. Manual and release acceptance remain tracked separately; this does not establish the A5 baseline. |
+| Original Model-Vault functional requirements and ten v1.2 milestones | 19/19 finite functional packages complete. Functional gate closed by explicit user approval. Provisional baseline commit `26e9dcee84b84681184d977c505b4601a525af21`, version 1.2.0, local ref `codex/model-vault-stage-a-provisional-1.2.0`. |
 | Library management and safe physical file management | Original functional packages are implemented and have regression coverage. Real mapped-share outage, ACL, junction/reparse-point and full-volume acceptance remain open in the external checklist. |
 | Automated regression tests, frontend build and Rust production build | Current locked offline Rust suite: 216 passed, eight optional/network diagnostics ignored, plus one MockRuntime event test. Vitest: 146 tests across 42 files; frontend production build, IPC/CSP, STEP/IGES checks, Cargo check, formatting and Clippy passed (six existing warnings). Clean committed snapshot `2c0c80a` built successfully with the Windows Tauri no-bundle configuration. |
 | Critical security and data-integrity defects | No critical automated regression currently reproduced. Restore, archive and operation-journal failure-injection regressions passed in the latest locked Rust suite. Real power-loss and full-volume acceptance remain open. |
 | Database migration and recovery tests | Migration, backup/restore failure injection, first-install restore rollback and child-process recovery regressions passed in the latest locked Rust suite. Real abrupt power-loss and full-volume acceptance remain open. |
 | Usable isolated Windows preview | Clean committed-source preview is checksum-verified at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes, SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`). It uses the separate `app.modelvault.preview` identifier. It launched in the current Windows profile, reported its isolated catalog directory, and displayed zero models with no source configured. Clean-profile WebView2 and broader desktop acceptance remain open. |
 | Available installer packages | Unsigned MSI and NSIS preview installers were generated from clean Stage A snapshot `2c0c80a` using Tauri CLI 2.13.1, WiX 3.14.1.8722 and NSIS 3.13. Their sizes and SHA-256 values are recorded below and in `DEVELOPMENT-PREVIEW.md`. Package metadata checks passed. Elevated MSI administrative extraction passed and confirmed the embedded app is ModelVault Preview 1.2.0. No installer has been executed. Clean install, upgrade, rollback, uninstall and reinstall checks remain open. Older v1.2.0 packages remain preserved separately. |
-| Reviewed development commits and GitHub Actions | The latest code-tested checkpoint is `c6d1ad8`; the local branch, remote branch and draft PR #1 are synchronized after the status-only documentation update. There are zero unpublished commits. Windows validation #101 and Dependency audit #96 completed successfully on `c6d1ad8`, including Node.js 22 Windows jobs. The earlier `create_blob` denial remained specific to that operation and was not retried. |
-| Standalone Stage A baseline commit | Not established. Do not resume Stage B until this is recorded and the remaining gate rows pass. |
+| Reviewed development commits and GitHub Actions | At baseline establishment, commit `26e9dce` was synchronized with zero unpublished commits; draft PR #1 was current. Windows validation #105 and Dependency audit #100 passed on `6da8325`, including Node.js 22 frontend validation. Later baseline commits are documentation-only. |
+| Standalone Stage A baseline commit | Provisional functional baseline established at `26e9dcee84b84681184d977c505b4601a525af21`; production acceptance remains open. |
 
 Hardware, network-share, signing, installer-tool and manual desktop acceptance
 may remain outstanding only where they require unavailable external resources.
