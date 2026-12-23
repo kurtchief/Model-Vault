@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;vertices?:number;degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;target_triangles?:number;source_triangles?:number;vertices?:number;degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
@@ -97,6 +97,7 @@ export function StudioWorkspace(){
  const [iterations,setIterations]=useState(1);
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
+ const [targetTriangles,setTargetTriangles]=useState(1000);
  const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'>('plate');
  const [gridCellsX,setGridCellsX]=useState(1);
  const [gridCellsY,setGridCellsY]=useState(1);
@@ -293,14 +294,15 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'stl_to_obj'|'split_stl'){
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'stl_to_obj'|'simplify_stl'|'split_stl'){
   if(!connected||!selected)return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
   if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
+  if(operation==='simplify_stl'&&(!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49_999))return;
   if(!confirm('Send a copy of this model to the local worker for editing?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_submit',{token,assetId:Number(selected),operation,scale:1,translation:[0,0,0],
-    editOptions:operation==='smooth_stl'?{iterations,strength}:operation==='cluster_stl'?{iterations:1,strength:0.25,cell_size:cellSize}:null});
+    editOptions:operation==='smooth_stl'?{iterations,strength}:operation==='cluster_stl'?{iterations:1,strength:0.25,cell_size:cellSize}:operation==='simplify_stl'?{iterations:1,strength:0.25,target_triangles:targetTriangles}:null});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -562,6 +564,8 @@ export function StudioWorkspace(){
     <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
     <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
     <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
+    <label>Maximum triangle count<input type="number" min={1} max={49999} step={1} value={targetTriangles} onChange={e=>setTargetTriangles(Number(e.target.value))}/></label>
+    <button disabled={!connected||!selected||busy||!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49999} onClick={()=>void editMesh('simplify_stl')}>Create low-poly copy</button>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>
     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button>
@@ -718,6 +722,7 @@ export function StudioWorkspace(){
     {j.result?.max_vertex_displacement!==undefined&&<p>Clustering vertex displacement · max {j.result.max_vertex_displacement.toFixed(5)} · RMS {j.result.rms_vertex_displacement?.toFixed(5)}</p>}
     {j.result?.lossless&&<p>Lossless STL archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · SHA-256 {j.result.source_sha256}</p>}
     {j.result?.format==='obj'&&<p>OBJ conversion · {j.result.triangles?.toLocaleString()} triangles · {j.result.vertices?.toLocaleString()} vertices · {j.result.output_bytes?.toLocaleString()} bytes</p>}
+    {j.result?.target_triangles!==undefined&&<p>Low-poly result · {j.result.source_triangles?.toLocaleString()} source triangles → {j.result.triangles?.toLocaleString()} (maximum {j.result.target_triangles.toLocaleString()}) · max vertex displacement {j.result.max_vertex_displacement?.toFixed(5)}</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
      <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
      {j.result.manifold_valid!==undefined&&<p>{j.result.manifold_valid?'Manifold backend: valid':'Manifold backend: rejected'}{j.result.manifold_valid&&j.result.manifold_volume_mm3!==undefined?` · ${j.result.manifold_components} component(s) · ${j.result.manifold_volume_mm3.toFixed(2)} mm³`:''}</p>}

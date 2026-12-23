@@ -19,7 +19,7 @@ from .artifact_store import (
 from .mesh import MAX_BYTES, Cancelled, process_stl
 from .workflows import run_workflow
 from .print_checks import inspect_print
-from .mesh_edit import edit_stl
+from .mesh_edit import edit_stl, simplify_stl
 from .print_primitives import create_primitive
 from .print_3mf import create_material_3mf, stl_to_3mf
 from .image_tools import process_image
@@ -692,6 +692,8 @@ class Queue:
                 result = compress_stl(source, temp, progress, cancelled)
             elif request["operation"] == "stl_to_obj":
                 result = stl_to_obj(source, temp, progress, cancelled)
+            elif request["operation"] == "simplify_stl":
+                result = simplify_stl(source, temp, request["target_triangles"], progress, cancelled)
             elif request["operation"] in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl"):
                 result = edit_stl(source, temp, request["operation"], request["iterations"],
                                   request["strength"], request.get("cell_size", 0), progress, cancelled)
@@ -732,7 +734,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

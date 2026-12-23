@@ -619,6 +619,31 @@ def test_clustering_reduces_faces_and_rejects_empty_output(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH, json=request).status_code == 422
 
 
+def test_smart_low_poly_honors_target_and_preserves_source(tmp_path):
+    triangles = [((0,0,0),(1,0,0),(0,1,0)), ((0,0,0),(0.01,0,0),(0,0.01,0))]
+    original = b"simplify".ljust(80,b"\0") + struct.pack("<I",2) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for p in face for v in p), 0) for face in triangles)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        assert "simplify_stl" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"simplify_stl", "sha256":digest,
+                                 "target_triangles":50_000}).status_code == 422
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"simplify_stl", "sha256":digest,
+                                     "target_triangles":1})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["source_triangles"] == 2
+        assert job["result"]["target_triangles"] == 1
+        assert 1 <= job["result"]["triangles"] <= 1
+        assert job["result"]["removed_triangles"] == 1
+        assert job["result"]["max_vertex_displacement"] > 0
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        assert struct.unpack_from("<I", output, 80)[0] == 1
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
 def test_image_tools_and_relief_preserve_source(tmp_path):
     import io
     from PIL import Image

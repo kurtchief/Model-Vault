@@ -109,6 +109,7 @@ pub struct EditOptions {
     iterations: u32,
     strength: f64,
     cell_size: Option<f64>,
+    target_triangles: Option<u32>,
 }
 
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -587,7 +588,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','stl_to_obj','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','stl_to_obj','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -1811,6 +1812,7 @@ pub async fn studio_submit(
                     && e.strength > 0.0
                     && e.strength <= 1.0
                     && e.cell_size.is_none()
+                    && e.target_triangles.is_none()
             }))
         || (operation == "cluster_stl"
             && !edit_options.is_some_and(|e| {
@@ -1818,8 +1820,20 @@ pub async fn studio_submit(
                     && e.strength == 0.25
                     && e.cell_size
                         .is_some_and(|v| v.is_finite() && (0.000001..=1_000_000.0).contains(&v))
+                    && e.target_triangles.is_none()
             }))
-        || (!matches!(operation.as_str(), "smooth_stl" | "cluster_stl") && edit_options.is_some())
+        || (operation == "simplify_stl"
+            && !edit_options.is_some_and(|e| {
+                e.iterations == 1
+                    && e.strength == 0.25
+                    && e.cell_size.is_none()
+                    && e.target_triangles
+                        .is_some_and(|v| (1..=49_999).contains(&v))
+            }))
+        || (!matches!(
+            operation.as_str(),
+            "smooth_stl" | "cluster_stl" | "simplify_stl"
+        ) && edit_options.is_some())
     {
         return Err("Invalid Studio operation parameters".into());
     }
@@ -1864,7 +1878,8 @@ pub async fn studio_submit(
         } else {
             ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation,
                 "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength),
-                "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0)}))
+                "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0),
+                "target_triangles":edit_options.and_then(|e|e.target_triangles)}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
             .json(&payload)
@@ -1893,6 +1908,7 @@ fn studio_operation_allowed(operation: &str) -> bool {
             | "orient_stl"
             | "compress_stl"
             | "stl_to_obj"
+            | "simplify_stl"
             | "split_stl"
     )
 }
@@ -1906,6 +1922,7 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
             | "orient_stl"
             | "compress_stl"
             | "stl_to_obj"
+            | "simplify_stl"
             | "split_stl"
     )
 }
@@ -1919,9 +1936,11 @@ mod tests {
         assert!(studio_operation_allowed("orient_stl"));
         assert!(studio_operation_allowed("compress_stl"));
         assert!(studio_operation_allowed("stl_to_obj"));
+        assert!(studio_operation_allowed("simplify_stl"));
         assert!(studio_operation_forbids_transform("orient_stl"));
         assert!(studio_operation_forbids_transform("compress_stl"));
         assert!(studio_operation_forbids_transform("stl_to_obj"));
+        assert!(studio_operation_forbids_transform("simplify_stl"));
         assert!(!studio_operation_allowed("arbitrary_operation"));
     }
 

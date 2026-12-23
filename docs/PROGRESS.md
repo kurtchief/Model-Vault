@@ -4,43 +4,44 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; published base `bf4a91a`
-  (version `1.2.0`). The active local increment adds deterministic binary
-  STL-to-OBJ export. Keep generated `artifacts/` untracked and untouched.
-- **Remote/sync:** local published head and cached `origin` both matched at
-  `bf4a91a` before this increment. No new denial occurred. The old denied
-  create_blob action was not retried. Publish this new reviewed increment only
-  through the normal approved push flow; update draft PR #1 and inspect hosted
-  checks after publication.
+- **Branch/commit:** `codex/meshory-development`; latest published commit
+  `c5bdcbb` (version `1.2.0`). The current local increment adds bounded
+  target-triangle mesh simplification. Keep generated `artifacts/` untouched.
+- **Remote/sync:** GitHub branch and draft PR #1 both confirm `c5bdcbb`.
+  Windows validation and Dependency audit passed for its parent `bf4a91a`;
+  no Actions run for the new head is visible yet. The old denied create_blob
+  action was not retried. Publish this next reviewed increment by normal
+  fast-forward after final validation.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted. Template classifications: 76 not started, 12 partial, 0 functionally
+  accepted; tool classifications are now 54 not started and 6 partial. Template
+  classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
-  partial; 3 AI providers registered, 0 real-inference accepted. B5/E07 gains
-  binary STL-to-OBJ conversion; this does not promote a template or engine to
-  complete. Approximate scope estimates remain Stage A 100% functional, Stage B
-  25%, overall 44%; these are separate from external acceptance.
-- **Implemented this increment:** validated binary STL is converted to
-  deterministic Wavefront OBJ with deduplicated exact-coordinate vertices,
-  per-triangle geometric normals, original winding, source SHA-256, triangle
-  and vertex counts, output size, cancellation and source preservation. The
-  operation is available from Processing Center and can be imported to the
-  catalog with lineage.
-- **Latest actual validation:** focused OBJ and archive regressions passed 2/2
-  (69 deselected); `compileall` passed. Vitest passed 146/146 and the frontend
-  production build passed with existing OCCT externalization and large-chunk
-  warnings. `cargo fmt --check` passed; locked offline Cargo passed 217 unit
-  tests and one MockRuntime test (8 ignored). Full
-  `studio-service/tests` suite passed **132/132 in 166.05 seconds** on Python
-  3.12.16.
+  partial; 3 AI providers registered, 0 real-inference accepted. B5-T49 is now
+  partial; no template classification changes. Approximate scope estimates
+  remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
+  from external acceptance.
+- **Implemented this increment:** B5-T49 now accepts a maximum triangle count
+  and searches a bounded 18-step range of the existing vertex-clustering engine.
+  It publishes a source-preserving STL at or below the requested count and
+  reports source/output face counts and maximum vertex displacement. Silhouette
+  error and quad output remain incomplete, so the tool is partial.
+- **Latest actual validation:** Smart Low Poly and clustering regressions
+  passed 2/2; all six artifact-upload cases from an initial sandbox-temp failure
+  passed on isolated rerun. Full workspace-local `studio-service/tests` passed
+  **133/133 in 168.77 seconds** on Python 3.12.16. Vitest passed 146/146 and
+  the production frontend build passed with existing OCCT externalization and
+  chunk-size warnings. `cargo fmt --check` passed; locked offline Cargo passed
+  217 unit tests plus one MockRuntime test, with eight ignored.
 - **Cargo storage:** last measured total 11.11 GiB (`debug` 8.25 GiB,
   `release` 2.85 GiB), below the 15 GiB review trigger. No cleanup in this
   increment. Protected Stage A artifacts remain untouched.
-- **Current task:** commit and synchronize this validated OBJ increment, then
-  immediately begin the next highest-priority unblocked B5 requirement.
+- **Current task:** update the T49 finite-register evidence, commit and
+  synchronize this validated increment, then immediately begin the next
+  highest-priority unblocked Stage B requirement.
 - **Next major tasks:** expand validated mesh conversion/repair coverage;
   integrate shared engines into relevant template workflows; continue the B2–B16
   register. Keep Stage A external installer, network-share, junction, low-space,

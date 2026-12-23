@@ -31,13 +31,14 @@ JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
 
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    operation: Literal["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "split_stl"]
+    operation: Literal["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "simplify_stl", "split_stl"]
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     iterations: Annotated[int, Field(ge=1, le=10)] = 1
     strength: Annotated[float, Field(gt=0, le=1)] = 0.25
     cell_size: Annotated[float, Field(ge=0, le=1_000_000)] = 0
+    target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
 
     @model_validator(mode="after")
     def validate_transform(self):
@@ -47,10 +48,12 @@ class JobRequest(BaseModel):
             raise ValueError("Analysis does not accept transforms")
         if self.operation == "inspect_print" and any(self.translation):
             raise ValueError("Print checks do not accept translation")
-        if self.operation in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "split_stl") and (self.scale != 1 or any(self.translation)):
+        if self.operation in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "simplify_stl", "split_stl") and (self.scale != 1 or any(self.translation)):
             raise ValueError("Mesh edits do not accept transforms")
         if (self.operation == "cluster_stl" and self.cell_size < 0.000001) or (self.operation != "cluster_stl" and self.cell_size != 0):
             raise ValueError("Cell size requires a clustering operation and must be at least 0.000001")
+        if (self.operation == "simplify_stl") != (self.target_triangles is not None):
+            raise ValueError("Target triangle count requires a simplify operation")
         if self.operation != "smooth_stl" and (self.iterations != 1 or self.strength != 0.25):
             raise ValueError("Smoothing parameters require a smoothing operation")
         return self
@@ -229,7 +232,7 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
                            ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
                              for d in generator.devices if d["id"] != "cpu"] if generator else []),
-                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "split_stl", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"], "max_artifact_bytes": MAX_BYTES,
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "stl_to_obj", "simplify_stl", "split_stl", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,
                 "text_image_available": text_provider is not None,

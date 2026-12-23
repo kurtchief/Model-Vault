@@ -1,7 +1,9 @@
 """Conservative binary STL editing with exact-coordinate vertex welding."""
 
 import math
+import shutil
 import struct
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -9,6 +11,67 @@ from .mesh import Cancelled, process_stl
 
 MAX_EDIT_TRIANGLES = 50_000
 MAX_HOLE_VERTICES = 256
+MAX_SIMPLIFY_ITERATIONS = 18
+
+
+def simplify_stl(source: Path, destination: Path, target_triangles: int, progress, cancelled) -> dict:
+    """Find a bounded vertex-clustering result at or below a requested face count."""
+    checked = process_stl(source, None, 1, (0, 0, 0), lambda _: None, cancelled)
+    original_count = checked["triangles"]
+    if not 1 <= target_triangles < original_count:
+        raise ValueError("Target triangle count must be lower than the source and at least one")
+    vertices = []
+    with source.open("rb") as stream:
+        stream.seek(84)
+        for index in range(original_count):
+            if index % 1024 == 0 and cancelled():
+                raise Cancelled()
+            record = struct.unpack("<12fH", stream.read(50))
+            vertices.extend((tuple(record[3:6]), tuple(record[6:9]), tuple(record[9:12])))
+    bounds = [max(point[axis] for point in vertices) - min(point[axis] for point in vertices)
+              for axis in range(3)]
+    diagonal = math.sqrt(math.fsum(value * value for value in bounds))
+    if not math.isfinite(diagonal) or diagonal <= 0:
+        raise ValueError("Cannot simplify a zero-size mesh")
+
+    low = max(diagonal * 1e-9, 1e-9)
+    high = diagonal
+    best = None
+    with tempfile.TemporaryDirectory(prefix="meshory-simplify-", dir=destination.parent) as work:
+        workdir = Path(work)
+        for attempt in range(MAX_SIMPLIFY_ITERATIONS):
+            if cancelled():
+                raise Cancelled()
+            cell_size = (low + high) / 2
+            candidate = workdir / f"candidate-{attempt}.stl"
+            try:
+                result = edit_stl(source, candidate, "cluster_stl", 1, 0.25, cell_size,
+                                  lambda value: None, cancelled)
+            except ValueError:
+                candidate.unlink(missing_ok=True)
+                high = cell_size
+                progress(0.1 + 0.55 * (attempt + 1) / MAX_SIMPLIFY_ITERATIONS)
+                continue
+            if result["triangles"] <= target_triangles:
+                if best is not None:
+                    best[0].unlink(missing_ok=True)
+                best = (candidate, result)
+                high = cell_size
+            else:
+                candidate.unlink(missing_ok=True)
+                low = cell_size
+            progress(0.1 + 0.55 * (attempt + 1) / MAX_SIMPLIFY_ITERATIONS)
+        if best is None:
+            raise ValueError("Safe clustering could not reach the requested triangle count")
+        if cancelled():
+            raise Cancelled()
+        shutil.copyfile(best[0], destination)
+        result = dict(best[1])
+    result["target_triangles"] = target_triangles
+    result["source_triangles"] = original_count
+    result["format"] = "stl"
+    progress(1.0)
+    return result
 
 
 def _cross2(a, b, c):

@@ -1046,3 +1046,33 @@ Focused OBJ/archive tests passed 2/2 and Python compileall passed. Vitest passed
 146/146; the production frontend build passed with existing OCCT externalization
 and chunk-size warnings. Cargo formatting passed and locked offline Cargo
 passed 217 unit tests plus one MockRuntime event test, with eight ignored. The full `studio-service/tests` suite passed 132/132 in 166.05 seconds on Python 3.12.16; the focused OBJ/archive file passed 2/2. This increment is ready for commit after the final diff review.
+
+## B5-T49 bounded target-triangle simplification review — 2026-12-23
+
+Processing Center adds a Smart Low Poly job for binary STL. It reuses the
+bounded vertex-clustering decimator and performs at most 18 cell-size search
+steps to find a nonempty result at or below the requested triangle ceiling.
+The output remains a derived copy and reports source/output triangle counts,
+removed triangles, and maximum/RMS vertex displacement. Silhouette error and
+quad output are explicitly still missing; B5-T49 is classified partial.
+Search candidates live in an automatically removed temporary directory under
+the service's artifact workspace and are not published as intermediate outputs.
+
+Outgoing files: `studio-service/meshory/mesh_edit.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review. The fixture
+is generated synthetic geometry. It contains no user models, credentials,
+personal data, private paths, private infrastructure details, or generated
+build artifacts. The untracked `artifacts/` directory is excluded.
+
+Validation: focused simplification and clustering tests passed 2/2; the full
+workspace-local service suite passed 133/133 in 168.77 seconds. An initial full
+run using the sandbox's process-default temp root reported six unrelated
+missing temporary artifact paths; those six cases passed on isolated rerun with
+a workspace-local temp root, and the complete suite passed with that same
+root. Python compileall passed in the focused run. Vitest passed 146/146 and
+the frontend production build passed with existing OCCT externalization and
+large-chunk warnings. `cargo fmt --check` and locked offline Cargo passed 217
+unit tests plus one MockRuntime event test, with eight ignored.
