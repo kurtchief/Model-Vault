@@ -4,15 +4,13 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; local HEAD and last published
-  commit `5a26150f96bb836035225d0b8992fd90560922b7` (application version
-  `1.2.0`). Bounded raster-to-SVG is tested locally and pending commit.
-  Preserve untracked generated `artifacts/`; do not stage them.
-- **Remote/sync:** cached remote matched `5a26150` before this increment;
-  refresh it before publishing. Draft PR #1 was updated on the previous
-  increment. Earlier Actions checks were green on `198a6bf`; checks for
-  `5a26150` still need review. The prior denied `create_blob` action is not
-  being retried.
+- **Branch/commit:** `codex/meshory-development`; local HEAD and remote now
+  match at `52f999a8f6a92da07cda7dcc909318459b889d25` (application version
+  `1.2.0`). Preserve untracked generated `artifacts/`; do not stage them.
+- **Remote/sync:** E02 was public-safety reviewed and pushed by normal
+  fast-forward; remote verification matched local. Draft PR #1 was updated.
+  GitHub Windows validation and dependency audit are running on this commit.
+  The earlier denied `create_blob` action was not retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
   closed at 100% by count. The protected provisional baseline is recorded in
@@ -49,9 +47,8 @@
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** commit and review E02, update the recovery reference,
-  refresh/reconcile remote and publish if permitted, then immediately integrate
-  generated holes/islands/bridges into direct X12 raster-to-print submission.
+- **Current task:** integrate generated holes/islands and optional bridges into
+  direct X12 raster-to-print submission, with STL/3MF and manifold regressions.
 - **Next major tasks:** (1) add one-step raster-to-X12 STL/3MF jobs and manifold
   regressions; (2) apply Boolean and repair/validation engines to named B5/B6
   templates; (3) continue E03–E11 and all 92 template rows; (4) maintain Stage
