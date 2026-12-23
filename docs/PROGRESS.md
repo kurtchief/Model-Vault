@@ -11,8 +11,9 @@
   `artifacts/` stays untracked and excluded.
 - **Remote/sync:** X12 and X11 increments are published and draft PR #1 is
   current at `183f1ae`. The connected Actions lookup returned no run/status
-  records for this commit yet, so no latest-commit CI result is claimed. Prior
-  green runs are recorded below.
+  records on its first check. The subsequent PR diagnostic reports JavaScript
+  passed; frontend, backend, studio-service and Rust jobs are still running.
+  Prior green runs are recorded below.
   The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
