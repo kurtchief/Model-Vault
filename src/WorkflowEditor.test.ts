@@ -32,6 +32,12 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"levels","operation":"generate_lods","lod_targets":[500,500]}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"levels","operation":"generate_lods","lod_targets":[500]}]')).toThrow();
  });
+ it('exposes conservative repair as a source-preserving mesh output',()=>{
+  const steps=parseWorkflowSteps('[{"id":"repair","operation":"repair_stl"},{"id":"check","operation":"analyze_stl","input":"repair"}]');
+  expect(steps[1].input).toBe('repair');
+  expect(addWorkflowStep(steps,'repair_stl').at(-1)?.input).toBe('repair');
+  expect(()=>parseWorkflowSteps('[{"id":"repair","operation":"repair_stl","translation":[1,0,0]}]')).toThrow();
+ });
  it('branches from transforms and reconnects removed nodes to their input',()=>{
   const initial=parseWorkflowSteps('[{"id":"move","operation":"transform_stl"},{"id":"check","operation":"analyze_stl","input":"move"}]');
   const added=addWorkflowStep(initial,'transform_stl');

@@ -1018,6 +1018,41 @@ def test_cancelled_lod_set_removes_all_staged_levels(tmp_path):
     assert list(tmp_path.iterdir()) == [path]
 
 
+def test_conservative_workflow_repair_orients_and_reports_closed_mesh(tmp_path):
+    vertices = [(0,0,0),(1,0,0),(0,1,0),(0,0,1)]
+    faces = [(0,1,2),(0,1,3),(0,3,2),(1,2,3)]
+    original = b"repair".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, original)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":source,"steps":[
+            {"id":"repair","operation":"repair_stl"},
+            {"id":"check","operation":"analyze_stl","input":"repair"}]})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        repair = job["result"]["steps"][0]["result"]
+        report = repair["repair_report"]
+        assert report["reoriented_faces"] > 0 and report["closed_components"] == 1
+        assert report["added_triangles"] == 0 and report["unfilled_holes"] == 0
+        assert repair["sha256"] == job["result"]["sha256"]
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print","sha256":repair["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["manifold_valid"]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == original
+        open_mesh = b"open tetra".ljust(80,b"\0") + struct.pack("<I",3) + b"".join(
+            struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces[1:])
+        open_source = upload(client, open_mesh)
+        capped = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":open_source,"steps":[
+            {"id":"repair","operation":"repair_stl"}]})
+        capped_job = wait_for(client, capped.json()["id"])
+        assert capped_job["status"] == "completed", capped_job["error"]
+        cap_report = capped_job["result"]["steps"][0]["result"]["repair_report"]
+        assert cap_report["added_triangles"] == 1 and cap_report["unfilled_holes"] == 0
+        assert client.get("/v1/artifacts/" + open_source, headers=AUTH).content == open_mesh
+
+
 def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
     import io
     import json

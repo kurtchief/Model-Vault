@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 
 type WorkflowCondition={step:string;metric:'triangles'|'degenerate_triangles';operator:'gt'|'lt'|'eq';value:number};
-export type MeshStep={id:string;operation:'analyze_stl'|'transform_stl'|'simplify_stl'|'generate_lods';input:string;scale:number;translation:[number,number,number];target_triangles?:number;lod_targets?:number[];condition:WorkflowCondition|null};
+export type MeshStep={id:string;operation:'analyze_stl'|'transform_stl'|'simplify_stl'|'generate_lods'|'repair_stl';input:string;scale:number;translation:[number,number,number];target_triangles?:number;lod_targets?:number[];condition:WorkflowCondition|null};
 const idPattern=/^[a-z][a-z0-9_]{0,31}$/;
 
 export function parseWorkflowSteps(json:string):MeshStep[]{
@@ -14,10 +14,10 @@ export function parseWorkflowSteps(json:string):MeshStep[]{
   if(Object.keys(s).some(k=>!['id','operation','input','scale','translation','target_triangles','lod_targets','condition'].includes(k)))throw Error('Unknown step field');
   const {id,operation}=s, input=s.input??'$source', scale=s.scale??1, translation=s.translation??[0,0,0];
   if(typeof id!=='string'||!idPattern.test(id)||ids.has(id)||
-   (operation!=='analyze_stl'&&operation!=='transform_stl'&&operation!=='simplify_stl'&&operation!=='generate_lods')||typeof input!=='string'||!meshes.has(input))throw Error('Invalid step or mesh connection');
+   (operation!=='analyze_stl'&&operation!=='transform_stl'&&operation!=='simplify_stl'&&operation!=='generate_lods'&&operation!=='repair_stl')||typeof input!=='string'||!meshes.has(input))throw Error('Invalid step or mesh connection');
   if(typeof scale!=='number'||!Number.isFinite(scale)||scale<=0||scale>1_000_000||!Array.isArray(translation)||translation.length!==3||
    translation.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>1_000_000)||
-   ((operation==='analyze_stl'||operation==='simplify_stl')&&(scale!==1||translation.some(v=>v!==0))))throw Error('Invalid transform parameters');
+   ((operation==='analyze_stl'||operation==='simplify_stl'||operation==='generate_lods'||operation==='repair_stl')&&(scale!==1||translation.some(v=>v!==0))))throw Error('Invalid transform parameters');
   const targetTriangles=s.target_triangles;
   if((operation==='simplify_stl'&&(!Number.isInteger(targetTriangles)||Number(targetTriangles)<1||Number(targetTriangles)>49_999))||
    (operation!=='simplify_stl'&&targetTriangles!==undefined))throw Error('Invalid target triangle count');
@@ -34,7 +34,7 @@ export function parseWorkflowSteps(json:string):MeshStep[]{
     typeof c.value!=='number'||!Number.isInteger(c.value)||c.value<0||c.value>2_000_000)throw Error('Invalid analysis condition');
    condition={step:c.step,metric:c.metric,operator:c.operator,value:c.value};
   }
-  ids.add(id);if(operation==='transform_stl'||operation==='simplify_stl'||operation==='generate_lods')meshes.add(id);else analyses.add(id);
+  ids.add(id);if(operation==='transform_stl'||operation==='simplify_stl'||operation==='generate_lods'||operation==='repair_stl')meshes.add(id);else analyses.add(id);
   return {id,operation,input,scale,translation:translation as [number,number,number],...(operation==='simplify_stl'?{target_triangles:Number(targetTriangles)}:{}),...(operation==='generate_lods'?{lod_targets:lodTargets as number[]}:{}),condition};
  });
 }
@@ -58,7 +58,7 @@ export function removeWorkflowStep(steps:MeshStep[],id:string):MeshStep[]{
 export function addWorkflowStep(steps:MeshStep[],operation:MeshStep['operation']):MeshStep[]{
  if(steps.length>=16)return steps;
  let n=1;while(steps.some(s=>s.id==='step_'+n))n++;
- const input=[...steps].reverse().find(s=>s.operation==='transform_stl'||s.operation==='simplify_stl'||s.operation==='generate_lods')?.id??'$source';
+ const input=[...steps].reverse().find(s=>s.operation==='transform_stl'||s.operation==='simplify_stl'||s.operation==='generate_lods'||s.operation==='repair_stl')?.id??'$source';
  return [...steps,{id:'step_'+n,operation,input,scale:1,translation:[0,0,0],...(operation==='simplify_stl'?{target_triangles:10_000}:{}),...(operation==='generate_lods'?{lod_targets:[20_000,10_000,5_000]}:{}),condition:null}];
 }
 
@@ -70,7 +70,7 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
   let next=steps.map((s,i)=>i===index?{...s,...patch}:s);
   if(patch.operation==='simplify_stl')next[index]={...next[index],target_triangles:steps[index].target_triangles??10_000,lod_targets:undefined,scale:1,translation:[0,0,0]};
   else if(patch.operation==='generate_lods')next[index]={...next[index],target_triangles:undefined,lod_targets:steps[index].lod_targets??[20_000,10_000,5_000],scale:1,translation:[0,0,0]};
-  else if(patch.operation)next[index]={...next[index],target_triangles:undefined,lod_targets:undefined};
+  else if(patch.operation)next[index]={...next[index],target_triangles:undefined,lod_targets:undefined,...(['repair_stl','analyze_stl'].includes(patch.operation)?{scale:1,translation:[0,0,0]}:{})};
   if(patch.operation==='analyze_stl'){
    const old=steps[index];
    next=next.map((s,i)=>i>index&&s.input===old.id?{...s,input:old.input}:s);
@@ -80,14 +80,14 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
  }
  if(parsed.error)return <p role="alert">{parsed.error}. Switch to JSON to correct the workflow.</p>;
  return <section aria-label="Visual workflow editor">
-  <p>Nodes receive the source mesh or an earlier transform/simplification/LOD output. A skipped mesh operation passes its input through. A skipped analysis has no measurement.</p>
+  <p>Nodes receive the source mesh or an earlier transform/simplification/LOD/repair output. A skipped mesh operation passes its input through. A skipped analysis has no measurement.</p>
   {steps.map((s,i)=><article className="panel" key={s.id}>
    <strong>{i+1}. {s.id}</strong>
    <label>Operation<select value={s.operation} disabled={steps.some(p=>p.condition?.step===s.id)} onChange={e=>update(i,{operation:e.target.value as MeshStep['operation']})}>
-    <option value="transform_stl">Transform mesh</option><option value="simplify_stl">Simplify mesh</option><option value="generate_lods">Generate LOD set</option><option value="analyze_stl">Analyze mesh</option>
+    <option value="transform_stl">Transform mesh</option><option value="simplify_stl">Simplify mesh</option><option value="generate_lods">Generate LOD set</option><option value="repair_stl">Conservative repair</option><option value="analyze_stl">Analyze mesh</option>
    </select></label>
    <label>Mesh input<select value={s.input} onChange={e=>update(i,{input:e.target.value})}>
-    <option value="$source">Source mesh</option>{steps.slice(0,i).filter(p=>p.operation==='transform_stl'||p.operation==='simplify_stl'||p.operation==='generate_lods').map(p=><option key={p.id} value={p.id}>{p.id}</option>)}
+    <option value="$source">Source mesh</option>{steps.slice(0,i).filter(p=>p.operation==='transform_stl'||p.operation==='simplify_stl'||p.operation==='generate_lods'||p.operation==='repair_stl').map(p=><option key={p.id} value={p.id}>{p.id}</option>)}
    </select></label>
    <label>Run when<select value={s.condition?.step??''} onChange={e=>update(i,{condition:e.target.value?{step:e.target.value,metric:'triangles',operator:'gt',value:0}:null})}>
     <option value="">Always</option>{steps.slice(0,i).filter(p=>p.operation==='analyze_stl').map(p=><option key={p.id} value={p.id}>{p.id} matches</option>)}
@@ -108,7 +108,7 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
     onChange={e=>{const levels=[...(s.lod_targets??[])];const previous=j===0?50_000:levels[j-1];const following=j===levels.length-1?0:levels[j+1];levels[j]=Math.min(previous-1,Math.max(following+1,Math.floor(Number(e.target.value))));update(i,{lod_targets:levels})}}/></label>)}</fieldset>}
    <button className="secondary" disabled={steps.length===1||steps.some(p=>p.condition?.step===s.id)} onClick={()=>publish(removeWorkflowStep(steps,s.id))}>Remove node</button>
   </article>)}
-  <div className="view-angles">{(['transform_stl','simplify_stl','generate_lods','analyze_stl'] as const).map(op=><button key={op} disabled={steps.length>=16}
-   onClick={()=>publish(addWorkflowStep(steps,op))}>Add {op==='transform_stl'?'transform':op==='simplify_stl'?'simplification':op==='generate_lods'?'LOD set':'analysis'}</button>)}</div>
+  <div className="view-angles">{(['transform_stl','simplify_stl','generate_lods','repair_stl','analyze_stl'] as const).map(op=><button key={op} disabled={steps.length>=16}
+   onClick={()=>publish(addWorkflowStep(steps,op))}>Add {op==='transform_stl'?'transform':op==='simplify_stl'?'simplification':op==='generate_lods'?'LOD set':op==='repair_stl'?'repair':'analysis'}</button>)}</div>
  </section>;
 }

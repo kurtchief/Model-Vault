@@ -1,5 +1,33 @@
 # GitHub synchronization review
 
+## Stage B B6-T25 conservative STL repair workflow increment — 2026-12-23
+
+This increment adds a durable workflow step that composes existing binary STL
+engines: consistent/outward winding repair followed by bounded simple planar
+hole filling. Results include reoriented-face, closed-component, added-triangle
+and unresolved-hole counts. The generated mesh is separately checksummed and
+importable; inputs are preserved. The visual editor can add the repair node and
+connect downstream checks. T25 remains partial because broad topology repair,
+other formats and representative slicer acceptance are outstanding. Outgoing
+files are `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated tetrahedron STL fixtures only. No model-library files,
+production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. Generated `artifacts/`, installers and
+recovery refs are excluded. Public-safety review of the named diff found no
+sensitive content. Validation: full Studio service suite 83/83 passed with a
+workspace-local pytest temp base; the focused T25 regression verifies an
+inconsistently wound closed tetrahedron is repaired, a planar opening is capped,
+the output passes manifold inspection and both sources remain unchanged.
+Focused WorkflowEditor Vitest passed 7/7; `npm run build` and Python compileall
+passed, with existing OCCT externalization and large-chunk warnings. No Rust
+source changed, so Cargo was not rerun. The exact prior create_blob denial was
+not retried; publication uses the normal reviewed fast-forward process.
+
 ## Stage B B5-T21 sequential LOD workflow increment — 2026-12-23
 
 This increment reuses the bounded STL simplifier to generate two to eight

@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
-from .mesh_edit import simplify_stl
+from .mesh_edit import edit_stl, simplify_stl
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
@@ -33,7 +33,7 @@ class Condition(BaseModel):
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: StepId
-    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods"]
+    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods", "repair_stl"]
     input: str = "$source"
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -47,8 +47,8 @@ class Step(BaseModel):
             raise ValueError("Translation exceeds supported bounds")
         if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
             raise ValueError("Analysis does not accept transforms")
-        if self.operation == "simplify_stl" and (self.scale != 1 or any(self.translation)):
-            raise ValueError("Simplification does not accept transforms")
+        if self.operation in ("simplify_stl", "generate_lods", "repair_stl") and (self.scale != 1 or any(self.translation)):
+            raise ValueError("Mesh processing does not accept transforms")
         if (self.operation == "simplify_stl") != (self.target_triangles is not None):
             raise ValueError("Target triangle count requires simplification")
         if (self.operation == "generate_lods") != (self.lod_targets is not None):
@@ -73,7 +73,7 @@ class Workflow(BaseModel):
             if step.condition and step.condition.step not in analyses:
                 raise ValueError("Conditions require an earlier analysis step")
             ids.add(step.id)
-            if step.operation in ("transform_stl", "simplify_stl", "generate_lods"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl"):
                 meshes.add(step.id)
             else:
                 analyses.add(step.id)
@@ -118,13 +118,13 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             raise Cancelled()
         if step.condition and not step.condition.matches(measurements):
             skipped = {"skipped": True}
-            if step.operation in ("transform_stl", "simplify_stl", "generate_lods"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl"):
                 meshes[step.id] = meshes[step.input]
                 skipped.update({"sha256": meshes[step.input], "format": "stl"})
             results.append({"id": step.id, "operation": step.operation, "result": skipped})
             progress((index + 1) / count)
             continue
-        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl") else None
+        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl", "repair_stl") else None
         try:
             step_progress = lambda value: progress((index + value) / count)
             if step.operation == "generate_lods":
@@ -168,6 +168,22 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             elif step.operation == "simplify_stl":
                 result = simplify_stl(root / meshes[step.input], temporary,
                                       step.target_triangles, step_progress, cancelled)
+            elif step.operation == "repair_stl":
+                intermediate = root / (uuid.uuid4().hex + ".partial")
+                try:
+                    oriented = edit_stl(root / meshes[step.input], intermediate, "orient_stl", 1, 0.25, 0,
+                                        lambda value: step_progress(value * 0.5), cancelled)
+                    filled = edit_stl(intermediate, temporary, "fill_triangle_holes", 1, 0.25, 0,
+                                      lambda value: step_progress(0.5 + value * 0.5), cancelled)
+                    result = {**filled, "repair_report": {
+                        "reoriented_faces": oriented["reoriented_faces"],
+                        "closed_components": oriented["closed_components"],
+                        "added_triangles": filled["added_triangles"],
+                        "unfilled_holes": filled["unfilled_holes"],
+                        "source_preserved": True,
+                    }}
+                finally:
+                    intermediate.unlink(missing_ok=True)
             else:
                 result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
                                      step_progress, cancelled)
