@@ -325,6 +325,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                                       if validated["include_stacking_lip"] else None,
             "magnet_and_screw_recesses": False,
             "magnet_recesses": {"diameter_mm": 6.5, "depth_mm": 2.4,
+                                "nominal_magnet_mm": {"diameter": 6.0, "thickness": 2.0},
+                                "pocket_allowance_mm": {"diameter": 0.5, "depth": 0.4},
                                 "centers_mm": magnet_centers,
                                 "holes_per_cell": 4, "circle_segments": 48},
             "screw_recesses": False,

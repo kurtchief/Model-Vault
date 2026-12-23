@@ -1076,3 +1076,27 @@ root. Python compileall passed in the focused run. Vitest passed 146/146 and
 the frontend production build passed with existing OCCT externalization and
 large-chunk warnings. `cargo fmt --check` and locked offline Cargo passed 217
 unit tests plus one MockRuntime event test, with eight ignored.
+
+## X11 Gridfinity dimensional-report validation — 2026-12-23
+
+The X11 fit report now distinguishes the documented nominal 6 mm diameter ×
+2 mm thick magnet from the chosen 6.5 mm × 2.4 mm pocket, exposing the 0.5 mm
+diameter and 0.4 mm depth allowances. Synthetic generation tests exercise
+0.1, 0.25 and 0.5 mm per-side XY clearance and verify 42 mm grid/foot spacing,
+41.8/41.5/41.0 mm mating-foot widths, 8 × 7 mm height reporting, closed edge
+consistency and manifold validity. This is dimensional and automated geometry
+evidence only; no slicer, baseplate or physical compatibility claim is made.
+The public community reference is a work-in-progress and lists nominal 6 mm ×
+2 mm magnets: https://gridfinity.xyz/specification/ .
+
+Outgoing files: `studio-service/meshory/gridfinity.py`,
+`studio-service/tests/test_service.py`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review. The fixtures are generated geometry only;
+no user models, credentials, personal information, private infrastructure or
+local paths are included. Untracked `artifacts/` remains excluded.
+
+Validation: all eight Gridfinity-focused tests passed in 4.50 seconds on
+Python 3.12.16, including STL/3MF packaging, dimensions, repeatability, cavity,
+foot and stacking-lip manifold checks. Existing physical/baseplate/slicer
+acceptance remains open.

@@ -5,13 +5,13 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published commit
-  `c5bdcbb` (version `1.2.0`). The current local increment adds bounded
-  target-triangle mesh simplification. Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 both confirm `c5bdcbb`.
-  Windows validation and Dependency audit passed for its parent `bf4a91a`;
-  no Actions run for the new head is visible yet. The old denied create_blob
-  action was not retried. Publish this next reviewed increment by normal
-  fast-forward after final validation.
+  `3ec9434` (version `1.2.0`). The current local increment records the X11
+  nominal magnet size and clearance allowance, with a three-value fit matrix.
+  Keep generated `artifacts/` untouched.
+- **Remote/sync:** GitHub branch and draft PR #1 both confirm `3ec9434`.
+  Windows validation is queued; Windows validation and Dependency audit passed
+  for its parent `c5bdcbb`. The old denied create_blob action was not retried.
+  Publish this next reviewed increment by normal fast-forward after validation.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -24,23 +24,22 @@
   partial; no template classification changes. Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** B5-T49 now accepts a maximum triangle count
-  and searches a bounded 18-step range of the existing vertex-clustering engine.
-  It publishes a source-preserving STL at or below the requested count and
-  reports source/output face counts and maximum vertex displacement. Silhouette
-  error and quad output remain incomplete, so the tool is partial.
-- **Latest actual validation:** Smart Low Poly and clustering regressions
-  passed 2/2; all six artifact-upload cases from an initial sandbox-temp failure
-  passed on isolated rerun. Full workspace-local `studio-service/tests` passed
-  **133/133 in 168.77 seconds** on Python 3.12.16. Vitest passed 146/146 and
-  the production frontend build passed with existing OCCT externalization and
-  chunk-size warnings. `cargo fmt --check` passed; locked offline Cargo passed
-  217 unit tests plus one MockRuntime test, with eight ignored.
+- **Implemented this increment:** X11 now reports nominal 6 × 2 mm magnets
+  separately from its 6.5 × 2.4 mm pockets (0.5 mm diameter and 0.4 mm depth
+  allowances). A new matrix checks 0.1, 0.25 and 0.5 mm per-side XY clearance,
+  42 mm pitch/foot spacing, 56 mm height (8 units) and closed/manifold output.
+  X11 remains partial until slicer, baseplate and physical acceptance.
+- **Latest actual validation:** all eight focused Gridfinity tests passed in
+  4.50 seconds. The current commit also retains Smart Low Poly regression 1/1,
+  full workspace-local Studio suite 133/133 in 168.77 seconds, Vitest 146/146,
+  production frontend build, `cargo fmt --check`, locked offline Cargo 217 unit
+  tests plus one MockRuntime test (8 ignored), and focused Studio operation test
+  1/1. Existing OCCT externalization and large-chunk warnings remain.
 - **Cargo storage:** last measured total 11.11 GiB (`debug` 8.25 GiB,
   `release` 2.85 GiB), below the 15 GiB review trigger. No cleanup in this
   increment. Protected Stage A artifacts remain untouched.
-- **Current task:** update the T49 finite-register evidence, commit and
-  synchronize this validated increment, then immediately begin the next
+- **Current task:** document, commit and synchronize this focused X11
+  dimensional-validation increment, then immediately continue the next
   highest-priority unblocked Stage B requirement.
 - **Next major tasks:** expand validated mesh conversion/repair coverage;
   integrate shared engines into relevant template workflows; continue the B2–B16

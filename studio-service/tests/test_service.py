@@ -1421,6 +1421,10 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
         assert report["screw_recesses"] is False
         assert report["magnet_recesses"]["diameter_mm"] == 6.5
         assert report["magnet_recesses"]["depth_mm"] == 2.4
+        assert report["magnet_recesses"]["nominal_magnet_mm"] == {
+            "diameter": 6.0, "thickness": 2.0}
+        assert report["magnet_recesses"]["pocket_allowance_mm"] == {
+            "diameter": 0.5, "depth": 0.4}
         assert report["magnet_recesses"]["holes_per_cell"] == 4
         assert len(report["magnet_recesses"]["centers_mm"]) == 16
         assert set(map(tuple, report["magnet_recesses"]["centers_mm"])) == {
@@ -1528,6 +1532,28 @@ def test_gridfinity_output_respects_total_height_and_repeats_identically(tmp_pat
     assert adjusted_result["fit_report"]["xy_clearance_mm_per_side"] == pytest.approx(0.4)
     assert adjusted_result["fit_report"]["foot_profile_mm"]["bottom_width"] == pytest.approx(35.3)
     assert adjusted_result["fit_report"]["foot_profile_mm"]["top_width"] == pytest.approx(41.2)
+
+
+def test_gridfinity_clearance_range_and_height_units_are_reported(tmp_path):
+    from meshory.gridfinity import GridfinityBin, create_gridfinity
+    from meshory.print_checks import inspect_print
+
+    for clearance, expected_top_width in ((0.1, 41.8), (0.25, 41.5), (0.5, 41.0)):
+        recipe = GridfinityBin(shape="gridfinity", xy_clearance_mm=clearance,
+                               height_units=8).model_dump(mode="json")
+        result = create_gridfinity(recipe, tmp_path / f"clearance-{clearance}.stl",
+                                   lambda _: None, lambda: False)
+        fit = result["fit_report"]
+        assert fit["grid_pitch_mm"] == 42.0
+        assert fit["foot_profile_mm"]["center_spacing"] == 42.0
+        assert fit["foot_profile_mm"]["top_width"] == pytest.approx(expected_top_width)
+        assert fit["xy_clearance_mm_per_side"] == pytest.approx(clearance)
+        assert fit["height_units"] == 8
+        assert fit["height_mm"] == pytest.approx(56.0)
+        topology = inspect_print(tmp_path / f"clearance-{clearance}.stl", 1,
+                                 lambda _: None, lambda: False)
+        assert topology["closed_consistent_edges"] is True
+        assert topology["manifold_valid"] is True
 
 
 def test_gridfinity_generator_honors_cancellation_before_publication(tmp_path):
