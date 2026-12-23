@@ -5,14 +5,13 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published head
-  `a520afe3227999f84fd4d72c30432e4c4f0cb290`; application version `1.2.0`.
-  Current local work adds optional X11 stacking geometry and UI. Recovery
+  `1090bbeb4d85ec302da941b67de911d814bbdcdd`; application version `1.2.0`.
+  Local and remote are synchronized at this implementation commit. Recovery
   refs/bundle and protected installer artifacts remain preserved; generated
   `artifacts/` stays untracked and excluded.
-- **Remote/sync:** X12 and X11 foot/clearance increments are published and
-  draft PR #1 is current at `a520afe`. Its JavaScript check passed; frontend,
-  backend, studio-service and Rust checks were in progress at the last check.
-  The current stacking increment is local and will be published after review.
+- **Remote/sync:** X12 and X11 foot/clearance/stacking increments are published;
+  draft PR #1 is being refreshed for `1090bbe`. All five applicable checks for
+  the stacking commit were queued at the last check.
   The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
@@ -100,13 +99,12 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Review, commit and publish the X11 stacking geometry and
-  its Printing Studio controls. Stage A is
+- **Current task:** Continue X11 hardware recesses and strengthen model-level
+  manifold acceptance. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) add remaining X11 hardware recesses and strengthen
-  model-level manifold checks; (2) add supported hole/bridge semantics and
-  raster
+- **Next major tasks:** (1) complete X11 hardware recesses and model-level
+  manifold checks; (2) add supported hole/bridge semantics and raster
   vectorization to the shared SVG engine, then integrate X12; (3) advance other
   high-priority shared-engine and template requirements in
   `STAGE-B-COMPLETION.md`; (4) continue the consolidated Stage A external
