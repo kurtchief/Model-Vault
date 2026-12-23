@@ -5,18 +5,18 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `cf19e1d` (version `1.2.0`); T21 LOD-set work is local and uncommitted.
+  `2e1e284` (version `1.2.0`). T21 adds bounded sequential LOD-set generation.
   T20 adds bounded batch simplification through
   durable workflows. Earlier `8040a6b` adds bounded deterministic
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `cf19e1d`; this T21
-  increment is the only local implementation change. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `2e1e284`; no local
+  commits are ahead. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
   `c42b5ee`; Windows validation #139 and Dependency audit #134 were running for
-  `4738a39`; check new runs for `cf19e1d`.
+  `4738a39`; GitHub has not returned Actions runs for `2e1e284` yet.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -58,9 +58,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** finish T21 diff and public-safety review, commit and publish
-  through the regular reviewed fast-forward; inspect CI, then begin the next
-  unblocked P1 processing capability. T20 is published at `4738a39`.
+- **Current task:** begin the next unblocked P1 requirement, extending reusable
+  processing engines and applying them to additional tools/templates. T20 and
+  T21 are published and documented in draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,
