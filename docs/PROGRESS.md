@@ -1,18 +1,19 @@
 # Development progress
 
-## Current status — 2026-12-21
+## Current status — 2026-12-23
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest code-tested checkpoint
-  `c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`; application version `1.2.0`.
-  Local and remote branches are synchronized, with **0 unpublished commits**
-  after this status-only update is pushed. Existing
+- **Branch/commit:** `codex/meshory-development`; latest commit
+  `d7536a4749338d1d7835332111cec87d657993c3`; application version `1.2.0`.
+  Local and remote branches are synchronized, with **0 unpublished commits**.
+  Existing
   recovery refs/bundle and all prior local work are preserved. Existing dirty
   Meshory files and generated `artifacts/` remain in the working tree and are
   excluded from Stage A commits.
-- **Remote/sync:** Draft PR #1 is open and current. The latest code-tested
-  checkpoint passed Windows validation #101 and Dependency audit #96. The
+- **Remote/sync:** Draft PR #1 is open and current at `d7536a4`. The latest
+  application code checkpoint passed Windows validation #105 and Dependency
+  audit #100. The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
   blanket ban on Git synchronization. That denied action will not be retried.
