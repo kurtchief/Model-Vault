@@ -775,3 +775,26 @@ The implementation diff is limited to `src-tauri/src/scanner.rs` and the related
 ## Current local A2 OFF parser follow-up
 
 The increment changes `src/Formats.ts`, adds synthetic regression fixtures in `src/Formats.test.ts`, and updates the public-safe roadmap, feature inventory, audit, progress, validation, and synchronization review. It validates concave OFF triangulation and Float32 coordinate bounds; no library data, model files, private paths, credentials, generated build output, or Stage B files are included. Focused tests passed 2/2; the full Vitest suite passed 146 tests across 42 files; the production build passed with existing warnings. This review does not clear the previous GitHub publication denial, so the increment remains local.
+
+## X11 Boolean assembly and X12 nested-contour increment — 2026-12-23
+
+The reviewed implementation commit is `a135707` (based on the cached remote
+head `5b138fb`). It updates the permanent continuous-execution rule, the
+finite Stage B register/catalog/architecture/progress, the printing UI copy,
+the X11 generator, the shared Boolean wrapper, the SVG extrusion engine, and
+the pinned service dependency/lock. Added automated tests use only generated
+tetrahedra and synthetic SVG/Gridfinity geometry. The outgoing increment
+contains no credentials, tokens, user model/library data, private paths,
+personal information, production settings, or infrastructure addresses.
+`artifacts/` is untracked and excluded from the commit. `manifold3d==3.5.4`
+uses a published Apache license and a hash-locked dependency; no external
+model weights or assets are bundled.
+
+Validation on this source: Python `compileall`; full studio-service suite
+113/113; focused SVG/Gridfinity suite 10/10 and pocket-center test 1/1;
+Vitest 146/146; production frontend build; `git diff --check`. The implementation
+commit is one local commit ahead of the cached remote at review time. Fetch and
+inspect for remote divergence before publishing. Historical sections above
+record the denial state at their respective checkpoints; later regular pushes
+were permitted, so the denial is not treated as a blanket ban. Do not retry
+the denied `create_blob` action.

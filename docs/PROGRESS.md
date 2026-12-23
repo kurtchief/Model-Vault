@@ -4,17 +4,16 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; current committed HEAD is
-  `5b138fb3a9cad9cf0d9a5cfa58d133596b0cdc33` (version `1.2.0`). This X11,
-  shared-Boolean and X12 increment is validated in the working tree and is
-  awaiting its coherent local commit. Preserve untracked `artifacts/`; it is
+- **Branch/commit:** `codex/meshory-development`; implementation commit
+  `a135707` follows `5b138fb3a9cad9cf0d9a5cfa58d133596b0cdc33` (application
+  version `1.2.0`). This status/synchronization review update is being committed
+  directly after that tested increment. Preserve untracked `artifacts/`; it is
   generated validation/recovery content and must not be staged.
-- **Remote/sync:** cached remote branch also points to `5b138fb`. The outgoing
-  increment is not yet published. Prior normal GitHub synchronization succeeded
-  after the permission setting changed; the old denied `create_blob` action is
-  not being retried. Before the next push, fetch, review the exact outgoing
-  files/history for public safety, then publish the reviewed commit and refresh
-  draft PR #1 if permitted.
+- **Remote/sync:** cached remote branch points to `5b138fb`; after this status
+  update the local branch will have two reviewed commits to publish. Prior
+  normal GitHub synchronization succeeded after the permission setting changed;
+  the old denied `create_blob` action is not being retried. Fetch and inspect
+  divergence before pushing and refresh draft PR #1 if permitted.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
   closed at 100% by count. The protected provisional baseline is recorded in
@@ -50,9 +49,9 @@
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** commit and review the tested X11/Boolean/X12 increment, then
-  continue with the highest-priority missing X12 stencil functionality and
-  other shared-engine consumers. Do not stop at this checkpoint.
+- **Current task:** after synchronization review, continue the next highest
+  priority missing X12 stencil functionality, then other shared-engine
+  consumers. Do not stop at this checkpoint.
 - **Next major tasks:** (1) add practical bridge/connected-stencil semantics
   for nested island output; (2) apply Boolean and repair/validation capabilities
   to the next named B5/B6 templates; (3) continue the finite per-template and
