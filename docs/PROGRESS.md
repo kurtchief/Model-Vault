@@ -31,15 +31,21 @@
   remains open for manual installer, clean-profile, network, reparse-point,
   low-space, corpus and signing/provider checks.
 - **Stage B:** implementation resumed under the user's explicit authorization.
-  Its finite register is in `STAGE-B-COMPLETION.md`: 0/17 milestones, 0/60
-  named tools and 0/92 templates are fully accepted. Partial executable
-  portions exist in 2/77 reference templates and 14/15 additional templates.
-  Scope-weighted Stage B implementation estimate remains approximately 25%;
+  Its finite register is in `STAGE-B-COMPLETION.md`: 0/17 milestones and 0/60
+  named tool capabilities are fully accepted; all 92 templates have explicit
+  classifications (76 not started, 12 partial, 4 with automated validation
+  complete for their implemented workflows). Reference templates split as
+  75 not started, 1 partial and 1 automated-validation complete; additional
+  templates split as 1 not started, 11 partial and 3 automated-validation
+  complete. Shared-engine register: 12 capabilities (3 not started, 9 partial,
+  0 complete); AI integrations: 3 registered and 0 real-inference accepted;
+  infrastructure B2/B13/B15: 3 partial, 0 complete. Overall Stage B has 0/17
+  milestone scopes fully accepted. Scope-weighted implementation estimate remains approximately 25%;
   overall project estimate is approximately 44% across the larger Studio
   scope. These are implementation estimates, separate from acceptance. Three
   provider integrations are registered (TripoSR, ComfyUI and rembg); real
-  inference remains unverified. X12 now appears as a stencil preset and selects
-  bounded SVG-to-3MF extrusion; holes, multiple contours, vectorization and
+  inference remains unverified. X12 now uses a shared extrusion engine for up
+  to 16 disjoint closed contours. Holes, bridge creation, vectorization and
   slicer/physical acceptance remain open.
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
@@ -71,10 +77,11 @@
   audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
 - **Latest Stage B validation:** X12-focused Vitest passed 3/3; frontend
   production build passed with existing OCCT externalization and large-chunk
-  warnings. Three focused Python service tests passed, including gallery/schema
-  and closed/reproducible stencil 3MF output; Python `compileall` passed. An
-  initial test fixture incorrectly used a concave cookie-cutter outline and
-  was corrected to use the SVG extrusion path for the concave case. The prior
+  warnings. Five focused Python service tests passed, including multi-contour
+  closed 3MF output, nested-hole rejection, cookie-cutter regression and
+  reproducible export; Python `compileall` passed. The initial frontend check
+  asserted Printing Studio copy in an AI Studio-only server render; that
+  misplaced assertion was removed and the focused test passed on rerun. The prior
   X13 full validation remains: Vitest 146/146; Python service tests 105/105
   (4m33s) and `compileall` passed using the
   existing Python 3.12.16 `.venv`; `uv` is not on PATH. `cargo test --locked
@@ -89,15 +96,17 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Advance the next P1 Stage B functional gap after the
-  published X12 stencil preset. Stage A is
+- **Current task:** Finish review, commit and publication for the shared
+  multi-contour SVG extrusion increment for X12; then prepare X11’s Gridfinity
+  geometry changes. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) implement and regression-test the X11 Gridfinity
-  mating-foot/stacking interface without claiming physical compatibility;
-  (2) advance the next highest priority shared engine/template requirements in
-  `STAGE-B-COMPLETION.md`;
-  (3) retain honest per-template implementation and acceptance status; (4)
+- **Next major tasks:** (1) publish the shared SVG engine increment;
+  (2) implement and regression-test X11 Gridfinity mating feet, floor and
+  stacking geometry without claiming physical compatibility; (3) advance the
+  next highest priority shared engine/template requirements in
+  `STAGE-B-COMPLETION.md`; (4) retain honest per-template implementation and
+  acceptance status; (5)
   continue the consolidated Stage A external acceptance checklist separately.
 - **External blockers:** Stage A clean install, upgrade/rollback, uninstall,
   clean-profile WebView2, mapped network, junction/reparse-point, controlled

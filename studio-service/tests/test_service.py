@@ -1010,6 +1010,40 @@ def test_stencil_template_exposes_svg_schema(tmp_path):
         assert stencil["parameter_schema"]["properties"]["width_mm"]["maximum"] == 500
 
 
+def test_svg_extrusion_supports_disconnected_contours_in_closed_3mf(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        svg = upload(client, b'<svg><polygon points="0,0 4,0 4,4 0,4"/>'
+                     b'<path d="M 6 0 L 10 0 L 10 4 L 6 4 Z"/></svg>')
+        response = client.post("/v1/print/svg?format=3mf", headers=AUTH,
+                               json={"sha256":svg,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        content = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+    with ZipFile(io.BytesIO(content)) as package:
+        model = ET.fromstring(package.read("3D/3dmodel.model"))
+    vertices = model.findall(".//{*}vertex")
+    triangles = model.findall(".//{*}triangle")
+    assert len(triangles) == 24
+    assert model.attrib["unit"] == "millimeter"
+    assert max(float(vertex.attrib["x"]) for vertex in vertices) == pytest.approx(20)
+    assert max(float(vertex.attrib["z"]) for vertex in vertices) == pytest.approx(3)
+
+
+def test_svg_extrusion_rejects_nested_contours_without_publishing(tmp_path):
+    from meshory.svg_extrude import normalized_polygons
+
+    source = tmp_path / "nested-contours.svg"
+    source.write_text('<svg><polygon points="0,0 10,0 10,10 0,10"/>'
+                      '<polygon points="2,2 8,2 8,8 2,8"/></svg>', encoding="utf-8")
+    with pytest.raises(ValueError, match="Nested SVG contours and holes"):
+        normalized_polygons(source, 20, lambda: False)
+
+
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
     import io
     import zipfile

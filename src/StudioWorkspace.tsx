@@ -567,7 +567,7 @@ export function StudioWorkspace(){
     {!((shape==='plate'||shape==='disc')&&layered)&&shape!=='multicolor_sign'&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
     <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
-   <p>Supports one closed polygon or absolute straight-line path. Curves, holes, styles and transforms are rejected.</p>
+   <p>Supports up to 16 non-overlapping closed polygons or absolute straight-line paths. Curves, holes, styles and transforms are rejected. Stencil outlines must have no nested contours.</p>
    <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Use tapered cookie-cutter wall · P31</label>
    {cutter&&<><p>Cookie cutters require a strictly convex outline. Width sets the inner opening.</p>
     <label>Wall thickness (mm)<input type="number" min="0.6" max="5" step="any" value={cutterWall} onChange={e=>setCutterWall(Number(e.target.value))}/></label>

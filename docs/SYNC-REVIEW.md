@@ -93,6 +93,36 @@ This progress refresh corrects the earlier pre-commit X12 status in
 `docs/PROGRESS.md`. It changes no application code and excludes generated
 artifacts.
 
+## Shared SVG extrusion and finite-classification increment — 2026-12-23
+
+This increment adds bounded support for up to 16 disjoint closed SVG polygon
+or straight-line path contours in the shared local extrusion engine. It rejects
+intersecting, touching and nested contours, explicitly leaving holes and
+automatic stencil bridges incomplete. The engine advances X12 and preserves
+the existing one-contour P31 path; B6-T54 line-art remains a future consumer.
+A catalog-only preset is not counted as a functional result.
+
+Outgoing source/tests are `studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`.
+Permanent instructions and registers are
+`AGENTS.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/PROGRESS.md`, and this review. The register now gives each of the 92
+templates a primary classification: 76 not started, 12 partial and 4 with
+automated validation complete for their implemented workflows; zero are
+externally accepted. It separately maps 12 shared engine families and their
+consumers. The small finite-register rewrite preserves all 92 requirement IDs.
+
+Verification passed: focused Vitest 3/3; five targeted Python service tests
+passed, including disjoint two-contour STL-to-3MF closed-mesh validation,
+nested-hole rejection, and P31/single-material-3MF regressions; Python
+`compileall` passed; frontend production build passed with existing OCCT
+externalization and large-chunk warnings. The initial frontend assertion was
+removed after it targeted copy in a panel not rendered by that test; the
+focused frontend tests then passed. This review uses synthetic SVG strings
+only. It includes no credentials, user files, private paths, model-library data
+or generated artifacts. The earlier exact `create_blob` denial is not retried.
+
 ## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),

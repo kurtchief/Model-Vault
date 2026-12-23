@@ -1,4 +1,4 @@
-"""Extrude one simple, closed SVG polygon or straight-line path."""
+"""Extrude bounded, disjoint SVG polygon and straight-line path contours."""
 
 import math
 import re
@@ -35,20 +35,7 @@ def number(token):
     return value
 
 
-def read_polygon(source):
-    if source.stat().st_size > 256 * 1024:
-        raise ValueError("SVG exceeds 256 KiB")
-    try:
-        text = source.read_text(encoding="utf-8-sig")
-        text = re.sub(r"^\s*<\?xml\s+[^?]*\?>", "", text, count=1)
-        if "<!" in text or "<?" in text:
-            raise ValueError("SVG declarations and processing instructions are unsupported")
-        root = ET.fromstring(text)
-    except (UnicodeError, ET.ParseError):
-        raise ValueError("Invalid UTF-8 SVG") from None
-    if root.tag not in ("svg", NS+"svg") or set(root.attrib) - {"width","height","viewBox","version"} or len(root) != 1:
-        raise ValueError("SVG must contain one untransformed polygon or path")
-    shape = root[0]
+def _read_shape(shape):
     if len(shape) or set(shape.attrib) - {"id","fill","points","d"} or shape.attrib.get("fill") == "none":
         raise ValueError("SVG styles, transforms and nested shapes are unsupported")
     if shape.tag in ("polygon", NS+"polygon") and "points" in shape.attrib and "d" not in shape.attrib:
@@ -91,71 +78,132 @@ def read_polygon(source):
     return points
 
 
+def read_polygons(source):
+    if source.stat().st_size > 256 * 1024:
+        raise ValueError("SVG exceeds 256 KiB")
+    try:
+        text = source.read_text(encoding="utf-8-sig")
+        text = re.sub(r"^\s*<\?xml\s+[^?]*\?>", "", text, count=1)
+        if "<!" in text or "<?" in text:
+            raise ValueError("SVG declarations and processing instructions are unsupported")
+        root = ET.fromstring(text)
+    except (UnicodeError, ET.ParseError):
+        raise ValueError("Invalid UTF-8 SVG") from None
+    if root.tag not in ("svg", NS+"svg") or set(root.attrib) - {"width","height","viewBox","version"} or not 1 <= len(root) <= 16:
+        raise ValueError("SVG must contain 1 to 16 untransformed polygons or paths")
+    polygons = [_read_shape(shape) for shape in root]
+    if sum(map(len, polygons)) > 512:
+        raise ValueError("SVG exceeds the total vertex limit")
+    return polygons
+
+
+def read_polygon(source):
+    polygons = read_polygons(source)
+    if len(polygons) != 1:
+        raise ValueError("This operation accepts exactly one SVG contour")
+    return polygons[0]
+
+
 def cross(a,b,c):
     return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 
 
-def normalized_polygon(source, width, cancelled):
-    points = read_polygon(source)
-    min_x, max_x = min(p[0] for p in points), max(p[0] for p in points)
-    min_y, max_y = min(p[1] for p in points), max(p[1] for p in points)
+def _segments_intersect(a, b, c, d):
+    def on_segment(p, q, r):
+        return cross(p, q, r) == 0 and all(min(p[k], q[k]) <= r[k] <= max(p[k], q[k]) for k in range(2))
+    ab_c, ab_d = cross(a, b, c), cross(a, b, d)
+    cd_a, cd_b = cross(c, d, a), cross(c, d, b)
+    return ((ab_c * ab_d < 0 and cd_a * cd_b < 0) or on_segment(a, b, c) or
+            on_segment(a, b, d) or on_segment(c, d, a) or on_segment(c, d, b))
+
+
+def _point_inside(point, polygon):
+    x, y = point
+    inside = False
+    for index, a in enumerate(polygon):
+        b = polygon[(index + 1) % len(polygon)]
+        if (a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]:
+            inside = not inside
+    return inside
+
+
+def normalized_polygons(source, width, cancelled):
+    polygons = read_polygons(source)
+    min_x = min(p[0] for polygon in polygons for p in polygon)
+    max_x = max(p[0] for polygon in polygons for p in polygon)
+    min_y = min(p[1] for polygon in polygons for p in polygon)
+    max_y = max(p[1] for polygon in polygons for p in polygon)
     if max_x == min_x or max_y == min_y or width*(max_y-min_y)/(max_x-min_x) > 500:
         raise ValueError("SVG dimensions exceed the supported bounds")
     scale = width/(max_x-min_x)
-    points = [((x-min_x)*scale,(max_y-y)*scale) for x,y in points]
-    def on_segment(a,b,p):
-        return cross(a,b,p) == 0 and all(min(a[k],b[k]) <= p[k] <= max(a[k],b[k]) for k in range(2))
-    n = len(points)
-    for i in range(n):
-        if cancelled():
-            raise Cancelled()
-        a,b = points[i],points[(i+1)%n]
-        for j in range(i+1,n):
-            if j == i+1 or (i == 0 and j == n-1):
-                continue
-            c,d = points[j],points[(j+1)%n]
-            if (cross(a,b,c)*cross(a,b,d) < 0 and cross(c,d,a)*cross(c,d,b) < 0) or any(
-                (on_segment(a,b,c),on_segment(a,b,d),on_segment(c,d,a),on_segment(c,d,b))):
-                raise ValueError("Self-intersecting SVG polygons are unsupported")
-    area = sum(points[i][0]*points[(i+1)%n][1]-points[(i+1)%n][0]*points[i][1] for i in range(n))
-    if area == 0:
-        raise ValueError("SVG polygon has zero area")
-    if area < 0:
-        points.reverse()
-    return points
+    polygons = [[((x-min_x)*scale,(max_y-y)*scale) for x,y in polygon] for polygon in polygons]
+    for polygon in polygons:
+        n = len(polygon)
+        for i in range(n):
+            if cancelled():
+                raise Cancelled()
+            a, b = polygon[i], polygon[(i+1)%n]
+            for j in range(i+1,n):
+                if j == i+1 or (i == 0 and j == n-1):
+                    continue
+                if _segments_intersect(a,b,polygon[j],polygon[(j+1)%n]):
+                    raise ValueError("Self-intersecting SVG polygons are unsupported")
+        area = sum(polygon[i][0]*polygon[(i+1)%n][1]-polygon[(i+1)%n][0]*polygon[i][1] for i in range(n))
+        if area == 0:
+            raise ValueError("SVG polygon has zero area")
+        if area < 0:
+            polygon.reverse()
+    for i, polygon in enumerate(polygons):
+        for other in polygons[i+1:]:
+            if any(_segments_intersect(a, polygon[(index+1)%len(polygon)], b, other[(j+1)%len(other)])
+                   for index, a in enumerate(polygon) for j, b in enumerate(other)):
+                raise ValueError("SVG contours must not intersect or touch; holes are unsupported")
+            if _point_inside(polygon[0], other) or _point_inside(other[0], polygon):
+                raise ValueError("Nested SVG contours and holes are unsupported")
+    return polygons
+
+
+def normalized_polygon(source, width, cancelled):
+    polygons = normalized_polygons(source, width, cancelled)
+    if len(polygons) != 1:
+        raise ValueError("This operation accepts exactly one SVG contour")
+    return polygons[0]
 
 
 def extrude_svg(source, destination, width, height, progress, cancelled):
-    points = normalized_polygon(source, width, cancelled)
-    n = len(points)
-    remaining, caps = list(range(n)), []
-    while len(remaining) > 3:
-        for i,b in enumerate(remaining):
-            a,c = remaining[i-1],remaining[(i+1)%len(remaining)]
-            if cross(points[a],points[b],points[c]) <= 0:
-                continue
-            if any(all(cross(points[x],points[y],points[p]) >= 0 for x,y in ((a,b),(b,c),(c,a)))
-                   for p in remaining if p not in (a,b,c)):
-                continue
-            caps.append((a,b,c)); remaining.pop(i); break
-        else:
-            raise ValueError("SVG polygon cannot be triangulated")
-    caps.append(tuple(remaining))
-    def point(i,z):
-        return (*points[i],z)
+    polygons = normalized_polygons(source, width, cancelled)
     triangles = []
-    for a,b,c in caps:
-        triangles.extend(((point(a,height),point(b,height),point(c,height)),
-                          (point(c,0),point(b,0),point(a,0))))
-    for a in range(n):
-        b = (a+1)%n
-        triangles.extend(((point(a,0),point(b,0),point(b,height)),
-                          (point(a,0),point(b,height),point(a,height))))
+    for polygon_index, points in enumerate(polygons):
+        n = len(points)
+        remaining, caps = list(range(n)), []
+        while len(remaining) > 3:
+            for i,b in enumerate(remaining):
+                a,c = remaining[i-1],remaining[(i+1)%len(remaining)]
+                if cross(points[a],points[b],points[c]) <= 0:
+                    continue
+                if any(all(cross(points[x],points[y],points[p]) >= 0 for x,y in ((a,b),(b,c),(c,a)))
+                       for p in remaining if p not in (a,b,c)):
+                    continue
+                caps.append((a,b,c)); remaining.pop(i); break
+            else:
+                raise ValueError("SVG polygon cannot be triangulated")
+        caps.append(tuple(remaining))
+        def point(i,z):
+            return (*points[i],z)
+        for a,b,c in caps:
+            triangles.extend(((point(a,height),point(b,height),point(c,height)),
+                              (point(c,0),point(b,0),point(a,0))))
+        for a in range(n):
+            b = (a+1)%n
+            triangles.extend(((point(a,0),point(b,0),point(b,height)),
+                              (point(a,0),point(b,height),point(a,height))))
+        progress(0.7 * (polygon_index+1) / len(polygons))
     with destination.open("xb") as output:
         output.write(b"Meshory SVG extrusion mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
         for triangle in triangles:
             output.write(struct.pack("<12fH",*normal(triangle),*(v for p in triangle for v in p),0))
-    result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
+    result = process_stl(destination, None, 1, (0,0,0),
+                         lambda value: progress(0.7 + 0.3 * value), cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("SVG dimensions exceed STL precision")
-    return {**result,"format":"stl","units":"mm"}
+    return {**result,"format":"stl","units":"mm","contours":len(polygons)}
