@@ -64,7 +64,7 @@ export function StudioWorkspace(){
  const [editSeed,setEditSeed]=useState(0);
  const [editSteps,setEditSteps]=useState(20);
  const [styleStrength,setStyleStrength]=useState(0.65);
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'magnet'|'lightbox'|'layered_relief'|'remove_background'|'upscale'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'texture'|'lithophane'|'magnet'|'lightbox'|'layered_relief'|'multicolor_logo'|'remove_background'|'upscale'>('resize');
  const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
@@ -318,6 +318,7 @@ export function StudioWorkspace(){
    case 'magnet':setImageOperation('magnet');setReliefWidth(60);setBaseMm(2);setReliefMm(1.5);setGrid(96);setInvert(false);setSection('Image Studio');return;
    case 'lightbox':setImageOperation('lightbox');setReliefWidth(120);setBaseMm(1.2);setReliefMm(1.8);setLightboxBorderMm(6);setGrid(96);setInvert(true);setSection('Image Studio');return;
    case 'layered_relief':setImageOperation('layered_relief');setReliefWidth(120);setBaseMm(2);setReliefMm(1.2);setGrid(64);setInvert(false);setPrintFormat('3mf');setSection('Image Studio');return;
+   case 'multicolor_logo':setImageOperation('multicolor_logo');setReliefWidth(120);setBaseMm(2);setReliefMm(1);setGrid(64);setInvert(false);setPrintFormat('3mf');setReliefLayerCount(3);setSection('Image Studio');return;
    case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
    case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
@@ -373,20 +374,25 @@ export function StudioWorkspace(){
   Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.4&&reliefMm<=20&&
   Number.isInteger(grid)&&grid>=32&&grid<=64&&Number.isInteger(reliefLayerCount)&&reliefLayerCount>=2&&reliefLayerCount<=4&&
   new Set([reliefBaseColor.toLowerCase(),...reliefPalette.slice(0,reliefLayerCount).map(v=>v.toLowerCase())]).size===reliefLayerCount+1);
+ const validMulticolorLogo=imageOperation!=='multicolor_logo'||(Number.isFinite(reliefWidth)&&reliefWidth>=20&&reliefWidth<=200&&
+  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.4&&reliefMm<=3&&
+  Number.isInteger(grid)&&grid>=32&&grid<=96&&Number.isInteger(reliefLayerCount)&&reliefLayerCount>=2&&reliefLayerCount<=4&&
+  new Set([reliefBaseColor.toLowerCase(),...reliefPalette.slice(0,reliefLayerCount).map(v=>v.toLowerCase())]).size===reliefLayerCount+1);
  async function processImage(){
   if(!connected||!imagePath)return;
   if(!validMagnet){setError('Custom magnet limits are 150 mm wide, a 1–10 mm base, and up to 5 mm relief.');return}
   if(!validLightbox){setError('Lightbox panels require an 80–300 mm width, 3–20 mm border, 1–10 mm base, and up to 3 mm relief.');return}
   if(!validLayeredRelief){setError('Layered relief requires a 20–200 mm width, 1–10 mm base, 0.4–20 mm relief, a 32–64 cell grid, and two to four distinct colors.');return}
+  if(!validMulticolorLogo){setError('Multicolor logos require a 20–200 mm width, 1–10 mm base, 0.4–3 mm relief, a 32–96 cell grid, and two to four distinct palette colors.');return}
   if(!confirm('Send a copy of the selected image to the local worker?'))return;
-  const printRelief=imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief';
+  const printRelief=imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo';
   const recipe={operation:printRelief?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
    width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,border_mm:lightboxBorderMm,
    base_color:reliefBaseColor,palette:reliefPalette.slice(0,reliefLayerCount),
    invert:imageOperation==='lithophane'||imageOperation==='lightbox'||(imageOperation==='relief'&&invert),
-   normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':imageOperation==='lightbox'?'X06':imageOperation==='layered_relief'?'X07':null};
+   normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':imageOperation==='lightbox'?'X06':imageOperation==='layered_relief'?'X07':imageOperation==='multicolor_logo'?'X13':null};
   setBusy(true);setError('');try{
-   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:imageOperation==='layered_relief'?'3mf':printRelief?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?'3mf':printRelief?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function inpaint(){
@@ -455,7 +461,7 @@ export function StudioWorkspace(){
      <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option>
      <option value="upscale">Upscale image</option>
      <option value="remove_background" disabled={!health?.background_removal_available}>Remove background with U²-Net</option>
-     <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="magnet">Custom photo magnet · X01</option><option value="lightbox">Lightbox diffuser panel · X06</option><option value="layered_relief">Layered filament relief · X07</option><option value="texture">PBR texture package</option>
+     <option value="relief">Print relief</option><option value="lithophane">Lithophane · P11</option><option value="magnet">Custom photo magnet · X01</option><option value="lightbox">Lightbox diffuser panel · X06</option><option value="layered_relief">Layered filament relief · X07</option><option value="multicolor_logo">Multicolor logo plaque · X13</option><option value="texture">PBR texture package</option>
    </select></label>
     {!health?.background_removal_available&&<p>Semantic background removal requires the optional local rembg provider.</p>}
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
@@ -468,16 +474,16 @@ export function StudioWorkspace(){
    {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
    {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
     <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
-   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed, flat-backed image relief up to 150 mm wide. Attach a separate adhesive magnetic sheet or glue-on magnet. No magnetic insert is included.':imageOperation==='lightbox'?'Creates a grayscale diffuser panel with a thick perimeter. The enclosure, light source, power supply, cable routing, and mounting hardware are separate. Verify the panel against your enclosure and light source.':imageOperation==='layered_relief'?'Brightness is quantized into discrete Z layers with real 3MF material assignments. Use a multicolor slicer, inspect the material transitions, and verify the result before printing.': 'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
-    {([['Width (mm)',reliefWidth,setReliefWidth,imageOperation==='layered_relief'?20:1,imageOperation==='layered_relief'?200:imageOperation==='magnet'?150:imageOperation==='lightbox'?300:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'?1:0.1,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'?10:50],['Relief (mm)',reliefMm,setReliefMm,imageOperation==='layered_relief'?0.4:imageOperation==='lightbox'?0.2:0.1,imageOperation==='layered_relief'?20:imageOperation==='magnet'?5:imageOperation==='lightbox'?3:50],['Grid width',grid,setGrid,imageOperation==='lightbox'||imageOperation==='layered_relief'?32:2,imageOperation==='layered_relief'?64:96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed, flat-backed image relief up to 150 mm wide. Attach a separate adhesive magnetic sheet or glue-on magnet. No magnetic insert is included.':imageOperation==='lightbox'?'Creates a grayscale diffuser panel with a thick perimeter. The enclosure, light source, power supply, cable routing, and mounting hardware are separate. Verify the panel against your enclosure and light source.':imageOperation==='layered_relief'?'Brightness is quantized into discrete Z layers with real 3MF material assignments. Use a multicolor slicer, inspect the material transitions, and verify the result before printing.':imageOperation==='multicolor_logo'?'The raster image is reduced to a bounded grid and mapped to the nearest selected colors. The 3MF contains a base plaque and closed color shells. Verify color regions in a compatible multicolor slicer.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
+    {([['Width (mm)',reliefWidth,setReliefWidth,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?20:1,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?200:imageOperation==='magnet'?150:imageOperation==='lightbox'?300:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?1:0.1,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?10:50],['Relief (mm)',reliefMm,setReliefMm,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?0.4:imageOperation==='lightbox'?0.2:0.1,imageOperation==='layered_relief'?20:imageOperation==='multicolor_logo'?3:imageOperation==='magnet'?5:imageOperation==='lightbox'?3:50],['Grid width',grid,setGrid,imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?32:2,imageOperation==='layered_relief'?64:96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     {imageOperation==='lightbox'&&<label>Perimeter border (mm)<input type="number" min="3" max="20" step="any" value={lightboxBorderMm} onChange={e=>setLightboxBorderMm(Number(e.target.value))}/></label>}
-    {imageOperation==='layered_relief'&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
-     <label>Relief color layers<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
-     {reliefPalette.slice(0,reliefLayerCount).map((color,index)=><label key={index}>Relief layer {index+1} color<input type="color" value={color} onChange={e=>setReliefPalette(old=>old.map((value,i)=>i===index?e.target.value:value))}/></label>)}
-     <p>The base color fills the bottom slab. Relief colors are assigned in ascending height bands. Palette entries without visible facets are omitted from the exported 3MF.</p></>}
+    {(imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
+     <label>{imageOperation==='multicolor_logo'?'Logo palette colors':'Relief color layers'}<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
+     {reliefPalette.slice(0,reliefLayerCount).map((color,index)=><label key={index}>{imageOperation==='multicolor_logo'?'Logo color':'Relief layer'} {index+1}<input type="color" value={color} onChange={e=>setReliefPalette(old=>old.map((value,i)=>i===index?e.target.value:value))}/></label>)}
+     <p>{imageOperation==='multicolor_logo'?'Each visible raster cell is assigned to its nearest palette color. Unused palette colors are omitted.':'The base color fills the bottom slab. Relief colors are assigned in ascending height bands. Palette entries without visible facets are omitted from the exported 3MF.'}</p></>}
     {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
    {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
-   <button disabled={!connected||!imagePath||busy||!validMagnet||!validLightbox||!validLayeredRelief} onClick={()=>void processImage()}>{imageOperation==='lightbox'?'Create lightbox panel':imageOperation==='layered_relief'?'Create layered 3MF relief':'Process image copy'}</button>
+   <button disabled={!connected||!imagePath||busy||!validMagnet||!validLightbox||!validLayeredRelief||!validMulticolorLogo} onClick={()=>void processImage()}>{imageOperation==='lightbox'?'Create lightbox panel':imageOperation==='layered_relief'?'Create layered 3MF relief':imageOperation==='multicolor_logo'?'Create multicolor logo 3MF':'Process image copy'}</button>
    <h3>Local masked image editing</h3>{health?.text_image_available?<>
     <p>Select matching-size images. White areas in the mask are regenerated and gray areas are blended. Black areas preserve the original pixels.</p>
     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Mask image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setMaskPath(v)}).catch(e=>setError(String(e)))}>Choose mask</button>

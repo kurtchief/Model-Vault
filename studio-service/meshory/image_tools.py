@@ -13,6 +13,7 @@ from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 from .textures import make_texture_package
 from .layered_relief import create_layered_relief
+from .multicolor_logo import create_multicolor_logo
 
 MAX_PIXELS = 4_194_304
 
@@ -33,7 +34,7 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11", "X01", "X06", "X07"] | None = None
+    template_id: Literal["P11", "X01", "X06", "X07", "X13"] | None = None
     border_mm: Annotated[float, Field(ge=3, le=20)] = 6
     base_color: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")] = "#303030"
     palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
@@ -85,6 +86,22 @@ class ImageRecipe(BaseModel):
                 raise ValueError(
                     "Layered filament relief requires 20–200 mm width, a 1–10 mm base, "
                     "0.4–20 mm relief, 32–64 grid cells, and two to four distinct palette colors"
+                )
+        if self.template_id == "X13":
+            colors = [self.base_color, *self.palette]
+            if (
+                self.operation != "relief"
+                or self.invert
+                or not 20 <= self.width_mm <= 200
+                or not 1 <= self.base_mm <= 10
+                or not 0.4 <= self.relief_mm <= 3
+                or not 32 <= self.resolution <= 96
+                or len({color.lower() for color in colors}) != len(colors)
+                or any(not re.fullmatch(r"#[0-9A-Fa-f]{6}", color) for color in colors)
+            ):
+                raise ValueError(
+                    "Multicolor logo requires 20–200 mm width, a 1–10 mm base, "
+                    "0.4–3 mm relief, a 32–96 cell grid, and two to four distinct palette colors"
                 )
         return self
 
@@ -215,6 +232,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
             return lightbox_panel(image, destination, recipe, progress, cancelled)
         if recipe.get("template_id") == "X07":
             return create_layered_relief(image, destination, recipe, progress, cancelled)
+        if recipe.get("template_id") == "X13":
+            return create_multicolor_logo(image, destination, recipe, progress, cancelled)
         triangles = list(relief_triangles(image, recipe))
         with destination.open("xb") as output:
             output.write(b"Meshory image relief mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))

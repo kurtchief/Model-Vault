@@ -71,7 +71,7 @@ def create_material_3mf(recipe: dict, destination: Path, progress, cancelled):
 
 
 def create_material_mesh_3mf(triangles, destination: Path, materials, progress, cancelled,
-                             triangle_count=None):
+                             triangle_count=None, isolate_material_shells=False):
     """Write a bounded closed mesh with material assignments on its facets."""
     if not materials or len(materials) > 16:
         raise ValueError("3MF mesh requires between one and sixteen materials")
@@ -92,10 +92,11 @@ def create_material_mesh_3mf(triangles, destination: Path, materials, progress, 
         face = []
         for point in points:
             point = tuple(point)
-            if point not in indices:
-                indices[point] = len(vertices)
+            key = (material, point) if isolate_material_shells else point
+            if key not in indices:
+                indices[key] = len(vertices)
                 vertices.append(point)
-            face.append(indices[point])
+            face.append(indices[key])
         if len(set(face)) != 3:
             raise ValueError("3MF mesh contains a degenerate face")
         for a, b in ((face[0], face[1]), (face[1], face[2]), (face[2], face[0])):

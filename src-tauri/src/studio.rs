@@ -210,6 +210,15 @@ impl ImageRecipe {
                     && (32..=64).contains(&self.resolution)
                     && palette_valid
             }
+            Some("X13") => {
+                self.operation == "relief"
+                    && !self.invert
+                    && range(self.width_mm, 20.0, 200.0)
+                    && range(self.base_mm, 1.0, 10.0)
+                    && range(self.relief_mm, 0.4, 3.0)
+                    && (32..=96).contains(&self.resolution)
+                    && palette_valid
+            }
             Some(_) => false,
         };
         matches!(
@@ -1459,8 +1468,8 @@ pub async fn studio_process_image(
     if format == "3mf" && recipe.operation != "relief" {
         return Err("3MF output requires relief".into());
     }
-    if recipe.template_id.as_deref() == Some("X07") && format != "3mf" {
-        return Err("Layered filament relief requires 3MF output".into());
+    if matches!(recipe.template_id.as_deref(), Some("X07" | "X13")) && format != "3mf" {
+        return Err("Multicolor image templates require 3MF output".into());
     }
     if !recipe.valid() {
         return Err("Invalid image processing settings".into());
@@ -1791,8 +1800,8 @@ mod tests {
     }
 
     #[test]
-    fn validates_lithophane_magnet_lightbox_and_layered_relief_settings() {
-        for template in ["P11", "X01", "X06", "X07"] {
+    fn validates_lithophane_magnet_lightbox_and_multicolor_image_settings() {
+        for template in ["P11", "X01", "X06", "X07", "X13"] {
             assert!(image_recipe(template).valid(), "{template}");
         }
 
@@ -1801,6 +1810,12 @@ mod tests {
         assert!(!invalid.valid());
         invalid = image_recipe("X07");
         invalid.resolution = 65;
+        assert!(!invalid.valid());
+        invalid = image_recipe("X13");
+        invalid.resolution = 97;
+        assert!(!invalid.valid());
+        invalid = image_recipe("X13");
+        invalid.relief_mm = 3.1;
         assert!(!invalid.valid());
         invalid = image_recipe("X06");
         invalid.border_mm = 60.0;

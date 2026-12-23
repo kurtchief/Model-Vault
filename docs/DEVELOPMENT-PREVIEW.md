@@ -62,10 +62,12 @@ production library. Use a disposable folder and synthetic files.
   layered filament relief. The relief exports bounded, closed 3MF geometry
   with facet material assignments.
 
-The current catalog has executable portions in 2 of 77 public-reference
-templates and 11 of 15 additional templates. Most catalog entries remain
-planned or partial. The three detected AI adapters are TripoSR, ComfyUI, and
-rembg. Their availability checks do not prove real inference. No GPU model
+The current catalog has partial executable portions in 2 of 77 public-reference
+templates and 14 of 15 additional templates, including X13's locally tested
+multicolor-logo 3MF workflow. Most catalog entries remain planned or partial;
+none of these counts represents complete per-template external acceptance. The
+three detected AI adapters are TripoSR, ComfyUI, and rembg. Their availability
+checks do not prove real inference. No GPU model
 weights are bundled, and live inference, two-device Tesla T4 scheduling,
 installer behavior, WebView2 behavior, and representative slicer output remain
 unverified.
