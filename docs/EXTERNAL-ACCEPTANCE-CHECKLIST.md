@@ -28,7 +28,9 @@ open and is not counted as a passed test.
   files and the separate installed Model-Vault catalog remain unchanged.
 - [ ] Validate updater manifests and signing with externally managed keys only.
 - [x] Run the pinned Node.js 22 Windows validation workflow and attach its
-  result to the release record (workflow #101 on `c6d1ad8`, successful).
+  result to the release record (workflow #105 on `6da8325`, successful).
+- [x] Run dependency audit after the exact test-only jsdom upgrade; Rust and
+  JavaScript audit jobs passed (workflow #100 on `6da8325`).
 
 ### Native Windows acceptance commands
 
