@@ -5,16 +5,14 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published head
-  `5cdd01c842e18feb65750a0332fcca4643a5e5f9`; application version `1.2.0`.
-  Local and remote were synchronized at the published head before the current
-  X11 change. Recovery
+  `183f1ae1f7134c604bdc21ccc34c63713a64de46`; application version `1.2.0`.
+  Local and remote are synchronized at this commit. Recovery
   refs/bundle and protected installer artifacts remain preserved; generated
   `artifacts/` stays untracked and excluded.
-- **Remote/sync:** the X12 shared extrusion increment is published and draft
-  PR #1 is current at `5cdd01c`. CI for that commit has Dependency audit #108
-  queued and Windows validation #113 in progress. Prior green runs are recorded
-  below and in the linked workflow history; the latest commit's checks are not
-  yet complete.
+- **Remote/sync:** X12 and X11 increments are published and draft PR #1 is
+  current at `183f1ae`. The connected Actions lookup returned no run/status
+  records for this commit yet, so no latest-commit CI result is claimed. Prior
+  green runs are recorded below.
   The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
@@ -82,7 +80,9 @@
   `compileall` passed. The complete service suite reported **104 passed, 6
   failed**: each failure was WinError 3 during `ArtifactStore.publish_existing`
   when a `.partial` upload disappeared before `os.replace` in the sandbox
-  pytest temp tree. This is under investigation and not counted as a pass.
+  pytest temp tree. That test passed in isolation, and rerunning the full suite
+  with an explicitly fresh temporary root inside the workspace passed **110/110
+  in 135.20s**. The owned workspace temp root was removed after the run.
   X12-focused Vitest passed 3/3; frontend
   production build passed with existing OCCT externalization and large-chunk
   warnings. Five focused Python service tests passed, including multi-contour
@@ -104,17 +104,16 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Finish review and commit X11 per-cell Gridfinity foot
-  geometry with the focused passing results and full-suite blocker recorded.
-  Stage A is
+- **Current task:** Update the live validation record after the X11 increment
+  and full service suite pass. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) isolate and resolve the repeated artifact-store
-  publication failure in the current Windows sandbox; (2) implement and test
-  X11 stacking socket/lip and tolerance control; (3) advance the next highest
-  priority shared-engine/template requirements in `STAGE-B-COMPLETION.md`; (4)
-  retain honest per-template implementation and acceptance status; (5)
-  continue the consolidated Stage A external acceptance checklist separately.
+- **Next major tasks:** (1) implement and test X11 stacking socket/lip and
+  tolerance control; (2) add supported hole/bridge semantics and raster
+  vectorization to the shared SVG engine, then integrate X12; (3) advance other
+  high-priority shared-engine and template requirements in
+  `STAGE-B-COMPLETION.md`; (4) continue the consolidated Stage A external
+  acceptance checklist separately.
 - **External blockers:** Stage A clean install, upgrade/rollback, uninstall,
   clean-profile WebView2, mapped network, junction/reparse-point, controlled
   low-space, independent corpus, slicer and hardware checks remain open for

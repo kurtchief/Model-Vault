@@ -139,13 +139,14 @@ footprint and total height, deterministic STL bytes, and an authenticated STL
 to 3MF job. `compileall` passed and the focused Gridfinity/gallery service
 selection passed 6/6.
 
-A full service run reported 104 passed and 6 failed. All six failures were
-`FileNotFoundError [WinError 3]` from `ArtifactStore.publish_existing()` while
-publishing unrelated uploaded image/fixture artifacts under the current
-AppContainer pytest temporary directory; the source `.partial` disappeared
-between its size check and `os.replace`. This is not marked as an environment
-exception until the behavior is independently reproduced or ruled out. It is a
-separate investigation item; the focused X11 tests pass. The outgoing files
+A full service run using pytest's default sandbox temporary root reported 104
+passed and 6 failed with `FileNotFoundError [WinError 3]` from
+`ArtifactStore.publish_existing()` during unrelated fixture uploads. An
+isolated affected test passed with a fresh temporary root inside the repository
+workspace. The complete suite then passed **110/110 in 135.20 seconds** using
+that same explicitly configured workspace temp root; all owned test files were
+removed afterward. The failures were caused by the sandbox's default temp
+location and did not require an application change. The outgoing files
 are `studio-service/meshory/gridfinity.py`,
 `studio-service/meshory/print_gallery.py`,
 `studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
