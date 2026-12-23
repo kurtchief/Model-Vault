@@ -303,7 +303,7 @@ def test_print_topology_closed_open_and_scaled(tmp_path):
         assert not result["manifold_valid"]
 
 
-def test_mesh_edits_preserve_source_and_fill_only_triangular_boundary(tmp_path):
+def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):
     vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]
 
@@ -327,6 +327,70 @@ def test_mesh_edits_preserve_source_and_fill_only_triangular_boundary(tmp_path):
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
         assert client.post("/v1/jobs", headers=AUTH,
                            json={"operation":"smooth_stl", "sha256":digest, "iterations":11}).status_code == 422
+
+
+def test_mesh_edit_fills_a_simple_planar_quad_hole_and_reports_nonplanar_remainder(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (1,1,0), (0,1,0),
+                (0,0,1), (1,0,1), (1,1,1), (0,1,1)]
+    faces = [(0,2,1), (0,3,2), (0,1,5), (0,5,4), (1,2,6), (1,6,5),
+             (2,3,7), (2,7,6), (3,0,4), (3,4,7)]
+
+    def binary(points, triangles):
+        return b"open cube".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+            struct.pack("<12fH", 0,0,0, *(v for i in face for v in points[i]), 0) for face in triangles)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        original = binary(vertices, faces)
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"fill_triangle_holes", "sha256":digest})
+        filled = wait_for(client, response.json()["id"])
+        assert filled["status"] == "completed", filled["error"]
+        assert filled["result"]["added_triangles"] == 2
+        assert filled["result"]["unfilled_holes"] == 0
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":filled["result"]["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["manifold_valid"]
+        assert topology["manifold_volume_mm3"] == pytest.approx(1)
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+        nonplanar = list(vertices)
+        nonplanar[6] = (1,1,1.1)
+        bad_hash = upload(client, binary(nonplanar, faces))
+        rejected = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"fill_triangle_holes", "sha256":bad_hash})
+        unresolved = wait_for(client, rejected.json()["id"])
+        assert unresolved["status"] == "completed"
+        assert unresolved["result"]["added_triangles"] == 0
+        assert unresolved["result"]["unfilled_holes"] == 1
+
+
+def test_mesh_edit_triangulates_a_concave_planar_six_edge_hole(tmp_path):
+    polygon = [(0,0), (2,0), (2,1), (1,1), (1,2), (0,2)]
+    vertices = [(x,y,z) for z in (0,1) for x,y in polygon]
+    n = len(polygon)
+    faces = [(0,3,1), (1,3,2), (0,5,3), (3,5,4)]
+    for index in range(n):
+        following = (index + 1) % n
+        faces.extend(((index, following, following + n),
+                      (index, following + n, index + n)))
+    original = b"concave prism".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"fill_triangle_holes", "sha256":digest})
+        filled = wait_for(client, response.json()["id"])
+        assert filled["status"] == "completed", filled["error"]
+        assert filled["result"]["added_triangles"] == 4
+        assert filled["result"]["unfilled_holes"] == 0
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":filled["result"]["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["manifold_valid"]
+        assert topology["manifold_volume_mm3"] == pytest.approx(3)
 
 
 def test_dimensioned_print_primitives_are_closed(tmp_path):

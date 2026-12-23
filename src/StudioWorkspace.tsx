@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;format?:string;triangles?:number;degenerate_triangles?:number;unfilled_holes?:number;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
@@ -557,7 +557,7 @@ export function StudioWorkspace(){
    <label>Smoothing iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label>
    <label>Smoothing strength<input type="number" min="0.01" max="1" step="any" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label>
    <div className="view-angles"><button disabled={!connected||!selected||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
-     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill triangular holes</button></div>
+     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill simple planar holes</button></div>
     <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
     <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
     <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
@@ -710,6 +710,7 @@ export function StudioWorkspace(){
   {section==='Processing Center'&&<><h3>Studio jobs</h3>{!connected&&<p>Connect to view service jobs.</p>}{connected&&!jobs.length&&<p>No Studio jobs yet.</p>}
    {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong>{j.batch_id&&<p>Batch {j.batch_id.slice(0,8)}</p>}<progress max={1} value={j.progress}/>
     {j.error&&<p role="alert">{j.error}</p>}{j.result?.triangles!==undefined&&<p>{j.result.triangles.toLocaleString()} triangles · {j.result.degenerate_triangles} degenerate</p>}
+    {j.result?.unfilled_holes!==undefined&&j.result.unfilled_holes>0&&<p>{j.result.unfilled_holes} hole(s) left unfilled because the boundary is nonplanar or outside the supported limits.</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
      <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
      {j.result.manifold_valid!==undefined&&<p>{j.result.manifold_valid?'Manifold backend: valid':'Manifold backend: rejected'}{j.result.manifold_valid&&j.result.manifold_volume_mm3!==undefined?` · ${j.result.manifold_components} component(s) · ${j.result.manifold_volume_mm3.toFixed(2)} mm³`:''}</p>}

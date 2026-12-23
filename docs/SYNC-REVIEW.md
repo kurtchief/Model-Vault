@@ -901,3 +901,29 @@ with existing OCCT externalization and large-chunk warnings. The preceding full
 Cargo suite remains 216 unit + 1 MockRuntime test (8 opt-in ignored); no Rust
 source changed in this increment. Full studio-service validation will run at
 the next integration boundary.
+
+## B5/E07 bounded planar-hole repair increment
+
+The existing binary STL repair operation now fills simple planar boundary loops
+with ear-clipped triangles, capped at 256 boundary vertices. Nonplanar,
+self-intersecting, malformed, oversized, or otherwise unsupported loops are
+reported in `unfilled_holes`; no geometry is silently claimed repaired. The
+Processing Center displays the unresolved-hole count. Synthetic cases cover a
+quad opening, a concave six-edge opening, a nonplanar opening, manifold closure
+and volume, and original artifact preservation.
+
+Changed files: `studio-service/meshory/mesh_edit.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/PROGRESS.md`, and this review. The changes contain no user models,
+production catalog/settings, credentials, private network details, personal
+information, or generated build artifacts. `artifacts/` and local test temp
+directories are excluded.
+
+Validation: focused Python mesh-edit/print-topology tests passed 4/4 in 9.98
+seconds on project Python 3.12.16; compileall passed. Vitest passed 146/146 and
+the production frontend build passed with the existing OCCT externalization and
+large-chunk warnings. Rust sources did not change. The latest prior Cargo run
+passed 216 unit tests plus one MockRuntime test, with eight ignored. Run the
+full studio-service suite at the next integration boundary. This commit is
+reviewed as public-safe; fetch and inspect the remote branch before publishing.

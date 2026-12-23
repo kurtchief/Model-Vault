@@ -4,14 +4,13 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; local HEAD and remote matched
-  at `351dd49` before this E07 increment (application version
-  `1.2.0`). Preserve untracked generated `artifacts/`; do not stage them.
-- **Remote/sync:** E02 was public-safety reviewed and pushed by normal
-  fast-forward; remote verification matched local. Draft PR #1 was updated.
-  Both Windows validation and dependency audit passed on `52f999a`; workflows
-  for `351dd49` have not yet been checked.
-  The earlier denied `create_blob` action was not retried.
+- **Branch/commit:** `codex/meshory-development`; current local HEAD is
+  `fd6bddd` and the cached remote matched before this increment (application
+  version `1.2.0`). Preserve untracked generated `artifacts/`; do not stage it.
+- **Remote/sync:** reviewed increments through `fd6bddd` were pushed by normal
+  fast-forward and draft PR #1 was updated. The planar-hole repair change is
+  local and not yet synchronized. CI for this local increment will run after
+  publication. The earlier denied `create_blob` action was not retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
   closed at 100% by count. The protected provisional baseline is recorded in
@@ -26,38 +25,33 @@
   11 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
   infrastructure remains partial. Stage B and overall estimates remain ~25%
   and ~44% by rough scope weight, separate from acceptance.
-- **Implemented this increment:** X12 now supports both reviewed raster-to-SVG
-  and one-step raster-to-stencil jobs. PNG/JPEG input is thresholded, small
-  components are filtered, and the working edge is bounded to 1024 pixels.
-  The shared trace reports holes, rejects diagonal/overly complex boundaries,
-  and supports cancellation. Direct jobs reuse E01's nested Boolean extrusion,
-  optionally bridge islands, export STL/3MF and remove the temporary SVG.
-  Synthetic checks cover separate versus bridged components and source
-  preservation. Existing print inspection now uses the shared manifold engine
-  to report closed/oriented validity, component count and scaled volume beside
-  exact-edge topology; open meshes remain diagnosable and are not silently
-  repaired. No slicer or physical-fit claim is made.
-- **Latest actual validation:** focused E07 tests passed **3/3 in 9.16 seconds**;
-  Python compileall passed. The direct raster-stencil increment had passed
-  11/11 focused tests in 12.98 seconds. The full suite's previous **120/120 in 146.17
-  seconds** result covers the vector-only E02 increment; it has not been rerun
-  after adding one-step stencil extrusion. A default deep sandbox temp run had
-  seven unrelated Windows artifact-path failures; the short-path full rerun was
-  clean. Frontend `npm.cmd test -- --run` passed **146/146 across 42 files** and
-  `npm.cmd run build` passed with existing OCCT externalization and large-chunk
-  warnings. After `cargo fmt`, `cargo fmt --check` passed;
-  `cargo test --locked --offline` passed **216 unit tests + 1 MockRuntime event
-  test**, 8 opt-in tests ignored, in 145.50 seconds. `git diff --check` passed.
+- **Implemented this increment:** the existing STL repair job now ear-clips
+  simple planar boundary loops up to 256 vertices. It reports unresolved
+  nonplanar, malformed, self-intersecting or oversized loops instead of
+  silently implying full repair. Processing Center reports any remaining
+  holes. Synthetic regressions cover a planar quad, a concave six-edge loop,
+  a nonplanar loop, manifold closure/volume, and preservation of the uploaded
+  source. No physical or cross-format acceptance claim is made.
+- **Latest actual validation:** focused Python mesh-edit/print-topology tests
+  passed **4/4 in 9.98 seconds** under project Python 3.12.16; Python
+  `compileall` passed. Frontend tests passed **146/146 across 42 files** and
+  the production build passed with existing OCCT externalization and large
+  chunk warnings. Rust sources did not change; the latest prior Rust run passed
+  **216 unit tests + 1 MockRuntime event test**, with 8 ignored. `git diff
+  --check` passed. The full Python suite is scheduled at the next integration
+  boundary rather than repeated for this focused repair.
 - **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** commit and publish the E07 manifold-validation integration,
-  then continue shared B5 repair/validation work.
-- **Next major tasks:** (1) apply reusable manifold validation/repair to a named
-  B5/B6 workflow; (2) expand the enabled template integrations; (3) continue
-  E03–E11 and all 92 template rows; (4) keep Stage A external acceptance
-  separate.
+- **Current task:** finish public-safety review, commit and publish the bounded
+  E07 planar-hole repair increment, then immediately continue with another
+  highest-priority B5 operation.
+- **Next major tasks:** (1) add a tested bounded self-intersection/degenerate
+  repair rejection path where the current job can report it safely; (2) extend
+  E07 operations and formats; (3) integrate reusable engines across more of
+  the 92 template rows; (4) continue B2–B16 implementation while Stage A
+  external acceptance remains separate.
 - **Blockers:** no current security denial blocks local work. Stage A manual
   installer, network-share, junction, controlled low-space, corpus, slicer and
   physical acceptance still require the external Windows environment. They do
