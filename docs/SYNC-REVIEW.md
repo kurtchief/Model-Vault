@@ -817,3 +817,36 @@ are included; generated `artifacts/` remains untracked. Full Python (113/113),
 frontend (146/146), Cargo (216 unit tests + 1 MockRuntime event test, 8 ignored),
 frontend build, Python compileall and Rust formatting all passed. The full
 Python and Rust wall times were 267.62 and 140.79 seconds respectively.
+
+## E02 bounded raster-to-SVG increment
+
+This local increment adds a bounded, deterministic raster contour engine and
+connects it to the authenticated service queue, Tauri bridge, and Printing
+Studio. It supports thresholding and component filtering for PNG/JPEG images,
+downsamples large input to a 1024-pixel maximum edge, writes reviewable SVG,
+reports nested holes, rejects diagonal/overly complex contours, and preserves
+cancellation without publishing partial output. Direct raster-to-X12 STL/3MF
+submission remains an explicit follow-up.
+
+Changed project files: `studio-service/meshory/raster_vector.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_raster_vector.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src-tauri/src/lib.rs`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/AI-STUDIO-ARCHITECTURE.md`, and
+`docs/PROGRESS.md`. No user model images, production databases, provider keys,
+private paths, or generated preview files are included. Untracked generated
+`artifacts/` is excluded.
+
+Validation: Python compileall passed; the full studio-service suite passed
+120/120 in 146.17 seconds using a short repository-local pytest temp root. A
+run using the sandbox default deep temp root had seven unrelated Windows
+artifact-path failures; the clean short-root rerun confirmed the environmental
+path cause. The final focused raster/API suite passed 10/10 in 4.76 seconds.
+Frontend tests passed 146/146 across 42 files; the frontend production build
+passed with the existing OCCT externalization and large-chunk warnings. Rust
+formatting passed and Cargo passed 216 unit tests plus one MockRuntime event
+test, with eight opt-in tests ignored, in 141.75 seconds. `git diff --check`
+passed. The next implementation task is one-step raster-to-X12 STL/3MF
+processing and manifold regression coverage.

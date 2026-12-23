@@ -139,6 +139,10 @@ export function StudioWorkspace(){
  const [signTextColor,setSignTextColor]=useState('#f3c969');
  const [plateRecessed,setPlateRecessed]=useState(false);
  const [svgPath,setSvgPath]=useState('');
+ const [rasterPath,setRasterPath]=useState('');
+ const [rasterThreshold,setRasterThreshold]=useState(128);
+ const [rasterMinArea,setRasterMinArea]=useState(4);
+ const [rasterSimplify,setRasterSimplify]=useState(1);
  const [svgWidth,setSvgWidth]=useState(60);
  const [svgHeight,setSvgHeight]=useState(3);
  const [bridgeEnabled,setBridgeEnabled]=useState(false);
@@ -326,6 +330,17 @@ export function StudioWorkspace(){
     cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null,outputFormat:printFormat});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function vectorizeRaster(){
+  if(!connected||!rasterPath||!Number.isInteger(rasterThreshold)||rasterThreshold<1||rasterThreshold>254||
+   !Number.isInteger(rasterMinArea)||rasterMinArea<1||rasterMinArea>10000||
+   !Number.isFinite(rasterSimplify)||rasterSimplify<0||rasterSimplify>5)return;
+  if(!confirm('Send a copy of this image to the local worker for vectorization?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_raster_vectorize',{token,imagePath:rasterPath,threshold:rasterThreshold,
+    minAreaPx:rasterMinArea,simplifyPx:rasterSimplify});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
  function favorite(id:string){setFavorites(old=>{const next=old.includes(id)?old.filter(v=>v!==id):[...old,id];localStorage.setItem('meshory.templateFavorites',JSON.stringify(next));return next})}
  function openPrintTemplate(template:PrintTemplate){
   switch(template.editor){
@@ -354,7 +369,7 @@ export function StudioWorkspace(){
  }
  async function exportJob(id:string,importToLibrary:boolean,format:string,intermediate=false){try{
   setNotice('');setError('');
-   const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'?format:'stl';
+   const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'||format==='svg'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
    await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary,intermediate});
@@ -607,6 +622,14 @@ export function StudioWorkspace(){
     {bridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={bridgeWidth} onChange={e=>setBridgeWidth(Number(e.target.value))}/></label>}</>}
    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
    <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
+  </section><section className="panel"><h3>Raster to SVG</h3>
+   <p>Threshold a PNG or JPEG into bounded straight-edge contours. Transparent pixels are treated as white. Review the saved SVG before extrusion; diagonal-touching regions and highly complex outlines are rejected.</p>
+   <button onClick={()=>void open({multiple:false,filters:[{name:'Raster image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setRasterPath(v)}).catch(e=>setError(String(e)))}>Choose PNG or JPEG</button>
+   <p>{rasterPath?rasterPath.split(/[\\/]/).pop():'No image selected'}</p>
+   <label>Foreground threshold<input type="number" min="1" max="254" value={rasterThreshold} onChange={e=>setRasterThreshold(Number(e.target.value))}/></label>
+   <label>Minimum foreground area (pixels)<input type="number" min="1" max="10000" value={rasterMinArea} onChange={e=>setRasterMinArea(Number(e.target.value))}/></label>
+   <label>Contour simplification (pixels)<input type="number" min="0" max="5" step="0.1" value={rasterSimplify} onChange={e=>setRasterSimplify(Number(e.target.value))}/></label>
+   <button disabled={!connected||!rasterPath||busy} onClick={()=>void vectorizeRaster()}>Create reviewable SVG</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>

@@ -943,6 +943,10 @@ pub async fn studio_export(
                 "zip"
             } else if job["result"]["format"] == "3mf" {
                 "3mf"
+            } else if job["request"]["operation"] == "raster_vectorize"
+                && job["result"]["format"] == "svg"
+            {
+                "svg"
             } else {
                 "stl"
             };
@@ -954,6 +958,9 @@ pub async fn studio_export(
             }
             if format == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
                 return Err("Invalid generated PNG".into());
+            }
+            if format == "svg" && !(bytes.starts_with(b"<?xml") || bytes.starts_with(b"<svg")) {
+                return Err("Invalid generated SVG".into());
             }
             let schedule_id = if job["request"]["operation"] == "workflow" {
                 job["schedule_id"]
@@ -967,9 +974,10 @@ pub async fn studio_export(
         })
         .await
         .map_err(db_err)??;
-    if import && matches!(format, "png" | "zip") {
+    if import && matches!(format, "png" | "zip" | "svg") {
         return Err(
-            "Image and texture outputs can be saved as files. Model import requires a mesh".into(),
+            "Image, vector and texture outputs can be saved as files. Model import requires a mesh"
+                .into(),
         );
     }
     let mut connection = db.0.lock().map_err(db_err)?;
@@ -1218,6 +1226,82 @@ pub async fn studio_extrude_svg(
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
         params![job_id,hash,operation,parameters]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn studio_raster_vectorize(
+    token: String,
+    image_path: String,
+    threshold: u8,
+    min_area_px: u32,
+    simplify_px: f64,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !(1..=254).contains(&threshold)
+        || !(1..=10_000).contains(&min_area_px)
+        || !simplify_px.is_finite()
+        || !(0.0..=5.0).contains(&simplify_px)
+    {
+        return Err("Invalid raster vectorization settings".into());
+    }
+    let path = Path::new(&image_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 64 * 1024 * 1024
+        || !path.extension().is_some_and(|v| {
+            v.eq_ignore_ascii_case("png")
+                || v.eq_ignore_ascii_case("jpg")
+                || v.eq_ignore_ascii_case("jpeg")
+        })
+    {
+        return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+    }
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(&image_path)
+            .map_err(db_err)?
+            .take(64 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 64 * 1024 * 1024
+            || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+        {
+            return Err("Invalid PNG or JPEG image".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let result = response_json(
+            client
+                .post(format!("{BASE}/print/raster-vectorize"))
+                .bearer_auth(&token)
+                .json(&json!({"sha256":hash,"threshold":threshold,
+                              "min_area_px":min_area_px,"simplify_px":simplify_px}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let parameters = json!({"threshold":threshold,"min_area_px":min_area_px,
+                            "simplify_px":simplify_px,"format":"svg"})
+    .to_string();
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
+        params![job_id, hash, "raster_vectorize", parameters],
+    ).map_err(db_err)?;
     Ok(result)
 }
 

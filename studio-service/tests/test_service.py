@@ -3,9 +3,11 @@ import struct
 import sys
 import threading
 import time
+import io
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image, ImageDraw
 
 from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
@@ -44,6 +46,7 @@ def test_authentication_and_validation(tmp_path):
         assert client.get("/v1/health").status_code == 401
         health = client.get("/v1/health", headers=AUTH).json()
         assert health["worker_ready"] and not health["generation_available"]
+        assert "raster_vectorize" in health["operations"]
         assert health["worker_capacity"] == {
             "cpu": {"limit": 1, "running": 0},
             "provider": {"limit": 1, "running": 0},
@@ -59,6 +62,28 @@ def test_authentication_and_validation(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest, "scale": 2}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "scale": -1}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "extra": True}).status_code == 422
+
+
+def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):
+    image = Image.new("L", (40, 32), 255)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((3, 3, 36, 28), fill=0)
+    draw.rectangle((12, 10, 27, 21), fill=255)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, encoded.getvalue())
+        response = client.post("/v1/print/raster-vectorize", headers=AUTH,
+                               json={"sha256": digest, "threshold": 128,
+                                     "min_area_px": 1, "simplify_px": 0})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert job["result"]["format"] == "svg"
+        assert job["result"]["contours"] == 2 and job["result"]["holes"] == 1
+        result = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
+        assert result.status_code == 200 and b"<polygon" in result.content
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == encoded.getvalue()
 
 
 def test_diagnostics_require_auth_and_omit_local_paths(tmp_path):

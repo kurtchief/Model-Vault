@@ -29,6 +29,15 @@ count. SVG curves remain unsupported. Imported meshes must already be closed
 and oriented for this kernel; broader untrusted-mesh repair remains a separate
 B5 task.
 
+PNG/JPEG raster art can be thresholded and filtered into a bounded, deterministic
+SVG made from polygon contours. The authenticated service job reports contour,
+hole, size and simplification data, supports cancellation, and publishes only
+after SVG validation. The desktop offers the result as a reviewable SVG file;
+users can then select it in the existing X12 extrusion flow. Direct one-step
+raster-to-X12 submission is still outstanding. Diagonally touching boundaries
+and excessive contour/vertex counts are rejected instead of silently emitting
+ambiguous print geometry.
+
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall
 report. Handles, engraving, structural strength and physical acceptance remain

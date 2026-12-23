@@ -4,16 +4,15 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `198a6bfed77d425f09da2696f58a085ecbcdd6df` (application version `1.2.0`).
-  The optional stencil-bridge increment is tested locally and pending its
-  coherent commit. Preserve untracked `artifacts/`; it is generated
-  validation/recovery content and must not be staged.
-- **Remote/sync:** local and remote both point to `198a6bf`; two reviewed
-  commits were published with a normal fast-forward. Draft PR #1 is updated.
-  All five applicable Actions checks (JavaScript, frontend, backend,
-  studio-service, Rust) passed on `198a6bf`. The prior denied `create_blob`
-  action is not being retried.
+- **Branch/commit:** `codex/meshory-development`; local HEAD and last published
+  commit `5a26150f96bb836035225d0b8992fd90560922b7` (application version
+  `1.2.0`). Bounded raster-to-SVG is tested locally and pending commit.
+  Preserve untracked generated `artifacts/`; do not stage them.
+- **Remote/sync:** cached remote matched `5a26150` before this increment;
+  refresh it before publishing. Draft PR #1 was updated on the previous
+  increment. Earlier Actions checks were green on `198a6bf`; checks for
+  `5a26150` still need review. The prior denied `create_blob` action is not
+  being retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
   closed at 100% by count. The protected provisional baseline is recorded in
@@ -24,41 +23,39 @@
   fully accepted. Template classifications remain 76 not started, 12 partial,
   0 functionally complete, 4 automated-validation complete, and 0 externally
   accepted across all 92 templates. Reference split: 75/1/1 for not-started/
-  partial/automated; additional split: 1/11/3. Shared engines: **2 not started,
-  10 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
-  infrastructure remains partial. The rough scope-weighted implementation
-  estimate remains ~25% for Stage B and ~44% overall; these estimates were not
-  recalculated for this narrow increment and are separate from acceptance.
-- **Implemented this increment:** X11 uses validated manifold union of body,
-  feet and optional lip, standard 6.5 × 2.4 mm magnet pockets at ±13 mm per
-  cell, exact report fields, and no physical-fit claim. The reusable pinned
-  `manifold3d==3.5.4` engine supports closed mesh import/union/difference. X12
-  extrudes nested SVG contours as through-holes, restores depth-two islands,
-  and offers user-selected 0.6–10 mm bridges that reduce the nested-island
-  example to one connected component. Curves, raster vectorization, slicer and
-  physical acceptance remain open.
-- **Latest actual validation:** `studio-service` Python 3.12.16 `compileall`
-  passed; full `pytest` passed **113/113 in 267.62 seconds**. The focused
-  SVG/Gridfinity suite passed 10/10, including hole volume, bridge width,
-  connected-component and exact magnet-center checks. Frontend
-  `npm test -- --reporter=dot` passed 146 tests across 42 files and
-  `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings. `cargo fmt --check` passed; `cargo test --locked --offline` passed
-  216 unit tests, 8 ignored optional diagnostics, and 1 MockRuntime event test
-  in 140.79 seconds. `git diff --check` passed. The pinned `manifold3d` Windows
-  CPython 3.12 wheel is installed in the project service environment.
+  partial/automated; additional split: 1/11/3. Shared engines: **1 not started,
+  11 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
+  infrastructure remains partial. Stage B and overall estimates remain ~25%
+  and ~44% by rough scope weight, separate from acceptance.
+- **Implemented this increment:** X12 retains nested SVG holes, islands and
+  optional 0.6–10 mm bridges. Shared E02 thresholds PNG/JPEG input, filters
+  small components, downsamples to a 1024-pixel maximum edge, traces bounded
+  polygon contours, reports holes and settings, rejects diagonal or overly
+  complex boundaries, supports cancellation and publishes deterministic
+  reviewable SVG artifacts. The authenticated API, durable job queue, Tauri
+  bridge and Printing Studio controls are wired. Direct raster-to-X12
+  extrusion remains the next task; no slicer or physical-fit claim is made.
+- **Latest actual validation:** service `compileall` passed. Full Python tests
+  passed **120/120 in 146.17 seconds** using a short repository-local temp root.
+  A run under the sandbox's deep default temp path had seven unrelated Windows
+  artifact-path failures; the short-path rerun was clean. The final focused
+  raster/API set passed **10/10 in 4.76 seconds**. Frontend
+  `npm.cmd test -- --run` passed **146/146 across 42 files** and
+  `npm.cmd run build` passed with existing OCCT externalization and large-chunk
+  warnings. After `cargo fmt`, `cargo fmt --check` passed;
+  `cargo test --locked --offline` passed **216 unit tests + 1 MockRuntime event
+  test**, 8 opt-in tests ignored, in 141.75 seconds. `git diff --check` passed.
 - **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** commit/publish the tested X12 bridge increment, then start
-  the next unstarted shared engine: bounded raster-to-vector conversion for
-  X12/B6 and later image workflows. Do not stop at this checkpoint.
-- **Next major tasks:** (1) implement thresholded raster contour tracing and
-  reviewable SVG output; (2) add raster-origin hole/island and bridge fixtures
-  to X12; (3) apply Boolean and repair/validation engines to other named B5/B6
-  templates; (4) continue the finite template register and maintain the
-  separate Stage A external-acceptance list.
+- **Current task:** commit and review E02, update the recovery reference,
+  refresh/reconcile remote and publish if permitted, then immediately integrate
+  generated holes/islands/bridges into direct X12 raster-to-print submission.
+- **Next major tasks:** (1) add one-step raster-to-X12 STL/3MF jobs and manifold
+  regressions; (2) apply Boolean and repair/validation engines to named B5/B6
+  templates; (3) continue E03–E11 and all 92 template rows; (4) maintain Stage
+  A external acceptance separately.
 - **Blockers:** no current security denial blocks local work. Stage A manual
   installer, network-share, junction, controlled low-space, corpus, slicer and
   physical acceptance still require the external Windows environment. They do

@@ -585,6 +585,7 @@ pub fn run() {
             studio::studio_inpaint,
             studio::studio_transform_image,
             studio::studio_extrude_svg,
+            studio::studio_raster_vectorize,
             studio::studio_submit_batch,
             studio::studio_create_print,
             studio::studio_job_action,

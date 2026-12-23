@@ -25,6 +25,7 @@ from .print_3mf import create_material_3mf, stl_to_3mf
 from .image_tools import process_image
 from .svg_extrude import extrude_svg
 from .cookie_cutter import create_cutter
+from .raster_vector import raster_to_svg
 from .segmentation import split_stl
 
 
@@ -703,6 +704,9 @@ class Queue:
             elif request["operation"] == "cookie_cutter":
                 result = create_cutter(source, temp, request["width_mm"], request["height_mm"], request["wall_mm"],
                                        request["tip_mm"], progress, cancelled)
+            elif request["operation"] == "raster_vectorize":
+                recipe = {key: request[key] for key in ("threshold", "min_area_px", "simplify_px")}
+                result = raster_to_svg(source, temp, recipe, progress, cancelled)
             else:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
@@ -710,7 +714,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
