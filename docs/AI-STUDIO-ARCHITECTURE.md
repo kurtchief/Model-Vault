@@ -14,11 +14,18 @@ but TripoSR inference and hardware compatibility remain unverified. Other
 providers, remote transport and the remaining studios are planned in the
 sections below.
 
-The print-template service now includes the partial X11 organizer prototype.
-Its local CPU geometry uses 42 mm pitch and 7 mm height units and exports STL
-or 3MF with a dimensional fit report. It has no mating feet or stacking socket,
-so it must not be presented as compatible with a Gridfinity baseplate. Physical
-fit and slicer acceptance remain open.
+The print-template service includes the partial X11 organizer. It uses 42 mm
+pitch and 7 mm height units, constructs per-cell feet and an optional stacking
+lip, and uses the pinned Apache-2.0 `manifold3d==3.5.4` backend to union the
+components and cut four 6.5 × 2.4 mm magnet recesses per cell. The fit report
+includes dimensions and backend status. Screw holes, baseplate/slicer checks
+and physical fit remain open, so physical compatibility is not claimed.
+
+The same bounded Boolean wrapper is used by X12's SVG extrusion engine. It
+turns nested closed contours into through-holes and restores depth-two islands
+using even-odd containment. SVG curves and automatic bridge creation remain
+unsupported. Imported meshes must already be closed and oriented for this
+kernel; broader untrusted-mesh repair remains a separate B5 task.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

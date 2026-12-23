@@ -4,117 +4,64 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest published head
-  `1090bbeb4d85ec302da941b67de911d814bbdcdd`; application version `1.2.0`.
-  Local and remote are synchronized at this implementation commit. Recovery
-  refs/bundle and protected installer artifacts remain preserved; generated
-  `artifacts/` stays untracked and excluded.
-- **Remote/sync:** X12 and X11 foot/clearance/stacking increments are published;
-  draft PR #1 is being refreshed for `1090bbe`. All five applicable checks for
-  the stacking commit were queued at the last check.
-  The
-  earlier `create_blob` denial did not block the later approved pushes.
-  The older `create_blob` denial was specific to that action and is not a
-  blanket ban on Git synchronization. That denied action will not be retried.
-- **Stage A countdown:** **19/19 finite functional acceptance packages
-  complete; zero original functional packages remain outstanding.** The
-  sidecar-aware visible preview path and typed background deferral satisfy the
-  original thumbnail contract; rendering those sidecars inside background
-  workers is tracked separately as an optional optimization. The exact
-  register and evidence are in
-  [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). The **functional completion
-  gate is closed** at 100% by count. The provisional baseline is recorded in
-  [STAGE-A-BASELINE.md](STAGE-A-BASELINE.md). Stage A production acceptance
-  remains open for manual installer, clean-profile, network, reparse-point,
-  low-space, corpus and signing/provider checks.
-- **Stage B:** implementation resumed under the user's explicit authorization.
-  Its finite register is in `STAGE-B-COMPLETION.md`: 0/17 milestones and 0/60
-  named tool capabilities are fully accepted; all 92 templates have explicit
-  classifications (76 not started, 12 partial, 4 with automated validation
-  complete for their implemented workflows). Reference templates split as
-  75 not started, 1 partial and 1 automated-validation complete; additional
-  templates split as 1 not started, 11 partial and 3 automated-validation
-  complete. Shared-engine register: 12 capabilities (3 not started, 9 partial,
-  0 complete); AI integrations: 3 registered and 0 real-inference accepted;
-  infrastructure B2/B13/B15: 3 partial, 0 complete. Overall Stage B has 0/17
-  milestone scopes fully accepted. Scope-weighted implementation estimate remains approximately 25%;
-  overall project estimate is approximately 44% across the larger Studio
-  scope. These are implementation estimates, separate from acceptance. Three
-  provider integrations are registered (TripoSR, ComfyUI and rembg); real
-  inference remains unverified. X12 now uses a shared extrusion engine for up
-  to 16 disjoint closed contours. X11 now has per-cell foot bands matching the
-  documented dimensions and 7 mm total height units, with configurable
-  0.1–0.5 mm per-side XY clearance (0.25 mm nominal), and an optional closed
-  4.4 mm stacking lip. Hardware recesses and external fit remain open.
-- **Latest actual local validation:** On clean committed snapshot
-  `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
-  build and the isolated Windows Tauri no-bundle build passed. The preview is
-  `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes,
-  SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`).
-  On the current working tree, locked offline Cargo tests passed 216 unit tests
-  and one MockRuntime event test; eight optional/network diagnostics were
-  ignored. Cargo check and formatting passed; Clippy passed with six existing
-  warnings. The clean-snapshot IPC/CSP and STEP/IGES smoke checks passed.
-  The preview was launched in the current Windows desktop profile. Its Settings
-  view reported a catalog directory under the distinct `app.modelvault.preview`
-  identifier; the welcome screen showed zero models and prompted for a source,
-  confirming no library root was configured or scanned. The exact profile path
-  is kept local. GitHub Windows validation #105 and Dependency audit #100
-  passed on `6da8325`. The clean `2c0c80a` Stage A snapshot also produced an
-  unsigned isolated NSIS preview installer (8,969,145 bytes; SHA-256
-  `8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`) and
-  matching MSI (12,455,936 bytes; SHA-256
-  `2AE3BFC96CA3E7C7CFD8C40BC61D15304F8EFB8E8C89C05A6C3449CD96C79643`). The
-  package acceptance script verified both hashes, unsigned status, app id and
-  versions. An elevated MSI administrative extraction passed and verified the
-  extracted executable as ModelVault Preview 1.2.0. Install/upgrade/rollback
-  acceptance remains open.
-  The JavaScript audit found high-severity `parse5` advisories through pinned
-  `jsdom 26.1.0`; upgrading the exact test dependency to `jsdom 31.3.0` removed
-  the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
-  `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
-  audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
-- **Latest Stage B validation:** X11 stacking tests passed 6/6; the complete
-  studio-service suite passed 111/111 in 188.19 seconds; full Vitest passed
-  146/146; Python `compileall` passed; and the frontend production build
-  passed (with existing OCCT externalization and large-chunk warnings). The
-  full Python suite used a workspace-local temp root, removed after the run.
-  Earlier X12-focused Vitest passed 3/3 and five focused Python tests passed,
-  including multi-contour
-  closed 3MF output, nested-hole rejection, cookie-cutter regression and
-  reproducible export; Python `compileall` passed. The initial frontend check
-  asserted Printing Studio copy in an AI Studio-only server render; that
-  misplaced assertion was removed and the focused test passed on rerun. The prior
-  X13 full validation remains: Vitest 146/146; Python service tests 105/105
-  (4m33s) and `compileall` passed using the
-  existing Python 3.12.16 `.venv`; `uv` is not on PATH. `cargo test --locked
-  --offline` passed 216 tests, eight optional/network diagnostics ignored, and
-  one MockRuntime event test. The targeted X13 Rust test passed 1/1. Rust
-  formatting, check and Clippy passed; Clippy reports six existing warnings.
-- **Cargo storage:** after the full Rust validation, `src-tauri/target` is
-  **11.11 GiB** (debug 8.25 GiB, release 2.85 GiB). This is above the 10 GiB
-  target but below the 15 GiB cleanup-review threshold; no cleanup ran. The
-  largest generated directories are debug/build 7.10 GiB (2.83 GiB under
-  Model-Vault build hashes, including a 1.17 GiB `.lib`) and debug/incremental
-  0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
-  measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
-  preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Continue X11 hardware recesses and strengthen model-level
-  manifold acceptance. Stage A is
-  baselined for functional development; external production acceptance remains
-  open and is not blocking Stage B.
-- **Next major tasks:** (1) complete X11 hardware recesses and model-level
-  manifold checks; (2) add supported hole/bridge semantics and raster
-  vectorization to the shared SVG engine, then integrate X12; (3) advance other
-  high-priority shared-engine and template requirements in
-  `STAGE-B-COMPLETION.md`; (4) continue the consolidated Stage A external
-  acceptance checklist separately.
-- **External blockers:** Stage A clean install, upgrade/rollback, uninstall,
-  clean-profile WebView2, mapped network, junction/reparse-point, controlled
-  low-space, independent corpus, slicer and hardware checks remain open for
-  production acceptance. The user will perform or authorize these separately.
-  They do not block functional Stage B work. No current security denial is
-  active; publication still uses reviewed GitHub operations.
+- **Branch/commit:** `codex/meshory-development`; current committed HEAD is
+  `5b138fb3a9cad9cf0d9a5cfa58d133596b0cdc33` (version `1.2.0`). This X11,
+  shared-Boolean and X12 increment is validated in the working tree and is
+  awaiting its coherent local commit. Preserve untracked `artifacts/`; it is
+  generated validation/recovery content and must not be staged.
+- **Remote/sync:** cached remote branch also points to `5b138fb`. The outgoing
+  increment is not yet published. Prior normal GitHub synchronization succeeded
+  after the permission setting changed; the old denied `create_blob` action is
+  not being retried. Before the next push, fetch, review the exact outgoing
+  files/history for public safety, then publish the reviewed commit and refresh
+  draft PR #1 if permitted.
+- **Stage A countdown:** **19/19 finite functional packages complete; zero
+  original functional requirements outstanding.** The functional gate is
+  closed at 100% by count. The protected provisional baseline is recorded in
+  [STAGE-A-BASELINE.md](STAGE-A-BASELINE.md); installer, clean-profile, network,
+  reparse-point, low-space, corpus and signing/provider acceptance remains
+  separately open and does not block Stage B implementation.
+- **Stage B register:** 0/17 milestone scopes and 0/60 named tool capabilities
+  fully accepted. Template classifications remain 76 not started, 12 partial,
+  0 functionally complete, 4 automated-validation complete, and 0 externally
+  accepted across all 92 templates. Reference split: 75/1/1 for not-started/
+  partial/automated; additional split: 1/11/3. Shared engines: **2 not started,
+  10 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
+  infrastructure remains partial. The rough scope-weighted implementation
+  estimate remains ~25% for Stage B and ~44% overall; these estimates were not
+  recalculated for this narrow increment and are separate from acceptance.
+- **Implemented this increment:** X11 now has validated manifold union of body,
+  feet and optional lip, standard 6.5 × 2.4 mm magnet pockets at ±13 mm per
+  cell, exact report fields, and no physical-fit claim. The reusable pinned
+  `manifold3d==3.5.4` engine supports closed mesh import/union/difference. X12
+  now extrudes nested SVG contours as through-holes and restores depth-two
+  islands with even-odd semantics. Automatic bridges, curves, raster
+  vectorization, slicer and physical acceptance remain open.
+- **Latest actual validation:** `studio-service` Python 3.12.16 `compileall`
+  passed; full `pytest` passed **113/113 in 155.46 seconds** using a temporary
+  directory inside the service workspace, removed after the run. Focused SVG
+  and Gridfinity tests passed 10/10; Boolean contract test passed 1/1. Frontend
+  `npm test -- --reporter=dot` passed 146 tests across 42 files and `npm run
+  build` passed. Vite still reports existing OCCT externalization and large
+  chunk warnings. `git diff --check` passed. No Rust source changed or Rust
+  validation was repeated. `manifold3d` is pinned and locked; its Windows CPython
+  3.12 wheel installed into the project service environment.
+- **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
+  (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
+  cleanup ran in this increment. Protected Stage A preview and installer
+  artifacts remain untouched.
+- **Current task:** commit and review the tested X11/Boolean/X12 increment, then
+  continue with the highest-priority missing X12 stencil functionality and
+  other shared-engine consumers. Do not stop at this checkpoint.
+- **Next major tasks:** (1) add practical bridge/connected-stencil semantics
+  for nested island output; (2) apply Boolean and repair/validation capabilities
+  to the next named B5/B6 templates; (3) continue the finite per-template and
+  engine register in priority order; (4) keep Stage A external acceptance
+  tracked separately.
+- **Blockers:** no current security denial blocks local work. Stage A manual
+  installer, network-share, junction, controlled low-space, corpus, slicer and
+  physical acceptance still require the external Windows environment. They do
+  not block independent Studio implementation.
 
 ### Recent completed increments
 

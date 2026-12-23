@@ -1034,14 +1034,21 @@ def test_svg_extrusion_supports_disconnected_contours_in_closed_3mf(tmp_path):
     assert max(float(vertex.attrib["z"]) for vertex in vertices) == pytest.approx(3)
 
 
-def test_svg_extrusion_rejects_nested_contours_without_publishing(tmp_path):
-    from meshory.svg_extrude import normalized_polygons
-
-    source = tmp_path / "nested-contours.svg"
-    source.write_text('<svg><polygon points="0,0 10,0 10,10 0,10"/>'
-                      '<polygon points="2,2 8,2 8,8 2,8"/></svg>', encoding="utf-8")
-    with pytest.raises(ValueError, match="Nested SVG contours and holes"):
-        normalized_polygons(source, 20, lambda: False)
+def test_svg_extrusion_uses_nested_contours_as_through_holes_and_islands(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        svg = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/>'
+                     b'<polygon points="2,2 8,2 8,8 2,8"/>'
+                     b'<polygon points="4,4 6,4 6,6 4,6"/></svg>')
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":svg,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["contours"] == 3
+        assert job["result"]["holes"] == 1
+        assert job["result"]["closed_manifold_output"] is True
+        # (20² - 12² + 4²) × 3 mm after width normalization.
+        assert job["result"]["solid_volume_mm3"] == pytest.approx(816, rel=1e-5)
 
 
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
@@ -1087,6 +1094,19 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
             "upper_chamfer": 1.9, "height": 4.4, "top_flat_mm": 0.6,
         }
         assert report["magnet_and_screw_recesses"] is False
+        assert report["screw_recesses"] is False
+        assert report["magnet_recesses"]["diameter_mm"] == 6.5
+        assert report["magnet_recesses"]["depth_mm"] == 2.4
+        assert report["magnet_recesses"]["holes_per_cell"] == 4
+        assert len(report["magnet_recesses"]["centers_mm"]) == 16
+        assert set(map(tuple, report["magnet_recesses"]["centers_mm"])) == {
+            (x, y) for x in (-34.0, -8.0, 8.0, 34.0)
+            for y in (-34.0, -8.0, 8.0, 34.0)
+        }
+        assert report["boolean_backend"] == "manifold3d 3.5.4"
+        assert report["closed_manifold_output"] is True
+        assert job["result"]["solid_volume_mm3"] > 0
+        assert job["result"]["boolean_triangles"] == job["result"]["triangles"]
 
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
         assert package.status_code == 200
@@ -1147,6 +1167,20 @@ def test_gridfinity_foot_profile_is_closed_and_has_documented_dimensions():
     assert max(point[0] for point in bottom) == pytest.approx(17.8)
     assert min(point[2] for point in points) == 0
     assert max(point[2] for point in points) == pytest.approx(4.75)
+
+
+def test_gridfinity_body_floor_closes_to_the_reported_cavity_floor():
+    from meshory.gridfinity import GridfinityBin, _axes, _occupancy
+
+    recipe = GridfinityBin(shape="gridfinity").model_dump(mode="json")
+    xs, ys, zs = _axes(recipe)
+    occupied = _occupancy(recipe, xs, ys, zs, lambda: False)
+    center_x = next(i for i, (low, high) in enumerate(zip(xs, xs[1:])) if low < 0 < high)
+    center_y = next(i for i, (low, high) in enumerate(zip(ys, ys[1:])) if low < 0 < high)
+    nx, ny = len(xs)-1, len(ys)-1
+    assert zs == [4.75, 7.0, 21.0]
+    assert occupied[center_y * nx + center_x] == 1
+    assert occupied[ny * nx + center_y * nx + center_x] == 0
 
 
 def test_gridfinity_output_respects_total_height_and_repeats_identically(tmp_path):

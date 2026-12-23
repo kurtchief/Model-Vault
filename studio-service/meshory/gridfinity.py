@@ -1,8 +1,7 @@
-"""Bounded Gridfinity bin with deterministic per-cell mating-foot profiles.
+"""Bounded Gridfinity bin with deterministic foot and optional stacking profiles.
 
-The foot profile follows the documented community dimensions. Printer and
-baseplate fit still require external acceptance; the stacking socket is not
-implemented by this generator yet.
+Nominal dimensions follow the documented community profile. Printer and
+baseplate fit still require external acceptance.
 """
 
 import struct
@@ -10,8 +9,10 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+import manifold3d
 
 from .mesh import Cancelled, process_stl
+from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles, union_closed_meshes
 from .mesh_edit import normal
 
 PITCH_MM = 42.0
@@ -149,8 +150,8 @@ def _stacking_lip_triangles(width: float, depth: float, z_base: float):
 def _occupancy(recipe: dict, xs: list[float], ys: list[float], zs: list[float],
                cancelled) -> bytearray:
     nx, ny, nz = len(xs) - 1, len(ys) - 1, len(zs) - 1
-    width = recipe["cells_x"] * 42.0 - 0.5
-    depth = recipe["cells_y"] * 42.0 - 0.5
+    width = recipe["cells_x"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
+    depth = recipe["cells_y"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
     half_x, half_y = width / 2, depth / 2
     wall = recipe["wall_mm"]
     inner_x0, inner_x1 = -half_x + wall, half_x - wall
@@ -167,7 +168,7 @@ def _occupancy(recipe: dict, xs: list[float], ys: list[float], zs: list[float],
                 inside = -half_x < px < half_x and -half_y < py < half_y
                 if not inside:
                     continue
-                if z < recipe["floor_mm"]:
+                if z < zs[1]:
                     solid = True
                 else:
                     open_x = _inside_open_compartment(
@@ -226,52 +227,62 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
     if not triangle_count or triangle_count > 100_000:
         raise ValueError("Organizer output exceeds the bounded triangle limit")
 
-    with destination.open("xb") as output:
-        output.write(b"Meshory grid organizer mm".ljust(80, b"\0"))
-        output.write(struct.pack("<I", 0))
-        written = 0
-        for k in range(nz):
+    if cancelled():
+        raise Cancelled()
+    body: list[tuple] = []
+    for k in range(nz):
+        for j in range(ny):
+            for i in range(nx):
+                index = (k * ny + j) * nx + i
+                if not occupied[index]:
+                    continue
+                for direction, exposed in enumerate(_exposed(occupied, i, j, k, nx, ny, nz)):
+                    if not exposed:
+                        continue
+                    points = _face_vertices(direction, xs[i], xs[i + 1],
+                                            ys[j], ys[j + 1], zs[k], zs[k + 1])
+                    body.extend(((points[0], points[1], points[2]),
+                                 (points[0], points[2], points[3])))
+        progress(0.2 + 0.5 * (k + 1) / nz)
+
+    solids = [from_triangles(body)]
+    for cell_y in range(validated["cells_y"]):
+        for cell_x in range(validated["cells_x"]):
             if cancelled():
                 raise Cancelled()
-            for j in range(ny):
-                for i in range(nx):
-                    index = (k * ny + j) * nx + i
-                    if not occupied[index]:
-                        continue
-                    for direction, exposed in enumerate(_exposed(occupied, i, j, k, nx, ny, nz)):
-                        if not exposed:
-                            continue
-                        points = _face_vertices(direction, xs[i], xs[i + 1],
-                                                ys[j], ys[j + 1], zs[k], zs[k + 1])
-                        for a, b, c in ((points[0], points[1], points[2]),
-                                        (points[0], points[2], points[3])):
-                            output.write(struct.pack(
-                                "<12fH", *normal((a, b, c)), *a, *b, *c, 0
-                            ))
-                        written += 1
-            progress(0.2 + 0.7 * (k + 1) / nz)
-        written *= 2
-        for cell_y in range(validated["cells_y"]):
-            for cell_x in range(validated["cells_x"]):
-                if cancelled():
-                    raise Cancelled()
-                center_x = (cell_x - (validated["cells_x"] - 1) / 2) * PITCH_MM
-                center_y = (cell_y - (validated["cells_y"] - 1) / 2) * PITCH_MM
-                for triangle in _foot_triangles(center_x, center_y,
-                                                validated["xy_clearance_mm"]):
-                    output.write(struct.pack("<12fH", *normal(triangle),
-                                             *(value for point in triangle for value in point), 0))
-                    written += 1
-        if validated["include_stacking_lip"]:
-            for triangle in _stacking_lip_triangles(width, depth,
-                                                    validated["height_units"] * BASE_HEIGHT_MM):
-                output.write(struct.pack("<12fH", *normal(triangle),
-                                         *(value for point in triangle for value in point), 0))
-                written += 1
-        if written != face_count * 2 + foot_count * 60 + lip_count:
-            raise RuntimeError("Organizer surface count changed during export")
-        output.seek(80)
-        output.write(struct.pack("<I", written))
+            center_x = (cell_x - (validated["cells_x"] - 1) / 2) * PITCH_MM
+            center_y = (cell_y - (validated["cells_y"] - 1) / 2) * PITCH_MM
+            solids.append(from_triangles(_foot_triangles(
+                center_x, center_y, validated["xy_clearance_mm"]
+            )))
+    if validated["include_stacking_lip"]:
+        solids.append(from_triangles(_stacking_lip_triangles(
+            width, depth, validated["height_units"] * BASE_HEIGHT_MM
+        )))
+    progress(0.75)
+    combined = union_closed_meshes(solids)
+    magnet_centers = []
+    for cell_y in range(validated["cells_y"]):
+        for cell_x in range(validated["cells_x"]):
+            center_x = (cell_x - (validated["cells_x"] - 1) / 2) * PITCH_MM
+            center_y = (cell_y - (validated["cells_y"] - 1) / 2) * PITCH_MM
+            magnet_centers.extend((center_x + dx, center_y + dy)
+                                  for dx in (-13.0, 13.0) for dy in (-13.0, 13.0))
+    cutters = [manifold3d.Manifold.cylinder(2.4, 3.25, circular_segments=48)
+               .translate((x, y, 0)) for x, y in magnet_centers]
+    combined = subtract_closed_meshes(combined, cutters)
+    if combined.num_tri() > 1_000_000:
+        raise ValueError("Boolean output exceeds the bounded triangle limit")
+    if cancelled():
+        raise Cancelled()
+    with destination.open("xb") as output:
+        output.write(b"Meshory grid organizer mm".ljust(80, b"\0"))
+        output.write(struct.pack("<I", combined.num_tri()))
+        for triangle in to_triangles(combined):
+            output.write(struct.pack("<12fH", *normal(triangle),
+                                     *(value for point in triangle for value in point), 0))
+        output.flush()
+    progress(0.9)
 
     result = process_stl(destination, None, 1, (0, 0, 0), progress, cancelled)
     if result["degenerate_triangles"]:
@@ -279,6 +290,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
     progress(1.0)
     return {
         **result,
+        "solid_volume_mm3": combined.volume(),
+        "boolean_triangles": combined.num_tri(),
         "format": "stl",
         "units": "mm",
         "template": "X11",
@@ -311,6 +324,12 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                                         "top_flat_mm": 0.6}
                                       if validated["include_stacking_lip"] else None,
             "magnet_and_screw_recesses": False,
-            "compatibility_note": "Foot dimensions follow the documented profile, but baseplate and physical fit are not validated. Stacking lip and hardware recesses are not included.",
+            "magnet_recesses": {"diameter_mm": 6.5, "depth_mm": 2.4,
+                                "centers_mm": magnet_centers,
+                                "holes_per_cell": 4, "circle_segments": 48},
+            "screw_recesses": False,
+            "boolean_backend": "manifold3d 3.5.4",
+            "closed_manifold_output": True,
+            "compatibility_note": ("Grid pitch, feet, height units, optional stacking profile, and magnet pockets follow documented dimensions. Physical fit, slicer acceptance, and printer-specific tolerances remain unverified."),
         },
     }

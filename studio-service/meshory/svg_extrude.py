@@ -1,4 +1,4 @@
-"""Extrude bounded, disjoint SVG polygon and straight-line path contours."""
+"""Extrude bounded SVG polygons, including nested through-hole contours."""
 
 import math
 import re
@@ -6,6 +6,7 @@ import struct
 from xml.etree import ElementTree as ET
 
 from .mesh import Cancelled, process_stl
+from .mesh_boolean import from_triangles, subtract_closed_meshes, union_closed_meshes, to_triangles
 from .mesh_edit import normal
 
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
@@ -158,9 +159,30 @@ def normalized_polygons(source, width, cancelled):
             if any(_segments_intersect(a, polygon[(index+1)%len(polygon)], b, other[(j+1)%len(other)])
                    for index, a in enumerate(polygon) for j, b in enumerate(other)):
                 raise ValueError("SVG contours must not intersect or touch; holes are unsupported")
-            if _point_inside(polygon[0], other) or _point_inside(other[0], polygon):
-                raise ValueError("Nested SVG contours and holes are unsupported")
     return polygons
+
+
+def _contour_depths(polygons):
+    """Return even-odd nesting depth for nonintersecting SVG contours."""
+    areas = [abs(sum(polygon[i][0] * polygon[(i+1) % len(polygon)][1]
+                     - polygon[(i+1) % len(polygon)][0] * polygon[i][1]
+                     for i in range(len(polygon))) / 2) for polygon in polygons]
+    parents = []
+    for index, polygon in enumerate(polygons):
+        containers = [other for other, candidate in enumerate(polygons)
+                      if other != index and _point_inside(polygon[0], candidate)]
+        parents.append(min(containers, key=lambda other: areas[other]) if containers else None)
+    depths = []
+    for index in range(len(polygons)):
+        depth, parent, visited = 0, parents[index], {index}
+        while parent is not None:
+            if parent in visited:
+                raise ValueError("SVG contour containment is cyclic")
+            visited.add(parent)
+            depth += 1
+            parent = parents[parent]
+        depths.append(depth)
+    return parents, depths
 
 
 def normalized_polygon(source, width, cancelled):
@@ -172,8 +194,11 @@ def normalized_polygon(source, width, cancelled):
 
 def extrude_svg(source, destination, width, height, progress, cancelled):
     polygons = normalized_polygons(source, width, cancelled)
-    triangles = []
+    parents, depths = _contour_depths(polygons)
+    shells = []
     for polygon_index, points in enumerate(polygons):
+        if cancelled():
+            raise Cancelled()
         n = len(points)
         remaining, caps = list(range(n)), []
         while len(remaining) > 3:
@@ -190,6 +215,7 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
         caps.append(tuple(remaining))
         def point(i,z):
             return (*points[i],z)
+        triangles = []
         for a,b,c in caps:
             triangles.extend(((point(a,height),point(b,height),point(c,height)),
                               (point(c,0),point(b,0),point(a,0))))
@@ -197,7 +223,34 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
             b = (a+1)%n
             triangles.extend(((point(a,0),point(b,0),point(b,height)),
                               (point(a,0),point(b,height),point(a,height))))
-        progress(0.7 * (polygon_index+1) / len(polygons))
+        shells.append(from_triangles(triangles))
+        progress(0.65 * (polygon_index+1) / len(polygons))
+    if cancelled():
+        raise Cancelled()
+    children = {index: [] for index in range(len(polygons))}
+    roots = []
+    for index, parent in enumerate(parents):
+        if parent is None:
+            roots.append(index)
+        else:
+            children[parent].append(index)
+
+    def region(index):
+        holes = [shells[child] for child in children[index]
+                 if depths[child] == depths[index] + 1]
+        result = subtract_closed_meshes(shells[index], holes)
+        islands = [region(island) for hole in children[index]
+                   if depths[hole] == depths[index] + 1
+                   for island in children[hole]
+                   if depths[island] == depths[index] + 2]
+        return union_closed_meshes((result, *islands)) if islands else result
+
+    solid = union_closed_meshes(region(root) for root in roots)
+    if solid.num_tri() > 1_000_000:
+        raise ValueError("SVG extrusion exceeds the bounded triangle limit")
+    triangles = list(to_triangles(solid))
+    if cancelled():
+        raise Cancelled()
     with destination.open("xb") as output:
         output.write(b"Meshory SVG extrusion mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
         for triangle in triangles:
@@ -206,4 +259,6 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
                          lambda value: progress(0.7 + 0.3 * value), cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("SVG dimensions exceed STL precision")
-    return {**result,"format":"stl","units":"mm","contours":len(polygons)}
+    return {**result,"format":"stl","units":"mm","contours":len(polygons),
+            "holes":sum(depth % 2 for depth in depths),
+            "solid_volume_mm3":solid.volume(), "closed_manifold_output":True}
