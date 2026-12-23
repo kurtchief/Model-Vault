@@ -80,6 +80,19 @@ documentation, with no credentials, personal data, private infrastructure,
 model-library data or unrelated environment information. The earlier exact
 `create_blob` denial remains respected and is not retried.
 
+## X12 hosted validation and live checkpoint refresh — 2026-12-23
+
+The local and remote development branch were verified equal at
+`55063605dcbb49d96847b2933a41c45247e45147`; draft PR #1 was updated with the
+X12 feature and focused validation evidence. On that commit, hosted frontend
+and studio-service jobs passed, as did the Rust and JavaScript dependency
+audits. The Windows backend job was still in progress at the latest check and
+had not advanced beyond its `New-Item ... dist` setup step, so no Windows
+backend result is claimed.
+This progress refresh corrects the earlier pre-commit X12 status in
+`docs/PROGRESS.md`. It changes no application code and excludes generated
+artifacts.
+
 ## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
