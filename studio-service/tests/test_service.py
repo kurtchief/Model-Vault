@@ -389,6 +389,30 @@ def test_lossless_stl_archive_is_deterministic_and_preserves_source(tmp_path):
     assert not cancelled_output.exists()
 
 
+def test_stl_to_obj_conversion_is_deterministic_and_preserves_faces(tmp_path):
+    original = stl(2)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        assert "stl_to_obj" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        output_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"stl_to_obj", "sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["format"] == "obj" and result["triangles"] == 2 and result["vertices"] == 3
+            output_hashes.append(result["sha256"])
+            text = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content.decode("ascii")
+            assert result["output_bytes"] == len(text.encode("ascii"))
+            assert text.count("\nv ") == 3 and text.count("\nvn ") == 2
+            assert text.count("\nf 1//") == 2
+        assert output_hashes[0] == output_hashes[1]
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"stl_to_obj", "sha256":digest, "scale":2}).status_code == 422
+
+
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):
     vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]

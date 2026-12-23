@@ -1021,3 +1021,28 @@ locked offline Cargo passed 217 unit tests and one MockRuntime test, with eight
 ignored. The full service suite passed 131/131 in 154.01 seconds with archive
 support and cancellation tests included.
 Generated `artifacts/` and pytest temp output are excluded.
+
+## B5 deterministic STL-to-OBJ conversion review — 2026-12-23
+
+This increment adds a bounded, deterministic binary STL-to-Wavefront OBJ
+conversion through the existing authenticated Studio job pipeline and
+Processing Center. It validates the source STL, preserves triangle winding,
+deduplicates identical coordinate tuples, writes geometric per-face normals,
+records source SHA-256 and output counts, supports cancellation, and leaves the
+source artifact unchanged. Tauri recognizes and validates OBJ exports and
+retains source lineage for catalog import.
+
+Outgoing files: `studio-service/meshory/mesh_convert.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `docs/STAGE-B-COMPLETION.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/PROGRESS.md`, and this review. The
+regression fixture is synthetic; no user models, credentials, personal data,
+private infrastructure details, private paths, or generated build artifacts
+are included. Untracked `artifacts/` and local pytest temporary directories are
+excluded from publication.
+
+Focused OBJ/archive tests passed 2/2 and Python compileall passed. Vitest passed
+146/146; the production frontend build passed with existing OCCT externalization
+and chunk-size warnings. Cargo formatting passed and locked offline Cargo
+passed 217 unit tests plus one MockRuntime event test, with eight ignored. The full `studio-service/tests` suite passed 132/132 in 166.05 seconds on Python 3.12.16; the focused OBJ/archive file passed 2/2. This increment is ready for commit after the final diff review.

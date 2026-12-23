@@ -4,56 +4,50 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest published commit
-  `30c7c29` (application version `1.2.0`). Lossless STL archiving is local.
-  Preserve untracked generated `artifacts/`; do not stage.
-- **Remote/sync:** local and remote matched at `30c7c29` after normal
-  fast-forward publication and draft PR #1 was updated. GitHub run lookup
-  returned no Actions runs for that head yet. The earlier denied `create_blob`
-  action was not retried.
-- **Stage A countdown:** **19/19 finite functional packages complete; zero
-  original functional requirements outstanding.** The functional gate is
-  closed at 100% by count. The protected provisional baseline is recorded in
-  [STAGE-A-BASELINE.md](STAGE-A-BASELINE.md); installer, clean-profile, network,
-  reparse-point, low-space, corpus and signing/provider acceptance remains
-  separately open and does not block Stage B implementation.
-- **Stage B register:** 0/17 milestone scopes and 0/60 named tool capabilities
-  fully accepted. Template classifications remain 76 not started, 12 partial,
-  0 functionally complete, 4 automated-validation complete, and 0 externally
-  accepted across all 92 templates. Reference split: 75/1/1 for not-started/
-  partial/automated; additional split: 1/11/3. Shared engines: **1 not started,
-  11 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
-  infrastructure remains partial. Stage B and overall estimates remain ~25%
-  and ~44% by rough scope weight, separate from acceptance.
-- **Implemented this increment:** B5 mesh editing now fills simple planar STL
-  boundary loops (up to 256 vertices), reports unsupported holes, repairs
-  consistent winding and outward orientation for closed components, and
-  measures vertex-clustering displacement. A separate `compress_stl` job
-  creates a deterministic, lossless ZIP with a checksum manifest. These
-  operations preserve their source artifacts and have bounded synthetic tests.
-- **Latest actual validation:** the integrated full service suite passed
-  **131/131 in 154.01 seconds** on Python 3.12.16. The archive regression passed
-  **1/1 in 3.40 seconds** with deterministic output and cancellation checks.
-  The latest Rust run passed **217 unit tests + 1 MockRuntime event test**,
-  with 8 ignored, in 134.74 seconds; `cargo fmt --check` passed. Frontend
-  tests passed **146/146 across 42 files** and
-  the production build passed with existing OCCT externalization and large
-  chunk warnings. Python `compileall` and `git diff --check` passed.
-- **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
-  (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
-  cleanup ran in this increment. Protected Stage A preview and installer
-  artifacts remain untouched.
-- **Current task:** commit and publish the integrated lossless STL archive and
-  Tauri bridge update, then continue with the next B5 requirement.
-- **Next major tasks:** (1) extend bounded mesh inspection/repair coverage;
-  (2) extend E07 operations and formats; (3) integrate reusable engines across more of
-  the 92 template rows; (4) continue B2–B16 implementation while Stage A
-  external acceptance remains separate.
-- **Blockers:** no current security denial blocks local work. Stage A manual
-  installer, network-share, junction, controlled low-space, corpus, slicer and
-  physical acceptance still require the external Windows environment. They do
-  not block independent Studio implementation.
-
+- **Branch/commit:** `codex/meshory-development`; published base `bf4a91a`
+  (version `1.2.0`). The active local increment adds deterministic binary
+  STL-to-OBJ export. Keep generated `artifacts/` untracked and untouched.
+- **Remote/sync:** local published head and cached `origin` both matched at
+  `bf4a91a` before this increment. No new denial occurred. The old denied
+  create_blob action was not retried. Publish this new reviewed increment only
+  through the normal approved push flow; update draft PR #1 and inspect hosted
+  checks after publication.
+- **Stage A:** 19/19 original functional packages complete; zero functional
+  requirements outstanding. The protected provisional baseline remains in
+  `STAGE-A-BASELINE.md`; production acceptance remains separately open.
+- **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
+  accepted. Template classifications: 76 not started, 12 partial, 0 functionally
+  complete, 4 automated-validation complete, 0 externally accepted. Reference
+  split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
+  partial; 3 AI providers registered, 0 real-inference accepted. B5/E07 gains
+  binary STL-to-OBJ conversion; this does not promote a template or engine to
+  complete. Approximate scope estimates remain Stage A 100% functional, Stage B
+  25%, overall 44%; these are separate from external acceptance.
+- **Implemented this increment:** validated binary STL is converted to
+  deterministic Wavefront OBJ with deduplicated exact-coordinate vertices,
+  per-triangle geometric normals, original winding, source SHA-256, triangle
+  and vertex counts, output size, cancellation and source preservation. The
+  operation is available from Processing Center and can be imported to the
+  catalog with lineage.
+- **Latest actual validation:** focused OBJ and archive regressions passed 2/2
+  (69 deselected); `compileall` passed. Vitest passed 146/146 and the frontend
+  production build passed with existing OCCT externalization and large-chunk
+  warnings. `cargo fmt --check` passed; locked offline Cargo passed 217 unit
+  tests and one MockRuntime test (8 ignored). Full
+  `studio-service/tests` suite passed **132/132 in 166.05 seconds** on Python
+  3.12.16.
+- **Cargo storage:** last measured total 11.11 GiB (`debug` 8.25 GiB,
+  `release` 2.85 GiB), below the 15 GiB review trigger. No cleanup in this
+  increment. Protected Stage A artifacts remain untouched.
+- **Current task:** commit and synchronize this validated OBJ increment, then
+  immediately begin the next highest-priority unblocked B5 requirement.
+- **Next major tasks:** expand validated mesh conversion/repair coverage;
+  integrate shared engines into relevant template workflows; continue the B2–B16
+  register. Keep Stage A external installer, network-share, junction, low-space,
+  corpus, slicer, physical and signing acceptance visible but separate.
+- **Blockers:** external Stage A release checks still need the Windows/manual
+  acceptance environment. No user action is needed for the current local
+  implementation.
 ### Recent completed increments
 
 - `201aaf6` clears detached-source resume markers transactionally; `8046016`

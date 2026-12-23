@@ -587,7 +587,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','stl_to_obj','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -943,6 +943,8 @@ pub async fn studio_export(
                 "zip"
             } else if job["result"]["format"] == "3mf" {
                 "3mf"
+            } else if job["result"]["format"] == "obj" {
+                "obj"
             } else if job["request"]["operation"] == "raster_vectorize"
                 && job["result"]["format"] == "svg"
             {
@@ -958,6 +960,11 @@ pub async fn studio_export(
             }
             if format == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
                 return Err("Invalid generated PNG".into());
+            }
+            if format == "obj"
+                && !bytes.starts_with(b"# Meshory OBJ export from validated binary STL\n")
+            {
+                return Err("Invalid generated OBJ".into());
             }
             if format == "svg" && !(bytes.starts_with(b"<?xml") || bytes.starts_with(b"<svg")) {
                 return Err("Invalid generated SVG".into());
@@ -1885,6 +1892,7 @@ fn studio_operation_allowed(operation: &str) -> bool {
             | "cluster_stl"
             | "orient_stl"
             | "compress_stl"
+            | "stl_to_obj"
             | "split_stl"
     )
 }
@@ -1897,6 +1905,7 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
             | "cluster_stl"
             | "orient_stl"
             | "compress_stl"
+            | "stl_to_obj"
             | "split_stl"
     )
 }
@@ -1909,8 +1918,10 @@ mod tests {
     fn exposes_mesh_orientation_and_archive_operations_without_transforms() {
         assert!(studio_operation_allowed("orient_stl"));
         assert!(studio_operation_allowed("compress_stl"));
+        assert!(studio_operation_allowed("stl_to_obj"));
         assert!(studio_operation_forbids_transform("orient_stl"));
         assert!(studio_operation_forbids_transform("compress_stl"));
+        assert!(studio_operation_forbids_transform("stl_to_obj"));
         assert!(!studio_operation_allowed("arbitrary_operation"));
     }
 
