@@ -5,12 +5,12 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `fc69bd2` (version `1.2.0`). Implementation commit `8040a6b` adds bounded
-  deterministic GLB/ZIP batch validation and lossless packaging with per-file
+  `dde35dd` (version `1.2.0`). Earlier `8040a6b` adds bounded deterministic
+  GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `fc69bd2`; no local
-  commits are unpublished. The previous push used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `dde35dd`; the current
+  T24 round-trip increment is uncommitted. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
   `3ec9434`; check Actions for the new head after publication.
@@ -29,14 +29,16 @@
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
 - **Implemented this increment:** B5-T24 now converts validated binary STL to
-  little-endian binary PLY, preserving per-face normals, coordinates, winding
-  and triangle indices, with deterministic bytes, checksum/size reporting,
-  source preservation and cancellation cleanup. The UI exposes the conversion
+  little-endian binary PLY and converts its documented bounded PLY schema back
+  to binary STL. Round-trip tests compare every STL triangle record; invalid
+  face indices fail, output normals are recomputed, source hashes are full-file,
+  and cancellation removes unpublished output. The UI exposes both directions
   and catalog import recognizes PLY. T24 remains partial because broader
   format round trips are missing. T48 remains partial because GLB geometry
   optimization and external viewer acceptance are missing.
-- **Latest actual validation:** focused T24 service regression passed 1/1,
-  including output record parsing and deterministic checksum; Vitest 146/146
+- **Latest actual validation:** focused T24 service regressions passed 2/2,
+  including output record parsing, full STL↔PLY triangle-record round trip,
+  invalid index rejection and deterministic checksum; Vitest 146/146
   and frontend production build passed (existing OCCT externalization and
   large-chunk warnings). Cargo format check and the focused Tauri operation
   allowlist test passed. The preceding T48 integration had 138/138 full service
@@ -49,8 +51,11 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** complete the T24 outgoing review, commit, synchronize and
-  inspect CI; then immediately begin the next unblocked P1 requirement.
+- **Current task:** complete the T24 round-trip increment review, commit,
+  synchronize and inspect CI; then immediately begin the next unblocked P1
+  requirement. T48 head `fc69bd2` has passing Windows validation #135 and
+  Dependency audit #130; T24 head `dde35dd` has passing Windows validation #136
+  and Dependency audit #131.
 - **Next major tasks:** expand T24's format matrix with round-trip evidence;
   advance another reusable mesh capability; integrate shared engines into
   applicable templates and continue B2–B16. Keep Stage A external installer,

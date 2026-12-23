@@ -41,11 +41,12 @@ export function StudioWorkspace(){
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const [query,setQuery]=useState('');
- const [formatFilter,setFormatFilter]=useState<'stl'|'glb'|'zip'>('stl');
+ const [formatFilter,setFormatFilter]=useState<'stl'|'ply'|'glb'|'zip'>('stl');
  const [models,setModels]=useState<Model[]>([]);
  const [selected,setSelected]=useState('');
  const selectedModel=models.find(model=>model.id===Number(selected));
  const selectedIsStl=selectedModel?.format.toLowerCase()==='stl';
+ const selectedIsPly=selectedModel?.format.toLowerCase()==='ply';
  const selectedIsGlbBatch=selectedModel?.format.toLowerCase()==='glb'||selectedModel?.format.toLowerCase()==='zip';
  const [scale,setScale]=useState(1);
  const [translation,setTranslation]=useState([0,0,0]);
@@ -298,8 +299,8 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'compress_glb_batch'|'stl_to_obj'|'stl_to_ply'|'simplify_stl'|'split_stl'){
-  if(!connected||!selected||(operation==='compress_glb_batch'?!selectedIsGlbBatch:!selectedIsStl))return;
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'compress_glb_batch'|'stl_to_obj'|'stl_to_ply'|'ply_to_stl'|'simplify_stl'|'split_stl'){
+  if(!connected||!selected||(operation==='compress_glb_batch'?!selectedIsGlbBatch:operation==='ply_to_stl'?!selectedIsPly:!selectedIsStl))return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
   if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
   if(operation==='simplify_stl'&&(!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49_999))return;
@@ -554,7 +555,7 @@ export function StudioWorkspace(){
     <button disabled={!imagePath||!editPrompt.trim()||busy} onClick={()=>void transformImage()}>Transform image copy</button>
    </>:<p>Configure the optional local ComfyUI provider to enable masked editing.</p>}
   </section>}
-  {section==='Model Workshop'&&<><h3>Model workshop</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Format<select value={formatFilter} onChange={e=>setFormatFilter(e.target.value as 'stl'|'glb'|'zip')}><option value="stl">STL</option><option value="glb">GLB</option><option value="zip">ZIP archive</option></select></label><button disabled={busy}>Search</button></form>
+  {section==='Model Workshop'&&<><h3>Model workshop</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Format<select value={formatFilter} onChange={e=>setFormatFilter(e.target.value as 'stl'|'ply'|'glb'|'zip')}><option value="stl">STL</option><option value="ply">PLY</option><option value="glb">GLB</option><option value="zip">ZIP archive</option></select></label><button disabled={busy}>Search</button></form>
    <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name} · {m.format.toUpperCase()}</option>)}</select></label>
    <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
@@ -575,6 +576,7 @@ export function StudioWorkspace(){
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('stl_to_obj')}>Convert STL to OBJ</button>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('stl_to_ply')}>Convert STL to binary PLY</button>
+    <button disabled={!connected||!selected||!selectedIsPly||busy} onClick={()=>void editMesh('ply_to_stl')}>Convert binary PLY to STL</button>
     {selectedIsGlbBatch&&<button disabled={!connected||busy} onClick={()=>void editMesh('compress_glb_batch')}>Batch-compress GLB or ZIP archive</button>}</>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
    {!connected?<p>Connect to load executable presets.</p>:<>

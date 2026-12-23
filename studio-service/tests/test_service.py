@@ -462,6 +462,49 @@ def test_stl_to_binary_ply_conversion_is_deterministic_and_preserves_triangles(t
     assert not cancelled_output.exists()
 
 
+def test_binary_ply_round_trips_to_stl_and_rejects_invalid_face_indices(tmp_path):
+    original = stl(2)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_digest = upload(client, original)
+        converted = client.post("/v1/jobs", headers=AUTH,
+                                json={"operation":"stl_to_ply", "sha256":source_digest})
+        ply_job = wait_for(client, converted.json()["id"])
+        assert ply_job["status"] == "completed", ply_job["error"]
+        ply_data = client.get("/v1/artifacts/" + ply_job["result"]["sha256"],
+                              headers=AUTH).content
+        ply_digest = upload(client, ply_data)
+        assert "ply_to_stl" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":ply_digest})
+        stl_job = wait_for(client, response.json()["id"])
+        assert stl_job["status"] == "completed", stl_job["error"]
+        data = client.get("/v1/artifacts/" + stl_job["result"]["sha256"],
+                          headers=AUTH).content
+        assert stl_job["result"]["format"] == "stl"
+        assert stl_job["result"]["source_sha256"] == ply_digest
+        assert struct.unpack_from("<I", data, 80)[0] == 2
+        assert data[84:] == original[84:]
+
+        bad_ply = bytearray(ply_data)
+        bad_ply[-4:] = struct.pack("<I", 99)
+        bad_digest = upload(client, bytes(bad_ply))
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":bad_digest})
+        bad_job = wait_for(client, response.json()["id"])
+        assert bad_job["status"] == "failed"
+        assert "index" in bad_job["error"].lower()
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"ply_to_stl", "sha256":ply_digest,
+                                 "scale":2}).status_code == 422
+    from meshory.mesh_convert import ply_to_stl
+    source = tmp_path / "roundtrip.ply"
+    source.write_bytes(ply_data)
+    cancelled_output = tmp_path / "cancelled-roundtrip.stl"
+    with pytest.raises(Cancelled):
+        ply_to_stl(source, cancelled_output, lambda _: None, lambda: True)
+    assert not cancelled_output.exists()
+
+
 def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp_path):
     import zipfile
 

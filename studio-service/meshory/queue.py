@@ -29,7 +29,7 @@ from .raster_vector import raster_to_svg
 from .segmentation import split_stl
 from .mesh_archive import compress_stl
 from .glb_batch import compress_glb_batch
-from .mesh_convert import stl_to_obj, stl_to_ply
+from .mesh_convert import stl_to_obj, stl_to_ply, ply_to_stl
 
 
 class QueueCapacityError(RuntimeError):
@@ -695,6 +695,8 @@ class Queue:
                 result = stl_to_obj(source, temp, progress, cancelled)
             elif request["operation"] == "stl_to_ply":
                 result = stl_to_ply(source, temp, progress, cancelled)
+            elif request["operation"] == "ply_to_stl":
+                result = ply_to_stl(source, temp, progress, cancelled)
             elif request["operation"] == "simplify_stl":
                 result = simplify_stl(source, temp, request["target_triangles"], progress, cancelled)
             elif request["operation"] == "compress_glb_batch":
@@ -739,7 +741,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "stl_to_ply", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
