@@ -154,6 +154,18 @@ are `studio-service/meshory/gridfinity.py`,
 and this review. They contain project code and sanitized dimensions only, no
 credentials, user files, private paths, model data or generated artifacts.
 
+## X11 configurable XY clearance increment — 2026-12-23
+
+X11 now accepts a bounded 0.1–0.5 mm per-side XY clearance, defaulting to
+0.25 mm to retain the nominal 42n − 0.5 mm footprint. The generated foot
+profile and dimensions change reproducibly with the selected clearance, and
+the fit report exposes the chosen value. Tests cover the alternate profile,
+footprint and rejected out-of-range values. The default remains the documented
+nominal profile. Stacking lip/socket, hardware recesses and external fit remain
+open. This increment adds source/tests and sanitized register/status changes;
+it contains no user data, private infrastructure information, credentials or
+generated artifacts.
+
 ## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),

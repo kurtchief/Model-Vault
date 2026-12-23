@@ -15,7 +15,6 @@ from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 
 PITCH_MM = 42.0
-FOOT_TOP_MM = 41.5
 FOOT_BOTTOM_MM = 35.6
 FOOT_HEIGHT_MM = 4.75
 BASE_HEIGHT_MM = 7.0
@@ -28,6 +27,7 @@ class GridfinityBin(BaseModel):
     cells_x: Annotated[int, Field(ge=1, le=3)] = 1
     cells_y: Annotated[int, Field(ge=1, le=3)] = 1
     height_units: Annotated[int, Field(ge=2, le=8)] = 3
+    xy_clearance_mm: Annotated[float, Field(ge=0.1, le=0.5)] = 0.25
     compartments_x: Annotated[int, Field(ge=1, le=3)] = 1
     compartments_y: Annotated[int, Field(ge=1, le=3)] = 1
     wall_mm: Annotated[float, Field(ge=1.0, le=3.0)] = 1.2
@@ -39,8 +39,8 @@ class GridfinityBin(BaseModel):
             raise ValueError("Compartment counts cannot exceed grid cell counts")
         if self.cells_x * self.cells_y > 4:
             raise ValueError("A bin may cover at most four grid cells")
-        width = self.cells_x * PITCH_MM - 0.5
-        depth = self.cells_y * PITCH_MM - 0.5
+        width = self.cells_x * PITCH_MM - 2 * self.xy_clearance_mm
+        depth = self.cells_y * PITCH_MM - 2 * self.xy_clearance_mm
         if width <= (self.compartments_x + 1) * self.wall_mm:
             raise ValueError("Wall thickness leaves no usable compartment width")
         if depth <= (self.compartments_y + 1) * self.wall_mm:
@@ -72,8 +72,8 @@ def _inside_open_compartment(value: float, low: float, high: float,
 
 
 def _axes(recipe: dict) -> tuple[list[float], list[float], list[float]]:
-    width = recipe["cells_x"] * PITCH_MM - 0.5
-    depth = recipe["cells_y"] * PITCH_MM - 0.5
+    width = recipe["cells_x"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
+    depth = recipe["cells_y"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
     half_x, half_y = width / 2, depth / 2
     wall = recipe["wall_mm"]
     xs = _axis_partitions(-half_x, half_x, wall, recipe["compartments_x"])
@@ -93,11 +93,12 @@ def _foot_polygon(center_x: float, center_y: float, width: float) -> list[tuple[
     ]
 
 
-def _foot_triangles(center_x: float, center_y: float):
+def _foot_triangles(center_x: float, center_y: float, clearance_mm: float = 0.25):
     # Profile bands: 0.8 mm lower 45-degree chamfer, 1.8 mm vertical,
     # and 2.15 mm upper 45-degree chamfer.
-    layers = ((0.0, FOOT_BOTTOM_MM), (0.8, 37.2), (2.6, 37.2),
-              (FOOT_HEIGHT_MM, FOOT_TOP_MM))
+    offset = clearance_mm - 0.25
+    layers = ((0.0, FOOT_BOTTOM_MM - 2*offset), (0.8, 37.2 - 2*offset),
+              (2.6, 37.2 - 2*offset), (FOOT_HEIGHT_MM, PITCH_MM - 2*clearance_mm))
     rings = [[(x, y, z) for x, y in _foot_polygon(center_x, center_y, width)]
              for z, width in layers]
     for ring_index in range(len(rings)-1):
@@ -220,7 +221,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                     raise Cancelled()
                 center_x = (cell_x - (validated["cells_x"] - 1) / 2) * PITCH_MM
                 center_y = (cell_y - (validated["cells_y"] - 1) / 2) * PITCH_MM
-                for triangle in _foot_triangles(center_x, center_y):
+                for triangle in _foot_triangles(center_x, center_y,
+                                                validated["xy_clearance_mm"]):
                     output.write(struct.pack("<12fH", *normal(triangle),
                                              *(value for point in triangle for value in point), 0))
                     written += 1
@@ -240,8 +242,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
         "template": "X11",
         "fit_report": {
             "grid_pitch_mm": PITCH_MM,
-            "footprint_mm": [validated["cells_x"] * PITCH_MM - 0.5,
-                             validated["cells_y"] * PITCH_MM - 0.5],
+            "footprint_mm": [validated["cells_x"] * PITCH_MM - 2 * validated["xy_clearance_mm"],
+                             validated["cells_y"] * PITCH_MM - 2 * validated["xy_clearance_mm"]],
             "height_mm": validated["height_units"] * BASE_HEIGHT_MM,
             "height_units": validated["height_units"],
             "cells": [validated["cells_x"], validated["cells_y"]],
@@ -250,9 +252,11 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
             "wall_mm": validated["wall_mm"],
             "floor_mm": cavity_floor - FOOT_HEIGHT_MM,
             "requested_floor_mm": validated["floor_mm"],
+            "xy_clearance_mm_per_side": validated["xy_clearance_mm"],
             "mating_feet": True,
-            "foot_profile_mm": {"bottom_width": FOOT_BOTTOM_MM,
-                                "middle_width": 37.2, "top_width": FOOT_TOP_MM,
+            "foot_profile_mm": {"bottom_width": FOOT_BOTTOM_MM - 2*(validated["xy_clearance_mm"]-0.25),
+                                "middle_width": 37.2 - 2*(validated["xy_clearance_mm"]-0.25),
+                                "top_width": PITCH_MM - 2*validated["xy_clearance_mm"],
                                 "lower_chamfer": 0.8, "vertical_band": 1.8,
                                 "upper_chamfer": 2.15, "height": FOOT_HEIGHT_MM,
                                 "center_spacing": PITCH_MM},

@@ -1099,6 +1099,8 @@ def test_gridfinity_template_rejects_invalid_compartment_counts(tmp_path):
             {"shape": "gridfinity", "cells_x": 1, "cells_y": 1,
              "compartments_x": 2},
             {"shape": "gridfinity", "cells_x": 3, "cells_y": 2},
+            {"shape": "gridfinity", "xy_clearance_mm": 0.05},
+            {"shape": "gridfinity", "xy_clearance_mm": 0.75},
         ):
             response = client.post("/v1/print/primitives", headers=AUTH, json=body)
             assert response.status_code == 422
@@ -1135,6 +1137,15 @@ def test_gridfinity_output_respects_total_height_and_repeats_identically(tmp_pat
     assert results[0]["bounds_min"][2] == pytest.approx(0)
     assert results[0]["bounds_max"][2] == pytest.approx(21)
     assert results[0]["bounds_max"][0] - results[0]["bounds_min"][0] == pytest.approx(83.5)
+
+    adjusted = GridfinityBin(shape="gridfinity", cells_x=2, cells_y=1,
+                             height_units=3, xy_clearance_mm=0.4).model_dump(mode="json")
+    adjusted_result = create_gridfinity(adjusted, tmp_path / "adjusted.stl",
+                                        lambda _: None, lambda: False)
+    assert adjusted_result["fit_report"]["footprint_mm"] == [83.2, 41.2]
+    assert adjusted_result["fit_report"]["xy_clearance_mm_per_side"] == pytest.approx(0.4)
+    assert adjusted_result["fit_report"]["foot_profile_mm"]["bottom_width"] == pytest.approx(35.3)
+    assert adjusted_result["fit_report"]["foot_profile_mm"]["top_width"] == pytest.approx(41.2)
 
 
 def test_gridfinity_generator_honors_cancellation_before_publication(tmp_path):

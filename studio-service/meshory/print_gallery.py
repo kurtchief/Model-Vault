@@ -25,7 +25,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
         ("X09", "Trophy", "trophy", "Dimensioned single-piece trophy cup with an explicit opening and wall-thickness report. Handles and engraving are not included.", Trophy.model_json_schema()),
         ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance.", Spacer.model_json_schema()),
-        ("X11", "Gridfinity organizer", "gridfinity", "42 mm pitch, per-cell 35.6-to-41.5 mm mating-foot profile, 4.75 mm foot height and 7 mm total height units. Stacking lip and hardware recesses are not included; physical fit is unverified.", GridfinityBin.model_json_schema()),
+        ("X11", "Gridfinity organizer", "gridfinity", "42 mm pitch, per-cell mating-foot profile with configurable 0.1–0.5 mm per-side XY clearance (0.25 mm nominal), 4.75 mm foot height and 7 mm total height units. Stacking lip and hardware recesses are not included; physical fit is unverified.", GridfinityBin.model_json_schema()),
         ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),
         ("X15", "Decorative insert", "decorative_insert", "Patterned insert with per-side clearance.", DecorativeInsert.model_json_schema()),
     ]

@@ -45,8 +45,9 @@
   provider integrations are registered (TripoSR, ComfyUI and rembg); real
   inference remains unverified. X12 now uses a shared extrusion engine for up
   to 16 disjoint closed contours. X11 now has per-cell foot bands matching the
-  documented dimensions and 7 mm total height units. The stacking interface,
-  hardware recesses, tolerance control and external fit remain open.
+  documented dimensions and 7 mm total height units, with configurable
+  0.1–0.5 mm per-side XY clearance (0.25 mm nominal). The stacking interface,
+  hardware recesses and external fit remain open.
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
   build and the isolated Windows Tauri no-bundle build passed. The preview is
@@ -75,15 +76,13 @@
   the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
   `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
   audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
-- **Latest Stage B validation:** X11/gallery-focused service tests passed 6/6.
-  They cover profile dimensions, closed foot edge incidence, total
-  footprint/height, deterministic STL bytes and STL-to-3MF report. Python
-  `compileall` passed. The complete service suite reported **104 passed, 6
-  failed**: each failure was WinError 3 during `ArtifactStore.publish_existing`
-  when a `.partial` upload disappeared before `os.replace` in the sandbox
-  pytest temp tree. That test passed in isolation, and rerunning the full suite
-  with an explicitly fresh temporary root inside the workspace passed **110/110
-  in 135.20s**. The owned workspace temp root was removed after the run.
+- **Latest Stage B validation:** After adding XY clearance, focused Gridfinity
+  tests passed 5/5 and Python `compileall` passed. The preceding X11 increment's
+  full service suite passed **110/110 in 135.20s** using an explicitly fresh
+  workspace temp root. The default sandbox temp location first produced six
+  transient artifact upload failures; the isolated case and full suite passed
+  with the workspace temp setting. Owned test output was removed.
+  X11/gallery-focused service tests passed 6/6 for the previous increment.
   X12-focused Vitest passed 3/3; frontend
   production build passed with existing OCCT externalization and large-chunk
   warnings. Five focused Python service tests passed, including multi-contour
@@ -105,12 +104,12 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Update the live validation record after the X11 increment
-  and full service suite pass. Stage A is
+- **Current task:** Review, document and commit X11's configurable clearance
+  increment. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) implement and test X11 stacking socket/lip and
-  tolerance control; (2) add supported hole/bridge semantics and raster
+- **Next major tasks:** (1) implement and test the X11 stacking socket/lip;
+  (2) add supported hole/bridge semantics and raster
   vectorization to the shared SVG engine, then integrate X12; (3) advance other
   high-priority shared-engine and template requirements in
   `STAGE-B-COMPLETION.md`; (4) continue the consolidated Stage A external
