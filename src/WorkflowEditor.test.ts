@@ -38,6 +38,12 @@ describe('mesh workflow editing',()=>{
   expect(addWorkflowStep(steps,'repair_stl').at(-1)?.input).toBe('repair');
   expect(()=>parseWorkflowSteps('[{"id":"repair","operation":"repair_stl","translation":[1,0,0]}]')).toThrow();
  });
+ it('validates dimensioned printable bases and connects their output',()=>{
+  const steps=parseWorkflowSteps('[{"id":"base","operation":"add_base","base_shape":"rectangular","base_margin":5,"base_thickness":2}]');
+  expect(steps[0].base_shape).toBe('rectangular');
+  expect(addWorkflowStep(steps,'add_base').at(-1)?.base_thickness).toBe(2);
+  expect(()=>parseWorkflowSteps('[{"id":"base","operation":"add_base","base_shape":"rectangular","base_margin":-1,"base_thickness":2}]')).toThrow();
+ });
  it('branches from transforms and reconnects removed nodes to their input',()=>{
   const initial=parseWorkflowSteps('[{"id":"move","operation":"transform_stl"},{"id":"check","operation":"analyze_stl","input":"move"}]');
   const added=addWorkflowStep(initial,'transform_stl');

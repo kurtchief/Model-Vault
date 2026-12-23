@@ -5,45 +5,47 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `577959f` (version `1.2.0`); T25 conservative repair work is local and
-  uncommitted. T21 adds bounded sequential LOD-set generation.
+  `eb43357` (version `1.2.0`); T26 base-attachment work is local. T25 adds
+  conservative binary STL repair through durable workflows. T21 adds bounded
+  sequential LOD-set generation.
   T20 adds bounded batch simplification through
   durable workflows. Earlier `8040a6b` adds bounded deterministic
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `577959f`; this T25
-  increment is not yet committed. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `eb43357`; no local
+  commits are ahead. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
-  `c42b5ee`; Windows validation #139 and Dependency audit #134 were running for
-  `4738a39`; GitHub has not returned Actions runs for `2e1e284` yet.
+  `c42b5ee`; Windows validation #139 and Dependency audit #134 ran for
+  `4738a39`; GitHub has not returned Actions runs for `eb43357` yet.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 48 not started and 12 partial. Template
+  accepted; tool classifications are now 47 not started and 13 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
   partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T21,
-  T24, T25, T48 and T49 are partial; template classifications are unchanged. Aggregate
-  register counts: 128 not started, 37 partial, 4 automated-validation complete.
+  T24, T25, T26, T48 and T49 are partial; template classifications are unchanged. Aggregate
+  register counts: 127 not started, 38 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** B6-T25 adds a conservative workflow repair
-  step that composes consistent/outward winding orientation and bounded planar
-  hole filling. It reports reoriented faces, closed components, added triangles
-  and unresolved loops; sources remain unchanged. The visual editor exposes the
-  step. T25 remains partial because broader topology repair/formats and slicer
-  acceptance remain.
-- **Latest actual validation:** full Studio service suite passed 83/83 using a
-  workspace-local pytest temp base. T25 regressions verify correction of an
-  inverted closed tetrahedron and capping of an open tetrahedron; generated
-  output passes the manifold check and sources remain unchanged. Focused
-  WorkflowEditor Vitest passed 7/7. `npm run build` passed (existing OCCT
-  externalization and large-chunk warnings). Python compileall passed. The
+- **Implemented this increment:** B6-T26 adds a durable workflow node that sizes
+  a rectangular or circular base from a closed binary STL footprint and uses
+  the shared manifold Boolean engine to attach it at minimum Z. It reports
+  dimensions and volume; source files remain unchanged. T26 remains partial
+  because circular-base and external fit/slicer acceptance remain.
+- **Latest actual validation:** full Studio service suite passed 84/84 using a
+  workspace-local pytest temp base. T26 regression verifies the Boolean base
+  footprint, source-coordinate-unit reporting, manifold output and source
+  preservation. Focused WorkflowEditor Vitest passed 8/8. `npm run build` passed
+  (existing OCCT externalization and large-chunk warnings). Python compileall
+  passed. The prior T25 full suite passed 83/83, verifying correction of an
+  inverted closed tetrahedron and capping of an open tetrahedron; output passed
+  manifold checks and sources stayed unchanged. The
   preceding T20 batch regression and full 80-test Studio suite passed; T20's
   full Vitest passed 148/148. The default sandbox temp location caused two
   artifact-upload failures; affected tests passed with the workspace-local base. The prior
@@ -59,9 +61,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** finish T25 diff and public-safety review, commit/publish via
-  the normal fast-forward and check CI; then begin the next unblocked P1
-  requirement. T20 and T21 are already published and documented in draft PR #1.
+- **Current task:** validate and finish T26 (Boolean printable base) review,
+  then commit/publish it and continue to the next unblocked P1 requirement.
+  T20, T21 and T25 are committed and published.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,

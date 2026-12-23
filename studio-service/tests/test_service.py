@@ -1053,6 +1053,31 @@ def test_conservative_workflow_repair_orients_and_reports_closed_mesh(tmp_path):
         assert client.get("/v1/artifacts/" + open_source, headers=AUTH).content == open_mesh
 
 
+def test_workflow_adds_dimensioned_manifold_print_base(tmp_path):
+    vertices = [(0,0,0),(10,0,0),(0,10,0),(0,0,10)]
+    faces = [(0,2,1),(0,1,3),(0,3,2),(1,2,3)]
+    original = b"base tetra".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, original)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":source,"steps":[
+            {"id":"base","operation":"add_base","base_shape":"rectangular",
+             "base_margin":2,"base_thickness":3},
+            {"id":"check","operation":"analyze_stl","input":"base"}]})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        base_result = job["result"]["steps"][0]["result"]
+        assert base_result["base"]["footprint"] == [14,14]
+        assert base_result["base"]["units"] == "source coordinates"
+        assert base_result["bounds_min"][2] == -3
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print","sha256":base_result["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["manifold_valid"]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == original
+
+
 def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
     import io
     import json

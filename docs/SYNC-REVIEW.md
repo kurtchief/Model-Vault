@@ -1,5 +1,33 @@
 # GitHub synchronization review
 
+## Stage B B6-T26 printable Boolean base workflow increment — 2026-12-23
+
+This increment adds a workflow step that attaches a rectangular or circular
+base to a closed binary STL through the shared Manifold Boolean engine. Base
+footprint is derived from model XY bounds with a bounded per-side margin and
+thickness; settings and reported dimensions use the source STL coordinate
+units, since STL contains no unit metadata. Output carries a measured footprint,
+volume and checksum, is manifold-validated by the shared engine, and never
+overwrites the source. T26 remains partial pending circular-base validation,
+broader formats and representative slicer/physical acceptance. Outgoing files
+are new `studio-service/meshory/mesh_base.py`,
+`studio-service/meshory/workflows.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
+
+Tests use generated closed tetrahedron STL geometry only. No model-library
+files, production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. Generated `artifacts/`, installers and
+recovery refs are excluded. Public-safety review of the named diff found no
+sensitive content. Full Studio service suite passed 84/84 using a disposable
+workspace-local pytest temp base; the T26 test verifies base bounds, source
+coordinate-unit report, manifold output and source preservation. Focused
+WorkflowEditor Vitest passed 8/8; `npm run build` and Python compileall passed
+with existing OCCT externalization and large-chunk warnings. No Rust source
+changed, so Cargo was not rerun. The exact prior create_blob denial was not
+retried; publication uses the normal reviewed fast-forward process.
+
 ## Stage B B6-T25 conservative STL repair workflow increment — 2026-12-23
 
 This increment adds a durable workflow step that composes existing binary STL

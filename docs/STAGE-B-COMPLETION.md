@@ -12,7 +12,7 @@ completion. The reference page's listed-item count is 77; its conflicting
 older navigation counts remain documented in the catalog.
 
 **Current status:** 0/17 milestone scopes complete; 0/60 tool capabilities
-fully accepted (48 Not started, 12 Partially implemented); 0/92 templates
+fully accepted (47 Not started, 13 Partially implemented); 0/92 templates
 externally accepted. The 92 exclusive primary
 template classifications are: **76 Not started, 0 Catalog or interface only,
 12 Partially implemented, 0 Functionally complete, 4 Automated validation
@@ -29,10 +29,10 @@ acceptance is tracked separately and does not block this Stage B work.
 | Requirement family | Exact register size | Not started | Catalog/interface only | Partially implemented | Functionally complete | Automated validation complete | External acceptance complete |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Stage B milestones | 17 | 4 | 0 | 13 | 0 | 0 | 0 |
-| Named tool capabilities | 60 | 48 | 0 | 12 | 0 | 0 | 0 |
+| Named tool capabilities | 60 | 47 | 0 | 13 | 0 | 0 | 0 |
 | Reference templates | 77 | 75 | 0 | 1 | 0 | 1 | 0 |
 | Additional templates | 15 | 1 | 0 | 11 | 0 | 3 | 0 |
-| **Total: milestones, tools and templates** | **169** | **128** | **0** | **37** | **0** | **4** | **0** |
+| **Total: milestones, tools and templates** | **169** | **127** | **0** | **38** | **0** | **4** | **0** |
 
 Template validation evidence is recorded independently from the primary
 classification. Some partial templates have automated tests for their existing
@@ -132,7 +132,7 @@ Each named tool capability is individually tracked. Input/output, workflow, engi
 | B5-T23 | T23 — GLB compression | planned | Input/output: GLB + target settings → optimized GLB; workflow: inspect, compress, compare, export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Reopen compressed output and measure size/visual tolerance | E0 | P1 | planned |
 | B5-T24 | T24 — Format conversion | partial | Input/output: binary STL ↔ this service's bounded binary little-endian triangle PLY subset, plus STL → OBJ; workflow: validate, convert, report size/checksum and preserve source. Arbitrary PLY schemas, other formats and GLB conversion remain unsupported. | Acceptance test: Exact triangle/coordinate/index round-trip checks, deterministic output, malformed/oversized rejection, cancellation cleanup and source preservation; broader format matrix remains required | E07 | P1 | Focused service regressions verify deterministic PLY bytes, face records, normals, full PLY-source checksum, STL→PLY→STL triangle-record round trip, invalid-index rejection, cancellation and transform rejection; OBJ conversion retains its independent regression. External PLY interoperability and the full cross-format matrix remain incomplete. |
 | B6-T25 | T25 — Repair / print check | partial | Input/output: binary STL → conservatively repaired STL + report; workflow: orient faces consistently/outward, fill only supported simple planar boundary loops, retain unresolved-hole and repair metrics, then recheck manifold output. Sources are never overwritten. | Acceptance test: malformed/open/inconsistently wound synthetic meshes produce truthful repair reports, repaired output reopens and passes manifold checks, cancellation cleans temporary output, and source hashes remain unchanged | E07 | P1 | Service workflow regression repairs an inverted closed tetrahedron and caps a simple open tetrahedron, then verifies manifold output, report fields and source preservation. Broader mesh formats, complex/nonplanar hole repair and representative slicer acceptance remain incomplete. |
-| B6-T26 | T26 — Add base | planned | Input/output: Mesh + base dimensions → combined mesh; workflow: choose shape/dimensions, join, validate/export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Base is connected/manifold where expected; dimensions match | E0 | P1 | planned |
+| B6-T26 | T26 — Add base | partial | Input/output: closed binary STL + base shape/margin/thickness → Boolean-unioned STL and measured footprint report; workflow: fit rectangular/circular base to source XY bounds and join at its minimum Z plane. Values are in source coordinate units because STL does not carry units. | Acceptance test: generated base dimensions/volume are bounded and reported, union is closed/manifold, source remains unchanged, cancellation cleans unpublished output | E06; E07 | P1 | Service workflow regression generates a rectangular base, checks footprint and thickness bounds, verifies the joined solid with manifold inspection, and confirms the source bytes remain unchanged. Circular-base, contact tolerance, multi-format and representative slicer/physical acceptance remain open. |
 | B6-T27 | T27 — SVG to 3D | planned | Input/output: SVG + depth → mesh; workflow: sanitize SVG, extrude, inspect/export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Reject external entities/scripts; validate scale and mesh integrity | E0 | P1 | planned |
 | B6-T28 | T28 — Font to 3D | planned | Input/output: Text/font/depth → mesh; workflow: validate font rights, extrude, inspect/export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Glyphs/holes and dimensions validate; font provenance retained | E0 | P1 | planned |
 | B14-T29 | T29 — Rigging | planned | Input/output: Character mesh → rigged asset; workflow: analyze, fit skeleton, preview, export; Implement the declared capability, then pass the catalogued acceptance test. | Acceptance test: Skeleton weights and animation preview validate in target app | E0 | P2 | planned |
