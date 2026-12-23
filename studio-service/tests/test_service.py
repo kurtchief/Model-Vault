@@ -1071,8 +1071,15 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
         assert report["grid_pitch_mm"] == 42
         assert report["footprint_mm"] == [83.5, 83.5]
         assert report["height_mm"] == 14
+        assert report["floor_mm"] == 2.25
+        assert report["requested_floor_mm"] == 0.8
         assert report["compartments"] == [2, 2]
-        assert report["mating_feet"] is False
+        assert report["mating_feet"] is True
+        assert report["foot_profile_mm"] == {
+            "bottom_width": 35.6, "middle_width": 37.2, "top_width": 41.5,
+            "lower_chamfer": 0.8, "vertical_band": 1.8,
+            "upper_chamfer": 2.15, "height": 4.75, "center_spacing": 42.0,
+        }
         assert report["stacking_lip"] is False
         assert report["magnet_and_screw_recesses"] is False
 
@@ -1095,6 +1102,39 @@ def test_gridfinity_template_rejects_invalid_compartment_counts(tmp_path):
         ):
             response = client.post("/v1/print/primitives", headers=AUTH, json=body)
             assert response.status_code == 422
+
+
+def test_gridfinity_foot_profile_is_closed_and_has_documented_dimensions():
+    from collections import Counter
+    from meshory.gridfinity import _foot_triangles
+
+    triangles = list(_foot_triangles(0, 0))
+    assert len(triangles) == 60
+    edges = Counter()
+    points = [point for triangle in triangles for point in triangle]
+    for triangle in triangles:
+        for start, end in zip(triangle, (triangle[1], triangle[2], triangle[0])):
+            edges[tuple(sorted((start, end)))] += 1
+    assert set(edges.values()) == {2}
+    bottom = [point for point in points if point[2] == 0]
+    assert min(point[0] for point in bottom) == pytest.approx(-17.8)
+    assert max(point[0] for point in bottom) == pytest.approx(17.8)
+    assert min(point[2] for point in points) == 0
+    assert max(point[2] for point in points) == pytest.approx(4.75)
+
+
+def test_gridfinity_output_respects_total_height_and_repeats_identically(tmp_path):
+    from meshory.gridfinity import GridfinityBin, create_gridfinity
+
+    recipe = GridfinityBin(shape="gridfinity", cells_x=2, cells_y=1,
+                           height_units=3).model_dump(mode="json")
+    paths = [tmp_path / "first.stl", tmp_path / "second.stl"]
+    results = [create_gridfinity(recipe, path, lambda _: None, lambda: False)
+               for path in paths]
+    assert paths[0].read_bytes() == paths[1].read_bytes()
+    assert results[0]["bounds_min"][2] == pytest.approx(0)
+    assert results[0]["bounds_max"][2] == pytest.approx(21)
+    assert results[0]["bounds_max"][0] - results[0]["bounds_min"][0] == pytest.approx(83.5)
 
 
 def test_gridfinity_generator_honors_cancellation_before_publication(tmp_path):

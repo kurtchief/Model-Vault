@@ -5,16 +5,16 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published head
-  `55063605dcbb49d96847b2933a41c45247e45147`; application version `1.2.0`.
-  Local and remote are synchronized with **0 unpublished commits**. Recovery
+  `5cdd01c842e18feb65750a0332fcca4643a5e5f9`; application version `1.2.0`.
+  Local and remote were synchronized at the published head before the current
+  X11 change. Recovery
   refs/bundle and protected installer artifacts remain preserved; generated
   `artifacts/` stays untracked and excluded.
-- **Remote/sync:** the X12 stencil increment is published and draft PR #1 is
-  current at `5506360`. For this commit, frontend and studio-service hosted
-  jobs passed, and the JavaScript and Rust dependency audits passed. The
-  Windows backend job remained in progress at its directory-setup step, so its
-  result is still pending. X13 Windows validation #110 and Dependency audit
-  #105 passed.
+- **Remote/sync:** the X12 shared extrusion increment is published and draft
+  PR #1 is current at `5cdd01c`. CI for that commit has Dependency audit #108
+  queued and Windows validation #113 in progress. Prior green runs are recorded
+  below and in the linked workflow history; the latest commit's checks are not
+  yet complete.
   The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
@@ -45,8 +45,9 @@
   scope. These are implementation estimates, separate from acceptance. Three
   provider integrations are registered (TripoSR, ComfyUI and rembg); real
   inference remains unverified. X12 now uses a shared extrusion engine for up
-  to 16 disjoint closed contours. Holes, bridge creation, vectorization and
-  slicer/physical acceptance remain open.
+  to 16 disjoint closed contours. X11 now has per-cell foot bands matching the
+  documented dimensions and 7 mm total height units. The stacking interface,
+  hardware recesses, tolerance control and external fit remain open.
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
   build and the isolated Windows Tauri no-bundle build passed. The preview is
@@ -75,7 +76,14 @@
   the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
   `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
   audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
-- **Latest Stage B validation:** X12-focused Vitest passed 3/3; frontend
+- **Latest Stage B validation:** X11/gallery-focused service tests passed 6/6.
+  They cover profile dimensions, closed foot edge incidence, total
+  footprint/height, deterministic STL bytes and STL-to-3MF report. Python
+  `compileall` passed. The complete service suite reported **104 passed, 6
+  failed**: each failure was WinError 3 during `ArtifactStore.publish_existing`
+  when a `.partial` upload disappeared before `os.replace` in the sandbox
+  pytest temp tree. This is under investigation and not counted as a pass.
+  X12-focused Vitest passed 3/3; frontend
   production build passed with existing OCCT externalization and large-chunk
   warnings. Five focused Python service tests passed, including multi-contour
   closed 3MF output, nested-hole rejection, cookie-cutter regression and
@@ -96,17 +104,16 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Finish review, commit and publication for the shared
-  multi-contour SVG extrusion increment for X12; then prepare X11’s Gridfinity
-  geometry changes. Stage A is
+- **Current task:** Finish review and commit X11 per-cell Gridfinity foot
+  geometry with the focused passing results and full-suite blocker recorded.
+  Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) publish the shared SVG engine increment;
-  (2) implement and regression-test X11 Gridfinity mating feet, floor and
-  stacking geometry without claiming physical compatibility; (3) advance the
-  next highest priority shared engine/template requirements in
-  `STAGE-B-COMPLETION.md`; (4) retain honest per-template implementation and
-  acceptance status; (5)
+- **Next major tasks:** (1) isolate and resolve the repeated artifact-store
+  publication failure in the current Windows sandbox; (2) implement and test
+  X11 stacking socket/lip and tolerance control; (3) advance the next highest
+  priority shared-engine/template requirements in `STAGE-B-COMPLETION.md`; (4)
+  retain honest per-template implementation and acceptance status; (5)
   continue the consolidated Stage A external acceptance checklist separately.
 - **External blockers:** Stage A clean install, upgrade/rollback, uninstall,
   clean-profile WebView2, mapped network, junction/reparse-point, controlled

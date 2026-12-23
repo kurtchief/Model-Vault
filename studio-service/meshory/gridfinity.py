@@ -1,9 +1,8 @@
-"""Bounded, flat-bottomed organizer dimensions using the Gridfinity grid.
+"""Bounded Gridfinity bin with deterministic per-cell mating-foot profiles.
 
-This first local adapter uses the public 42 mm pitch and 7 mm height units. It
-does not include the mating feet, stacking socket, or magnet/screw recesses, so
-it is not advertised as baseplate-compatible. A small fit test is still needed
-for the target drawer and printer.
+The foot profile follows the documented community dimensions. Printer and
+baseplate fit still require external acceptance; the stacking socket is not
+implemented by this generator yet.
 """
 
 import struct
@@ -14,6 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
+
+PITCH_MM = 42.0
+FOOT_TOP_MM = 41.5
+FOOT_BOTTOM_MM = 35.6
+FOOT_HEIGHT_MM = 4.75
+BASE_HEIGHT_MM = 7.0
 
 
 class GridfinityBin(BaseModel):
@@ -34,8 +39,8 @@ class GridfinityBin(BaseModel):
             raise ValueError("Compartment counts cannot exceed grid cell counts")
         if self.cells_x * self.cells_y > 4:
             raise ValueError("A bin may cover at most four grid cells")
-        width = self.cells_x * 42.0 - 0.5
-        depth = self.cells_y * 42.0 - 0.5
+        width = self.cells_x * PITCH_MM - 0.5
+        depth = self.cells_y * PITCH_MM - 0.5
         if width <= (self.compartments_x + 1) * self.wall_mm:
             raise ValueError("Wall thickness leaves no usable compartment width")
         if depth <= (self.compartments_y + 1) * self.wall_mm:
@@ -67,14 +72,44 @@ def _inside_open_compartment(value: float, low: float, high: float,
 
 
 def _axes(recipe: dict) -> tuple[list[float], list[float], list[float]]:
-    width = recipe["cells_x"] * 42.0 - 0.5
-    depth = recipe["cells_y"] * 42.0 - 0.5
+    width = recipe["cells_x"] * PITCH_MM - 0.5
+    depth = recipe["cells_y"] * PITCH_MM - 0.5
     half_x, half_y = width / 2, depth / 2
     wall = recipe["wall_mm"]
     xs = _axis_partitions(-half_x, half_x, wall, recipe["compartments_x"])
     ys = _axis_partitions(-half_y, half_y, wall, recipe["compartments_y"])
-    zs = [0.0, recipe["floor_mm"], recipe["height_units"] * 7.0]
+    cavity_floor = max(BASE_HEIGHT_MM, FOOT_HEIGHT_MM + recipe["floor_mm"])
+    zs = [FOOT_HEIGHT_MM, cavity_floor, recipe["height_units"] * BASE_HEIGHT_MM]
     return xs, ys, zs
+
+
+def _foot_polygon(center_x: float, center_y: float, width: float) -> list[tuple[float, float]]:
+    half, corner = width / 2, 0.8
+    return [
+        (center_x-half+corner, center_y-half), (center_x+half-corner, center_y-half),
+        (center_x+half, center_y-half+corner), (center_x+half, center_y+half-corner),
+        (center_x+half-corner, center_y+half), (center_x-half+corner, center_y+half),
+        (center_x-half, center_y+half-corner), (center_x-half, center_y-half+corner),
+    ]
+
+
+def _foot_triangles(center_x: float, center_y: float):
+    # Profile bands: 0.8 mm lower 45-degree chamfer, 1.8 mm vertical,
+    # and 2.15 mm upper 45-degree chamfer.
+    layers = ((0.0, FOOT_BOTTOM_MM), (0.8, 37.2), (2.6, 37.2),
+              (FOOT_HEIGHT_MM, FOOT_TOP_MM))
+    rings = [[(x, y, z) for x, y in _foot_polygon(center_x, center_y, width)]
+             for z, width in layers]
+    for ring_index in range(len(rings)-1):
+        lower, upper = rings[ring_index], rings[ring_index+1]
+        for index in range(8):
+            nxt = (index + 1) % 8
+            yield lower[index], lower[nxt], upper[nxt]
+            yield lower[index], upper[nxt], upper[index]
+    # Bottom cap faces down; the top cap closes the mating surface at the body.
+    for index in range(1, 7):
+        yield rings[0][0], rings[0][index+1], rings[0][index]
+        yield rings[-1][0], rings[-1][index], rings[-1][index+1]
 
 
 def _occupancy(recipe: dict, xs: list[float], ys: list[float], zs: list[float],
@@ -141,6 +176,7 @@ def _face_vertices(direction: int, x0: float, x1: float,
 def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> dict:
     validated = GridfinityBin.model_validate(recipe).model_dump(mode="json")
     xs, ys, zs = _axes(validated)
+    cavity_floor = zs[1]
     nx, ny, nz = len(xs) - 1, len(ys) - 1, len(zs) - 1
     occupied = _occupancy(validated, xs, ys, zs, cancelled)
     face_count = sum(
@@ -148,7 +184,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
         for k in range(nz) for j in range(ny) for i in range(nx)
         if occupied[(k * ny + j) * nx + i]
     )
-    triangle_count = face_count * 2
+    foot_count = validated["cells_x"] * validated["cells_y"]
+    triangle_count = face_count * 2 + foot_count * 60
     if not triangle_count or triangle_count > 100_000:
         raise ValueError("Organizer output exceeds the bounded triangle limit")
 
@@ -176,10 +213,21 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                             ))
                         written += 1
             progress(0.2 + 0.7 * (k + 1) / nz)
-        if written != face_count:
+        written *= 2
+        for cell_y in range(validated["cells_y"]):
+            for cell_x in range(validated["cells_x"]):
+                if cancelled():
+                    raise Cancelled()
+                center_x = (cell_x - (validated["cells_x"] - 1) / 2) * PITCH_MM
+                center_y = (cell_y - (validated["cells_y"] - 1) / 2) * PITCH_MM
+                for triangle in _foot_triangles(center_x, center_y):
+                    output.write(struct.pack("<12fH", *normal(triangle),
+                                             *(value for point in triangle for value in point), 0))
+                    written += 1
+        if written != face_count * 2 + foot_count * 60:
             raise RuntimeError("Organizer surface count changed during export")
         output.seek(80)
-        output.write(struct.pack("<I", written * 2))
+        output.write(struct.pack("<I", written))
 
     result = process_stl(destination, None, 1, (0, 0, 0), progress, cancelled)
     if result["degenerate_triangles"]:
@@ -191,19 +239,25 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
         "units": "mm",
         "template": "X11",
         "fit_report": {
-            "grid_pitch_mm": 42.0,
-            "footprint_mm": [validated["cells_x"] * 42.0 - 0.5,
-                             validated["cells_y"] * 42.0 - 0.5],
-            "height_mm": validated["height_units"] * 7.0,
+            "grid_pitch_mm": PITCH_MM,
+            "footprint_mm": [validated["cells_x"] * PITCH_MM - 0.5,
+                             validated["cells_y"] * PITCH_MM - 0.5],
+            "height_mm": validated["height_units"] * BASE_HEIGHT_MM,
             "height_units": validated["height_units"],
             "cells": [validated["cells_x"], validated["cells_y"]],
             "compartments": [validated["compartments_x"],
                              validated["compartments_y"]],
             "wall_mm": validated["wall_mm"],
-            "floor_mm": validated["floor_mm"],
-            "mating_feet": False,
+            "floor_mm": cavity_floor - FOOT_HEIGHT_MM,
+            "requested_floor_mm": validated["floor_mm"],
+            "mating_feet": True,
+            "foot_profile_mm": {"bottom_width": FOOT_BOTTOM_MM,
+                                "middle_width": 37.2, "top_width": FOOT_TOP_MM,
+                                "lower_chamfer": 0.8, "vertical_band": 1.8,
+                                "upper_chamfer": 2.15, "height": FOOT_HEIGHT_MM,
+                                "center_spacing": PITCH_MM},
             "stacking_lip": False,
             "magnet_and_screw_recesses": False,
-            "compatibility_note": "Uses Gridfinity pitch and height units only. It does not mate with a Gridfinity baseplate. Verify drawer and printer fit before use.",
+            "compatibility_note": "Foot dimensions follow the documented profile, but baseplate and physical fit are not validated. Stacking lip and hardware recesses are not included.",
         },
     }

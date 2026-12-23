@@ -123,6 +123,36 @@ focused frontend tests then passed. This review uses synthetic SVG strings
 only. It includes no credentials, user files, private paths, model-library data
 or generated artifacts. The earlier exact `create_blob` denial is not retried.
 
+## X11 Gridfinity foot profile increment — 2026-12-23
+
+This increment adds the documented per-cell Gridfinity foot cross-section to
+X11: 42 mm cell spacing, 35.6 mm bottom width, 37.2 mm intermediate width,
+41.5 mm top width, and 0.8/1.8/2.15 mm profile bands totaling 4.75 mm. Overall
+height remains in 7 mm units. The fit report records actual minimum base floor
+depth and the requested floor value separately. STL and 3MF continue to be
+supported. Stacking socket/lip, magnet/screw recesses, tolerance adjustment and
+physical/baseplate acceptance remain open; the app does not claim physical fit.
+
+The register and gallery description were updated for X11. Tests cover closed
+edge incidence for each generated foot, foot profile dimensions, grid pitch,
+footprint and total height, deterministic STL bytes, and an authenticated STL
+to 3MF job. `compileall` passed and the focused Gridfinity/gallery service
+selection passed 6/6.
+
+A full service run reported 104 passed and 6 failed. All six failures were
+`FileNotFoundError [WinError 3]` from `ArtifactStore.publish_existing()` while
+publishing unrelated uploaded image/fixture artifacts under the current
+AppContainer pytest temporary directory; the source `.partial` disappeared
+between its size check and `os.replace`. This is not marked as an environment
+exception until the behavior is independently reproduced or ruled out. It is a
+separate investigation item; the focused X11 tests pass. The outgoing files
+are `studio-service/meshory/gridfinity.py`,
+`studio-service/meshory/print_gallery.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`,
+and this review. They contain project code and sanitized dimensions only, no
+credentials, user files, private paths, model data or generated artifacts.
+
 ## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
