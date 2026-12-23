@@ -1134,6 +1134,7 @@ pub async fn studio_extrude_svg(
     svg_path: String,
     width_mm: f64,
     height_mm: f64,
+    bridge_width_mm: f64,
     cutter: Option<CutterOptions>,
     output_format: Option<String>,
     db: State<'_, Database>,
@@ -1143,6 +1144,8 @@ pub async fn studio_extrude_svg(
         || !(1.0..=500.0).contains(&width_mm)
         || !height_mm.is_finite()
         || !(0.1..=100.0).contains(&height_mm)
+        || !bridge_width_mm.is_finite()
+        || !(0.0..=10.0).contains(&bridge_width_mm)
     {
         return Err("Invalid extrusion dimensions".into());
     }
@@ -1187,7 +1190,7 @@ pub async fn studio_extrude_svg(
         )?;
         let (endpoint, payload) = if let Some(c) = cutter {
             ("print/cookie-cutter", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,"wall_mm":c.wall_mm,"tip_mm":c.tip_mm}))
-        } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm})) };
+        } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_width_mm})) };
         let result = response_json(
             client
                 .post(format!("{BASE}/{endpoint}?format={format}"))
@@ -1205,7 +1208,7 @@ pub async fn studio_extrude_svg(
         .filter(|id| valid_id(id))
         .ok_or("Invalid Studio job response")?;
     let parameters =
-        json!({"width_mm":width_mm,"height_mm":height_mm,"cutter":cutter,"format":format})
+        json!({"width_mm":width_mm,"height_mm":height_mm,"bridge_width_mm":bridge_width_mm,"cutter":cutter,"format":format})
             .to_string();
     let operation = if cutter.is_some() {
         "cookie_cutter"

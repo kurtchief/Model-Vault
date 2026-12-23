@@ -141,6 +141,8 @@ export function StudioWorkspace(){
  const [svgPath,setSvgPath]=useState('');
  const [svgWidth,setSvgWidth]=useState(60);
  const [svgHeight,setSvgHeight]=useState(3);
+ const [bridgeEnabled,setBridgeEnabled]=useState(false);
+ const [bridgeWidth,setBridgeWidth]=useState(2);
  const [cutter,setCutter]=useState(false);
  const [cutterWall,setCutterWall]=useState(1.5);
  const [cutterTip,setCutterTip]=useState(0.5);
@@ -315,11 +317,12 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function extrudeSvg(){
-  if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100)return;
+  if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100||
+   (bridgeEnabled&&(!Number.isFinite(bridgeWidth)||bridgeWidth<0.6||bridgeWidth>10)))return;
   if(cutter&&(svgWidth>490||svgHeight<3||svgHeight>50||!Number.isFinite(cutterWall)||cutterWall<0.6||cutterWall>5||!Number.isFinite(cutterTip)||cutterTip<0.2||cutterTip>cutterWall))return;
   if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
   setBusy(true);setError('');try{
-   await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,
+   await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,bridgeWidthMm:bridgeEnabled&&!cutter?bridgeWidth:0,
     cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null,outputFormat:printFormat});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -332,7 +335,7 @@ export function StudioWorkspace(){
    case 'layered_relief':setImageOperation('layered_relief');setReliefWidth(120);setBaseMm(2);setReliefMm(1.2);setGrid(64);setInvert(false);setPrintFormat('3mf');setSection('Image Studio');return;
    case 'multicolor_logo':setImageOperation('multicolor_logo');setReliefWidth(120);setBaseMm(2);setReliefMm(1);setGrid(64);setInvert(false);setPrintFormat('3mf');setReliefLayerCount(3);setSection('Image Studio');return;
    case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
-   case 'stencil':setCutter(false);setSvgHeight(3);setPrintFormat('3mf');setSection('Printing Studio');return;
+   case 'stencil':setCutter(false);setSvgHeight(3);setBridgeEnabled(true);setBridgeWidth(2);setPrintFormat('3mf');setSection('Printing Studio');return;
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
    case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
    case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
@@ -591,7 +594,7 @@ export function StudioWorkspace(){
     {!((shape==='plate'||shape==='disc')&&layered)&&shape!=='multicolor_sign'&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
     <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
-   <p>Supports up to 16 closed polygons or absolute straight-line paths, including nested contours as through-holes. Curves, styles and transforms are rejected. Nested islands follow even-odd contour fill.</p>
+   <p>Supports up to 16 closed polygons or absolute straight-line paths, including nested through-holes and depth-two islands. Optionally connect each island to the surrounding material with a printable bridge. Curves, styles and transforms are rejected.</p>
    <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Use tapered cookie-cutter wall · P31</label>
    {cutter&&<><p>Cookie cutters require a strictly convex outline. Width sets the inner opening.</p>
     <label>Wall thickness (mm)<input type="number" min="0.6" max="5" step="any" value={cutterWall} onChange={e=>setCutterWall(Number(e.target.value))}/></label>
@@ -600,6 +603,8 @@ export function StudioWorkspace(){
    <p>{svgPath?svgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
    <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
    <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
+   {!cutter&&<><label><input type="checkbox" checked={bridgeEnabled} onChange={e=>setBridgeEnabled(e.target.checked)}/> Connect nested stencil islands</label>
+    {bridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={bridgeWidth} onChange={e=>setBridgeWidth(Number(e.target.value))}/></label>}</>}
    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
    <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>

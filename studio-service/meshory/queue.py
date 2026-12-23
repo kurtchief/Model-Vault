@@ -698,7 +698,8 @@ class Queue:
                 else:
                     result = process_image(source, temp, request["recipe"], progress, cancelled)
             elif request["operation"] == "svg_extrude":
-                result = extrude_svg(source, temp, request["width_mm"], request["height_mm"], progress, cancelled)
+                result = extrude_svg(source, temp, request["width_mm"], request["height_mm"],
+                                     progress, cancelled, request.get("bridge_mm", 0))
             elif request["operation"] == "cookie_cutter":
                 result = create_cutter(source, temp, request["width_mm"], request["height_mm"], request["wall_mm"],
                                        request["tip_mm"], progress, cancelled)

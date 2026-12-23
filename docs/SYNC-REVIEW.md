@@ -798,3 +798,22 @@ inspect for remote divergence before publishing. Historical sections above
 record the denial state at their respective checkpoints; later regular pushes
 were permitted, so the denial is not treated as a blanket ban. Do not retry
 the denied `create_blob` action.
+
+## X12 user-controlled stencil bridges — 2026-12-23
+
+This increment adds an optional 0.6–10 mm bridge width to the authenticated
+SVG extrusion request, carries it through the Tauri command and durable service
+job, and adds a Printing Studio control. A bridge connects each depth-two
+island to surrounding material; the service returns closed-manifold and
+connected-component evidence. Synthetic nested-contour fixtures verify no
+bridge (two components), a selected bridge width (one component), volume, and
+out-of-range rejection. Changed files are `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `studio-service/meshory/api.py`,
+`studio-service/meshory/queue.py`, `studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, plus the public-safe Stage B register,
+catalog, architecture, progress and synchronization review. No private paths,
+user images/models, provider credentials, production data or generated files
+are included; generated `artifacts/` remains untracked. Full Python (113/113),
+frontend (146/146), Cargo (216 unit tests + 1 MockRuntime event test, 8 ignored),
+frontend build, Python compileall and Rust formatting all passed. The full
+Python and Rust wall times were 267.62 and 140.79 seconds respectively.

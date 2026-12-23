@@ -23,9 +23,11 @@ and physical fit remain open, so physical compatibility is not claimed.
 
 The same bounded Boolean wrapper is used by X12's SVG extrusion engine. It
 turns nested closed contours into through-holes and restores depth-two islands
-using even-odd containment. SVG curves and automatic bridge creation remain
-unsupported. Imported meshes must already be closed and oriented for this
-kernel; broader untrusted-mesh repair remains a separate B5 task.
+using even-odd containment. Users can request 0.6–10 mm bridges from nested
+islands to enclosing stencil material; the result reports connected component
+count. SVG curves remain unsupported. Imported meshes must already be closed
+and oriented for this kernel; broader untrusted-mesh repair remains a separate
+B5 task.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

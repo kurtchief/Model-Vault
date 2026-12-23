@@ -146,6 +146,7 @@ class SvgRequest(BaseModel):
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     width_mm: Annotated[float, Field(ge=1, le=500)]
     height_mm: Annotated[float, Field(ge=0.1, le=100)]
+    bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
 
 
 class CutterRequest(BaseModel):

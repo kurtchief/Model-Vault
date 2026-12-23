@@ -4,16 +4,16 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; implementation commit
-  `a135707` follows `5b138fb3a9cad9cf0d9a5cfa58d133596b0cdc33` (application
-  version `1.2.0`). This status/synchronization review update is being committed
-  directly after that tested increment. Preserve untracked `artifacts/`; it is
-  generated validation/recovery content and must not be staged.
-- **Remote/sync:** cached remote branch points to `5b138fb`; after this status
-  update the local branch will have two reviewed commits to publish. Prior
-  normal GitHub synchronization succeeded after the permission setting changed;
-  the old denied `create_blob` action is not being retried. Fetch and inspect
-  divergence before pushing and refresh draft PR #1 if permitted.
+- **Branch/commit:** `codex/meshory-development`; latest published checkpoint
+  `198a6bfed77d425f09da2696f58a085ecbcdd6df` (application version `1.2.0`).
+  The optional stencil-bridge increment is tested locally and pending its
+  coherent commit. Preserve untracked `artifacts/`; it is generated
+  validation/recovery content and must not be staged.
+- **Remote/sync:** local and remote both point to `198a6bf`; two reviewed
+  commits were published with a normal fast-forward. Draft PR #1 is updated.
+  All five applicable Actions checks (JavaScript, frontend, backend,
+  studio-service, Rust) passed on `198a6bf`. The prior denied `create_blob`
+  action is not being retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
   closed at 100% by count. The protected provisional baseline is recorded in
@@ -29,34 +29,36 @@
   infrastructure remains partial. The rough scope-weighted implementation
   estimate remains ~25% for Stage B and ~44% overall; these estimates were not
   recalculated for this narrow increment and are separate from acceptance.
-- **Implemented this increment:** X11 now has validated manifold union of body,
+- **Implemented this increment:** X11 uses validated manifold union of body,
   feet and optional lip, standard 6.5 × 2.4 mm magnet pockets at ±13 mm per
   cell, exact report fields, and no physical-fit claim. The reusable pinned
   `manifold3d==3.5.4` engine supports closed mesh import/union/difference. X12
-  now extrudes nested SVG contours as through-holes and restores depth-two
-  islands with even-odd semantics. Automatic bridges, curves, raster
-  vectorization, slicer and physical acceptance remain open.
+  extrudes nested SVG contours as through-holes, restores depth-two islands,
+  and offers user-selected 0.6–10 mm bridges that reduce the nested-island
+  example to one connected component. Curves, raster vectorization, slicer and
+  physical acceptance remain open.
 - **Latest actual validation:** `studio-service` Python 3.12.16 `compileall`
-  passed; full `pytest` passed **113/113 in 155.46 seconds** using a temporary
-  directory inside the service workspace, removed after the run. Focused SVG
-  and Gridfinity tests passed 10/10; Boolean contract test passed 1/1. Frontend
-  `npm test -- --reporter=dot` passed 146 tests across 42 files and `npm run
-  build` passed. Vite still reports existing OCCT externalization and large
-  chunk warnings. `git diff --check` passed. No Rust source changed or Rust
-  validation was repeated. `manifold3d` is pinned and locked; its Windows CPython
-  3.12 wheel installed into the project service environment.
+  passed; full `pytest` passed **113/113 in 267.62 seconds**. The focused
+  SVG/Gridfinity suite passed 10/10, including hole volume, bridge width,
+  connected-component and exact magnet-center checks. Frontend
+  `npm test -- --reporter=dot` passed 146 tests across 42 files and
+  `npm run build` passed with existing OCCT externalization and large-chunk
+  warnings. `cargo fmt --check` passed; `cargo test --locked --offline` passed
+  216 unit tests, 8 ignored optional diagnostics, and 1 MockRuntime event test
+  in 140.79 seconds. `git diff --check` passed. The pinned `manifold3d` Windows
+  CPython 3.12 wheel is installed in the project service environment.
 - **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** after synchronization review, continue the next highest
-  priority missing X12 stencil functionality, then other shared-engine
-  consumers. Do not stop at this checkpoint.
-- **Next major tasks:** (1) add practical bridge/connected-stencil semantics
-  for nested island output; (2) apply Boolean and repair/validation capabilities
-  to the next named B5/B6 templates; (3) continue the finite per-template and
-  engine register in priority order; (4) keep Stage A external acceptance
-  tracked separately.
+- **Current task:** commit/publish the tested X12 bridge increment, then start
+  the next unstarted shared engine: bounded raster-to-vector conversion for
+  X12/B6 and later image workflows. Do not stop at this checkpoint.
+- **Next major tasks:** (1) implement thresholded raster contour tracing and
+  reviewable SVG output; (2) add raster-origin hole/island and bridge fixtures
+  to X12; (3) apply Boolean and repair/validation engines to other named B5/B6
+  templates; (4) continue the finite template register and maintain the
+  separate Stage A external-acceptance list.
 - **Blockers:** no current security denial blocks local work. Stage A manual
   installer, network-share, junction, controlled low-space, corpus, slicer and
   physical acceptance still require the external Windows environment. They do

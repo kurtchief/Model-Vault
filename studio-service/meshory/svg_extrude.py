@@ -192,38 +192,92 @@ def normalized_polygon(source, width, cancelled):
     return polygons[0]
 
 
-def extrude_svg(source, destination, width, height, progress, cancelled):
+def _triangulate(points):
+    n = len(points)
+    remaining, caps = list(range(n)), []
+    while len(remaining) > 3:
+        for i, b in enumerate(remaining):
+            a, c = remaining[i-1], remaining[(i+1) % len(remaining)]
+            if cross(points[a], points[b], points[c]) <= 0:
+                continue
+            if any(all(cross(points[x], points[y], points[p]) >= 0
+                       for x, y in ((a, b), (b, c), (c, a)))
+                   for p in remaining if p not in (a, b, c)):
+                continue
+            caps.append((a, b, c))
+            remaining.pop(i)
+            break
+        else:
+            raise ValueError("SVG polygon cannot be triangulated")
+    caps.append(tuple(remaining))
+    return caps
+
+
+def _extruded_polygon(points, height):
+    caps = _triangulate(points)
+    n = len(points)
+
+    def point(index, z):
+        return (*points[index], z)
+
+    triangles = []
+    for a, b, c in caps:
+        triangles.extend(((point(a, height), point(b, height), point(c, height)),
+                          (point(c, 0), point(b, 0), point(a, 0))))
+    for a in range(n):
+        b = (a + 1) % n
+        triangles.extend(((point(a, 0), point(b, 0), point(b, height)),
+                          (point(a, 0), point(b, height), point(a, height))))
+    return from_triangles(triangles), caps
+
+
+def _bridge_polygon(island, hole, outer, width):
+    caps = _triangulate(island)
+    a, b, c = (island[index] for index in caps[0])
+    anchor = ((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)
+    candidates = []
+    for index, start in enumerate(hole):
+        end = hole[(index + 1) % len(hole)]
+        delta = (end[0] - start[0], end[1] - start[1])
+        length_sq = delta[0] ** 2 + delta[1] ** 2
+        t = max(0.0, min(1.0, ((anchor[0] - start[0]) * delta[0]
+                              + (anchor[1] - start[1]) * delta[1]) / length_sq))
+        point = (start[0] + t * delta[0], start[1] + t * delta[1])
+        candidates.append((math.dist(anchor, point), point))
+    _, boundary = min(candidates, key=lambda item: item[0])
+    direction = (boundary[0] - anchor[0], boundary[1] - anchor[1])
+    length = math.hypot(*direction)
+    if length <= 1e-6:
+        raise ValueError("Stencil island is too close to its hole boundary for a bridge")
+    unit = (direction[0] / length, direction[1] / length)
+    end = (boundary[0] + unit[0] * max(0.5, width / 2),
+           boundary[1] + unit[1] * max(0.5, width / 2))
+    perpendicular = (-unit[1] * width / 2, unit[0] * width / 2)
+    polygon = [
+        (anchor[0] + perpendicular[0], anchor[1] + perpendicular[1]),
+        (end[0] + perpendicular[0], end[1] + perpendicular[1]),
+        (end[0] - perpendicular[0], end[1] - perpendicular[1]),
+        (anchor[0] - perpendicular[0], anchor[1] - perpendicular[1]),
+    ]
+    if not all(_point_inside(point, outer) for point in polygon[1:3]):
+        raise ValueError("Stencil bridge width reaches outside the enclosing contour")
+    if sum(polygon[i][0] * polygon[(i+1) % 4][1]
+           - polygon[(i+1) % 4][0] * polygon[i][1] for i in range(4)) < 0:
+        polygon.reverse()
+    return polygon
+
+
+def extrude_svg(source, destination, width, height, progress, cancelled, bridge_mm=0):
+    if not math.isfinite(bridge_mm) or not 0 <= bridge_mm <= 10:
+        raise ValueError("Stencil bridge width must be between 0 and 10 mm")
     polygons = normalized_polygons(source, width, cancelled)
     parents, depths = _contour_depths(polygons)
     shells = []
     for polygon_index, points in enumerate(polygons):
         if cancelled():
             raise Cancelled()
-        n = len(points)
-        remaining, caps = list(range(n)), []
-        while len(remaining) > 3:
-            for i,b in enumerate(remaining):
-                a,c = remaining[i-1],remaining[(i+1)%len(remaining)]
-                if cross(points[a],points[b],points[c]) <= 0:
-                    continue
-                if any(all(cross(points[x],points[y],points[p]) >= 0 for x,y in ((a,b),(b,c),(c,a)))
-                       for p in remaining if p not in (a,b,c)):
-                    continue
-                caps.append((a,b,c)); remaining.pop(i); break
-            else:
-                raise ValueError("SVG polygon cannot be triangulated")
-        caps.append(tuple(remaining))
-        def point(i,z):
-            return (*points[i],z)
-        triangles = []
-        for a,b,c in caps:
-            triangles.extend(((point(a,height),point(b,height),point(c,height)),
-                              (point(c,0),point(b,0),point(a,0))))
-        for a in range(n):
-            b = (a+1)%n
-            triangles.extend(((point(a,0),point(b,0),point(b,height)),
-                              (point(a,0),point(b,height),point(a,height))))
-        shells.append(from_triangles(triangles))
+        shell, _ = _extruded_polygon(points, height)
+        shells.append(shell)
         progress(0.65 * (polygon_index+1) / len(polygons))
     if cancelled():
         raise Cancelled()
@@ -246,6 +300,19 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
         return union_closed_meshes((result, *islands)) if islands else result
 
     solid = union_closed_meshes(region(root) for root in roots)
+    bridge_solids = []
+    if bridge_mm:
+        for island_index, parent_hole in enumerate(parents):
+            if parent_hole is None or depths[island_index] % 2:
+                continue
+            enclosing = parents[parent_hole]
+            if enclosing is None:
+                continue
+            bridge = _bridge_polygon(polygons[island_index], polygons[parent_hole],
+                                     polygons[enclosing], bridge_mm)
+            bridge_solids.append(_extruded_polygon(bridge, height)[0])
+    if bridge_solids:
+        solid = union_closed_meshes((solid, *bridge_solids))
     if solid.num_tri() > 1_000_000:
         raise ValueError("SVG extrusion exceeds the bounded triangle limit")
     triangles = list(to_triangles(solid))
@@ -261,4 +328,6 @@ def extrude_svg(source, destination, width, height, progress, cancelled):
         raise ValueError("SVG dimensions exceed STL precision")
     return {**result,"format":"stl","units":"mm","contours":len(polygons),
             "holes":sum(depth % 2 for depth in depths),
+            "bridges":len(bridge_solids), "bridge_width_mm":bridge_mm,
+            "components":len(solid.decompose()),
             "solid_volume_mm3":solid.volume(), "closed_manifold_output":True}

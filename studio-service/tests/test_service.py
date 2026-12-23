@@ -1049,6 +1049,18 @@ def test_svg_extrusion_uses_nested_contours_as_through_holes_and_islands(tmp_pat
         assert job["result"]["closed_manifold_output"] is True
         # (20² - 12² + 4²) × 3 mm after width normalization.
         assert job["result"]["solid_volume_mm3"] == pytest.approx(816, rel=1e-5)
+        bridged = client.post("/v1/print/svg", headers=AUTH,
+                              json={"sha256":svg,"width_mm":20,"height_mm":3,
+                                    "bridge_mm":2})
+        assert bridged.status_code == 201
+        bridged_job = wait_for(client, bridged.json()["id"])
+        assert bridged_job["status"] == "completed", bridged_job["error"]
+        assert bridged_job["result"]["bridges"] == 1
+        assert bridged_job["result"]["components"] == 1
+        assert bridged_job["result"]["solid_volume_mm3"] > 816
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={"sha256":svg,"width_mm":20,"height_mm":3,
+                                 "bridge_mm":11}).status_code == 422
 
 
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
