@@ -4,14 +4,15 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest published commit
-  `3e7ea11` (version `1.2.0`). The current local B5-T48 increment adds bounded
+- **Branch/commit:** `codex/meshory-development`; latest local commit
+  `8040a6b` (version `1.2.0`), based directly on published `3e7ea11`. The B5-T48
+  increment adds bounded
   deterministic GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
 - **Remote/sync:** Last confirmed remote branch and draft PR #1 head are
-  `3e7ea11`; this increment is not committed yet. Review it and publish as a
-  normal fast-forward if permitted. Never retry the old denied create_blob
+  `3e7ea11`; one public-safe commit is outgoing. Publish as a normal
+  fast-forward if permitted. Never retry the old denied create_blob
   action. Latest observed Windows validation and Dependency audit passed for
   `3ec9434`; check Actions for the new head after publication.
 - **Stage A:** 19/19 original functional packages complete; zero functional
@@ -48,9 +49,10 @@
   10 GiB target but below the 15 GiB cleanup-review trigger, so no cleanup ran.
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. Protected Stage A artifacts remain untouched.
-- **Current task:** finish the public-safety review and commit/publish T48 if
-  the normal reviewed fast-forward is permitted; then immediately begin the
-  next P1 mesh capability. No user action is needed for local implementation.
+- **Current task:** synchronize reviewed commit `8040a6b` if the normal
+  fast-forward is permitted, update draft PR #1 and inspect its Actions; then
+  immediately begin the next P1 mesh capability. No user action is needed for
+  local implementation.
 - **Next major tasks:** implement a concrete GLB optimization or conversion
   capability with measured output size/round-trip behavior; extend shared mesh
   validation to another named tool/template; complete additional template and
