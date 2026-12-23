@@ -543,6 +543,9 @@ def test_clustering_reduces_faces_and_rejects_empty_output(tmp_path):
         job = wait_for(client, client.post("/v1/jobs", headers=AUTH, json=request).json()["id"])
         assert job["status"] == "completed" and job["result"]["removed_triangles"] == 1
         assert job["result"]["triangles"] == 1
+        assert job["result"]["max_vertex_displacement"] > 0
+        assert job["result"]["rms_vertex_displacement"] > 0
+        assert job["result"]["max_vertex_displacement"] <= (3 ** 0.5) * request["cell_size"]
         request["cell_size"] = 10
         failed = wait_for(client, client.post("/v1/jobs", headers=AUTH, json=request).json()["id"])
         assert failed["status"] == "failed"

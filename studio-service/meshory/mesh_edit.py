@@ -230,6 +230,8 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
     unfilled = 0
     reoriented = 0
     closed_components = 0
+    max_displacement = None
+    rms_displacement = None
     if operation == "orient_stl":
         faces, reoriented, closed_components = orient_faces(vertices, faces, progress, cancelled)
     elif operation == "smooth_stl":
@@ -273,6 +275,10 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
             mapping.append(index)
         clustered = [tuple(sum(p[a] for p in members) / len(members) for a in range(3))
                      for _, members in groups.values()]
+        deviations = [math.dist(point, clustered[mapping[index]])
+                      for index, point in enumerate(vertices)]
+        max_displacement = max(deviations, default=0.0)
+        rms_displacement = math.sqrt(math.fsum(value * value for value in deviations) / len(deviations))
         kept, kept_attributes, seen_faces = [], [], set()
         for i, face in enumerate(faces):
             if i % 1024 == 0:
@@ -359,6 +365,10 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
     checked = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.9 + p*0.1), cancelled)
     if checked["degenerate_triangles"]:
         raise ValueError("Edited STL contains degenerate triangles after rounding")
-    return {**checked, "added_triangles": added, "removed_triangles": removed,
-            "unfilled_holes": unfilled, "reoriented_faces": reoriented,
-            "closed_components": closed_components, "format": "stl"}
+    result = {**checked, "added_triangles": added, "removed_triangles": removed,
+              "unfilled_holes": unfilled, "reoriented_faces": reoriented,
+              "closed_components": closed_components, "format": "stl"}
+    if max_displacement is not None:
+        result["max_vertex_displacement"] = max_displacement
+        result["rms_vertex_displacement"] = rms_displacement
+    return result

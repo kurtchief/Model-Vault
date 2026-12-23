@@ -970,3 +970,25 @@ seconds on Python 3.12.16; Python compileall passed. Frontend tests passed
 and large-chunk warnings. The full service suite passed 128/128 in 154.96
 seconds immediately before adding the orientation operation. No Rust files
 changed. `artifacts/` and test temp directories are excluded.
+
+## B5 vertex-clustering displacement report
+
+The existing bounded STL vertex-clustering decimator now reports each welded
+vertex's distance to its output cluster centroid as maximum and RMS
+displacement. Processing Center displays the values next to the job result so
+users can compare geometry changes with the selected cell size. A synthetic
+fixture verifies both values are positive for a reducing case and that maximum
+displacement does not exceed the voxel diagonal. This is a local geometric
+deviation measure, not a surface-distance or slicer-quality guarantee.
+
+Changed source: `studio-service/meshory/mesh_edit.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, plus
+the Stage B requirement/progress documents. No private data, user meshes,
+credentials, paths or generated outputs are included.
+
+Validation: focused clustering, winding, hole and topology tests passed 6/6
+in 10.06 seconds on Python 3.12.16; compileall passed. Vitest and the frontend
+build passed, with 146/146 Vitest tests. The full service suite passed
+130/130 in 154.93 seconds with both winding repair and displacement reporting
+present. No Rust files changed.
+`artifacts/` and pytest temp output remain excluded.

@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published commit
-  `e08b2cb` (application version `1.2.0`). The winding-repair increment is
+  `5424789` (application version `1.2.0`). The decimation-report increment is
   currently local. Preserve untracked generated `artifacts/`; do not stage.
-- **Remote/sync:** local and remote matched at `e08b2cb` after normal
+- **Remote/sync:** local and remote matched at `5424789` after normal
   fast-forward publication and draft PR #1 was updated. GitHub run lookup
   returned no Actions runs for that head yet. The earlier denied `create_blob`
   action was not retried.
@@ -32,9 +32,9 @@
   holes. Synthetic regressions cover a planar quad, a concave six-edge loop,
   a nonplanar loop, manifold closure/volume, and preservation of the uploaded
   source. No physical or cross-format acceptance claim is made.
-- **Latest actual validation:** the full service suite passed **128/128 in
-  154.96 seconds** on project Python 3.12.16 at the B5 integration boundary.
-  Current winding-repair focused tests pass **5/5 in 5.74 seconds**, and
+- **Latest actual validation:** the integrated full service suite passed
+  **130/130 in 154.93 seconds** on project Python 3.12.16. The focused
+  clustering, winding, hole and topology tests passed **6/6 in 10.06 seconds**;
   `compileall` passes. Frontend tests passed **146/146 across 42 files** and
   the production build passed with existing OCCT externalization and large
   chunk warnings. Rust sources did not change; the latest prior Rust run passed
@@ -45,8 +45,8 @@
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** review, commit and publish the E07 consistent-winding repair
-  integration, then select the next highest-priority B5 operation.
+- **Current task:** commit and publish measured-displacement reporting for
+  vertex-clustering decimation, then continue with the next B5 requirement.
 - **Next major tasks:** (1) extend bounded mesh inspection/repair coverage;
   (2) extend E07 operations and formats; (3) integrate reusable engines across more of
   the 92 template rows; (4) continue B2–B16 implementation while Stage A
