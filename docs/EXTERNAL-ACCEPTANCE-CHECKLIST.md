@@ -13,18 +13,59 @@ open and is not counted as a passed test.
   and no library root is scanned until explicitly selected. The fresh welcome
   screen showed zero models and prompted to add a source; no production catalog
   or model-library path was inspected.
-- [x] Generate an unsigned isolated NSIS preview installer from clean committed
-  Stage A snapshot `2c0c80a`. NSIS 3.13 was resolved by Tauri CLI 2.13.1; the
-  8,969,145-byte package and SHA-256 are recorded in `DEVELOPMENT-PREVIEW.md`.
-  Generation passed; installer execution and upgrade behavior remain open.
+- [x] Generate and verify unsigned isolated MSI and NSIS preview installers
+  from clean committed Stage A snapshot `2c0c80a`. The artifact hashes, WiX
+  3.14.1.8722 and NSIS 3.13 versions are recorded in `DEVELOPMENT-PREVIEW.md`.
+  Package metadata checks passed. MSI administrative extraction returned 1601
+  because Windows Installer is unavailable in the sandbox; no installer was
+  installed.
 - [ ] Verify WebView2-dependent behavior on a clean supported Windows profile.
-- [ ] Generate the current-source MSI after WiX v3 and VBSCRIPT are available;
-  install, upgrade, roll back, and uninstall both it and the generated NSIS
-  package using disposable catalog data. Confirm user files and the separate
-  installed Model-Vault catalog remain unchanged.
+- [ ] In a native Windows test profile, install, upgrade, roll back, and
+  uninstall both generated preview packages using disposable catalog data.
+  Confirm user files and the separate installed Model-Vault catalog remain
+  unchanged; reinstall the preview and confirm the isolated app id.
 - [ ] Validate updater manifests and signing with externally managed keys only.
 - [x] Run the pinned Node.js 22 Windows validation workflow and attach its
   result to the release record (workflow #101 on `c6d1ad8`, successful).
+
+### Native Windows acceptance commands
+
+Run these commands from the repository root in a native Windows PowerShell
+session. The first verifies the preserved preview executable and both package
+hashes. The second performs a non-registering MSI administrative extraction;
+the Codex sandbox returned Windows Installer error 1601, so run it on the host
+where Windows Installer is available.
+
+```powershell
+.\scripts\Test-PreviewInstallerAcceptance.ps1
+.\scripts\Test-PreviewInstallerAcceptance.ps1 -ExtractMsi
+```
+
+For interactive install checks, use only the isolated preview packages:
+
+```powershell
+$previewMsi = Join-Path (Get-Location) 'artifacts/preview/ModelVault-Preview-StageA-2c0c80a.msi'
+$previewNsis = Join-Path (Get-Location) 'artifacts/preview/ModelVault-Preview-StageA-2c0c80a-setup.exe'
+Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $previewMsi) -Wait
+```
+
+Restore the clean VM snapshot before testing NSIS. In that snapshot, use:
+
+```powershell
+$previewNsis = Join-Path (Get-Location) 'artifacts/preview/ModelVault-Preview-StageA-2c0c80a-setup.exe'
+Start-Process -FilePath $previewNsis -Wait
+```
+
+Use a clean Windows test profile or disposable VM. Before upgrade, create a
+synthetic model folder and a setting in the preview, close it, and record the
+isolated `app.modelvault.preview` data directory. Install a source-identified
+earlier compatible preview, then upgrade to these packages and verify the
+synthetic record and setting remain. Do not use the older preserved installers
+whose source commit is unknown. For rollback testing, take a VM snapshot and
+cancel or interrupt only a disposable installer operation; verify the VM can
+return to its snapshot and that the production install and catalog are
+untouched. Test uninstall and reinstall in that same disposable profile.
+WebView2 bootstrapper installation needs internet if the runtime is absent.
 
 ## Storage and file operations
 

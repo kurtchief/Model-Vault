@@ -4,39 +4,38 @@
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
 branch `codex/meshory-development`; draft PR #1 remains open and draft. The
-last code-tested checkpoint before this status-only documentation increment is
-`c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`. Windows validation #101 and
-Dependency audit #96 passed on that checkpoint, and its earlier fast-forward
-push was successful. No merge to `main` occurred.
+last code-tested checkpoint is `c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`.
+This reviewed increment adds the PowerShell installer artifact acceptance
+script and updates five project documents:
 
-This reviewed increment contains only these five project documents:
-
+- `scripts/Test-PreviewInstallerAcceptance.ps1`
 - `docs/DEVELOPMENT-PREVIEW.md`
 - `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`
 - `docs/PROGRESS.md`
 - `docs/RELEASE-CHECKLIST.md`
 - `docs/SYNC-REVIEW.md`
 
-It records an unsigned NSIS preview installer generated from clean committed
-Stage A snapshot `2c0c80a`, the exact package size and hash, updated automated
-and hosted validation, and remaining MSI/install/storage gates. The installer
-is a local protected preview artifact and is excluded from Git. Sensitive
-review covered outgoing history and changed files for user-profile paths,
-approved test-share paths, private IPv4 ranges, credentials, private-key
-headers, personal information, user/model data and unrelated environment
-content. No sensitive findings were present. `git diff --check` passed. All
-dirty Studio files, generated artifacts, Cargo output, and recovery files are
-excluded from this documentation increment.
+It records both unsigned MSI and NSIS preview installers generated from clean
+committed Stage A snapshot `2c0c80a`, exact sizes and hashes, the package
+verification result, Windows Installer error 1601 on administrative extraction,
+and the external desktop acceptance steps. Installer binaries remain local
+protected artifacts and are excluded from Git. Sensitive review covers the
+outgoing history and changed files for user-profile paths, approved test-share
+paths, private IPv4 ranges, credentials, private-key headers, personal
+information, user/model data and unrelated environment content. The script
+contains only fixed preview artifact names and hashes. No sensitive findings
+were present; `git diff --check` passed. Dirty Studio files, generated
+artifacts, Cargo output, and recovery data are excluded.
 
 Regular development publication remains permitted through the normal
 command-specific approval flow. The older `create_blob` Auto-review denial was
 specific to that action; successful later pushes corroborate this, and that
-denied action was not retried. For the current increment, the remote was
-refreshed before publication, its outgoing history was reviewed as
-fast-forward-only, and the existing draft PR was updated after synchronization.
-Stage B implementation remains paused until the Stage A baseline gate passes.
+denied action was not retried. Before this increment, the remote was refreshed,
+the outgoing range was reviewed as fast-forward-only, and affected package
+checks were run. The existing draft PR is updated after synchronization. Stage
+B implementation remains paused until the Stage A baseline gate passes.
 
-Before a future publication, refresh remote state, review the complete outgoing
+For each future publication, refresh remote state, review the complete outgoing
 range and file contents, run affected tests, use the normal command-specific
 approval flow, verify synchronization, update the draft PR, and review its
 workflows. Do not retry the old `create_blob` action or include excluded local

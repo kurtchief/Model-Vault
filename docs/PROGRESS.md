@@ -25,8 +25,8 @@
   [STAGE-A-COMPLETION.md](STAGE-A-COMPLETION.md). Stage A functional package
   completion is 100% by item count. Stage A gate readiness is estimated at
   80%: the frontend, Rust, Windows preview, synchronization, hosted validation,
-  deterministic recovery gates, preview launch/isolation, and isolated NSIS
-  packaging now pass; MSI generation and installer-use plus network/reparse-
+  deterministic recovery gates, preview launch/isolation, and both isolated
+  installers now pass package generation; installer-use plus network/reparse-
   point acceptance remain open. The standalone baseline is not established;
   the Stage A gate is open.
 - **Stage B:** implementation paused. Last audited scope reports executable
@@ -53,26 +53,31 @@
   studio-service and backend jobs; Dependency audit #96 passed Rust and
   JavaScript jobs. The clean `2c0c80a` Stage A snapshot also produced an
   unsigned isolated NSIS preview installer (8,969,145 bytes; SHA-256
-  `8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`). MSI
-  generation, clean-profile WebView2 and install/upgrade/rollback acceptance
-  remain open.
-- **Cargo storage:** latest measured target after packaging is 7.49 GiB (debug
-  4.65 GiB, release 2.84 GiB), below the 10 GiB target and 15 GiB review
+  `8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`) and
+  matching MSI (12,455,936 bytes; SHA-256
+  `2AE3BFC96CA3E7C7CFD8C40BC61D15304F8EFB8E8C89C05A6C3449CD96C79643`). The
+  package acceptance script verified both hashes, unsigned status, app id and
+  versions. MSI administrative extraction failed with Windows Installer exit
+  code 1601 in this sandbox; install/upgrade/rollback acceptance remains open.
+- **Cargo storage:** latest measured target after MSI packaging is 7.50 GiB
+  (debug 4.65 GiB, release 2.85 GiB), below the 10 GiB target and 15 GiB review
   threshold. No cleanup ran; the earlier approved Cargo cleanup recovered
   16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** A4/A5 release gate. Preview startup/isolation and clean
-  snapshot NSIS packaging are verified. Generate the MSI after WiX v3 and
-  VBSCRIPT are available, then complete disposable install/upgrade/rollback
-  and external storage acceptance before recording the standalone baseline.
-- **Next major tasks:** (1) make WiX v3 plus VBSCRIPT available and generate the
-  source-matched MSI; (2) exercise NSIS and MSI clean install, upgrade, rollback
-  and uninstall with disposable data; (3) complete clean-profile WebView2 plus
+- **Current task:** A4/A5 release gate. The clean snapshot preview, NSIS and
+  MSI packages are generated and checksum-verified. Run the acceptance script
+  and finish disposable install/upgrade/rollback plus external storage checks
+  before recording the standalone baseline.
+- **Next major tasks:** (1) run `Test-PreviewInstallerAcceptance.ps1` in the
+  native Windows session, including MSI administrative extraction; (2) exercise
+  both installers' clean install, upgrade, rollback, uninstall and reinstall
+  with disposable data; (3) complete clean-profile WebView2 plus
   reachable network/reparse-point/low-space checks; (4) establish the standalone
   baseline, then resume preserved Stage B work.
-- **External blockers:** WiX v3 and VBSCRIPT are absent; no current-source MSI
-  was generated. The NSIS preview package was built, but install/upgrade/
-  rollback and clean-profile WebView2 checks remain open. The user-approved
+- **External blockers:** Installer packages are generated. MSI administrative
+  extraction received Windows Installer exit code 1601 because the service is
+  unavailable in this sandbox. Install/upgrade/rollback and clean-profile
+  WebView2 checks remain open. The user-approved
   network fixture location is
   not mounted here, and the managed shell denies
   junction creation. User involvement may be needed for clean-profile desktop
@@ -130,8 +135,9 @@ processes and the current formatter wrapper. The full
 symbol compile was not run; the full-debug wrapper path was checked with
 formatting earlier. The measured target remained under 10 GiB before and after
 the latest automated validation, so no cleanup was needed. Isolated NSIS
-preview packaging raised the target from 7.48 GiB to 7.49 GiB (debug 4.65 GiB,
-release 2.84 GiB), still below the configured target; no cleanup ran and no
+NSIS packaging raised the target from 7.48 GiB to 7.49 GiB; MSI packaging
+raised it to 7.50 GiB (debug 4.65 GiB, release 2.85 GiB), still below the
+configured target. No cleanup ran and no
 build performance was sacrificed.
 ### Repository and synchronization
 
@@ -163,7 +169,7 @@ toward the larger Stage B scope.
 | A1 | Complete | Functional identity, fingerprint, cache, review, cancellation and migration packages pass deterministic tests; external corpus precision remains in A4 acceptance. |
 | A2 | Complete | Finite catalog, indexing, archive, recovery, backup, metadata, print and companion-file packages pass deterministic tests; external environment checks remain. |
 | A3 | Complete | Safe planning, copy-only execution, journal, recovery and undo packages pass deterministic tests; external filesystem checks remain. |
-| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview and NSIS preview installer, preview launch/isolation, Node 22 CI and dependency audit pass. MSI, installer-use and real network/reparse-point acceptance remain open. |
+| A4 | Partial | Local Rust/frontend/security checks, clean Windows preview plus MSI/NSIS package generation, preview launch/isolation, Node 22 CI and dependency audit pass. Installer-use and real network/reparse-point acceptance remain open. |
 | A5 | Blocked | Do not establish the standalone baseline or resume new Stage B work until the mandatory gate in `AGENTS.md` is satisfied. |
 
 Stage B milestones B0–B16 remain as recorded in the master roadmap and
@@ -227,14 +233,14 @@ registered, while real inference and external acceptance remain unverified.
 
 No P0 security, correctness or data-integrity regression was reproduced in
 the latest full Rust suite. Remaining issues are acceptance gates, not missing
-functional packages: clean-profile WebView2 behavior, source-matched MSI/NSIS
-and install/upgrade/rollback checks, reachable network-share/ACL behavior, and
-permitted reparse-point/low-space fixtures. WiX v3, NSIS, and the Tauri local
-tools cache are absent; system-level installation is not authorized from this
-execution environment. The approved network fixture location is not mounted,
-and managed-shell junction creation is denied. User involvement may be needed
-for clean-profile acceptance and, if desired, installation/configuration of
-the missing packaging tools. No current GitHub publication denial is active.
+functional packages: clean-profile WebView2 behavior, installation/upgrade/
+rollback/reinstall checks, reachable network-share/ACL behavior, and permitted
+reparse-point/low-space fixtures. The MSI and NSIS packages are generated and
+metadata-verified. MSI administrative extraction returned Windows Installer
+error 1601 in this sandbox. The approved network fixture location is not
+mounted, and managed-shell junction creation is denied. User involvement is
+needed for native Windows installer and clean-profile checks and unavailable
+external storage checks. No current GitHub publication denial is active.
 
 The six Clippy warnings and known frontend bundling warnings are noncritical.
 Do not repeat unchanged junction audits or pursue optional worker-side
@@ -245,10 +251,11 @@ tools and desktop/storage access are available; Stage B remains approximately
 
 ### Exact resume point
 
-Continue A4/A5 only: (1) make WiX v3 plus VBSCRIPT and NSIS available, then
-build current-source packages; (2) validate clean install, upgrade, rollback,
-uninstall, and catalog preservation using disposable data; (3) complete
-clean-profile WebView2 plus network, ACL, reparse-point and low-space checks
+Continue A4/A5 only: (1) run the package check script in native Windows and
+resolve MSI error 1601; (2) validate clean install, compatible upgrade,
+rollback, uninstall, reinstall, and data preservation using disposable data;
+(3) complete clean-profile WebView2 plus network, ACL, reparse-point and
+controlled low-space checks
 where the supported environment permits; (4) record the standalone baseline
 only after every mandatory Stage A gate passes. Keep Stage B implementation
 paused and preserve its existing uncommitted source. For complete historical

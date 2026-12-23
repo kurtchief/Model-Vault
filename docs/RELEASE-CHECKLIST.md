@@ -15,7 +15,7 @@ Stage A implementation and feasible verification gate passes.
 | Critical security and data-integrity defects | No critical automated regression currently reproduced. Restore, archive and operation-journal failure-injection regressions passed in the latest locked Rust suite. Real power-loss and full-volume acceptance remain open. |
 | Database migration and recovery tests | Migration, backup/restore failure injection, first-install restore rollback and child-process recovery regressions passed in the latest locked Rust suite. Real abrupt power-loss and full-volume acceptance remain open. |
 | Usable isolated Windows preview | Clean committed-source preview is checksum-verified at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.exe` (24,782,336 bytes, SHA-256 `0C37E6AB255AD750F45B5DCDD877E61B6FE18B5DE7AA7FAD918A7793B9F9F017`). It uses the separate `app.modelvault.preview` identifier. It launched in the current Windows profile, reported its isolated catalog directory, and displayed zero models with no source configured. Clean-profile WebView2 and broader desktop acceptance remain open. |
-| Available installer packages | An unsigned NSIS preview installer was generated from clean Stage A snapshot `2c0c80a` using Tauri CLI 2.13.1 and NSIS 3.13. The 8,969,145-byte package and SHA-256 are recorded below and in `DEVELOPMENT-PREVIEW.md`. MSI generation remains blocked by unavailable WiX v3/VBSCRIPT. No installer has been executed; clean install, upgrade, rollback and uninstall checks remain open. Older v1.2.0 packages remain preserved separately. |
+| Available installer packages | Unsigned MSI and NSIS preview installers were generated from clean Stage A snapshot `2c0c80a` using Tauri CLI 2.13.1, WiX 3.14.1.8722 and NSIS 3.13. Their sizes and SHA-256 values are recorded below and in `DEVELOPMENT-PREVIEW.md`. Package metadata checks passed. MSI administrative extraction returned Windows Installer error 1601 in the sandbox; no installer has been executed. Clean install, upgrade, rollback, uninstall and reinstall checks remain open. Older v1.2.0 packages remain preserved separately. |
 | Reviewed development commits and GitHub Actions | The latest code-tested checkpoint is `c6d1ad8`; the local branch, remote branch and draft PR #1 are synchronized after the status-only documentation update. There are zero unpublished commits. Windows validation #101 and Dependency audit #96 completed successfully on `c6d1ad8`, including Node.js 22 Windows jobs. The earlier `create_blob` denial remained specific to that operation and was not retried. |
 | Standalone Stage A baseline commit | Not established. Do not resume Stage B until this is recorded and the remaining gate rows pass. |
 
@@ -42,9 +42,12 @@ The preview has launched and confirmed isolated catalog startup in the current
 desktop profile. The same clean source snapshot produced an NSIS preview
 installer at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a-setup.exe`
 (8,969,145 bytes, SHA-256
-`8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`). Tauri
-CLI was 2.13.1 and the installer manifest identifies NSIS 3.13. MSI generation,
-installer execution, upgrade, rollback, clean-profile WebView2 and external
+`8EA488788953FA5BE0155115445776BF3777F93BF1F150E613FFDBC92CE684A0`) and an
+MSI at `artifacts/preview/ModelVault-Preview-StageA-2c0c80a.msi` (12,455,936
+bytes, SHA-256
+`2AE3BFC96CA3E7C7CFD8C40BC61D15304F8EFB8E8C89C05A6C3449CD96C79643`). Tauri
+CLI was 2.13.1, WiX was 3.14.1.8722, and the NSIS manifest identifies 3.13.
+Installer execution, upgrade, rollback, clean-profile WebView2 and external
 signing remain open.
 
 ### Local installer artifact inventory, 2026-12-18

@@ -192,33 +192,47 @@ bytes; SHA-256
 an unsigned development preview; it has not been installed or used for upgrade,
 rollback, or uninstall acceptance.
 
+The matching MSI was generated from the same clean snapshot with WiX Toolset
+3.14.1.8722 and the same preview configuration. It is preserved locally as
+`artifacts/preview/ModelVault-Preview-StageA-2c0c80a.msi` (12,455,936 bytes;
+SHA-256 `2AE3BFC96CA3E7C7CFD8C40BC61D15304F8EFB8E8C89C05A6C3449CD96C79643`).
+Windows Installer metadata reports product version 1.2.0; Authenticode reports
+`NotSigned`.
+
 The build log did not state whether Tauri fetched the NSIS tool. No standalone
 `makensis.exe` remains in PATH or the standard Tauri cache paths checked after
 the build, so the tool's network-fetch requirement for this build is not
 confirmed. No system-wide NSIS tool was installed. Do not repeat the package
 build unchanged just to resolve that logging gap.
 
-Build one bundle at a time after the prerequisites are available:
+The package verification script checks the protected executable, NSIS and MSI
+hashes, unsigned status, preview identifier, NSIS version and MSI product
+version. Run it from the repository root:
 
 ```powershell
-npm.cmd run tauri -- build --bundles msi
-npm.cmd run tauri -- build --bundles nsis
+.\scripts\Test-PreviewInstallerAcceptance.ps1
+```
+
+`-ExtractMsi` requests a disposable administrative image under the system
+temporary directory and verifies that it contains the app executable. This
+does not register or install the app:
+
+```powershell
+.\scripts\Test-PreviewInstallerAcceptance.ps1 -ExtractMsi
 ```
 
 The default WebView2 installation mode downloads the bootstrapper when the
 runtime is missing. Clean-install validation therefore needs internet access
 unless the application configuration is deliberately changed to embed the
 offline installer, which adds about 127 MB to each installer. The Tauri
-documentation does not specify a minimum free-disk figure. This shell reported
-about 7.95 GiB free on its visible C: volume. CIM and `fsutil` volume queries
-were denied, so this result cannot establish free space on the physical host
-volume. In a native desktop PowerShell session, inspect it with
+documentation does not specify a minimum free-disk figure. In a native desktop
+PowerShell session, inspect the volume visible to that session with
 `Get-Volume -DriveLetter C | Select-Object DriveLetter,Size,SizeRemaining`.
-MSI generation remains open pending WiX v3 and VBSCRIPT availability. Clean
-install, upgrade, rollback, uninstall, and data-preservation acceptance for the
-generated NSIS preview and any MSI remain open. No production signing keys are
-needed for local unsigned validation.
-No signing keys are needed for local unsigned validation.
+Both installers are built and verified but have not been installed. Clean
+install, upgrade from a source-identified earlier preview, settings/database
+preservation, failed-operation recovery, rollback, uninstall, reinstall,
+clean-profile WebView2, and production-installation isolation checks remain
+open. No production signing keys are needed for local unsigned validation.
 
 Installer prerequisites were checked on 2026-12-17 against the [Tauri Windows
 installer guide](https://v2.tauri.app/distribute/windows-installer/), [Tauri
