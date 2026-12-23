@@ -63,7 +63,8 @@
   The JavaScript audit found high-severity `parse5` advisories through pinned
   `jsdom 26.1.0`; upgrading the exact test dependency to `jsdom 31.3.0` removed
   the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
-  `npm audit --audit-level=high` passed; hosted Node 22 validation is pending.
+  `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
+  audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
 - **Cargo storage:** latest measured target after MSI packaging is 7.50 GiB
   (debug 4.65 GiB, release 2.85 GiB), below the 10 GiB target and 15 GiB review
   threshold. No cleanup ran; the earlier approved Cargo cleanup recovered

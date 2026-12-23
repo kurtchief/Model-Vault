@@ -18,9 +18,10 @@ It upgrades pinned test-only `jsdom` from 26.1.0 to 31.3.0 to remove the high
 severity parse5 advisory reported by Dependency audit #98. Local Vitest (146
 tests), production build, and `npm audit --audit-level=high` passed after the
 update. The prior #98 JavaScript audit failed on vulnerable parse5; its Rust
-audit passed. Hosted Node 22 validation on the corrected lockfile remains
-pending. Sensitive review found no credentials, personal or private
-infrastructure data, model-library data, or unrelated changes. `git diff
+audit passed. Windows validation #105 and Dependency audit #100 both passed on
+corrected commit `6da8325`, including Node.js 22 tests. Sensitive review found
+no credentials, personal or private infrastructure data, model-library data,
+or unrelated changes. `git diff
 --check` passed. Installer binaries, Cargo output, recovery data, generated
 artifacts, and all dirty Studio files are excluded.
 
