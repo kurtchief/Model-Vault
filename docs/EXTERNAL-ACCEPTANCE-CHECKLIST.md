@@ -16,14 +16,16 @@ open and is not counted as a passed test.
 - [x] Generate and verify unsigned isolated MSI and NSIS preview installers
   from clean committed Stage A snapshot `2c0c80a`. The artifact hashes, WiX
   3.14.1.8722 and NSIS 3.13 versions are recorded in `DEVELOPMENT-PREVIEW.md`.
-  Package metadata checks passed. MSI administrative extraction returned 1601
-  because Windows Installer is unavailable in the sandbox; no installer was
+  Package metadata checks and elevated MSI administrative extraction passed;
+  the extracted executable reports ModelVault Preview 1.2.0. No installer was
   installed.
 - [ ] Verify WebView2-dependent behavior on a clean supported Windows profile.
-- [ ] In a native Windows test profile, install, upgrade, roll back, and
-  uninstall both generated preview packages using disposable catalog data.
-  Confirm user files and the separate installed Model-Vault catalog remain
-  unchanged; reinstall the preview and confirm the isolated app id.
+- [ ] In a native Windows test profile, clean-install both packages on separate
+  VM snapshots, launch the app, and use disposable catalog data. Add a
+  synthetic model and setting; upgrade from a source-identified earlier
+  compatible preview and confirm both survive. Exercise failed-operation
+  recovery and installer rollback, uninstall, then reinstall. Confirm user
+  files and the separate installed Model-Vault catalog remain unchanged.
 - [ ] Validate updater manifests and signing with externally managed keys only.
 - [x] Run the pinned Node.js 22 Windows validation workflow and attach its
   result to the release record (workflow #101 on `c6d1ad8`, successful).
@@ -32,9 +34,10 @@ open and is not counted as a passed test.
 
 Run these commands from the repository root in a native Windows PowerShell
 session. The first verifies the preserved preview executable and both package
-hashes. The second performs a non-registering MSI administrative extraction;
-the Codex sandbox returned Windows Installer error 1601, so run it on the host
-where Windows Installer is available.
+hashes. The second performs a non-registering MSI administrative extraction.
+The non-elevated Codex shell returned Windows Installer error 1601; an elevated
+run passed. Use an elevated native PowerShell session if the non-elevated run
+returns the same error.
 
 ```powershell
 .\scripts\Test-PreviewInstallerAcceptance.ps1
@@ -68,6 +71,45 @@ untouched. Test uninstall and reinstall in that same disposable profile.
 WebView2 bootstrapper installation needs internet if the runtime is absent.
 
 ## Storage and file operations
+
+To prepare a uniquely named synthetic fixture on the user-approved test share,
+run this from native PowerShell and enter that test folder when prompted. It
+creates only its own folder and one minimal ASCII STL:
+
+```powershell
+$approvedRoot = Read-Host 'Approved synthetic test folder'
+$fixture = Join-Path $approvedRoot ('ModelVault-Acceptance-' + [guid]::NewGuid().ToString('N'))
+$source = Join-Path $fixture 'source'
+New-Item -ItemType Directory -Path $source -Force | Out-Null
+@'
+solid fixture
+facet normal 0 0 1
+outer loop
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+endloop
+endfacet
+endsolid fixture
+'@ | Set-Content -LiteralPath (Join-Path $source 'synthetic.stl') -Encoding ascii
+$junction = Join-Path $fixture 'junction'
+New-Item -ItemType Junction -Path $junction -Target $source
+Write-Output "Fixture: $fixture"
+Write-Output "Junction: $junction"
+```
+
+Use only these printed paths in the app. Remove the junction and fixture only
+after confirming the fixture path:
+
+```powershell
+Remove-Item -LiteralPath $junction
+Remove-Item -LiteralPath $fixture -Recurse
+```
+
+Run the junction commands in a Windows environment that permits reparse-point
+creation. For low-space behavior, use a disposable VM with a separate test
+volume or a controlled filesystem simulator; create a virtual disk only on a
+non-system test volume. Never fill the physical Windows system drive.
 
 - [ ] Run synthetic archive replacement, indexing, extraction, thumbnail, and
   interrupted-processing fixtures on a reachable network location.

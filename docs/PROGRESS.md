@@ -57,16 +57,18 @@
   matching MSI (12,455,936 bytes; SHA-256
   `2AE3BFC96CA3E7C7CFD8C40BC61D15304F8EFB8E8C89C05A6C3449CD96C79643`). The
   package acceptance script verified both hashes, unsigned status, app id and
-  versions. MSI administrative extraction failed with Windows Installer exit
-  code 1601 in this sandbox; install/upgrade/rollback acceptance remains open.
+  versions. An elevated MSI administrative extraction passed and verified the
+  extracted executable as ModelVault Preview 1.2.0. Install/upgrade/rollback
+  acceptance remains open.
 - **Cargo storage:** latest measured target after MSI packaging is 7.50 GiB
   (debug 4.65 GiB, release 2.85 GiB), below the 10 GiB target and 15 GiB review
   threshold. No cleanup ran; the earlier approved Cargo cleanup recovered
   16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
 - **Current task:** A4/A5 release gate. The clean snapshot preview, NSIS and
-  MSI packages are generated and checksum-verified. Run the acceptance script
-  and finish disposable install/upgrade/rollback plus external storage checks
+  MSI packages are generated and checksum-verified; package checks and MSI
+  administrative extraction passed. Finish disposable install/upgrade/rollback
+  plus external storage checks
   before recording the standalone baseline.
 - **Next major tasks:** (1) run `Test-PreviewInstallerAcceptance.ps1` in the
   native Windows session, including MSI administrative extraction; (2) exercise
@@ -74,10 +76,9 @@
   with disposable data; (3) complete clean-profile WebView2 plus
   reachable network/reparse-point/low-space checks; (4) establish the standalone
   baseline, then resume preserved Stage B work.
-- **External blockers:** Installer packages are generated. MSI administrative
-  extraction received Windows Installer exit code 1601 because the service is
-  unavailable in this sandbox. Install/upgrade/rollback and clean-profile
-  WebView2 checks remain open. The user-approved
+- **External blockers:** Installer packages and MSI administrative extraction
+  passed. Install/upgrade/rollback and clean-profile WebView2 checks remain
+  open. The user-approved
   network fixture location is
   not mounted here, and the managed shell denies
   junction creation. User involvement may be needed for clean-profile desktop
@@ -235,12 +236,12 @@ No P0 security, correctness or data-integrity regression was reproduced in
 the latest full Rust suite. Remaining issues are acceptance gates, not missing
 functional packages: clean-profile WebView2 behavior, installation/upgrade/
 rollback/reinstall checks, reachable network-share/ACL behavior, and permitted
-reparse-point/low-space fixtures. The MSI and NSIS packages are generated and
-metadata-verified. MSI administrative extraction returned Windows Installer
-error 1601 in this sandbox. The approved network fixture location is not
-mounted, and managed-shell junction creation is denied. User involvement is
-needed for native Windows installer and clean-profile checks and unavailable
-external storage checks. No current GitHub publication denial is active.
+reparse-point/low-space fixtures. MSI and NSIS packages are generated and
+metadata-verified; an elevated MSI administrative extraction passed. The
+approved network fixture location is not mounted, and managed-shell junction
+creation is denied. User involvement is needed for native installer and
+clean-profile checks and unavailable external storage checks. No current
+GitHub publication denial is active.
 
 The six Clippy warnings and known frontend bundling warnings are noncritical.
 Do not repeat unchanged junction audits or pursue optional worker-side
@@ -251,10 +252,9 @@ tools and desktop/storage access are available; Stage B remains approximately
 
 ### Exact resume point
 
-Continue A4/A5 only: (1) run the package check script in native Windows and
-resolve MSI error 1601; (2) validate clean install, compatible upgrade,
+Continue A4/A5 only: (1) validate clean install, compatible upgrade,
 rollback, uninstall, reinstall, and data preservation using disposable data;
-(3) complete clean-profile WebView2 plus network, ACL, reparse-point and
+(2) complete clean-profile WebView2 plus network, ACL, reparse-point and
 controlled low-space checks
 where the supported environment permits; (4) record the standalone baseline
 only after every mandatory Stage A gate passes. Keep Stage B implementation

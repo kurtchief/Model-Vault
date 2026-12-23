@@ -16,9 +16,9 @@ script and updates five project documents:
 - `docs/SYNC-REVIEW.md`
 
 It records both unsigned MSI and NSIS preview installers generated from clean
-committed Stage A snapshot `2c0c80a`, exact sizes and hashes, the package
-verification result, Windows Installer error 1601 on administrative extraction,
-and the external desktop acceptance steps. Installer binaries remain local
+committed Stage A snapshot `2c0c80a`, exact sizes and hashes, package metadata
+verification, successful elevated MSI administrative extraction, and the
+external desktop acceptance steps. Installer binaries remain local
 protected artifacts and are excluded from Git. Sensitive review covers the
 outgoing history and changed files for user-profile paths, approved test-share
 paths, private IPv4 ranges, credentials, private-key headers, personal

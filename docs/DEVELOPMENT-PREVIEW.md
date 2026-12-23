@@ -215,7 +215,9 @@ version. Run it from the repository root:
 
 `-ExtractMsi` requests a disposable administrative image under the system
 temporary directory and verifies that it contains the app executable. This
-does not register or install the app:
+does not register or install the app. The normal sandbox call returned error
+1601; the elevated run succeeded and verified the extracted executable's
+product name and version. It does not validate startup or installer behavior:
 
 ```powershell
 .\scripts\Test-PreviewInstallerAcceptance.ps1 -ExtractMsi

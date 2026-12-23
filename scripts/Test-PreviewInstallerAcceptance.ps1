@@ -96,7 +96,12 @@ if ($ExtractMsi) {
         if ($null -eq $executable) {
             throw 'MSI extraction completed but did not contain modelvault.exe.'
         }
+        $versionInfo = (Get-Item -LiteralPath $executable.FullName).VersionInfo
+        if ($versionInfo.ProductVersion -notlike '1.2.0*' -or $versionInfo.ProductName -notlike '*ModelVault*') {
+            throw "Unexpected MSI executable metadata: product '$($versionInfo.ProductName)', version '$($versionInfo.ProductVersion)'."
+        }
         Write-Output "MSI administrative image verified: $($executable.FullName)"
+        Write-Output "Extracted executable metadata verified: $($versionInfo.ProductName) $($versionInfo.ProductVersion)"
         Write-Output 'This extraction does not test Windows Installer registration, startup, upgrades, rollback, or uninstall.'
     }
     finally {
