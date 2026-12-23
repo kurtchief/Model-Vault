@@ -29,6 +29,12 @@ count. SVG curves remain unsupported. Imported meshes must already be closed
 and oriented for this kernel; broader untrusted-mesh repair remains a separate
 B5 task.
 
+The existing binary-STL print check also imports bounded inputs through this
+backend. It reports manifold acceptance, component count and scaled volume in
+addition to exact edge, winding and dimension metrics. Open or inconsistently
+oriented input still returns a diagnostic result so users can review it; the
+check does not silently repair or overwrite the source.
+
 PNG/JPEG raster art can be thresholded and filtered into a bounded, deterministic
 SVG made from polygon contours. The authenticated service job reports contour,
 hole, size and simplification data, supports cancellation, and publishes only

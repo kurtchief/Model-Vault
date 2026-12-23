@@ -5,11 +5,12 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; local HEAD and remote matched
-  at `ad67bed` before this raster-stencil increment (application version
+  at `351dd49` before this E07 increment (application version
   `1.2.0`). Preserve untracked generated `artifacts/`; do not stage them.
 - **Remote/sync:** E02 was public-safety reviewed and pushed by normal
   fast-forward; remote verification matched local. Draft PR #1 was updated.
-  Both Windows validation and dependency audit passed on `52f999a`.
+  Both Windows validation and dependency audit passed on `52f999a`; workflows
+  for `351dd49` have not yet been checked.
   The earlier denied `create_blob` action was not retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
@@ -32,10 +33,13 @@
   and supports cancellation. Direct jobs reuse E01's nested Boolean extrusion,
   optionally bridge islands, export STL/3MF and remove the temporary SVG.
   Synthetic checks cover separate versus bridged components and source
-  preservation. No slicer or physical-fit claim is made.
-- **Latest actual validation:** after direct raster-stencil integration,
-  service `compileall` passed and focused raster/API/X12 tests passed
-  **11/11 in 12.98 seconds**. The full suite's previous **120/120 in 146.17
+  preservation. Existing print inspection now uses the shared manifold engine
+  to report closed/oriented validity, component count and scaled volume beside
+  exact-edge topology; open meshes remain diagnosable and are not silently
+  repaired. No slicer or physical-fit claim is made.
+- **Latest actual validation:** focused E07 tests passed **3/3 in 9.16 seconds**;
+  Python compileall passed. The direct raster-stencil increment had passed
+  11/11 focused tests in 12.98 seconds. The full suite's previous **120/120 in 146.17
   seconds** result covers the vector-only E02 increment; it has not been rerun
   after adding one-step stencil extrusion. A default deep sandbox temp run had
   seven unrelated Windows artifact-path failures; the short-path full rerun was
@@ -48,9 +52,8 @@
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** commit and publish the direct raster-stencil integration,
-  then begin the highest-priority remaining shared mesh repair/validation
-  consumer under B5/E07.
+- **Current task:** commit and publish the E07 manifold-validation integration,
+  then continue shared B5 repair/validation work.
 - **Next major tasks:** (1) apply reusable manifold validation/repair to a named
   B5/B6 workflow; (2) expand the enabled template integrations; (3) continue
   E03–E11 and all 92 template rows; (4) keep Stage A external acceptance

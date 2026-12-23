@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .mesh import Cancelled, process_stl
+from .mesh_boolean import from_triangles
 
 MAX_TOPOLOGY_TRIANGLES = 100_000
 
@@ -39,10 +40,32 @@ def inspect_print(source: Path, millimeters_per_unit: float, progress: Callable[
                 edges[key] = (count + 1, direction + (1 if start < end else -1))
     if not math.isfinite(volume):
         raise ValueError("Mesh volume is outside supported bounds")
+    def triangles():
+        with source.open("rb") as stream:
+            stream.seek(84)
+            for index in range(bounds["triangles"]):
+                if index % 1024 == 0 and cancelled():
+                    raise Cancelled()
+                values = struct.unpack("<12fH", stream.read(50))
+                yield tuple(
+                    tuple(values[3 + 3 * vertex + axis] * millimeters_per_unit
+                          for axis in range(3))
+                    for vertex in range(3)
+                )
+
+    try:
+        solid = from_triangles(triangles())
+        manifold = {"manifold_valid": True,
+                    "manifold_volume_mm3": float(solid.volume()),
+                    "manifold_components": len(solid.decompose())}
+    except ValueError:
+        manifold = {"manifold_valid": False,
+                    "manifold_error": "Mesh is not a closed, consistently oriented manifold"}
     boundary = sum(count == 1 for count, _ in edges.values())
     nonmanifold = sum(count > 2 for count, _ in edges.values())
     winding = sum(count == 2 and direction != 0 for count, direction in edges.values())
-    return {**bounds, "dimensions_mm": [b-a for a,b in zip(bounds["bounds_min"], bounds["bounds_max"])],
+    return {**bounds, **manifold,
+            "dimensions_mm": [b-a for a,b in zip(bounds["bounds_min"], bounds["bounds_max"])],
             "boundary_edges": boundary, "nonmanifold_edges": nonmanifold,
             "inconsistent_winding_edges": winding, "signed_volume_mm3": volume,
             "closed_consistent_edges": not (boundary or nonmanifold or winding or bounds["degenerate_triangles"]),

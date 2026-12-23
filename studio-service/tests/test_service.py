@@ -294,10 +294,13 @@ def test_print_topology_closed_open_and_scaled(tmp_path):
         result = wait_for(client, response.json()["id"])["result"]
         assert result["closed_consistent_edges"] and result["dimensions_mm"] == [2,2,2]
         assert result["signed_volume_mm3"] == pytest.approx(8/6)
+        assert result["manifold_valid"] and result["manifold_components"] == 1
+        assert result["manifold_volume_mm3"] == pytest.approx(8/6)
         digest = upload(client, binary(faces[:-1]))
         response = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":digest})
         result = wait_for(client, response.json()["id"])["result"]
         assert not result["closed_consistent_edges"] and result["boundary_edges"] == 3
+        assert not result["manifold_valid"]
 
 
 def test_mesh_edits_preserve_source_and_fill_only_triangular_boundary(tmp_path):

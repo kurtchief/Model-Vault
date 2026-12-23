@@ -877,3 +877,27 @@ warnings. `cargo fmt --check` passed; locked offline Cargo passed 216 unit tests
 and one MockRuntime event test with eight opt-in tests ignored in 145.50
 seconds. GitHub Windows validation and dependency audit passed for the previous
 published head `52f999a`; CI for this local increment will run after publication.
+
+## B5/E07 shared manifold validation increment
+
+Bounded binary STL print inspection now passes a streamed triangle view through
+the shared `manifold3d` backend. Reports include a Boolean manifold-valid flag,
+component count and volume in the selected millimeter scale, alongside existing
+exact edge/winding/dimension data. Open or inconsistently oriented STL input
+still returns a diagnostic job result; this check does not mutate or repair the
+source. The Processing Center displays these validation results.
+
+Changed project files: `studio-service/meshory/print_checks.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/AI-STUDIO-ARCHITECTURE.md`, and `docs/PROGRESS.md`. Tests cover a valid
+scaled closed tetrahedron, an open tetrahedron, and the existing triangular-hole
+repair follow-up. No user meshes, databases, private paths or generated outputs
+are included; `artifacts/` remains untracked.
+
+Validation: focused service tests passed 3/3 in 9.16 seconds and Python
+compileall passed. Frontend Vitest passed 146/146; the production build passed
+with existing OCCT externalization and large-chunk warnings. The preceding full
+Cargo suite remains 216 unit + 1 MockRuntime test (8 opt-in ignored); no Rust
+source changed in this increment. Full studio-service validation will run at
+the next integration boundary.
