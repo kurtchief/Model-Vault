@@ -850,3 +850,30 @@ formatting passed and Cargo passed 216 unit tests plus one MockRuntime event
 test, with eight opt-in tests ignored, in 141.75 seconds. `git diff --check`
 passed. The next implementation task is one-step raster-to-X12 STL/3MF
 processing and manifold regression coverage.
+
+## Direct raster-to-X12 stencil increment
+
+This local increment adds an authenticated `/v1/print/raster-stencil` job that
+reuses the bounded raster tracer, nested SVG Boolean extrusion, optional island
+bridges and existing STL/3MF packaging. A one-step Tauri command and Printing
+Studio action expose raster, threshold, noise filter, simplification, width,
+depth, bridge and output settings. Export/import lineage recognizes the raster
+source. The intermediate SVG is cleaned and never retained as an artifact.
+
+Changed project files: `studio-service/meshory/api.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src-tauri/src/lib.rs`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/STAGE-B-COMPLETION.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/AI-STUDIO-ARCHITECTURE.md`, `docs/PROGRESS.md`, and this review. Synthetic
+tests verify ring/island contour counts, two separate solids without bridges,
+one connected solid with a 2 mm bridge, STL and 3MF output, and preservation of
+the original input. No user data or generated `artifacts/` are included.
+
+Validation: `studio-service` compileall passed; focused raster, API and stencil
+tests passed 11/11 in 12.98 seconds. Frontend Vitest passed 146/146 and the
+production build passed with the existing OCCT externalization and large-chunk
+warnings. `cargo fmt --check` passed; locked offline Cargo passed 216 unit tests
+and one MockRuntime event test with eight opt-in tests ignored in 145.50
+seconds. GitHub Windows validation and dependency audit passed for the previous
+published head `52f999a`; CI for this local increment will run after publication.

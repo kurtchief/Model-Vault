@@ -143,6 +143,8 @@ export function StudioWorkspace(){
  const [rasterThreshold,setRasterThreshold]=useState(128);
  const [rasterMinArea,setRasterMinArea]=useState(4);
  const [rasterSimplify,setRasterSimplify]=useState(1);
+ const [rasterBridgeEnabled,setRasterBridgeEnabled]=useState(false);
+ const [rasterBridgeWidth,setRasterBridgeWidth]=useState(2);
  const [svgWidth,setSvgWidth]=useState(60);
  const [svgHeight,setSvgHeight]=useState(3);
  const [bridgeEnabled,setBridgeEnabled]=useState(false);
@@ -338,6 +340,20 @@ export function StudioWorkspace(){
   setBusy(true);setError('');try{
    await invoke('studio_raster_vectorize',{token,imagePath:rasterPath,threshold:rasterThreshold,
     minAreaPx:rasterMinArea,simplifyPx:rasterSimplify});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function createRasterStencil(){
+  if(!connected||!rasterPath||!Number.isInteger(rasterThreshold)||rasterThreshold<1||rasterThreshold>254||
+   !Number.isInteger(rasterMinArea)||rasterMinArea<1||rasterMinArea>10000||
+   !Number.isFinite(rasterSimplify)||rasterSimplify<0||rasterSimplify>5||
+   !Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100||
+   (rasterBridgeEnabled&&(!Number.isFinite(rasterBridgeWidth)||rasterBridgeWidth<0.6||rasterBridgeWidth>10)))return;
+  if(!confirm('Convert this image to a stencil mesh? Inspect the completed mesh before printing.'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_raster_stencil',{token,imagePath:rasterPath,threshold:rasterThreshold,
+    minAreaPx:rasterMinArea,simplifyPx:rasterSimplify,widthMm:svgWidth,heightMm:svgHeight,
+    bridgeMm:rasterBridgeEnabled?rasterBridgeWidth:0,outputFormat:printFormat});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -629,7 +645,13 @@ export function StudioWorkspace(){
    <label>Foreground threshold<input type="number" min="1" max="254" value={rasterThreshold} onChange={e=>setRasterThreshold(Number(e.target.value))}/></label>
    <label>Minimum foreground area (pixels)<input type="number" min="1" max="10000" value={rasterMinArea} onChange={e=>setRasterMinArea(Number(e.target.value))}/></label>
    <label>Contour simplification (pixels)<input type="number" min="0" max="5" step="0.1" value={rasterSimplify} onChange={e=>setRasterSimplify(Number(e.target.value))}/></label>
+   <label>Stencil width (mm)<input type="number" min="1" max="500" step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
+   <label>Stencil depth (mm)<input type="number" min="0.1" max="100" step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
+   <label><input type="checkbox" checked={rasterBridgeEnabled} onChange={e=>setRasterBridgeEnabled(e.target.checked)}/> Connect nested island bridges</label>
+   {rasterBridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={rasterBridgeWidth} onChange={e=>setRasterBridgeWidth(Number(e.target.value))}/></label>}
+   <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
    <button disabled={!connected||!rasterPath||busy} onClick={()=>void vectorizeRaster()}>Create reviewable SVG</button>
+   <button disabled={!connected||!rasterPath||busy} onClick={()=>void createRasterStencil()}>Create {printFormat.toUpperCase()} stencil mesh</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>

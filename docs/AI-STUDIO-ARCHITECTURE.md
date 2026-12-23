@@ -32,11 +32,13 @@ B5 task.
 PNG/JPEG raster art can be thresholded and filtered into a bounded, deterministic
 SVG made from polygon contours. The authenticated service job reports contour,
 hole, size and simplification data, supports cancellation, and publishes only
-after SVG validation. The desktop offers the result as a reviewable SVG file;
-users can then select it in the existing X12 extrusion flow. Direct one-step
-raster-to-X12 submission is still outstanding. Diagonally touching boundaries
-and excessive contour/vertex counts are rejected instead of silently emitting
-ambiguous print geometry.
+after SVG validation. The desktop offers both a reviewable SVG and a one-step
+X12 mesh job. The direct job passes traced contours through the existing nested
+SVG Boolean/extrusion engine and can add the same optional island bridges before
+STL or 3MF export. Its temporary SVG is removed after the job and is not
+independently published. Diagonally touching boundaries and excessive
+contour/vertex counts are rejected instead of silently emitting ambiguous
+print geometry.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

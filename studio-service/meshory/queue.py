@@ -589,6 +589,7 @@ class Queue:
     def execute(self, job_id, request):
         temp = self.artifacts / (uuid.uuid4().hex + ".partial")
         converted = self.artifacts / (uuid.uuid4().hex + ".partial")
+        vector_temp = self.artifacts / (uuid.uuid4().hex + ".svg.partial")
         lease = None
         last_progress = -1
 
@@ -707,6 +708,17 @@ class Queue:
             elif request["operation"] == "raster_vectorize":
                 recipe = {key: request[key] for key in ("threshold", "min_area_px", "simplify_px")}
                 result = raster_to_svg(source, temp, recipe, progress, cancelled)
+            elif request["operation"] == "raster_stencil":
+                recipe = {key: request[key] for key in ("threshold", "min_area_px", "simplify_px")}
+                geometry_scale = 0.55 if request.get("output_format") == "3mf" else 1
+                vector_report = raster_to_svg(
+                    source, vector_temp, recipe,
+                    lambda value: report(value * 0.25 * geometry_scale), cancelled)
+                result = extrude_svg(
+                    vector_temp, temp, request["width_mm"], request["height_mm"],
+                    lambda value: report((0.25 + value * 0.75) * geometry_scale), cancelled,
+                    request.get("bridge_mm", 0))
+                result["vectorization"] = vector_report
             else:
                 transform = request["operation"] == "transform_stl"
                 result = process_stl(source, temp if transform else None,
@@ -714,7 +726,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -741,6 +753,7 @@ class Queue:
             try:
                 temp.unlink(missing_ok=True)
                 converted.unlink(missing_ok=True)
+                vector_temp.unlink(missing_ok=True)
             except OSError:
                 error = "Temporary artifact cleanup failed"
             if lease:

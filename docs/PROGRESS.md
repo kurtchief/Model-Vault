@@ -4,12 +4,12 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; local HEAD and remote now
-  match at `52f999a8f6a92da07cda7dcc909318459b889d25` (application version
+- **Branch/commit:** `codex/meshory-development`; local HEAD and remote matched
+  at `ad67bed` before this raster-stencil increment (application version
   `1.2.0`). Preserve untracked generated `artifacts/`; do not stage them.
 - **Remote/sync:** E02 was public-safety reviewed and pushed by normal
   fast-forward; remote verification matched local. Draft PR #1 was updated.
-  GitHub Windows validation and dependency audit are running on this commit.
+  Both Windows validation and dependency audit passed on `52f999a`.
   The earlier denied `create_blob` action was not retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
@@ -25,34 +25,36 @@
   11 partial**; providers: 3 registered, 0 real-inference accepted; B2/B13/B15
   infrastructure remains partial. Stage B and overall estimates remain ~25%
   and ~44% by rough scope weight, separate from acceptance.
-- **Implemented this increment:** X12 retains nested SVG holes, islands and
-  optional 0.6–10 mm bridges. Shared E02 thresholds PNG/JPEG input, filters
-  small components, downsamples to a 1024-pixel maximum edge, traces bounded
-  polygon contours, reports holes and settings, rejects diagonal or overly
-  complex boundaries, supports cancellation and publishes deterministic
-  reviewable SVG artifacts. The authenticated API, durable job queue, Tauri
-  bridge and Printing Studio controls are wired. Direct raster-to-X12
-  extrusion remains the next task; no slicer or physical-fit claim is made.
-- **Latest actual validation:** service `compileall` passed. Full Python tests
-  passed **120/120 in 146.17 seconds** using a short repository-local temp root.
-  A run under the sandbox's deep default temp path had seven unrelated Windows
-  artifact-path failures; the short-path rerun was clean. The final focused
-  raster/API set passed **10/10 in 4.76 seconds**. Frontend
-  `npm.cmd test -- --run` passed **146/146 across 42 files** and
+- **Implemented this increment:** X12 now supports both reviewed raster-to-SVG
+  and one-step raster-to-stencil jobs. PNG/JPEG input is thresholded, small
+  components are filtered, and the working edge is bounded to 1024 pixels.
+  The shared trace reports holes, rejects diagonal/overly complex boundaries,
+  and supports cancellation. Direct jobs reuse E01's nested Boolean extrusion,
+  optionally bridge islands, export STL/3MF and remove the temporary SVG.
+  Synthetic checks cover separate versus bridged components and source
+  preservation. No slicer or physical-fit claim is made.
+- **Latest actual validation:** after direct raster-stencil integration,
+  service `compileall` passed and focused raster/API/X12 tests passed
+  **11/11 in 12.98 seconds**. The full suite's previous **120/120 in 146.17
+  seconds** result covers the vector-only E02 increment; it has not been rerun
+  after adding one-step stencil extrusion. A default deep sandbox temp run had
+  seven unrelated Windows artifact-path failures; the short-path full rerun was
+  clean. Frontend `npm.cmd test -- --run` passed **146/146 across 42 files** and
   `npm.cmd run build` passed with existing OCCT externalization and large-chunk
   warnings. After `cargo fmt`, `cargo fmt --check` passed;
   `cargo test --locked --offline` passed **216 unit tests + 1 MockRuntime event
-  test**, 8 opt-in tests ignored, in 141.75 seconds. `git diff --check` passed.
+  test**, 8 opt-in tests ignored, in 145.50 seconds. `git diff --check` passed.
 - **Cargo storage:** latest measured prior Rust validation remains 11.11 GiB
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** integrate generated holes/islands and optional bridges into
-  direct X12 raster-to-print submission, with STL/3MF and manifold regressions.
-- **Next major tasks:** (1) add one-step raster-to-X12 STL/3MF jobs and manifold
-  regressions; (2) apply Boolean and repair/validation engines to named B5/B6
-  templates; (3) continue E03–E11 and all 92 template rows; (4) maintain Stage
-  A external acceptance separately.
+- **Current task:** commit and publish the direct raster-stencil integration,
+  then begin the highest-priority remaining shared mesh repair/validation
+  consumer under B5/E07.
+- **Next major tasks:** (1) apply reusable manifold validation/repair to a named
+  B5/B6 workflow; (2) expand the enabled template integrations; (3) continue
+  E03–E11 and all 92 template rows; (4) keep Stage A external acceptance
+  separate.
 - **Blockers:** no current security denial blocks local work. Stage A manual
   installer, network-share, junction, controlled low-space, corpus, slicer and
   physical acceptance still require the external Windows environment. They do

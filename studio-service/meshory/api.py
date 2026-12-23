@@ -154,6 +154,12 @@ class RasterVectorRequest(RasterVectorRecipe):
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
+class RasterStencilRequest(RasterVectorRequest):
+    width_mm: Annotated[float, Field(ge=1, le=500)]
+    height_mm: Annotated[float, Field(ge=0.1, le=100)]
+    bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
+
+
 class CutterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -223,7 +229,7 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
                            ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
                              for d in generator.devices if d["id"] != "cpu"] if generator else []),
-                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize"], "max_artifact_bytes": MAX_BYTES,
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "split_stl", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,
                 "text_image_available": text_provider is not None,
@@ -448,6 +454,14 @@ def create_app(root: Path | None = None, token: str | None = None,
             raise HTTPException(413, "Raster image exceeds 64 MiB")
         request = body.model_dump(mode="json")
         return queue.create({"operation":"raster_vectorize", **request})
+
+    @app.post("/v1/print/raster-stencil", status_code=201)
+    def raster_stencil(body: RasterStencilRequest,
+                       output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
+        if require_artifact(body.sha256).stat().st_size > 64 * 1024 * 1024:
+            raise HTTPException(413, "Raster image exceeds 64 MiB")
+        return queue.create({"operation":"raster_stencil", **body.model_dump(mode="json"),
+                             "output_format":output_format})
 
     @app.post("/v1/print/cookie-cutter", status_code=201)
     def cookie_cutter(body: CutterRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):

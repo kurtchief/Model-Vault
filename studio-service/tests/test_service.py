@@ -86,6 +86,47 @@ def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == encoded.getvalue()
 
 
+def test_raster_stencil_extrudes_holes_and_bridges_to_stl_and_3mf(tmp_path):
+    from zipfile import ZipFile
+
+    image = Image.new("L", (64, 64), 255)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((3, 3, 60, 60), fill=0)
+    draw.rectangle((15, 15, 48, 48), fill=255)
+    draw.rectangle((26, 26, 37, 37), fill=0)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    source_bytes = encoded.getvalue()
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source_bytes)
+        recipe = {"sha256": digest, "threshold": 128, "min_area_px": 1,
+                  "simplify_px": 0, "width_mm": 20, "height_mm": 3}
+        disconnected = client.post("/v1/print/raster-stencil", headers=AUTH, json=recipe)
+        assert disconnected.status_code == 201
+        separate = wait_for(client, disconnected.json()["id"])
+        assert separate["status"] == "completed", separate["error"]
+        assert separate["result"]["format"] == "stl"
+        assert separate["result"]["vectorization"]["contours"] == 3
+        assert separate["result"]["holes"] == 1
+        assert separate["result"]["bridges"] == 0
+        assert separate["result"]["components"] == 2
+
+        connected = client.post("/v1/print/raster-stencil?format=3mf", headers=AUTH,
+                                json={**recipe, "bridge_mm": 2})
+        assert connected.status_code == 201
+        bridged = wait_for(client, connected.json()["id"])
+        assert bridged["status"] == "completed", bridged["error"]
+        assert bridged["result"]["format"] == "3mf"
+        assert bridged["result"]["bridges"] == 1
+        assert bridged["result"]["components"] == 1
+        package = client.get("/v1/artifacts/" + bridged["result"]["sha256"], headers=AUTH)
+        assert package.status_code == 200
+        with ZipFile(io.BytesIO(package.content)) as opened:
+            assert "3D/3dmodel.model" in opened.namelist()
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source_bytes
+
+
 def test_diagnostics_require_auth_and_omit_local_paths(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         assert client.get("/v1/diagnostics").status_code == 401

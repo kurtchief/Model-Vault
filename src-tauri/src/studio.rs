@@ -587,7 +587,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude','cookie_cutter'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -1306,6 +1306,96 @@ pub async fn studio_raster_vectorize(
 }
 
 #[tauri::command]
+pub async fn studio_raster_stencil(
+    token: String,
+    image_path: String,
+    threshold: u8,
+    min_area_px: u32,
+    simplify_px: f64,
+    width_mm: f64,
+    height_mm: f64,
+    bridge_mm: f64,
+    output_format: Option<String>,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    let format = print_format(output_format)?;
+    if !(1..=254).contains(&threshold)
+        || !(1..=10_000).contains(&min_area_px)
+        || !simplify_px.is_finite()
+        || !(0.0..=5.0).contains(&simplify_px)
+        || !width_mm.is_finite()
+        || !(1.0..=500.0).contains(&width_mm)
+        || !height_mm.is_finite()
+        || !(0.1..=100.0).contains(&height_mm)
+        || !bridge_mm.is_finite()
+        || !(0.0..=10.0).contains(&bridge_mm)
+    {
+        return Err("Invalid raster stencil settings".into());
+    }
+    let path = Path::new(&image_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 64 * 1024 * 1024
+        || !path.extension().is_some_and(|v| {
+            v.eq_ignore_ascii_case("png")
+                || v.eq_ignore_ascii_case("jpg")
+                || v.eq_ignore_ascii_case("jpeg")
+        })
+    {
+        return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+    }
+    let image_copy = image_path.clone();
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(image_copy)
+            .map_err(db_err)?
+            .take(64 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 64 * 1024 * 1024
+            || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+        {
+            return Err("Invalid PNG or JPEG image".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let result = response_json(
+            client
+                .post(format!("{BASE}/print/raster-stencil?format={format}"))
+                .bearer_auth(&token)
+                .json(&json!({"sha256":hash,"threshold":threshold,
+                              "min_area_px":min_area_px,"simplify_px":simplify_px,
+                              "width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_mm}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    let parameters = json!({"threshold":threshold,"min_area_px":min_area_px,
+        "simplify_px":simplify_px,"width_mm":width_mm,"height_mm":height_mm,
+        "bridge_mm":bridge_mm,"format":format})
+    .to_string();
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
+        params![job_id, hash, "raster_stencil", parameters],
+    ).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
 pub async fn studio_submit_batch(
     token: String,
     asset_ids: Vec<i64>,
@@ -1678,7 +1768,7 @@ pub async fn studio_create_print(
 #[tauri::command]
 pub fn studio_lineage(id: i64, db: State<'_, Database>) -> Result<Vec<Value>, String> {
     let c = db.0.lock().map_err(db_err)?;
-    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation='text_to_3d' THEN 'Text recipe' WHEN r.operation IN ('svg_extrude','cookie_cutter') THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
+    let mut stmt = c.prepare("SELECT 'source',a.id,a.display_name,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id JOIN assets a ON a.id=r.source_asset_id WHERE d.derived_asset_id=?1 UNION ALL SELECT 'source',0,CASE WHEN r.operation='create_print' THEN 'Print recipe' WHEN r.operation='text_to_3d' THEN 'Text recipe' WHEN r.operation IN ('svg_extrude','cookie_cutter') THEN 'SVG input' ELSE 'Image input' END,r.operation,r.parameters,r.source_sha256 FROM studio_derivations d JOIN studio_runs r ON r.job_id=d.job_id WHERE d.derived_asset_id=?1 AND r.source_asset_id IS NULL AND r.operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil') UNION ALL SELECT 'derived',a.id,a.display_name,r.operation,r.parameters,d.sha256 FROM studio_runs r JOIN studio_derivations d ON d.job_id=r.job_id JOIN assets a ON a.id=d.derived_asset_id WHERE r.source_asset_id=?1 ORDER BY 1,2").map_err(db_err)?;
     let rows = stmt.query_map([id], |r| Ok(json!({"relationship":r.get::<_,String>(0)?,"id":r.get::<_,i64>(1)?,
         "name":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"parameters":r.get::<_,String>(4)?,"sha256":r.get::<_,String>(5)?}))).map_err(db_err)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(db_err)
