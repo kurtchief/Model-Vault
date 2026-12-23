@@ -12,7 +12,8 @@ schemas and a complete cross-format matrix are unsupported. Outgoing files are
 `studio-service/meshory/mesh_convert.py`,
 `studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
 `studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
-`src/StudioWorkspace.tsx`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`src/StudioWorkspace.tsx`, `src/Formats.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`,
 `docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
 
 Tests use generated binary STL fixtures only. No user model, catalog,
@@ -21,7 +22,8 @@ bundles and local Cargo output are excluded. Public-safety review of this diff
 found no credentials, personal information, private infrastructure,
 production model data or unrelated environment details. Validation passed:
 focused PLY service regressions 2/2, including round-trip record equality and
-invalid-index handling; Vitest 146/146; frontend production build; Cargo format
+invalid-index handling; Vitest 147/147 including the Three.js binary PLY
+preview test; frontend production build; Cargo format
 and the focused operation allowlist test. The prior T48 increment
 had 138/138 full Studio service tests and 217 Cargo unit tests plus the
 MockRuntime test passing. `Invoke-CargoValidation.ps1 -Task fmt` reported

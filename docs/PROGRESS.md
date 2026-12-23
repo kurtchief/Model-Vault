@@ -38,7 +38,7 @@
   optimization and external viewer acceptance are missing.
 - **Latest actual validation:** focused T24 service regressions passed 2/2,
   including output record parsing, full STL↔PLY triangle-record round trip,
-  invalid index rejection and deterministic checksum; Vitest 146/146
+  invalid index rejection and deterministic checksum; Vitest 147/147
   and frontend production build passed (existing OCCT externalization and
   large-chunk warnings). Cargo format check and the focused Tauri operation
   allowlist test passed. The preceding T48 integration had 138/138 full service
