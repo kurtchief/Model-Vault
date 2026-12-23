@@ -1,5 +1,34 @@
 # GitHub synchronization review
 
+## Stage B T48 GLB batch increment — 2026-12-23
+
+This increment adds a bounded local service operation and integrated UI path
+for standalone GLB files and GLB-only ZIP archives. It validates GLB v2
+structure, rejects unsafe names, duplicate names, excessive item/size/ratio
+limits and unsupported formats, preserves valid GLB bytes, reports per-file
+failures with sizes/checksums, supports cancellation, and produces
+deterministic ZIP output. It does not optimize GLB geometry. Outgoing files are
+`src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`, new
+`studio-service/meshory/glb_batch.py`, `studio-service/tests/test_service.py`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated in-memory GLB and ZIP fixtures. They do not read user
+models, catalogs, credentials or network paths. `artifacts/`, installers,
+recovery bundles and local Cargo outputs remain excluded. Public-safety review
+of the named diff found no credentials, tokens, personal information, private
+infrastructure, production model data or unrelated environment details.
+Validation: workspace-local service suite 138/138; focused final T48 suite
+4/4; Vitest 146/146; frontend build passed with existing OCCT/large-chunk
+warnings; Cargo format check passed; locked offline Cargo tests passed 217 unit
+tests plus one MockRuntime harness test (8 ignored); Clippy passed with eight
+existing warnings. Cargo target measured 11.15 GiB, below its 15 GiB cleanup
+review threshold; no generated output was cleaned. T48 remains partial because
+GLB geometry optimization and external viewer acceptance remain outstanding.
+The previous exact `create_blob` denial was not retried. Publish only this
+reviewed increment through the normal fast-forward workflow if permitted.
+
 ## Provisional Stage A baseline review — 2026-12-23
 
 The user approved closure of Stage A functional completion and authorized

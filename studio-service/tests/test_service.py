@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,6 +23,16 @@ AUTH = {"Authorization": "Bearer " + TOKEN}
 def stl(triangles=1):
     record = struct.pack("<12fH", 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0)
     return b"test".ljust(80, b"\0") + struct.pack("<I", triangles) + record * triangles
+
+
+def glb(meshes=0, padding=0):
+    document = json.dumps({"asset":{"version":"2.0"},
+                           "extras":{"padding":"x" * padding},
+                           "meshes":[{} for _ in range(meshes)]},
+                          separators=(",", ":")).encode("utf-8")
+    document += b" " * (-len(document) % 4)
+    return (struct.pack("<4sII", b"glTF", 2, 20 + len(document))
+            + struct.pack("<I4s", len(document), b"JSON") + document)
 
 
 def wait_for(client, job_id, statuses=("completed", "failed", "cancelled", "interrupted")):
@@ -411,6 +422,106 @@ def test_stl_to_obj_conversion_is_deterministic_and_preserves_faces(tmp_path):
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
         assert client.post("/v1/jobs", headers=AUTH,
                            json={"operation":"stl_to_obj", "sha256":digest, "scale":2}).status_code == 422
+
+
+def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp_path):
+    import zipfile
+
+    archive_bytes = io.BytesIO()
+    inputs = {"models/one.glb":glb(1), "models/bad.glb":b"not a GLB",
+              "models/two.glb":glb(2)}
+    with zipfile.ZipFile(archive_bytes, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name, data in inputs.items():
+            archive.writestr(name, data)
+    original = archive_bytes.getvalue()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        assert "compress_glb_batch" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        results = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"compress_glb_batch", "sha256":digest,
+                                         "source_format":"zip"})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["input_files"] == 3
+            assert job["result"]["successful_files"] == 2
+            assert job["result"]["failed_files"] == 1
+            results.append(job["result"])
+        assert results[0]["sha256"] == results[1]["sha256"]
+        compressed = client.get("/v1/artifacts/" + results[0]["sha256"], headers=AUTH).content
+        with zipfile.ZipFile(io.BytesIO(compressed)) as output:
+            manifest = json.loads(output.read("manifest.json"))
+            assert output.read("models/one.glb") == inputs["models/one.glb"]
+            assert output.read("models/two.glb") == inputs["models/two.glb"]
+            assert "models/bad.glb" not in output.namelist()
+        assert manifest["successful_files"] == 2 and manifest["failed_files"] == 1
+        assert [entry["status"] for entry in manifest["files"]] == [
+            "compressed", "failed", "compressed"]
+        assert manifest["files"][1]["input_bytes"] == len(inputs["models/bad.glb"])
+        assert manifest["files"][1]["source_sha256"] == hashlib.sha256(
+            inputs["models/bad.glb"]).hexdigest()
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
+def test_glb_batch_compression_rejects_traversal_and_invalid_source_format(tmp_path):
+    import zipfile
+
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("../escape.glb", glb())
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, archive_bytes.getvalue())
+        wrong_format = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"compress_glb_batch", "sha256":digest,
+                                         "source_format":"glb"})
+        wrong_job = wait_for(client, wrong_format.json()["id"])
+        assert wrong_job["status"] == "failed"
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"compress_glb_batch", "sha256":digest,
+                                     "source_format":"zip"})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed"
+        assert "unsafe" in job["error"].lower()
+
+
+def test_glb_batch_compression_enforces_item_and_expansion_limits(tmp_path):
+    import zipfile
+
+    too_many = io.BytesIO()
+    with zipfile.ZipFile(too_many, "w", compression=zipfile.ZIP_STORED) as archive:
+        for index in range(65):
+            archive.writestr(f"{index}.glb", glb())
+    bomb = io.BytesIO()
+    with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("high-ratio.glb", glb(padding=250_000))
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for archive_bytes, fragment in ((too_many.getvalue(), "1–64"),
+                                        (bomb.getvalue(), "No valid GLB")):
+            digest = upload(client, archive_bytes)
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"compress_glb_batch", "sha256":digest,
+                                         "source_format":"zip"})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "failed"
+            assert fragment.lower() in job["error"].lower()
+
+
+def test_glb_batch_compression_accepts_standalone_glb(tmp_path):
+    import zipfile
+
+    original = glb(meshes=1)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"compress_glb_batch", "sha256":digest,
+                                     "source_format":"glb"})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["input_files"] == job["result"]["successful_files"] == 1
+        package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            assert archive.read("model.glb") == original
 
 
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):

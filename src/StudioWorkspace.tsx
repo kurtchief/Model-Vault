@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;target_triangles?:number;source_triangles?:number;vertices?:number;degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;files?:{name:string;status:string;error?:string}[];degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
@@ -41,8 +41,12 @@ export function StudioWorkspace(){
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const [query,setQuery]=useState('');
+ const [formatFilter,setFormatFilter]=useState<'stl'|'glb'|'zip'>('stl');
  const [models,setModels]=useState<Model[]>([]);
  const [selected,setSelected]=useState('');
+ const selectedModel=models.find(model=>model.id===Number(selected));
+ const selectedIsStl=selectedModel?.format.toLowerCase()==='stl';
+ const selectedIsGlbBatch=selectedModel?.format.toLowerCase()==='glb'||selectedModel?.format.toLowerCase()==='zip';
  const [scale,setScale]=useState(1);
  const [translation,setTranslation]=useState([0,0,0]);
  const [templates,setTemplates]=useState<Template[]>([]);
@@ -250,11 +254,11 @@ export function StudioWorkspace(){
   setHealth(h);setCheckpoint(h.text_image_checkpoint||h.text_image_checkpoints?.[0]||'');setConnected(true);
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function search(){setBusy(true);setError('');try{
-  const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format:'stl',availability:'available',archives:'hide'}});
+  const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format:formatFilter,availability:'available',archives:formatFilter==='zip'?'all':'hide'}});
   setModels(result.models);setSelected('');setBatchModels([]);
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function submit(operation:'analyze_stl'|'transform_stl'){
-  if(!connected||!selected||!validStudioTransform(scale,translation))return;
+  if(!connected||!selected||!selectedIsStl||!validStudioTransform(scale,translation))return;
   if(!confirm('Send a copy of this model to the local Studio service? The original will remain unchanged.'))return;
   setBusy(true);setError('');try{
    await invoke('studio_submit',{token,assetId:Number(selected),operation,scale:operation==='analyze_stl'?1:scale,translation:operation==='analyze_stl'?[0,0,0]:translation});
@@ -262,7 +266,7 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function runWorkflow(){
-  if(!connected||!selected)return;
+  if(!connected||!selected||!selectedIsStl)return;
   let customSteps:unknown;
   try{if(custom)customSteps=parseWorkflowSteps(steps)}catch(e){setError('Invalid workflow JSON: '+String(e));return}
   const selectedTemplate=templates.find(t=>t.id===templateId);
@@ -287,15 +291,15 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function inspectPrint(){
-  if(!connected||!selected||!validStudioTransform(printUnits,[0,0,0]))return;
+  if(!connected||!selected||!selectedIsStl||!validStudioTransform(printUnits,[0,0,0]))return;
   if(!confirm('Send a copy of this model to the local worker for print checks?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_submit',{token,assetId:Number(selected),operation:'inspect_print',scale:printUnits,translation:[0,0,0]});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'stl_to_obj'|'simplify_stl'|'split_stl'){
-  if(!connected||!selected)return;
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'compress_glb_batch'|'stl_to_obj'|'simplify_stl'|'split_stl'){
+  if(!connected||!selected||(operation==='compress_glb_batch'?!selectedIsGlbBatch:!selectedIsStl))return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
   if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
   if(operation==='simplify_stl'&&(!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49_999))return;
@@ -550,26 +554,27 @@ export function StudioWorkspace(){
     <button disabled={!imagePath||!editPrompt.trim()||busy} onClick={()=>void transformImage()}>Transform image copy</button>
    </>:<p>Configure the optional local ComfyUI provider to enable masked editing.</p>}
   </section>}
-  {section==='Model Workshop'&&<><h3>Binary STL analysis and transform</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
-   <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+  {section==='Model Workshop'&&<><h3>Model workshop</h3><form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Format<select value={formatFilter} onChange={e=>setFormatFilter(e.target.value as 'stl'|'glb'|'zip')}><option value="stl">STL</option><option value="glb">GLB</option><option value="zip">ZIP archive</option></select></label><button disabled={busy}>Search</button></form>
+   <label>Model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name} · {m.format.toUpperCase()}</option>)}</select></label>
    <label>Uniform scale<input type="number" min="0.000001" max="1000000" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
    {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" min="-1000000" max="1000000" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
-   <div className="view-angles"><button disabled={!connected||!selected||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div>
+   <div className="view-angles"><button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void submit('analyze_stl')}>Analyze</button><button disabled={!connected||!selected||!selectedIsStl||busy||!validStudioTransform(scale,translation)} onClick={()=>void submit('transform_stl')}>Create transformed copy</button></div>
    <h3>Mesh editing</h3><p>Supports up to 50,000 triangles. Smoothing pins boundary and nonmanifold edges. Hole fill is limited to simple planar loops.</p>
    <label>Smoothing iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label>
    <label>Smoothing strength<input type="number" min="0.01" max="1" step="any" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label>
-   <div className="view-angles"><button disabled={!connected||!selected||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
-     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill simple planar holes</button>
-     <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('orient_stl')}>Orient triangle winding</button></div>
+   <div className="view-angles"><button disabled={!connected||!selected||!selectedIsStl||busy||!Number.isInteger(iterations)||iterations<1||iterations>10||strength<=0||strength>1} onClick={()=>void editMesh('smooth_stl')}>Smooth copy</button>
+     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('fill_triangle_holes')}>Fill simple planar holes</button>
+     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('orient_stl')}>Orient triangle winding</button></div>
     <p>Vertex clustering can reduce triangles and alter topology. Inspect the result before use.</p>
     <label>Clustering cell size (model units)<input type="number" min="0.000001" max="1000000" step="any" value={cellSize} onChange={e=>setCellSize(Number(e.target.value))}/></label>
-    <button disabled={!connected||!selected||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
+    <button disabled={!connected||!selected||!selectedIsStl||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
     <label>Maximum triangle count<input type="number" min={1} max={49999} step={1} value={targetTriangles} onChange={e=>setTargetTriangles(Number(e.target.value))}/></label>
-    <button disabled={!connected||!selected||busy||!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49999} onClick={()=>void editMesh('simplify_stl')}>Create low-poly copy</button>
+    <button disabled={!connected||!selected||!selectedIsStl||busy||!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49999} onClick={()=>void editMesh('simplify_stl')}>Create low-poly copy</button>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
-    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>
-    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button>
-    <button disabled={!connected||!selected||busy} onClick={()=>void editMesh('stl_to_obj')}>Convert STL to OBJ</button></>}
+    <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>
+    <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button>
+    <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('stl_to_obj')}>Convert STL to OBJ</button>
+    {selectedIsGlbBatch&&<button disabled={!connected||busy} onClick={()=>void editMesh('compress_glb_batch')}>Batch-compress GLB or ZIP archive</button>}</>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
    {!connected?<p>Connect to load executable presets.</p>:<>
     <label>Search presets<input value={printQuery} onChange={e=>setPrintQuery(e.target.value)}/></label>
@@ -720,7 +725,8 @@ export function StudioWorkspace(){
     {j.result?.unfilled_holes!==undefined&&j.result.unfilled_holes>0&&<p>{j.result.unfilled_holes} hole(s) left unfilled because the boundary is nonplanar or outside the supported limits.</p>}
     {j.result?.reoriented_faces!==undefined&&<p>Winding adjusted on {j.result.reoriented_faces} triangle(s) · {j.result.closed_components} closed component(s) oriented outward.</p>}
     {j.result?.max_vertex_displacement!==undefined&&<p>Clustering vertex displacement · max {j.result.max_vertex_displacement.toFixed(5)} · RMS {j.result.rms_vertex_displacement?.toFixed(5)}</p>}
-    {j.result?.lossless&&<p>Lossless STL archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · SHA-256 {j.result.source_sha256}</p>}
+    {j.result?.lossless&&<p>Lossless archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · SHA-256 {j.result.source_sha256}</p>}
+    {j.result?.successful_files!==undefined&&<><p>GLB batch archive · {j.result.successful_files} compressed · {j.result.failed_files} failed · {j.result.archive_bytes?.toLocaleString()} bytes · SHA-256 {j.result.sha256}</p>{j.result.files?.filter(file=>file.status==='failed').map(file=><p key={file.name}>Failed: {file.name} · {file.error}</p>)}</>}
     {j.result?.format==='obj'&&<p>OBJ conversion · {j.result.triangles?.toLocaleString()} triangles · {j.result.vertices?.toLocaleString()} vertices · {j.result.output_bytes?.toLocaleString()} bytes</p>}
     {j.result?.target_triangles!==undefined&&<p>Low-poly result · {j.result.source_triangles?.toLocaleString()} source triangles → {j.result.triangles?.toLocaleString()} (maximum {j.result.target_triangles.toLocaleString()}) · max vertex displacement {j.result.max_vertex_displacement?.toFixed(5)}</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>

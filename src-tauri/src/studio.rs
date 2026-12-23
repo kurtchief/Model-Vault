@@ -588,7 +588,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','stl_to_obj','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','compress_glb_batch','stl_to_obj','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -1853,8 +1853,8 @@ pub async fn studio_submit(
         return Err("Invalid Studio workflow".into());
     }
     let path = preview::model_path(asset_id, &db)?;
-    if !path.to_ascii_lowercase().ends_with(".stl") {
-        return Err("Studio currently accepts standalone binary STL models".into());
+    if !studio_source_path_allowed(&operation, &path) {
+        return Err("Mesh tools accept binary STL; batch compression accepts GLB or ZIP".into());
     }
     let parameters =
         json!({"scale":scale,"translation":translation,"template":template_id,"steps":steps,"edit_options":edit_options})
@@ -1863,6 +1863,13 @@ pub async fn studio_submit(
         "workflow".to_string()
     } else {
         operation.clone()
+    };
+    let source_format = if path.to_ascii_lowercase().ends_with(".zip") {
+        Some("zip")
+    } else if path.to_ascii_lowercase().ends_with(".glb") {
+        Some("glb")
+    } else {
+        None
     };
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
@@ -1879,7 +1886,8 @@ pub async fn studio_submit(
             ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation,
                 "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength),
                 "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0),
-                "target_triangles":edit_options.and_then(|e|e.target_triangles)}))
+                "target_triangles":edit_options.and_then(|e|e.target_triangles),
+                "source_format":source_format}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
             .json(&payload)
@@ -1907,10 +1915,20 @@ fn studio_operation_allowed(operation: &str) -> bool {
             | "cluster_stl"
             | "orient_stl"
             | "compress_stl"
+            | "compress_glb_batch"
             | "stl_to_obj"
             | "simplify_stl"
             | "split_stl"
     )
+}
+
+fn studio_source_path_allowed(operation: &str, path: &str) -> bool {
+    let lower_path = path.to_ascii_lowercase();
+    if operation == "compress_glb_batch" {
+        lower_path.ends_with(".glb") || lower_path.ends_with(".zip")
+    } else {
+        lower_path.ends_with(".stl")
+    }
 }
 
 fn studio_operation_forbids_transform(operation: &str) -> bool {
@@ -1921,6 +1939,7 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
             | "cluster_stl"
             | "orient_stl"
             | "compress_stl"
+            | "compress_glb_batch"
             | "stl_to_obj"
             | "simplify_stl"
             | "split_stl"
@@ -1935,13 +1954,33 @@ mod tests {
     fn exposes_mesh_orientation_and_archive_operations_without_transforms() {
         assert!(studio_operation_allowed("orient_stl"));
         assert!(studio_operation_allowed("compress_stl"));
+        assert!(studio_operation_allowed("compress_glb_batch"));
         assert!(studio_operation_allowed("stl_to_obj"));
         assert!(studio_operation_allowed("simplify_stl"));
         assert!(studio_operation_forbids_transform("orient_stl"));
         assert!(studio_operation_forbids_transform("compress_stl"));
+        assert!(studio_operation_forbids_transform("compress_glb_batch"));
         assert!(studio_operation_forbids_transform("stl_to_obj"));
         assert!(studio_operation_forbids_transform("simplify_stl"));
         assert!(!studio_operation_allowed("arbitrary_operation"));
+        assert!(studio_source_path_allowed("analyze_stl", "part.STL"));
+        assert!(studio_source_path_allowed(
+            "compress_glb_batch",
+            "parts.glb"
+        ));
+        assert!(studio_source_path_allowed(
+            "compress_glb_batch",
+            "parts.zip"
+        ));
+        assert!(!studio_source_path_allowed("analyze_stl", "part.glb"));
+        assert!(!studio_source_path_allowed(
+            "compress_glb_batch",
+            "part.stl"
+        ));
+        assert!(!studio_source_path_allowed(
+            "compress_glb_batch",
+            "part.zip.exe"
+        ));
     }
 
     #[test]
