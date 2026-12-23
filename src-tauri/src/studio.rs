@@ -588,7 +588,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','compress_glb_batch','stl_to_obj','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','compress_glb_batch','stl_to_obj','stl_to_ply','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -946,6 +946,8 @@ pub async fn studio_export(
                 "3mf"
             } else if job["result"]["format"] == "obj" {
                 "obj"
+            } else if job["result"]["format"] == "ply" {
+                "ply"
             } else if job["request"]["operation"] == "raster_vectorize"
                 && job["result"]["format"] == "svg"
             {
@@ -966,6 +968,9 @@ pub async fn studio_export(
                 && !bytes.starts_with(b"# Meshory OBJ export from validated binary STL\n")
             {
                 return Err("Invalid generated OBJ".into());
+            }
+            if format == "ply" && !bytes.starts_with(b"ply\nformat binary_little_endian 1.0\n") {
+                return Err("Invalid generated PLY".into());
             }
             if format == "svg" && !(bytes.starts_with(b"<?xml") || bytes.starts_with(b"<svg")) {
                 return Err("Invalid generated SVG".into());
@@ -1917,6 +1922,7 @@ fn studio_operation_allowed(operation: &str) -> bool {
             | "compress_stl"
             | "compress_glb_batch"
             | "stl_to_obj"
+            | "stl_to_ply"
             | "simplify_stl"
             | "split_stl"
     )
@@ -1941,6 +1947,7 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
             | "compress_stl"
             | "compress_glb_batch"
             | "stl_to_obj"
+            | "stl_to_ply"
             | "simplify_stl"
             | "split_stl"
     )
@@ -1956,11 +1963,13 @@ mod tests {
         assert!(studio_operation_allowed("compress_stl"));
         assert!(studio_operation_allowed("compress_glb_batch"));
         assert!(studio_operation_allowed("stl_to_obj"));
+        assert!(studio_operation_allowed("stl_to_ply"));
         assert!(studio_operation_allowed("simplify_stl"));
         assert!(studio_operation_forbids_transform("orient_stl"));
         assert!(studio_operation_forbids_transform("compress_stl"));
         assert!(studio_operation_forbids_transform("compress_glb_batch"));
         assert!(studio_operation_forbids_transform("stl_to_obj"));
+        assert!(studio_operation_forbids_transform("stl_to_ply"));
         assert!(studio_operation_forbids_transform("simplify_stl"));
         assert!(!studio_operation_allowed("arbitrary_operation"));
         assert!(studio_source_path_allowed("analyze_stl", "part.STL"));

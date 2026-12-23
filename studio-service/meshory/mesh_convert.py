@@ -69,3 +69,53 @@ def stl_to_obj(source: Path, destination: Path, progress, cancelled) -> dict:
     return {"format": "obj", "triangles": len(faces), "vertices": len(vertices),
             "input_bytes": size, "output_bytes": destination.stat().st_size,
             "source_sha256": digest.hexdigest()}
+
+
+def stl_to_ply(source: Path, destination: Path, progress, cancelled) -> dict:
+    """Convert bounded binary STL to deterministic little-endian binary PLY."""
+    checked = process_stl(source, None, 1, (0, 0, 0),
+                          lambda value: progress(value * 0.2), cancelled)
+    size = source.stat().st_size
+    count = checked["triangles"]
+    if not 0 < count <= MAX_EDIT_TRIANGLES or size != 84 + count * 50:
+        raise ValueError("Conversion supports up to 50,000 complete binary STL triangles")
+
+    with destination.open("xb") as output, source.open("rb") as input_stream:
+        header = input_stream.read(84)
+        source_count = struct.unpack_from("<I", header, 80)[0]
+        if source_count != count:
+            raise ValueError("STL changed while it was being converted")
+        output.write(("ply\nformat binary_little_endian 1.0\n"
+                      f"element vertex {count * 3}\n"
+                      "property float x\nproperty float y\nproperty float z\n"
+                      "property float nx\nproperty float ny\nproperty float nz\n"
+                      f"element face {count}\n"
+                      "property list uchar uint vertex_indices\nend_header\n").encode("ascii"))
+        digest = hashlib.sha256(header)
+        face_data = bytearray()
+        for index in range(count):
+            if index % 512 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.2 + 0.75 * index / count)
+            record = input_stream.read(50)
+            if len(record) != 50:
+                raise ValueError("STL changed or ended during conversion")
+            digest.update(record)
+            values = struct.unpack("<12fH", record)
+            if not all(math.isfinite(value) for value in values[:12]):
+                raise ValueError("STL contains non-finite coordinates")
+            triangle = [tuple(values[3 + vertex * 3 + axis] for axis in range(3))
+                        for vertex in range(3)]
+            face_normal = normal(triangle)
+            for point in triangle:
+                output.write(struct.pack("<6f", *point, *face_normal))
+            face_data.extend(struct.pack("<BIII", 3, index * 3, index * 3 + 1, index * 3 + 2))
+        output.write(face_data)
+
+    if cancelled():
+        raise Cancelled()
+    progress(1.0)
+    return {"format": "ply", "encoding": "binary_little_endian", "triangles": count,
+            "vertices": count * 3, "input_bytes": size,
+            "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}

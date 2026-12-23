@@ -1,5 +1,31 @@
 # GitHub synchronization review
 
+## Stage B B5-T24 binary PLY conversion increment — 2026-12-23
+
+This increment adds a bounded binary STL-to-little-endian-PLY conversion,
+integrated with the local Studio service, Tauri source lineage/import path and
+Model Workshop controls. It retains triangle coordinates and winding, writes
+per-face geometric normals and explicit vertex indices, reports output size
+and source checksum, and preserves the source. It does not claim a complete
+cross-format conversion matrix. Outgoing files are `studio-service/meshory/mesh_convert.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
+
+Tests use generated binary STL fixtures only. No user model, catalog,
+credential or network path was accessed. `artifacts/`, installers, recovery
+bundles and local Cargo output are excluded. Public-safety review of this diff
+found no credentials, personal information, private infrastructure,
+production model data or unrelated environment details. Validation passed:
+focused PLY service regression 1/1; Vitest 146/146; frontend production build;
+Cargo format and the focused operation allowlist test. The prior T48 increment
+had 138/138 full Studio service tests and 217 Cargo unit tests plus the
+MockRuntime test passing. `Invoke-CargoValidation.ps1 -Task fmt` reported
+11.15 GiB total and performed no cleanup (review threshold: 15 GiB). The prior
+create_blob denial was not retried; this increment will use only the regular
+reviewed fast-forward workflow if permitted.
+
 ## Stage B T48 GLB batch increment — 2026-12-23
 
 This increment adds a bounded local service operation and integrated UI path

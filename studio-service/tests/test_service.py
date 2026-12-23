@@ -424,6 +424,44 @@ def test_stl_to_obj_conversion_is_deterministic_and_preserves_faces(tmp_path):
                            json={"operation":"stl_to_obj", "sha256":digest, "scale":2}).status_code == 422
 
 
+def test_stl_to_binary_ply_conversion_is_deterministic_and_preserves_triangles(tmp_path):
+    original = stl(2)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        assert "stl_to_ply" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        output_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"stl_to_ply", "sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["format"] == "ply" and result["triangles"] == 2
+            assert result["vertices"] == 6 and result["encoding"] == "binary_little_endian"
+            output_hashes.append(result["sha256"])
+            data = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+            header, body = data.split(b"end_header\n", 1)
+            header += b"end_header\n"
+            assert b"element vertex 6\n" in header and b"element face 2\n" in header
+            assert result["output_bytes"] == len(data)
+            assert len(body) == 6 * 24 + 2 * 13
+            assert struct.unpack_from("<6f", body, 0) == (0, 0, 0, 0, 0, 1)
+            assert struct.unpack_from("<BIII", body, 6 * 24) == (3, 0, 1, 2)
+            assert struct.unpack_from("<BIII", body, 6 * 24 + 13) == (3, 3, 4, 5)
+        assert output_hashes[0] == output_hashes[1]
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"stl_to_ply", "sha256":digest,
+                                 "translation":[1,0,0]}).status_code == 422
+    from meshory.mesh_convert import stl_to_ply
+    source = tmp_path / "convert-source.stl"
+    source.write_bytes(original)
+    cancelled_output = tmp_path / "cancelled.ply"
+    with pytest.raises(Cancelled):
+        stl_to_ply(source, cancelled_output, lambda _: None, lambda: True)
+    assert not cancelled_output.exists()
+
+
 def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp_path):
     import zipfile
 

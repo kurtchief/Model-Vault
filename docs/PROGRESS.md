@@ -4,60 +4,58 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest local commit
-  `8040a6b` (version `1.2.0`), based directly on published `3e7ea11`. The B5-T48
-  increment adds bounded
+- **Branch/commit:** `codex/meshory-development`; latest published checkpoint
+  `fc69bd2` (version `1.2.0`). Implementation commit `8040a6b` adds bounded
   deterministic GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Last confirmed remote branch and draft PR #1 head are
-  `3e7ea11`; one public-safe commit is outgoing. Publish as a normal
-  fast-forward if permitted. Never retry the old denied create_blob
-  action. Latest observed Windows validation and Dependency audit passed for
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `fc69bd2`; no local
+  commits are unpublished. The previous push used the normal reviewed
+  fast-forward. Never retry the old denied create_blob action. Latest observed
+  Windows validation and Dependency audit passed for
   `3ec9434`; check Actions for the new head after publication.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 53 not started and 7 partial. Template
+  accepted; tool classifications are now 52 not started and 8 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
-  partial; 3 AI providers registered, 0 real-inference accepted. B5-T48 and
-  B5-T49 are partial; no template classification changes. Aggregate register
-  counts: 133 not started, 32 partial, 4 automated-validation complete.
+  partial; 3 AI providers registered, 0 real-inference accepted. B5-T24,
+  B5-T48 and B5-T49 are partial; no template classification changes. Aggregate
+  register counts: 132 not started, 33 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** T48 accepts standalone GLB or a bounded
-  GLB-only ZIP, rejects unsafe/duplicate names and oversized or high-ratio
-  members, validates GLB v2 structure, retains valid members losslessly, and
-  records per-file size/checksum/failure in a deterministic result manifest.
-  Cancellation prevents partial artifact publication; source artifacts remain
-  unchanged. T48 remains partial because geometry optimization and external
-  viewer acceptance are not implemented.
-- **Latest actual validation:** workspace-local full Studio service suite
-  138/138 passed in 347.09 seconds; after the final malformed-member checksum
-  assertion, focused T48 service tests passed 4/4 in 6.65 seconds. Vitest
-  146/146 and production frontend build passed (existing OCCT externalization
-  and large-chunk warnings). Cargo fmt check passed; locked offline Cargo tests
-  passed 217 unit tests plus one MockRuntime event test, with 8 ignored.
-  Clippy passed with 8 existing warnings; no warning points at this increment.
+- **Implemented this increment:** B5-T24 now converts validated binary STL to
+  little-endian binary PLY, preserving per-face normals, coordinates, winding
+  and triangle indices, with deterministic bytes, checksum/size reporting,
+  source preservation and cancellation cleanup. The UI exposes the conversion
+  and catalog import recognizes PLY. T24 remains partial because broader
+  format round trips are missing. T48 remains partial because GLB geometry
+  optimization and external viewer acceptance are missing.
+- **Latest actual validation:** focused T24 service regression passed 1/1,
+  including output record parsing and deterministic checksum; Vitest 146/146
+  and frontend production build passed (existing OCCT externalization and
+  large-chunk warnings). Cargo format check and the focused Tauri operation
+  allowlist test passed. The preceding T48 integration had 138/138 full service
+  tests and 217 locked offline Cargo unit tests plus one MockRuntime test pass
+  (8 ignored). Clippy passed with 8 existing warnings.
 - **Cargo storage:** measured total 11.15 GiB (`debug` 8.30 GiB, `release`
   2.85 GiB). Debug `build` is 7.15 GiB and `incremental` 0.91 GiB; release
   `build` is 2.58 GiB and `bundle` 0.02 GiB. This is above the configurable
   10 GiB target but below the 15 GiB cleanup-review trigger, so no cleanup ran.
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
-  outputs. Protected Stage A artifacts remain untouched.
-- **Current task:** synchronize reviewed commit `8040a6b` if the normal
-  fast-forward is permitted, update draft PR #1 and inspect its Actions; then
-  immediately begin the next P1 mesh capability. No user action is needed for
-  local implementation.
-- **Next major tasks:** implement a concrete GLB optimization or conversion
-  capability with measured output size/round-trip behavior; extend shared mesh
-  validation to another named tool/template; complete additional template and
-  provider workflows. Keep Stage A external installer, network-share, junction,
-  low-space, corpus, slicer, physical and signing acceptance visible but separate.
+  outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
+  without cleanup; protected Stage A artifacts remain untouched.
+- **Current task:** complete the T24 outgoing review, commit, synchronize and
+  inspect CI; then immediately begin the next unblocked P1 requirement.
+- **Next major tasks:** expand T24's format matrix with round-trip evidence;
+  advance another reusable mesh capability; integrate shared engines into
+  applicable templates and continue B2–B16. Keep Stage A external installer,
+  network-share, junction, low-space, corpus, slicer, physical and signing
+  acceptance visible but separate.
 - **Blockers:** external Stage A release checks still need the Windows/manual
   acceptance environment. No user action is needed for the current local
   implementation.

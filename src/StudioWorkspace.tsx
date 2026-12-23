@@ -298,7 +298,7 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'compress_glb_batch'|'stl_to_obj'|'simplify_stl'|'split_stl'){
+ async function editMesh(operation:'smooth_stl'|'fill_triangle_holes'|'cluster_stl'|'orient_stl'|'compress_stl'|'compress_glb_batch'|'stl_to_obj'|'stl_to_ply'|'simplify_stl'|'split_stl'){
   if(!connected||!selected||(operation==='compress_glb_batch'?!selectedIsGlbBatch:!selectedIsStl))return;
   if(operation==='smooth_stl'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||!Number.isFinite(strength)||strength<=0||strength>1))return;
   if(operation==='cluster_stl'&&(!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000))return;
@@ -574,6 +574,7 @@ export function StudioWorkspace(){
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('stl_to_obj')}>Convert STL to OBJ</button>
+    <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('stl_to_ply')}>Convert STL to binary PLY</button>
     {selectedIsGlbBatch&&<button disabled={!connected||busy} onClick={()=>void editMesh('compress_glb_batch')}>Batch-compress GLB or ZIP archive</button>}</>}
   {section==='Printing Studio'&&<><section className="panel"><h3>Available print presets</h3>
    {!connected?<p>Connect to load executable presets.</p>:<>
