@@ -937,6 +937,34 @@ def test_conditional_workflows_skip_and_pass_mesh_through(tmp_path):
         assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps}).status_code == 422
 
 
+def test_batch_simplification_uses_shared_remesh_step_and_keeps_partial_results(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        first, second, broken = (upload(client, data) for data in (stl(4), stl(2), b"not an STL"))
+        body = {"sources":[first, second, broken], "steps":[
+            {"id":"reduce", "operation":"simplify_stl", "target_triangles":1},
+            {"id":"measure", "operation":"analyze_stl", "input":"reduce"},
+        ]}
+        assert client.post("/v1/workflows/batch", headers=AUTH,
+                           json={**body,"steps":[{"id":"bad","operation":"simplify_stl",
+                                                   "target_triangles":50_000}]}).status_code == 422
+        response = client.post("/v1/workflows/batch", headers=AUTH, json=body)
+        assert response.status_code == 201
+        batch = response.json()
+        jobs = [wait_for(client, job_id) for job_id in batch["job_ids"]]
+        assert [job["status"] for job in jobs] == ["completed", "completed", "failed"], [
+            job.get("error") for job in jobs]
+        assert all(job["batch_id"] == batch["id"] for job in jobs)
+        for job in jobs[:2]:
+            steps = job["result"]["steps"]
+            assert steps[0]["operation"] == "simplify_stl"
+            assert steps[0]["result"]["triangles"] <= 1
+            assert steps[1]["result"]["triangles"] == steps[0]["result"]["triangles"]
+            assert client.get("/v1/artifacts/" + job["result"]["sha256"],
+                              headers=AUTH).status_code == 200
+        assert client.get("/v1/artifacts/" + first, headers=AUTH).content == stl(4)
+        assert client.get("/v1/artifacts/" + second, headers=AUTH).content == stl(2)
+
+
 def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
     import io
     import json

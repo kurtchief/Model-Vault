@@ -5,20 +5,21 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `dde35dd` (version `1.2.0`). Earlier `8040a6b` adds bounded deterministic
+  `495273c` (version `1.2.0`); T20 batch-remesh increment is local and not yet
+  committed. Earlier `8040a6b` adds bounded deterministic
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `dde35dd`; the current
-  T24 round-trip increment is uncommitted. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `495273c`; local work
+  is one coherent uncommitted increment. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
-  `3ec9434`; check Actions for the new head after publication.
+  `c42b5ee`; check Actions for `495273c` and the next head after publication.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 52 not started and 8 partial. Template
+  accepted; tool classifications are now 51 not started and 9 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
@@ -28,20 +29,26 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** B5-T24 now converts validated binary STL to
-  little-endian binary PLY and converts its documented bounded PLY schema back
-  to binary STL. Round-trip tests compare every STL triangle record; invalid
-  face indices fail, output normals are recomputed, source hashes are full-file,
-  and cancellation removes unpublished output. The UI exposes both directions
-  and catalog import recognizes PLY. T24 remains partial because broader
-  format round trips are missing. T48 remains partial because GLB geometry
-  optimization and external viewer acceptance are missing.
-- **Latest actual validation:** focused T24 service regressions passed 2/2,
-  including output record parsing, full STL↔PLY triangle-record round trip,
-  invalid index rejection and deterministic checksum; Vitest 147/147
-  and frontend production build passed (existing OCCT externalization and
-  large-chunk warnings). Cargo format check and the focused Tauri operation
-  allowlist test passed. The preceding T48 integration had 138/138 full service
+- **Implemented this increment:** B5-T20 reuses the bounded STL simplifier in
+  durable batch workflows. The editor accepts up to 32 binary STL inputs and a
+  bounded triangle ceiling; queue reservation now accounts for simplification
+  outputs. Each source gets an independent retained job/result, invalid items
+  do not discard successful results, and source files stay unchanged. T20 is
+  partial: quad remesh, broader formats, and external DCC validation remain.
+  T24 remains partial for broader format round trips; T48 remains partial for
+  GLB geometry optimization and external viewer acceptance.
+- **Latest actual validation:** full Studio service suite passed 80/80 using a
+  workspace-local pytest temp base; the default sandbox temp location caused
+  two artifact-upload path failures, while the affected generation test passed
+  in isolation with the local temp base. T20 batch service regression passed
+  1/1, covering
+  two successful simplifications plus one malformed input, output target bounds,
+  source preservation and rejection of an out-of-range target. Full Vitest
+  passed 148/148 across 42 files. `npm run build` passed (existing OCCT
+  externalization and large-chunk warnings). Python compileall passed. The prior
+  T24 service regressions passed 2/2, including full STL↔PLY triangle-record
+  round trip and invalid-index rejection; Cargo format check and focused Tauri
+  operation allowlist test passed. The preceding T48 integration had 138/138 full service
   tests and 217 locked offline Cargo unit tests plus one MockRuntime test pass
   (8 ignored). Clippy passed with 8 existing warnings.
 - **Cargo storage:** measured total 11.15 GiB (`debug` 8.30 GiB, `release`
@@ -51,14 +58,13 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** complete the T24 round-trip increment review, commit,
-  synchronize and inspect CI; then immediately begin the next unblocked P1
-  requirement. T48 head `fc69bd2` has passing Windows validation #135 and
-  Dependency audit #130; T24 head `dde35dd` has passing Windows validation #136
-  and Dependency audit #131.
-- **Next major tasks:** expand T24's format matrix with round-trip evidence;
-  advance another reusable mesh capability; integrate shared engines into
-  applicable templates and continue B2–B16. Keep Stage A external installer,
+- **Current task:** finish T20 build/diff review, commit and synchronize via the
+  normal reviewed workflow; inspect CI and immediately continue the next
+  unblocked P1 requirement. `495273c` is the latest published head; no run for
+  that head has yet been recorded in this checkpoint.
+- **Next major tasks:** continue shared mesh workflow capabilities and apply
+  them across the relevant tools/templates; advance processing infrastructure
+  and B2–B16. Keep Stage A external installer,
   network-share, junction, low-space, corpus, slicer, physical and signing
   acceptance visible but separate.
 - **Blockers:** external Stage A release checks still need the Windows/manual

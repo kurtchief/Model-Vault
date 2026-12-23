@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
+from .mesh_edit import simplify_stl
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
@@ -32,10 +33,11 @@ class Condition(BaseModel):
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: StepId
-    operation: Literal["analyze_stl", "transform_stl"]
+    operation: Literal["analyze_stl", "transform_stl", "simplify_stl"]
     input: str = "$source"
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
     condition: Condition | None = None
 
     @model_validator(mode="after")
@@ -44,6 +46,10 @@ class Step(BaseModel):
             raise ValueError("Translation exceeds supported bounds")
         if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
             raise ValueError("Analysis does not accept transforms")
+        if self.operation == "simplify_stl" and (self.scale != 1 or any(self.translation)):
+            raise ValueError("Simplification does not accept transforms")
+        if (self.operation == "simplify_stl") != (self.target_triangles is not None):
+            raise ValueError("Target triangle count requires simplification")
         return self
 
 
@@ -62,7 +68,7 @@ class Workflow(BaseModel):
             if step.condition and step.condition.step not in analyses:
                 raise ValueError("Conditions require an earlier analysis step")
             ids.add(step.id)
-            if step.operation == "transform_stl":
+            if step.operation in ("transform_stl", "simplify_stl"):
                 meshes.add(step.id)
             else:
                 analyses.add(step.id)
@@ -107,16 +113,21 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             raise Cancelled()
         if step.condition and not step.condition.matches(measurements):
             skipped = {"skipped": True}
-            if step.operation == "transform_stl":
+            if step.operation in ("transform_stl", "simplify_stl"):
                 meshes[step.id] = meshes[step.input]
                 skipped.update({"sha256": meshes[step.input], "format": "stl"})
             results.append({"id": step.id, "operation": step.operation, "result": skipped})
             progress((index + 1) / count)
             continue
-        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation == "transform_stl" else None
+        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl") else None
         try:
-            result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
-                                 lambda value: progress((index + value) / count), cancelled)
+            step_progress = lambda value: progress((index + value) / count)
+            if step.operation == "simplify_stl":
+                result = simplify_stl(root / meshes[step.input], temporary,
+                                      step.target_triangles, step_progress, cancelled)
+            else:
+                result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
+                                     step_progress, cancelled)
             if temporary:
                 digest = hashlib.sha256()
                 with temporary.open("rb") as stream:

@@ -16,6 +16,14 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"a","operation":"transform_stl","scale":0}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"a","operation":"analyze_stl","unexpected":1}]')).toThrow();
  });
+ it('adds bounded simplification outputs as mesh connections for batch workflows',()=>{
+  const steps=parseWorkflowSteps(JSON.stringify([{id:'reduce',operation:'simplify_stl',target_triangles:500},
+   {id:'check',operation:'analyze_stl',input:'reduce'}]));
+  expect(steps[0].target_triangles).toBe(500);
+  expect(addWorkflowStep(steps,'simplify_stl').at(-1)?.target_triangles).toBe(10_000);
+  expect(()=>parseWorkflowSteps('[{"id":"reduce","operation":"simplify_stl","target_triangles":50000}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"check","operation":"analyze_stl","target_triangles":500}]')).toThrow();
+ });
  it('branches from transforms and reconnects removed nodes to their input',()=>{
   const initial=parseWorkflowSteps('[{"id":"move","operation":"transform_stl"},{"id":"check","operation":"analyze_stl","input":"move"}]');
   const added=addWorkflowStep(initial,'transform_stl');

@@ -1,5 +1,38 @@
 # GitHub synchronization review
 
+## Stage B B5-T20 batch remesh workflow increment — 2026-12-23
+
+This increment integrates the existing bounded STL simplifier into the
+durable workflow editor and batch queue. A workflow can simplify up to 32
+binary STL inputs to a common bounded triangle ceiling and then run downstream
+mesh steps. Each item retains its own result; malformed inputs fail
+independently; original sources remain unchanged. A regression exposed and
+fixed queue artifact reservation that previously omitted simplify outputs.
+T20 remains partial: quad remesh, broader formats and external DCC validation
+are not implemented. Outgoing files are `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated synthetic binary STL data only. No model library,
+production catalog, credentials, private infrastructure details or unrelated
+environment information were accessed. The user-provided untracked
+`artifacts/` directory and generated test output are excluded. Public-safety
+review found no sensitive content in the named source/documentation diff.
+Validation: focused batch-remesh service regression 1/1 passed (two success
+items and one malformed item); the full Studio service suite passed 80/80 with
+pytest's temporary base set to an isolated workspace-local directory. The
+default Windows sandbox temp base produced two artifact-path failures, and the
+generation protocol test passed when rerun with the local temp base. The full
+Vitest suite passed 148/148 across 42 files, and `npm run build` passed with
+existing OCCT externalization and
+large-chunk warnings. Python compileall passed. No Rust source changed in this
+increment, so Cargo was not rerun. The previous documented Cargo storage
+measurement remains 11.15 GiB; the 15 GiB cleanup review trigger is not met.
+The exact previous create_blob denial was not retried. Publication is limited
+to the normal reviewed fast-forward workflow if permitted.
+
 ## Stage B B5-T24 binary PLY conversion increment — 2026-12-23
 
 This increment adds a bounded binary STL-to-little-endian-PLY conversion and

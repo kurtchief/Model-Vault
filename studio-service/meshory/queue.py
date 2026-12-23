@@ -408,8 +408,9 @@ class Queue:
     def output_reservation(request):
         operation = request["operation"]
         if operation == "workflow":
-            transforms = sum(step["operation"] == "transform_stl" for step in request["steps"])
-            return transforms * MAX_BYTES
+            mesh_outputs = sum(step["operation"] in ("transform_stl", "simplify_stl")
+                               for step in request["steps"])
+            return mesh_outputs * MAX_BYTES
         if operation in ("analyze_stl", "inspect_print"):
             return 0
         if operation == "text_to_3d" or request.get("output_format") == "3mf":
