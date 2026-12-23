@@ -749,11 +749,12 @@ def test_single_material_3mf_exports_are_closed_and_reproducible(tmp_path):
         assert hashes[0] == hashes[1]
         coaster = {"shape":"coaster", "diameter":100, "height":4, "rim_height":1.2, "rim_width":2.5}
         check_package(client, client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=coaster))
-        svg = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
+        convex_svg = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
         check_package(client, client.post("/v1/print/cookie-cutter?format=3mf", headers=AUTH,
-                                          json={"sha256":svg,"width_mm":30,"height_mm":15,"wall_mm":1.5,"tip_mm":0.5}))
+                                          json={"sha256":convex_svg,"width_mm":30,"height_mm":15,"wall_mm":1.5,"tip_mm":0.5}))
+        stencil_svg = upload(client, b'<svg><polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/></svg>')
         check_package(client, client.post("/v1/print/svg?format=3mf", headers=AUTH,
-                                          json={"sha256":svg,"width_mm":20,"height_mm":3}))
+                                          json={"sha256":stencil_svg,"width_mm":20,"height_mm":3}))
         image = io.BytesIO()
         Image.new("L", (2,2), 128).save(image, format="PNG")
         source = upload(client, image.getvalue())
@@ -996,9 +997,17 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X13","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X12","X13","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
+
+
+def test_stencil_template_exposes_svg_schema(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        presets = client.get("/v1/templates", headers=AUTH).json()["print_templates"]
+        stencil = next(item for item in presets if item["id"] == "X12")
+        assert stencil["editor"] == "stencil"
+        assert stencil["parameter_schema"]["properties"]["width_mm"]["maximum"] == 500
 
 
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):

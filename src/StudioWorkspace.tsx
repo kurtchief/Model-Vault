@@ -320,6 +320,7 @@ export function StudioWorkspace(){
    case 'layered_relief':setImageOperation('layered_relief');setReliefWidth(120);setBaseMm(2);setReliefMm(1.2);setGrid(64);setInvert(false);setPrintFormat('3mf');setSection('Image Studio');return;
    case 'multicolor_logo':setImageOperation('multicolor_logo');setReliefWidth(120);setBaseMm(2);setReliefMm(1);setGrid(64);setInvert(false);setPrintFormat('3mf');setReliefLayerCount(3);setSection('Image Studio');return;
    case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
+   case 'stencil':setCutter(false);setSvgHeight(3);setPrintFormat('3mf');setSection('Printing Studio');return;
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
    case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
    case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
@@ -567,7 +568,7 @@ export function StudioWorkspace(){
     <button disabled={!connected||busy||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
    <p>Supports one closed polygon or absolute straight-line path. Curves, holes, styles and transforms are rejected.</p>
-   <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Cookie cutter · P31</label>
+   <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Use tapered cookie-cutter wall · P31</label>
    {cutter&&<><p>Cookie cutters require a strictly convex outline. Width sets the inner opening.</p>
     <label>Wall thickness (mm)<input type="number" min="0.6" max="5" step="any" value={cutterWall} onChange={e=>setCutterWall(Number(e.target.value))}/></label>
     <label>Tip thickness (mm)<input type="number" min="0.2" max={cutterWall} step="any" value={cutterTip} onChange={e=>setCutterTip(Number(e.target.value))}/></label></>}
@@ -576,7 +577,7 @@ export function StudioWorkspace(){
    <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
    <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
-   <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':'Extrude SVG copy'}</button>
+   <button disabled={!connected||!svgPath||busy} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>

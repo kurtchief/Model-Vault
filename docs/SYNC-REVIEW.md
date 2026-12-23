@@ -52,6 +52,34 @@ cancellation/authenticated endpoint and Rust validation tests also passed.
 The previous exact `create_blob` denial remains respected; this regular Git
 publication will use normal reviewed push and will not call that operation.
 
+## Stage B X12 stencil increment review — 2026-12-23
+
+This increment surfaces the existing bounded straight-line SVG extrusion as
+the X12 Stencil gallery preset, selects 3MF output from that preset, and
+documents the actual single-contour/concave-notch capability and limitations.
+The outgoing source and test files are `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/print_gallery.py`, and
+`studio-service/tests/test_service.py`; documentation files are
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`, and
+`docs/PROGRESS.md`. Service tests use synthetic SVG strings only. They do not
+read user files, model libraries, or production catalogs. `artifacts/` remains
+untracked and excluded.
+
+Focused verification passed: the workspace Vitest file passed 3/3 tests;
+three targeted Python service tests passed, covering gallery schemas, the X12
+schema and closed/reproducible 3MF output. Python compileall passed, and the
+frontend production build passed with existing OpenCascade externalization and
+large-chunk warnings. A first test attempt exposed a fixture routed a concave
+outline through the intentionally convex cookie-cutter endpoint; the fixture
+was corrected to separately test a convex cookie-cutter and concave SVG
+extrusion. This was a test-fixture correction, not a runtime defect. Outgoing
+diff review found only project source, generated test fixtures and project
+documentation, with no credentials, personal data, private infrastructure,
+model-library data or unrelated environment information. The earlier exact
+`create_blob` denial remains respected and is not retried.
+
 ## Previous synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),

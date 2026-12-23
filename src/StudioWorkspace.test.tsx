@@ -12,13 +12,15 @@ describe('Studio workspace',()=>{
    {id:'X05',name:'Coaster',version:1,editor:'coaster',description:'Raised rim'},
    {id:'X06',name:'Lightbox diffuser panel',version:1,editor:'lightbox',description:'Grayscale backlit diffuser'},
    {id:'X07',name:'Layered filament relief',version:1,editor:'layered_relief',description:'Multicolor 3MF relief'},
+   {id:'X12',name:'Stencil',version:1,editor:'stencil',description:'Closed SVG outline to STL or 3MF'},
    {id:'X13',name:'Multicolor logo',version:1,editor:'multicolor_logo',description:'Palette-separated logo plaque'}];
   expect(filterPrintTemplates(presets,' x02 ',[],false)).toEqual([presets[0]]);
   expect(filterPrintTemplates(presets,'TEXT',[],false)).toEqual([presets[1]]);
   expect(filterPrintTemplates(presets,' x05 ',[],false)).toEqual([presets[2]]);
   expect(filterPrintTemplates(presets,' lightbox ',[],false)).toEqual([presets[3]]);
   expect(filterPrintTemplates(presets,'filament',[],false)).toEqual([presets[4]]);
-  expect(filterPrintTemplates(presets,'x13',[],false)).toEqual([presets[5]]);
+  expect(filterPrintTemplates(presets,'x12',[],false)).toEqual([presets[5]]);
+  expect(filterPrintTemplates(presets,'x13',[],false)).toEqual([presets[6]]);
   expect(filterPrintTemplates(presets,'',['print:X03'],true)).toEqual([presets[1]]);
  });
  it('starts disconnected and communicates unavailable generation',()=>{

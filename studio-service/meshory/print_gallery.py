@@ -10,7 +10,7 @@ from .gridfinity import GridfinityBin
 from .trophy import Trophy
 
 
-def print_gallery(cutter_schema):
+def print_gallery(cutter_schema, svg_schema):
     presets = [
         ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
         ("X01", "Custom photo magnet", "magnet", "Flat-backed image relief for a separately attached adhesive magnet.", ImageRecipe.model_json_schema()),
@@ -18,6 +18,7 @@ def print_gallery(cutter_schema):
         ("X07", "Layered filament relief", "layered_relief", "Brightness-quantized relief with real 3MF material assignments on discrete height layers.", ImageRecipe.model_json_schema()),
         ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),
         ("P31", "Instant cookie cutter maker", "svg", "Convex SVG outline with a tapered wall.", cutter_schema),
+        ("X12", "Stencil", "stencil", "Single closed polygon/path extruded to STL or 3MF. Internal holes and multiple contours are not supported.", svg_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
         ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),
         ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),

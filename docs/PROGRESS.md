@@ -4,16 +4,14 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; synchronized baseline head
-  `26e9dcee84b84681184d977c505b4601a525af21`; application version `1.2.0`.
-  Local and remote branches are synchronized, with **0 unpublished commits**.
-  Existing
-  recovery refs/bundle and all prior local work are preserved. Existing dirty
-  Meshory files and generated `artifacts/` remain in the working tree and are
-  excluded from Stage A commits.
-- **Remote/sync:** Draft PR #1 is open and current at `26e9dce`. The latest
-  application code checkpoint passed Windows validation #105 and Dependency
-  audit #100. The
+- **Branch/commit:** `codex/meshory-development`; latest published head
+  `6ac819a2c8112d5f4658b902922acde8389dadf5`; application version `1.2.0`.
+  The preserved local X12 stencil increment is in the working tree and not yet
+  committed. Recovery refs/bundle and protected installer artifacts remain
+  preserved; generated `artifacts/` stays untracked and excluded.
+- **Remote/sync:** local and remote were synchronized at `6ac819a` before this
+  increment. Draft PR #1 is open and current there. Windows validation #110 and
+  Dependency audit #105 passed for X13. The
   earlier `create_blob` denial did not block the later approved pushes.
   The older `create_blob` denial was specific to that action and is not a
   blanket ban on Git synchronization. That denied action will not be retried.
@@ -36,7 +34,9 @@
   overall project estimate is approximately 44% across the larger Studio
   scope. These are implementation estimates, separate from acceptance. Three
   provider integrations are registered (TripoSR, ComfyUI and rembg); real
-  inference remains unverified. The Studio increment is under review.
+  inference remains unverified. X12 now appears as a stencil preset and selects
+  bounded SVG-to-3MF extrusion; holes, multiple contours, vectorization and
+  slicer/physical acceptance remain open.
 - **Latest actual local validation:** On clean committed snapshot
   `2c0c80a`, Vitest passed 146 tests across 42 files; TypeScript/Vite production
   build and the isolated Windows Tauri no-bundle build passed. The preview is
@@ -65,9 +65,14 @@
   the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
   `npm audit --audit-level=high` passed. Windows validation #105 and Dependency
   audit #100 both passed on `6da8325`, including the Node.js 22 frontend job.
-- **Latest Stage B validation:** `npm.cmd test` passed 146/146; `npm.cmd run
-  build` passed with existing OCCT externalization and large-chunk warnings.
-  Python service tests passed 105/105 (4m33s) and `compileall` passed using the
+- **Latest Stage B validation:** X12-focused Vitest passed 3/3; frontend
+  production build passed with existing OCCT externalization and large-chunk
+  warnings. Three focused Python service tests passed, including gallery/schema
+  and closed/reproducible stencil 3MF output; Python `compileall` passed. An
+  initial test fixture incorrectly used a concave cookie-cutter outline and
+  was corrected to use the SVG extrusion path for the concave case. The prior
+  X13 full validation remains: Vitest 146/146; Python service tests 105/105
+  (4m33s) and `compileall` passed using the
   existing Python 3.12.16 `.venv`; `uv` is not on PATH. `cargo test --locked
   --offline` passed 216 tests, eight optional/network diagnostics ignored, and
   one MockRuntime event test. The targeted X13 Rust test passed 1/1. Rust
@@ -80,12 +85,12 @@
   0.91 GiB; release/build is 2.58 GiB. No Cargo/rustc process was active during
   measurement. The earlier approved Cargo cleanup recovered 16.56 GiB. Protected
   preview/install artifacts and automatic threshold checks remain in place.
-- **Current task:** Review, commit and synchronize the preserved X13
-  multicolor-logo 3MF increment and its finite Stage B register. Stage A is
+- **Current task:** Complete public-safety review, commit and synchronize the
+  X12 stencil gallery/preset increment. Stage A is
   baselined for functional development; external production acceptance remains
   open and is not blocking Stage B.
-- **Next major tasks:** (1) finish the X13 full service/frontend/Rust regression
-  gate and commit/publish the reviewed increment; (2) advance the next highest
+- **Next major tasks:** (1) finish the X12 review/commit and synchronize it;
+  (2) advance the next highest
   priority shared engine/template requirements in `STAGE-B-COMPLETION.md`;
   (3) retain honest per-template implementation and acceptance status; (4)
   continue the consolidated Stage A external acceptance checklist separately.

@@ -270,7 +270,7 @@ def create_app(root: Path | None = None, token: str | None = None,
     def templates():
         return {"templates": [{"id": key, **value, "parameter_schema": TemplateParameters.model_json_schema()}
                               for key, value in TEMPLATES.items()],
-                "print_templates": print_gallery(CutterRequest.model_json_schema())}
+                "print_templates": print_gallery(CutterRequest.model_json_schema(), SvgRequest.model_json_schema())}
 
     @app.post("/v1/templates/{template_id}/run", status_code=201)
     def run_template(template_id: str, body: TemplateParameters):
