@@ -3,29 +3,26 @@
 ## Latest synchronization checkpoint — 2026-12-21
 
 The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
-branch `codex/meshory-development`; draft PR #1 remains open and draft. The
-last code-tested checkpoint is `c6d1ad8bae2159549c0a350679c6b0eae2d1d35b`.
-This reviewed increment adds the PowerShell installer artifact acceptance
-script and updates five project documents:
+branch `codex/meshory-development`; draft PR #1 remains open and draft. Before
+this increment, local and remote matched at `701e791b0427f491b65087fb84beeee86f20ee63`
+with zero unpublished commits.
 
-- `scripts/Test-PreviewInstallerAcceptance.ps1`
-- `docs/DEVELOPMENT-PREVIEW.md`
-- `docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`
+The reviewed outgoing increment contains only:
+
+- `package.json`
+- `package-lock.json`
 - `docs/PROGRESS.md`
-- `docs/RELEASE-CHECKLIST.md`
 - `docs/SYNC-REVIEW.md`
 
-It records both unsigned MSI and NSIS preview installers generated from clean
-committed Stage A snapshot `2c0c80a`, exact sizes and hashes, package metadata
-verification, successful elevated MSI administrative extraction, and the
-external desktop acceptance steps. Installer binaries remain local
-protected artifacts and are excluded from Git. Sensitive review covers the
-outgoing history and changed files for user-profile paths, approved test-share
-paths, private IPv4 ranges, credentials, private-key headers, personal
-information, user/model data and unrelated environment content. The script
-contains only fixed preview artifact names and hashes. No sensitive findings
-were present; `git diff --check` passed. Dirty Studio files, generated
-artifacts, Cargo output, and recovery data are excluded.
+It upgrades pinned test-only `jsdom` from 26.1.0 to 31.3.0 to remove the high
+severity parse5 advisory reported by Dependency audit #98. Local Vitest (146
+tests), production build, and `npm audit --audit-level=high` passed after the
+update. The prior #98 JavaScript audit failed on vulnerable parse5; its Rust
+audit passed. Hosted Node 22 validation on the corrected lockfile remains
+pending. Sensitive review found no credentials, personal or private
+infrastructure data, model-library data, or unrelated changes. `git diff
+--check` passed. Installer binaries, Cargo output, recovery data, generated
+artifacts, and all dirty Studio files are excluded.
 
 Regular development publication remains permitted through the normal
 command-specific approval flow. The older `create_blob` Auto-review denial was

@@ -60,6 +60,10 @@
   versions. An elevated MSI administrative extraction passed and verified the
   extracted executable as ModelVault Preview 1.2.0. Install/upgrade/rollback
   acceptance remains open.
+  The JavaScript audit found high-severity `parse5` advisories through pinned
+  `jsdom 26.1.0`; upgrading the exact test dependency to `jsdom 31.3.0` removed
+  the finding. On Node 26.15.0, all 146 Vitest tests, the production build and
+  `npm audit --audit-level=high` passed; hosted Node 22 validation is pending.
 - **Cargo storage:** latest measured target after MSI packaging is 7.50 GiB
   (debug 4.65 GiB, release 2.85 GiB), below the 10 GiB target and 15 GiB review
   threshold. No cleanup ran; the earlier approved Cargo cleanup recovered
