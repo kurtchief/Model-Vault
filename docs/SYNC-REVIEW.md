@@ -927,3 +927,19 @@ large-chunk warnings. Rust sources did not change. The latest prior Cargo run
 passed 216 unit tests plus one MockRuntime test, with eight ignored. Run the
 full studio-service suite at the next integration boundary. This commit is
 reviewed as public-safe; fetch and inspect the remote branch before publishing.
+
+## B5/E07 boundary regression follow-up
+
+The repair contract now has direct tests for collinear boundary vertices,
+self-intersecting planar loops and degenerate loops. An API-level synthetic
+star-prism test confirms that a self-intersecting opening remains unfilled,
+the job reports one unresolved hole and the uploaded source artifact is
+unchanged. This increment changes only `studio-service/tests/test_service.py`
+and the corresponding status/review documentation. No user data, credentials,
+private infrastructure data or generated outputs are present.
+
+Validation: focused triangulator and API tests passed 3/3 in 2.62 seconds on
+Python 3.12.16. The prior focused mesh-edit/print-topology run passed 4/4;
+frontend and build results are unchanged from the preceding increment. Run the
+full service suite at the next integration boundary. `artifacts/` and pytest
+temporary directories are excluded from publication.

@@ -4,13 +4,13 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; current local HEAD is
-  `fd6bddd` and the cached remote matched before this increment (application
-  version `1.2.0`). Preserve untracked generated `artifacts/`; do not stage it.
-- **Remote/sync:** reviewed increments through `fd6bddd` were pushed by normal
-  fast-forward and draft PR #1 was updated. The planar-hole repair change is
-  local and not yet synchronized. CI for this local increment will run after
-  publication. The earlier denied `create_blob` action was not retried.
+- **Branch/commit:** `codex/meshory-development`; latest published commit
+  `8aceb31` (application version `1.2.0`). The current focused boundary-regression
+  additions are local. Preserve untracked generated `artifacts/`; do not stage.
+- **Remote/sync:** local and remote matched at `8aceb31` after normal
+  fast-forward publication. Draft PR #1 was updated. GitHub's run lookup
+  returned no Actions runs for that head yet. The earlier denied `create_blob`
+  action was not retried.
 - **Stage A countdown:** **19/19 finite functional packages complete; zero
   original functional requirements outstanding.** The functional gate is
   closed at 100% by count. The protected provisional baseline is recorded in
@@ -32,9 +32,12 @@
   holes. Synthetic regressions cover a planar quad, a concave six-edge loop,
   a nonplanar loop, manifold closure/volume, and preservation of the uploaded
   source. No physical or cross-format acceptance claim is made.
-- **Latest actual validation:** focused Python mesh-edit/print-topology tests
-  passed **4/4 in 9.98 seconds** under project Python 3.12.16; Python
-  `compileall` passed. Frontend tests passed **146/146 across 42 files** and
+- **Latest actual validation:** focused loop regressions passed **3/3 in 2.62
+  seconds**, including self-intersect rejection through the job API, plus a
+  direct degenerate-loop rejection and collinear-vertex acceptance. The
+  preceding mesh-edit/print-topology run passed **4/4 in 9.98 seconds** under
+  project Python 3.12.16; Python `compileall` passed before these test-only
+  additions. Frontend tests passed **146/146 across 42 files** and
   the production build passed with existing OCCT externalization and large
   chunk warnings. Rust sources did not change; the latest prior Rust run passed
   **216 unit tests + 1 MockRuntime event test**, with 8 ignored. `git diff
@@ -44,12 +47,10 @@
   (`debug` 8.25 GiB, `release` 2.85 GiB), below the 15 GiB review trigger; no
   cleanup ran in this increment. Protected Stage A preview and installer
   artifacts remain untouched.
-- **Current task:** finish public-safety review, commit and publish the bounded
-  E07 planar-hole repair increment, then immediately continue with another
-  highest-priority B5 operation.
-- **Next major tasks:** (1) add a tested bounded self-intersection/degenerate
-  repair rejection path where the current job can report it safely; (2) extend
-  E07 operations and formats; (3) integrate reusable engines across more of
+- **Current task:** commit and publish the added boundary regression cases,
+  then continue with the next highest-priority B5 operation.
+- **Next major tasks:** (1) improve bounded mesh inspection/repair coverage;
+  (2) extend E07 operations and formats; (3) integrate reusable engines across more of
   the 92 template rows; (4) continue B2–B16 implementation while Stage A
   external acceptance remains separate.
 - **Blockers:** no current security denial blocks local work. Stage A manual

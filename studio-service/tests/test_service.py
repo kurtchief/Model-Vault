@@ -1,4 +1,5 @@
 import hashlib
+import math
 import struct
 import sys
 import threading
@@ -11,6 +12,7 @@ from PIL import Image, ImageDraw
 
 from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
+from meshory.mesh_edit import _triangulate_planar_hole
 from meshory.queue import Queue, QueueCapacityError
 
 TOKEN = "test-token-" + "x" * 32
@@ -391,6 +393,47 @@ def test_mesh_edit_triangulates_a_concave_planar_six_edge_hole(tmp_path):
         topology = wait_for(client, check.json()["id"])["result"]
         assert topology["closed_consistent_edges"] and topology["manifold_valid"]
         assert topology["manifold_volume_mm3"] == pytest.approx(3)
+
+
+def test_planar_hole_triangulator_accepts_collinear_boundary_vertices():
+    vertices = [(0,0,0), (0.5,0,0), (1,0,0), (1,1,0), (0,1,0)]
+    cap = _triangulate_planar_hole(vertices, [0,1,2,3,4])
+    assert cap is not None
+    assert len(cap) == 3
+    assert {index for triangle in cap for index in triangle} == set(range(5))
+
+
+def test_planar_hole_triangulator_rejects_self_intersection_and_degenerate_loop():
+    points = [(math.cos(index * 2 * math.pi / 5), math.sin(index * 2 * math.pi / 5), 0)
+              for index in range(5)]
+    star = [points[index] for index in (0,2,4,1,3)]
+    assert _triangulate_planar_hole(star, list(range(5))) is None
+    assert _triangulate_planar_hole([(0,0,0), (1,0,0), (2,0,0)], [0,1,2]) is None
+
+
+def test_mesh_edit_reports_a_self_intersecting_boundary_without_claiming_repair(tmp_path):
+    outline = [(math.cos(index * 2 * math.pi / 5), math.sin(index * 2 * math.pi / 5))
+               for index in (0,2,4,1,3)]
+    vertices = [(x,y,z) for z in (0,1) for x,y in outline] + [(0,0,0)]
+    center = len(vertices) - 1
+    faces = [(center, (index + 1) % 5, index) for index in range(5)]
+    for index in range(5):
+        following = (index + 1) % 5
+        faces.extend(((index, following, following + 5),
+                      (index, following + 5, index + 5)))
+    original = b"self-intersection".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"fill_triangle_holes", "sha256":digest})
+        result = wait_for(client, response.json()["id"])
+        assert result["status"] == "completed", result["error"]
+        assert result["result"]["added_triangles"] == 0
+        assert result["result"]["unfilled_holes"] == 1
+        assert result["result"]["sha256"] != digest
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
 
 
 def test_dimensioned_print_primitives_are_closed(tmp_path):
