@@ -5,7 +5,8 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `eb43357` (version `1.2.0`); T26 base-attachment work is local. T25 adds
+  `cd60f47` (version `1.2.0`). T26 adds bounded dimensioned base attachment.
+  T25 adds
   conservative binary STL repair through durable workflows. T21 adds bounded
   sequential LOD-set generation.
   T20 adds bounded batch simplification through
@@ -13,12 +14,12 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `eb43357`; no local
+- **Remote/sync:** GitHub branch and draft PR #1 confirm `cd60f47`; no local
   commits are ahead. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
   `c42b5ee`; Windows validation #139 and Dependency audit #134 ran for
-  `4738a39`; GitHub has not returned Actions runs for `eb43357` yet.
+  `4738a39`; GitHub has not returned Actions runs for `cd60f47` yet.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -61,9 +62,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** validate and finish T26 (Boolean printable base) review,
-  then commit/publish it and continue to the next unblocked P1 requirement.
-  T20, T21 and T25 are committed and published.
+- **Current task:** begin the next unblocked P1 mesh/printing or shared-engine
+  requirement. T20, T21, T25 and T26 are committed, published and documented in
+  draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,
