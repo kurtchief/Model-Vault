@@ -305,6 +305,49 @@ def test_print_topology_closed_open_and_scaled(tmp_path):
         assert not result["manifold_valid"]
 
 
+def test_mesh_orientation_repairs_winding_and_orients_closed_component_outward(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
+    faces = [(0,2,1), (0,3,1), (0,3,2), (1,2,3)]
+    original = b"inconsistent tetra".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"orient_stl", "sha256":digest})
+        repaired = wait_for(client, response.json()["id"])
+        assert repaired["status"] == "completed", repaired["error"]
+        assert repaired["result"]["reoriented_faces"] >= 1
+        assert repaired["result"]["closed_components"] == 1
+        checked = client.post("/v1/jobs", headers=AUTH,
+                              json={"operation":"inspect_print", "sha256":repaired["result"]["sha256"]})
+        result = wait_for(client, checked.json()["id"])["result"]
+        assert result["closed_consistent_edges"] and result["manifold_valid"]
+        assert result["signed_volume_mm3"] > 0
+        repeated = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"orient_stl", "sha256":repaired["result"]["sha256"]})
+        repeated_result = wait_for(client, repeated.json()["id"])
+        assert repeated_result["status"] == "completed", repeated_result["error"]
+        assert repeated_result["result"]["reoriented_faces"] == 0
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
+def test_mesh_orientation_rejects_nonmanifold_edges(tmp_path):
+    vertices = [(0,0,0), (1,0,0), (0,1,0), (0,-1,0), (0,0,1)]
+    faces = [(0,1,2), (1,0,3), (0,1,4)]
+    original = b"nonmanifold edge".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"orient_stl", "sha256":digest})
+        result = wait_for(client, response.json()["id"])
+        assert result["status"] == "failed"
+        assert "nonmanifold" in result["error"].lower()
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):
     vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]

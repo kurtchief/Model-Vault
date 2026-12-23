@@ -116,6 +116,80 @@ def normal(points):
     return tuple(x / length for x in cross)
 
 
+def orient_faces(vertices, faces, progress, cancelled):
+    """Make face winding consistent and orient closed components outward."""
+    owners = defaultdict(list)
+    for face_index, face in enumerate(faces):
+        for a, b in ((face[0], face[1]), (face[1], face[2]), (face[2], face[0])):
+            owners[tuple(sorted((a, b)))].append((face_index, a < b))
+    if any(len(entries) > 2 for entries in owners.values()):
+        raise ValueError("Cannot orient a mesh with nonmanifold edges")
+
+    adjacent = [[] for _ in faces]
+    boundary_faces = set()
+    for entries in owners.values():
+        if len(entries) == 1:
+            boundary_faces.add(entries[0][0])
+        else:
+            (left, left_forward), (right, right_forward) = entries
+            must_differ = left_forward == right_forward
+            adjacent[left].append((right, must_differ))
+            adjacent[right].append((left, must_differ))
+
+    flips = [None] * len(faces)
+    components = []
+    for start in range(len(faces)):
+        if flips[start] is not None:
+            continue
+        flips[start] = False
+        stack = [start]
+        component = []
+        while stack:
+            current = stack.pop()
+            component.append(current)
+            if len(component) % 1024 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(min(0.55, 0.1 + 0.45 * len(component) / len(faces)))
+            for following, must_differ in adjacent[current]:
+                expected = flips[current] ^ must_differ
+                if flips[following] is None:
+                    flips[following] = expected
+                    stack.append(following)
+                elif flips[following] != expected:
+                    raise ValueError("Mesh winding constraints are contradictory")
+        components.append(component)
+
+    oriented = [((face[0], face[2], face[1]) if flips[index] else face)
+                for index, face in enumerate(faces)]
+    closed_components = 0
+    changed = sum(flips)
+    for component in components:
+        if any(index in boundary_faces for index in component):
+            continue
+        closed_components += 1
+        points = [vertices[vertex] for index in component for vertex in oriented[index]]
+        origin = points[0]
+        extent = max(max(point[axis] for point in points) - min(point[axis] for point in points)
+                     for axis in range(3))
+        if not math.isfinite(extent) or extent <= 0:
+            raise ValueError("Closed component has no measurable volume")
+        volume = 0.0
+        for index in component:
+            a, b, c = (tuple((vertices[vertex][axis] - origin[axis]) / extent for axis in range(3))
+                       for vertex in oriented[index])
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                       + a[1] * (b[2] * c[0] - b[0] * c[2])
+                       + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+        if not math.isfinite(volume) or abs(volume) <= 1e-12:
+            raise ValueError("Closed component has no reliable signed volume")
+        if volume < 0:
+            for index in component:
+                oriented[index] = (oriented[index][0], oriented[index][2], oriented[index][1])
+                changed += 1 if not flips[index] else -1
+    return oriented, changed, closed_components
+
+
 def edit_stl(source: Path, destination: Path, operation: str, iterations: int, strength: float, cell_size: float,
              progress, cancelled) -> dict:
     def checkpoint(value):
@@ -154,7 +228,11 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
     added = 0
     removed = 0
     unfilled = 0
-    if operation == "smooth_stl":
+    reoriented = 0
+    closed_components = 0
+    if operation == "orient_stl":
+        faces, reoriented, closed_components = orient_faces(vertices, faces, progress, cancelled)
+    elif operation == "smooth_stl":
         neighbors = [set() for _ in vertices]
         pinned = set()
         for (a,b), directions in edges.items():
@@ -282,4 +360,5 @@ def edit_stl(source: Path, destination: Path, operation: str, iterations: int, s
     if checked["degenerate_triangles"]:
         raise ValueError("Edited STL contains degenerate triangles after rounding")
     return {**checked, "added_triangles": added, "removed_triangles": removed,
-            "unfilled_holes": unfilled, "format": "stl"}
+            "unfilled_holes": unfilled, "reoriented_faces": reoriented,
+            "closed_components": closed_components, "format": "stl"}

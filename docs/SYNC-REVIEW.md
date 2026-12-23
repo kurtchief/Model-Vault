@@ -943,3 +943,30 @@ Python 3.12.16. The prior focused mesh-edit/print-topology run passed 4/4;
 frontend and build results are unchanged from the preceding increment. Run the
 full service suite at the next integration boundary. `artifacts/` and pytest
 temporary directories are excluded from publication.
+
+## B5/E07 consistent triangle winding repair
+
+The Studio mesh-edit API adds an explicit `orient_stl` operation. It propagates
+face flips over shared manifold edges, rejects nonmanifold edges or
+contradictory winding constraints, and uses scaled signed volume to orient
+closed components outward. Open components are made consistently wound while
+retaining the first face's direction. Processing Center reports adjusted face
+and closed-component counts. Synthetic tests verify repair of an inconsistent
+closed tetrahedron, positive signed volume, manifold validity, idempotency,
+nonmanifold rejection and source preservation. The first test run exposed that the new
+operation needed artifact publication registration; that queue path was fixed
+before the passing regression run.
+
+Changed source: `studio-service/meshory/mesh_edit.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, with
+the Stage B register and progress updates. The source and synthetic test data
+contain no user models, credentials, private infrastructure details or
+generated files.
+
+Validation: focused mesh-orientation and hole-repair tests passed 5/5 in 5.74
+seconds on Python 3.12.16; Python compileall passed. Frontend tests passed
+146/146 and the production build passed with the existing OCCT externalization
+and large-chunk warnings. The full service suite passed 128/128 in 154.96
+seconds immediately before adding the orientation operation. No Rust files
+changed. `artifacts/` and test temp directories are excluded.
