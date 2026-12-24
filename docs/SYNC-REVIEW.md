@@ -1,0 +1,2295 @@
+# GitHub synchronization review
+
+## Stage B T22 segmentation manifest lineage
+
+Edge-connected STL segmentation now includes the exact source SHA-256 and
+source/output triangle totals in the deterministic ZIP manifest and job result.
+The Processing Center reports that the segmentation is based on exact shared
+edges and shows the source hash. A synthetic service regression checks the
+source checksum, triangle reconciliation, per-part checksums/bounds and
+triangle-record preservation. Semantic segmentation and other mesh formats
+remain incomplete. Commit 3c390bb contains the service, UI, test and T22
+progress/requirement updates; no user models, private paths, credentials or
+generated artifacts were included. Windows validation #152 reached 150 passing
+service tests and then hit the stale curve-rejection assertion documented
+below; a fresh run is required to verify the source-hash test.
+
+## Stage B E01 curved SVG path support — 2026-12-24
+
+The shared SVG parser accepts absolute quadratic and cubic path segments and
+elliptical arcs. Bézier curves flatten to eight line segments; arcs use at
+most 22.5-degree angular segments. Contours remain bounded to 256 flattened
+vertices; transforms remain unsupported. X12 Stencil and T27 SVG workflows
+inherit this shared capability. Synthetic service regressions check closed
+manifold curved extrusions, invalid arc flags and vertex-limit rejection. Outgoing files are
+studio-service/meshory/svg_extrude.py, studio-service/tests/test_service.py,
+and the related T27/E01/X12 requirement and completion evidence in the shared
+architecture, template, and progress documents. No user models, credentials,
+private paths, or generated artifacts are included.
+
+Windows validations #151 and #152 both found the same obsolete negative test
+that still rejected a valid cubic path; 150 other service tests passed in each
+run. The local correction changes that fixture to an incomplete curve command.
+Python 3.12 and uv remain unavailable locally, so corrected curve/arc cases
+and vertex-limit behavior await Windows CI.
+
+## Stage B T23 configurable compression level — 2026-12-24
+
+Adds a user-selected ZIP DEFLATE level from 1 through 9 to the GLB batch job,
+passing it through the typed Tauri request, service API and queue. The selected
+level is retained in the result and package manifest, and level 10 is rejected.
+This changes ZIP packaging effort only; it does not reduce mesh geometry.
+Outgoing files are `src/StudioWorkspace.tsx`, `src-tauri/src/studio.rs`,
+`studio-service/meshory/api.py`, `studio-service/meshory/glb_batch.py`,
+`studio-service/meshory/queue.py`, the synthetic service test, and the T23
+requirement/progress evidence. They contain no model-library data, credentials,
+private paths or unrelated user information.
+
+Vitest passed 152/152, production build passed, Cargo format and check passed,
+and `npm run cargo:test` passed 217 Rust tests plus one MockRuntime test (8
+ignored); IPC checks passed. The earlier T23 metrics change passed the Windows
+Studio suite 149/149 at `397a5de`; the new level-selection regression awaits
+Windows CI. Local Python 3.12 and uv are unavailable.
+
+## Stage B T23 lossless GLB package metrics — 2026-12-24
+
+The existing bounded GLB/ZIP job now exposes a validated DEFLATE level from 1
+through 9 and reports actual per-member archive byte counts/ratios as well as
+aggregate input bytes, ZIP output bytes, savings (which can be negative), and
+archive ratio. Processing Center wording states this is lossless ZIP
+packaging. It does not claim mesh geometry optimization. The regression covers
+deterministic packaging, exact reopened GLB members, unchanged source, partial
+failures, compression-level validation and byte metrics.
+Outgoing source files are `studio-service/meshory/glb_batch.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, with
+status updates in `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review. No user
+models, production catalog, credentials, personal data, private paths,
+infrastructure details, or generated artifacts are included.
+
+Vitest passed 152/152 after the UI edit. The focused service test has not yet
+run: Python 3.12 and `uv` are not available in this Windows execution
+environment. The prior full service result was 149/149 before this change.
+Run `uv run --frozen pytest -q tests/test_service.py -k glb_batch_compression`
+from `studio-service` once the supported Python environment is available.
+
+## Stage B T23 opt-in lossless GLB JSON compaction — 2026-12-24
+
+The GLB batch operation now has an opt-in JSON chunk compaction setting. It
+validates GLB v2 input, rejects duplicate JSON keys and non-finite numeric
+constants during compaction, minifies and four-byte pads the JSON chunk, and
+copies every remaining chunk payload without changing its bytes. The output
+records per-file source/output SHA-256, JSON bytes saved, and aggregate
+compaction totals. The Processing Center makes the option explicit. This does
+not optimize mesh geometry. A synthetic service regression checks parsed JSON
+equivalence, binary chunk identity, output/source checksums and unchanged
+uploaded input. Outgoing files are `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `studio-service/meshory/api.py`,
+`studio-service/meshory/glb_batch.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review. No model
+library content, credentials, personal data, private paths, infrastructure
+details or generated artifacts are included.
+
+Vitest passed 152/152, the production frontend build passed with existing
+OCCT externalization and chunk-size warnings, IPC/CSP checks passed, Cargo
+format/check/tests passed (217 unit tests and one MockRuntime test; 8 ignored),
+and the service suite passed 153/153 in Windows validation #154. Dependency
+audit #149 passed. Local Python 3.12/uv remain unavailable.
+
+## Stage B X11 invariant Gridfinity body footprint — 2026-12-24
+
+The X11 parametric bin previously used the adjustable foot-clearance value to
+change body and lip dimensions too, which changed the documented inter-bin gap
+outside the nominal setting. The body now remains 42 mm pitch minus the fixed
+0.5 mm nominal gap per cell; the 0.1–0.5 mm per-side setting affects only the
+mating-foot envelope. The report exposes body, mating-foot and overall
+footprints separately, and the UI names the setting accordingly. Synthetic
+regressions cover the full clearance range and non-nominal body/foot report.
+No baseplate or physical fit is claimed. Changed files are `studio-service/
+meshory/gridfinity.py`, `studio-service/tests/test_service.py`,
+`src/StudioWorkspace.tsx`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`, `docs/PROGRESS.md`, and this review.
+All validation inputs are synthetic; no user models, private paths,
+credentials, infrastructure details or generated artifacts are included.
+
+The dimension rule was cross-checked against the [Gridfinity community
+reference](https://gridfinity.xyz/specification/) and the [independent
+dimension summary](https://kapycad.com/en/academy/standards/gridfinity), which
+lists 42 mm pitch, a nominal 41.5 mm bin body, and a 0.5 mm adjacent-bin gap.
+The focused service regressions await Windows validation because local Python
+3.12/uv are unavailable. The current UI passed Vitest 152/152, the production
+frontend build passed with existing OCCT externalization and chunk-size
+warnings, and IPC/CSP checks passed. No Rust source changed in this increment.
+
+## Stage B T28 shared font-to-geometry increment — 2026-12-24
+
+Adds a shared bounded text mask and printable heightfield-relief engine. T28
+accepts up to 24 restricted Latin letters/digits/punctuation, dimension and
+relief bounds, and the bundled Pillow Aileron Regular subset; it reports the
+font family and CC0 1.0 provenance. Existing X03 nameplates and X04 multicolor
+signs reuse the shared text renderer. The Automation Studio printing UI exposes
+the T28 output as STL or 3MF through the existing print pipeline. T28 remains
+partial because curved vector glyph outlines and additional font families are
+not part of this increment. Outgoing files are `src/StudioWorkspace.tsx`,
+`studio-service/meshory/text_geometry.py`, `studio-service/meshory/nameplate.py`,
+`studio-service/meshory/multicolor_sign.py`,
+`studio-service/meshory/print_primitives.py`,
+`studio-service/meshory/print_gallery.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
+
+The font source and license were reviewed against Pillow's
+[ImageFont documentation](https://pillow.readthedocs.io/en/stable/reference/ImageFont.html)
+and the [Aileron font creator's page](https://dotcolon.net/fonts/aileron/).
+Tests use synthetic text only; no model-library files, production catalog,
+credentials, private infrastructure or unrelated environment information were
+accessed. User-owned generated artifacts, installers and recovery refs are
+excluded. The full Studio service suite passed 149/149, full frontend tests
+passed 152/152, and the production build and Python compileall passed. Focused
+T28/X03/X04 tests passed 3/3. Existing OCCT externalization and large-chunk
+warnings remain.
+
+## Stage B X11 bounded 3×3 Gridfinity increment — 2026-12-24
+
+Gridfinity generation now accepts bounded footprints from 1×1 through 3×3
+cells. The 3×3 synthetic API run reports a 125.5 mm square footprint at the
+nominal 0.25 mm per-side clearance, reports 36 magnet-pocket centers, stays
+under the output triangle limit and passes closed-manifold inspection. Existing
+baseplate, slicer and physical fit acceptance remains open. Outgoing files are
+`studio-service/meshory/gridfinity.py`, `studio-service/tests/test_service.py`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/PROGRESS.md`, and this review.
+
+Tests use synthetic dimensions and generated meshes only. No model-library
+files, production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. User-owned generated artifacts,
+installers and recovery refs are excluded. Focused service tests passed 2/2,
+covering 3×3 generation and invalid dimensions. The full service suite passed
+146/146 before this isolated X11 change; no claim is made that the full suite
+was rerun after it. The exact prior create_blob denial was not retried.
+
+## Stage B B6-T27 SVG-first workflow increment — 2026-12-23
+
+This increment connects the existing bounded SVG parser and Boolean extrusion
+engine to reusable mesh workflows. A first-node SVG workflow can be selected
+and submitted in Automation Studio, followed by supported mesh analysis. Native
+submission limits inputs to regular `.svg` files no larger than 256 KiB; the
+service independently enforces the same size limit. The workflow retains the
+source, stages and checksums its output, and rejects invalid operation order.
+T27 remains partial because curved paths, broader export workflows and external
+slicer acceptance are not implemented. Outgoing files are `AGENTS.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, `src-tauri/src/lib.rs`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `studio-service/meshory/api.py`,
+`studio-service/meshory/queue.py`, `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, and this review.
+
+Tests use generated synthetic SVG and mesh data only. No model-library files,
+production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. User-owned generated artifacts,
+installers and recovery refs are excluded. Full Studio service tests passed
+146/146 with a workspace-local temporary base; full Vitest passed 152/152;
+the production frontend build and Python compileall passed. Cargo check and
+format checks passed. Existing OCCT externalization and large-chunk warnings
+remain. The exact prior create_blob denial was not retried; publication, if
+permitted, will use the regular reviewed fast-forward workflow.
+
+## Stage B B6-T26 printable Boolean base workflow increment — 2026-12-23
+
+This increment adds a workflow step that attaches a rectangular or circular
+base to a closed binary STL through the shared Manifold Boolean engine. Base
+footprint is derived from model XY bounds with a bounded per-side margin and
+thickness; settings and reported dimensions use the source STL coordinate
+units, since STL contains no unit metadata. Output carries a measured footprint,
+volume and checksum, is manifold-validated by the shared engine, and never
+overwrites the source. T26 remains partial pending circular-base validation,
+broader formats and representative slicer/physical acceptance. Outgoing files
+are new `studio-service/meshory/mesh_base.py`,
+`studio-service/meshory/workflows.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
+
+Tests use generated closed tetrahedron STL geometry only. No model-library
+files, production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. Generated `artifacts/`, installers and
+recovery refs are excluded. Public-safety review of the named diff found no
+sensitive content. Full Studio service suite passed 84/84 using a disposable
+workspace-local pytest temp base; the T26 test verifies base bounds, source
+coordinate-unit report, manifold output and source preservation. Focused
+WorkflowEditor Vitest passed 8/8; `npm run build` and Python compileall passed
+with existing OCCT externalization and large-chunk warnings. No Rust source
+changed, so Cargo was not rerun. The exact prior create_blob denial was not
+retried; publication uses the normal reviewed fast-forward process.
+
+## Stage B B6-T25 conservative STL repair workflow increment — 2026-12-23
+
+This increment adds a durable workflow step that composes existing binary STL
+engines: consistent/outward winding repair followed by bounded simple planar
+hole filling. Results include reoriented-face, closed-component, added-triangle
+and unresolved-hole counts. The generated mesh is separately checksummed and
+importable; inputs are preserved. The visual editor can add the repair node and
+connect downstream checks. T25 remains partial because broad topology repair,
+other formats and representative slicer acceptance are outstanding. Outgoing
+files are `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated tetrahedron STL fixtures only. No model-library files,
+production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. Generated `artifacts/`, installers and
+recovery refs are excluded. Public-safety review of the named diff found no
+sensitive content. Validation: full Studio service suite 83/83 passed with a
+workspace-local pytest temp base; the focused T25 regression verifies an
+inconsistently wound closed tetrahedron is repaired, a planar opening is capped,
+the output passes manifold inspection and both sources remain unchanged.
+Focused WorkflowEditor Vitest passed 7/7; `npm run build` and Python compileall
+passed, with existing OCCT externalization and large-chunk warnings. No Rust
+source changed, so Cargo was not rerun. The exact prior create_blob denial was
+not retried; publication uses the normal reviewed fast-forward process.
+
+## Stage B B5-T21 sequential LOD workflow increment — 2026-12-23
+
+This increment reuses the bounded STL simplifier to generate two to eight
+progressively lower-resolution STL artifacts from one source in a durable
+workflow. Levels are processed sequentially, staged before publication, then
+reported with per-level target, measured triangle count and SHA-256 checksum.
+Queue reservation accounts for each bounded output. Cancellation or a failed
+level removes staged output; the source stays unchanged. The visual workflow
+editor exposes strictly descending target ceilings. T21 remains partial because
+formats beyond binary STL, comparison/export packaging and external DCC/slicer
+acceptance remain outstanding. Outgoing files are `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated synthetic STL geometry only. No model-library files,
+production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. `artifacts/` and installers are
+excluded. Public-safety review of the named diff found no sensitive content.
+Validation: full Studio service suite passed 82/82 with a disposable
+workspace-local pytest temp base. T21 tests verify target validation,
+decreasing actual triangle counts, persisted readable level artifacts, source
+preservation and cleanup when cancelled before publication. Focused
+WorkflowEditor Vitest passed 6/6; `npm run build` and Python compileall passed.
+Frontend build retains existing OCCT externalization and large-chunk
+warnings. No Rust source changed, so Cargo was not rerun. Previous Cargo target
+measurement remains 11.15 GiB, below the 15 GiB cleanup-review trigger. The
+exact prior create_blob denial was not retried; publication uses the normal
+reviewed fast-forward process.
+
+## Stage B B5-T20 batch remesh workflow increment — 2026-12-23
+
+This increment integrates the existing bounded STL simplifier into the
+durable workflow editor and batch queue. A workflow can simplify up to 32
+binary STL inputs to a common bounded triangle ceiling and then run downstream
+mesh steps. Each item retains its own result; malformed inputs fail
+independently; original sources remain unchanged. A regression exposed and
+fixed queue artifact reservation that previously omitted simplify outputs.
+T20 remains partial: quad remesh, broader formats and external DCC validation
+are not implemented. Outgoing files are `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated synthetic binary STL data only. No model library,
+production catalog, credentials, private infrastructure details or unrelated
+environment information were accessed. The user-provided untracked
+`artifacts/` directory and generated test output are excluded. Public-safety
+review found no sensitive content in the named source/documentation diff.
+Validation: focused batch-remesh service regression 1/1 passed (two success
+items and one malformed item); the full Studio service suite passed 80/80 with
+pytest's temporary base set to an isolated workspace-local directory. The
+default Windows sandbox temp base produced two artifact-path failures, and the
+generation protocol test passed when rerun with the local temp base. The full
+Vitest suite passed 148/148 across 42 files, and `npm run build` passed with
+existing OCCT externalization and
+large-chunk warnings. Python compileall passed. No Rust source changed in this
+increment, so Cargo was not rerun. The previous documented Cargo storage
+measurement remains 11.15 GiB; the 15 GiB cleanup review trigger is not met.
+The exact previous create_blob denial was not retried. Publication is limited
+to the normal reviewed fast-forward workflow if permitted.
+
+## Stage B B5-T24 binary PLY conversion increment — 2026-12-23
+
+This increment adds a bounded binary STL-to-little-endian-PLY conversion and
+a reverse conversion for the exact PLY schema it emits. Both are integrated
+with the local Studio service, Tauri source lineage/import path and Model
+Workshop controls. The round trip retains triangle coordinates and winding;
+PLY contains per-face geometric normals and explicit vertex indices. Output
+checksums and sizes are reported, and sources are preserved. Arbitrary PLY
+schemas and a complete cross-format matrix are unsupported. Outgoing files are
+`studio-service/meshory/mesh_convert.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/Formats.test.ts`,
+`docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
+
+Tests use generated binary STL fixtures only. No user model, catalog,
+credential or network path was accessed. `artifacts/`, installers, recovery
+bundles and local Cargo output are excluded. Public-safety review of this diff
+found no credentials, personal information, private infrastructure,
+production model data or unrelated environment details. Validation passed:
+focused PLY service regressions 2/2, including round-trip record equality and
+invalid-index handling; Vitest 147/147 including the Three.js binary PLY
+preview test; frontend production build; Cargo format
+and the focused operation allowlist test. The prior T48 increment
+had 138/138 full Studio service tests and 217 Cargo unit tests plus the
+MockRuntime test passing. `Invoke-CargoValidation.ps1 -Task fmt` reported
+11.15 GiB total and performed no cleanup (review threshold: 15 GiB). The prior
+create_blob denial was not retried; this increment will use only the regular
+reviewed fast-forward workflow if permitted.
+
+## Stage B T48 GLB batch increment — 2026-12-23
+
+This increment adds a bounded local service operation and integrated UI path
+for standalone GLB files and GLB-only ZIP archives. It validates GLB v2
+structure, rejects unsafe names, duplicate names, excessive item/size/ratio
+limits and unsupported formats, preserves valid GLB bytes, reports per-file
+failures with sizes/checksums, supports cancellation, and produces
+deterministic ZIP output. It does not optimize GLB geometry. Outgoing files are
+`src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`, new
+`studio-service/meshory/glb_batch.py`, `studio-service/tests/test_service.py`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review.
+
+Tests use generated in-memory GLB and ZIP fixtures. They do not read user
+models, catalogs, credentials or network paths. `artifacts/`, installers,
+recovery bundles and local Cargo outputs remain excluded. Public-safety review
+of the named diff found no credentials, tokens, personal information, private
+infrastructure, production model data or unrelated environment details.
+Validation: workspace-local service suite 138/138; focused final T48 suite
+4/4; Vitest 146/146; frontend build passed with existing OCCT/large-chunk
+warnings; Cargo format check passed; locked offline Cargo tests passed 217 unit
+tests plus one MockRuntime harness test (8 ignored); Clippy passed with eight
+existing warnings. Cargo target measured 11.15 GiB, below its 15 GiB cleanup
+review threshold; no generated output was cleaned. T48 remains partial because
+GLB geometry optimization and external viewer acceptance remain outstanding.
+The previous exact `create_blob` denial was not retried. Publish only this
+reviewed increment through the normal fast-forward workflow if permitted.
+
+## Provisional Stage A baseline review — 2026-12-23
+
+The user approved closure of Stage A functional completion and authorized
+Stage B to resume while external production acceptance remains open. The
+protected baseline is commit `26e9dcee84b84681184d977c505b4601a525af21`,
+version 1.2.0, with local ref
+`codex/model-vault-stage-a-provisional-1.2.0`. This reviewed documentation-only
+increment is based on that synchronized commit. Its outgoing files are
+`AGENTS.md`, `docs/MASTER-ROADMAP.md`, `docs/PROGRESS.md`,
+`docs/RELEASE-CHECKLIST.md`, `docs/STAGE-A-COMPLETION.md`, this file, and new
+`docs/STAGE-A-BASELINE.md`.
+
+Sensitive review found no credentials, access tokens, private infrastructure
+addresses, personal information, model-library data, or unrelated environment
+details. Local installer artifacts, Cargo outputs, recovery bundles, generated
+`artifacts/`, and all dirty Studio source are excluded from this publication.
+This does not mark installer-use, WebView2, network/reparse-point, low-space,
+signing, provider, slicer, or other external checks as passed. Windows
+validation #105 and Dependency audit #100 passed on source-equivalent commit
+`6da8325`; no app/runtime source changed between that commit and the baseline.
+The exact previous `create_blob` operation remains denied and will not be
+retried; normal Git push uses the existing supported reviewed workflow.
+
+## Stage B X13 increment review — 2026-12-23
+
+The next reviewed increment adds the deterministic X13 multicolor-logo 3MF
+workflow, its Tauri/React/service integration and fixture tests, and the finite
+Stage B register covering B0–B16, all 60 named tool capabilities, all 77
+reference templates and all 15 additional templates. The public-safe outgoing
+files are `src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/image_tools.py`, `studio-service/meshory/print_3mf.py`,
+`studio-service/meshory/print_gallery.py`, new
+`studio-service/meshory/multicolor_logo.py`,
+`studio-service/tests/test_service.py`, new
+`studio-service/tests/test_multicolor_logo.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/DEVELOPMENT-PREVIEW.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/STAGE-B-COMPLETION.md`, and `docs/PROGRESS.md`.
+
+The X13 test uses only a generated synthetic PNG and a visibly fake test token;
+it reads no user image, model library or production catalog. Sensitive review
+found no credentials, personal information, private infrastructure, user data
+or unrelated environment information. The untracked generated `artifacts/`
+tree (including local installers, Cargo output, pytest output and recovery
+bundles) is excluded. Validation passed: Vitest 146/146; Python service tests
+105/105 and compileall; Cargo 216 passed, eight optional/network diagnostics
+ignored, plus one MockRuntime event test; frontend production build; Cargo
+format, check and Clippy (six existing warnings). Focused X13 topology,
+cancellation/authenticated endpoint and Rust validation tests also passed.
+The previous exact `create_blob` denial remains respected; this regular Git
+publication will use normal reviewed push and will not call that operation.
+
+## Stage B X12 stencil increment review — 2026-12-23
+
+This increment surfaces the existing bounded straight-line SVG extrusion as
+the X12 Stencil gallery preset, selects 3MF output from that preset, and
+documents the actual single-contour/concave-notch capability and limitations.
+The outgoing source and test files are `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/print_gallery.py`, and
+`studio-service/tests/test_service.py`; documentation files are
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`, and
+`docs/PROGRESS.md`. Service tests use synthetic SVG strings only. They do not
+read user files, model libraries, or production catalogs. `artifacts/` remains
+untracked and excluded.
+
+Focused verification passed: the workspace Vitest file passed 3/3 tests;
+three targeted Python service tests passed, covering gallery schemas, the X12
+schema and closed/reproducible 3MF output. Python compileall passed, and the
+frontend production build passed with existing OpenCascade externalization and
+large-chunk warnings. A first test attempt exposed a fixture routed a concave
+outline through the intentionally convex cookie-cutter endpoint; the fixture
+was corrected to separately test a convex cookie-cutter and concave SVG
+extrusion. This was a test-fixture correction, not a runtime defect. Outgoing
+diff review found only project source, generated test fixtures and project
+documentation, with no credentials, personal data, private infrastructure,
+model-library data or unrelated environment information. The earlier exact
+`create_blob` denial remains respected and is not retried.
+
+## X12 hosted validation and live checkpoint refresh — 2026-12-23
+
+The local and remote development branch were verified equal at
+`55063605dcbb49d96847b2933a41c45247e45147`; draft PR #1 was updated with the
+X12 feature and focused validation evidence. On that commit, hosted frontend
+and studio-service jobs passed, as did the Rust and JavaScript dependency
+audits. The Windows backend job was still in progress at the latest check and
+had not advanced beyond its `New-Item ... dist` setup step, so no Windows
+backend result is claimed.
+This progress refresh corrects the earlier pre-commit X12 status in
+`docs/PROGRESS.md`. It changes no application code and excludes generated
+artifacts.
+
+## Shared SVG extrusion and finite-classification increment — 2026-12-23
+
+This increment adds bounded support for up to 16 disjoint closed SVG polygon
+or straight-line path contours in the shared local extrusion engine. It rejects
+intersecting, touching and nested contours, explicitly leaving holes and
+automatic stencil bridges incomplete. The engine advances X12 and preserves
+the existing one-contour P31 path; B6-T54 line-art remains a future consumer.
+A catalog-only preset is not counted as a functional result.
+
+Outgoing source/tests are `studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`.
+Permanent instructions and registers are
+`AGENTS.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/PROGRESS.md`, and this review. The register now gives each of the 92
+templates a primary classification: 76 not started, 12 partial and 4 with
+automated validation complete for their implemented workflows; zero are
+externally accepted. It separately maps 12 shared engine families and their
+consumers. The small finite-register rewrite preserves all 92 requirement IDs.
+
+Verification passed: focused Vitest 3/3; five targeted Python service tests
+passed, including disjoint two-contour STL-to-3MF closed-mesh validation,
+nested-hole rejection, and P31/single-material-3MF regressions; Python
+`compileall` passed; frontend production build passed with existing OCCT
+externalization and large-chunk warnings. The initial frontend assertion was
+removed after it targeted copy in a panel not rendered by that test; the
+focused frontend tests then passed. This review uses synthetic SVG strings
+only. It includes no credentials, user files, private paths, model-library data
+or generated artifacts. The earlier exact `create_blob` denial is not retried.
+
+## X11 Gridfinity foot profile increment — 2026-12-23
+
+This increment adds the documented per-cell Gridfinity foot cross-section to
+X11: 42 mm cell spacing, 35.6 mm bottom width, 37.2 mm intermediate width,
+41.5 mm top width, and 0.8/1.8/2.15 mm profile bands totaling 4.75 mm. Overall
+height remains in 7 mm units. The fit report records actual minimum base floor
+depth and the requested floor value separately. STL and 3MF continue to be
+supported. Stacking socket/lip, magnet/screw recesses, tolerance adjustment and
+physical/baseplate acceptance remain open; the app does not claim physical fit.
+
+The register and gallery description were updated for X11. Tests cover closed
+edge incidence for each generated foot, foot profile dimensions, grid pitch,
+footprint and total height, deterministic STL bytes, and an authenticated STL
+to 3MF job. `compileall` passed and the focused Gridfinity/gallery service
+selection passed 6/6.
+
+A full service run using pytest's default sandbox temporary root reported 104
+passed and 6 failed with `FileNotFoundError [WinError 3]` from
+`ArtifactStore.publish_existing()` during unrelated fixture uploads. An
+isolated affected test passed with a fresh temporary root inside the repository
+workspace. The complete suite then passed **110/110 in 135.20 seconds** using
+that same explicitly configured workspace temp root; all owned test files were
+removed afterward. The failures were caused by the sandbox's default temp
+location and did not require an application change. The outgoing files
+are `studio-service/meshory/gridfinity.py`,
+`studio-service/meshory/print_gallery.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`,
+and this review. They contain project code and sanitized dimensions only, no
+credentials, user files, private paths, model data or generated artifacts.
+
+## X11 configurable XY clearance increment — 2026-12-23
+
+X11 now accepts a bounded 0.1–0.5 mm per-side XY clearance, defaulting to
+0.25 mm to retain the nominal 42n − 0.5 mm footprint. The generated foot
+profile and dimensions change reproducibly with the selected clearance, and
+the fit report exposes the chosen value. Tests cover the alternate profile,
+footprint and rejected out-of-range values. The default remains the documented
+nominal profile. Stacking lip/socket, hardware recesses and external fit remain
+open. This increment adds source/tests and sanitized register/status changes;
+it contains no user data, private infrastructure information, credentials or
+generated artifacts.
+
+## X11 stacking lip and Studio controls — 2026-12-23
+
+X11 now offers an optional closed rectangular stacking interface with the
+documented 0.7 mm lower chamfer, 1.8 mm straight band and 1.9 mm upper chamfer
+(4.4 mm total); its tip is truncated to a 0.6 mm flat in the generated mesh.
+The Studio gallery preset opens the Gridfinity parameter controls, selects 3MF
+and exposes the lip toggle, XY clearance, grid cells, compartments, wall and
+floor values. The fit report separates the 7 mm height-unit envelope from the
+optional added lip height. Hardware recesses and slicer/baseplate/physical
+acceptance remain open; generated geometry is not represented as physically
+verified.
+
+Validation passed: focused X11 tests 6/6; Python `compileall`; the full
+studio-service suite 111/111 in 188.19 seconds with a workspace-local pytest
+temp root; full Vitest 146/146; and the frontend production build (with the
+existing OCCT externalization and large-chunk warnings). Test temp files were
+removed after the run. Outgoing files are `studio-service/meshory/gridfinity.py`,
+`studio-service/meshory/print_gallery.py`, `studio-service/tests/test_service.py`,
+`src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`, and the Stage B
+register, catalog, progress and this review. They contain sanitized project
+code and public dimensions only, no user or production data, private paths,
+credentials or generated artifacts.
+
+## Previous synchronization checkpoint — 2026-12-21
+
+The authorized destination is [kurtchief/Model-Vault](https://github.com/kurtchief/Model-Vault),
+branch `codex/meshory-development`; draft PR #1 remains open and draft. Before
+this increment, local and remote matched at `701e791b0427f491b65087fb84beeee86f20ee63`
+with zero unpublished commits.
+
+The reviewed outgoing increment contains only:
+
+- `package.json`
+- `package-lock.json`
+- `docs/PROGRESS.md`
+- `docs/SYNC-REVIEW.md`
+
+It upgrades pinned test-only `jsdom` from 26.1.0 to 31.3.0 to remove the high
+severity parse5 advisory reported by Dependency audit #98. Local Vitest (146
+tests), production build, and `npm audit --audit-level=high` passed after the
+update. The prior #98 JavaScript audit failed on vulnerable parse5; its Rust
+audit passed. Windows validation #105 and Dependency audit #100 both passed on
+corrected commit `6da8325`, including Node.js 22 tests. Sensitive review found
+no credentials, personal or private infrastructure data, model-library data,
+or unrelated changes. `git diff
+--check` passed. Installer binaries, Cargo output, recovery data, generated
+artifacts, and all dirty Studio files are excluded.
+
+Regular development publication remains permitted through the normal
+command-specific approval flow. The older `create_blob` Auto-review denial was
+specific to that action; successful later pushes corroborate this, and that
+denied action was not retried. Before this increment, the remote was refreshed,
+the outgoing range was reviewed as fast-forward-only, and affected package
+checks were run. The existing draft PR is updated after synchronization. Stage
+B implementation remains paused until the Stage A baseline gate passes.
+
+For each future publication, refresh remote state, review the complete outgoing
+range and file contents, run affected tests, use the normal command-specific
+approval flow, verify synchronization, update the draft PR, and review its
+workflows. Do not retry the old `create_blob` action or include excluded local
+data.
+
+### Prior synchronization checkpoint (superseded)
+
+The following historical review records the prior remote state at `829e155`.
+It is retained to preserve the audit trail; its old unpublished-commit count
+and inventory are superseded by the latest checkpoint above.
+
+The local source range at that time included source-removal lifecycle, scan
+recovery and retention, portable metadata and thumbnail support, AMF cache
+invalidation, and OFF parsing safety. Stage B working-tree edits and generated
+`artifacts/` were excluded. A separately reviewed documentation commit later
+closed the range and was pushed as `2c0c80a`.
+
+## A2 scheduled-retry source review
+
+Source commit `ce8374a` changes five paths: the schema-30 migration, catalog
+migration/backup version handling, scanner resume routing, scheduler recovery
+selection and cleanup, and Rust migration/scheduler regressions. All test data
+uses synthetic source names and paths. Review found no credentials, private
+infrastructure, personal information, model-library content, or unrelated
+environment details. The change does not include the local Studio work or
+generated artifacts. Local validation passed 207 Rust unit tests (eight
+optional diagnostics ignored), one MockRuntime event test, all-target Cargo
+check, formatting, and Clippy with six existing warnings. At the time of this
+checkpoint the Tauri no-bundle build had not been rerun for this schema
+revision; the subsequent committed-source A4 build is recorded below.
+
+## A2 scheduled-retry queue retention review
+
+Local source commit `337dbf5` changes only `src-tauri/src/scanner.rs`. It
+preserves older interrupted, partial or failed scheduled scan queues with
+remaining work when a new scan prunes history, while retaining cleanup for
+ordinary old queues. Its regression verifies both paths. The complete local
+Rust suite passed 208 tests, with eight optional diagnostics ignored, plus one
+MockRuntime event test; Cargo check and formatting passed, and Clippy passed
+with six existing warnings. Sensitive-content review found no private data in
+this source-only change. Its documentation checkpoint contains only public-safe
+project progress, feature, audit, validation and sync-review files. It was
+pushed in `fb8e67d`; `2a2819e` records the observed passing workflow results.
+
+The A2 Unicode search, Cargo storage-management, filesystem sidecar-cache and
+resumable scan increments were pushed by normal fast-forward Git operations.
+The latest completed hosted workflows passed on `4a47429` (Windows validation
+#92 and Dependency audit #87). The source commit `337dbf5` and documentation
+commit `fb8e67d` were reviewed and pushed as a fast-forward. Windows validation
+#93 and Dependency audit #88 also passed on `fb8e67d`. The outgoing
+increment contains only
+`src-tauri/src/scanner.rs` plus six public-safe project documents. No secrets,
+private paths, model data or unrelated artifacts were found.
+
+## A4 committed-source Windows no-bundle build
+
+The committed source snapshot `2a2819e` passed
+`npm.cmd run tauri -- build --no-bundle`. The clean build excluded uncommitted
+local Studio edits, reused the existing Cargo target directory, and produced an
+unsigned 24,799,744-byte executable with SHA-256
+`89ED7FA22CEA366A4A6808CD4381063B635992B63DE5754D6BA2EFBF785D3723`. A
+checksum-verified preview copy is under `artifacts/preview/` and is not part
+of the outgoing Git change. The prior executable and a separately labeled
+working-tree build remain preserved. No installer was generated; interactive
+launch, clean install, upgrade, rollback, WebView2 and signing remain open.
+
+## A2 bounded scan-history maintenance review
+
+Source commit `829e155` adds transactional retention for scan activity outside
+the newest 100 jobs. Active jobs and every job with persisted recovery work
+remain untouched; eligible old terminal jobs have diagnostic rows removed
+before their parent rows. The regression covers saved scheduled work, active history,
+recent diagnostics and removal of an old terminal job. The complete outgoing
+increment is `src-tauri/src/scanner.rs` and the related audit, roadmap,
+feature, progress, release-checklist, validation and synchronization documents.
+Review found no credentials, private infrastructure information, personal data,
+model-library content, or generated build artifacts in the outgoing change.
+The working-tree Studio edits and all of `artifacts/` are excluded.
+
+## A2 source-removal lifecycle, artifact discovery, and storage guard follow-up
+
+Commit `201aaf6` clears saved scan-work and automatic-resume rows for a source
+in the same transaction that removes it. It retains job/error history,
+indexed locations and original files; active scans block the operation. The
+confirmation text states these effects. Vitest configuration now appends the
+generated-artifacts exclusion to the standard default excludes. This prevents
+the isolated validation source snapshot from being discovered as duplicate
+test files. Validation passed 210 locked Rust tests (eight optional diagnostics
+ignored) plus the MockRuntime event test, 144 Vitest tests / 41 files, frontend
+build, IPC/CSP, STEP/IGES CAD smoke test, Cargo check, formatting and Clippy
+(six existing warnings). Cargo usage stayed at 7.48 GiB. The outgoing source
+paths are `src-tauri/src/lib.rs`, `src/main.tsx`, `vite.config.ts`, and
+`scripts/Invoke-CargoValidation.ps1`, plus the related feature, audit, roadmap,
+progress, release, sync and validation docs.
+The cleanup wrapper also hashes every preview and baseline file and all
+named installer packages under the approved artifact directory before a
+threshold cleanup. It checks for active Cargo/Rust/Tauri and Windows compiler
+processes before calling Cargo cleanup. Synthetic process guard cases and
+PowerShell parsing passed; the actual cleanup path did not run because target
+usage remains below threshold. Cargo metadata/manifest discovery
+found one active target at 7.48 GiB, so this increment reclaimed no additional
+space. The local Studio edits and generated `artifacts/` remain excluded. The
+source change received a sensitive-pattern review with no matches.
+
+Local recovery refs `codex/meshory-recovery-2026-12-17`,
+`codex/meshory-recovery-b2-capabilities`, and
+`codex/meshory-recovery-2026-12-17-deployment`, and
+`codex/meshory-recovery-2026-12-17-resource-lanes`, and
+`codex/meshory-recovery-2026-12-17-prepublish` preserve earlier and current
+checkpoints. A verified local all-refs bundle is also kept outside tracked
+source files under `artifacts/recovery/`.
+
+## Previous denied operation and review scope
+
+A previous Auto-review denied a GitHub `create_blob` operation for
+`docs/IMPLEMENTATION-AUDIT.md`. The repository owner authorized publication of
+reviewed project files and changed the permission mode to “Ask for approval.”
+Fresh Git push requests have since been submitted through the normal
+command-specific approval flow and explicitly permitted. A prior fetch and
+ancestry check preceded the fast-forward push. This current increment still
+requires its own reviewed push request. The earlier `create_blob` action was
+not retried. Approval for a Git push does not clear the separate denial for
+that content. The earlier denial had no reason code or content finding in the
+available session record, so its trigger remains unknown.
+
+The earlier full-history content review covered 210 outgoing paths, including
+208 UTF-8 text files and two icon assets, plus 61,488 added lines across local
+commits at the pre-merge source checkpoint. The three incoming remote commits were
+separately reviewed and contain CI configuration, test fixtures, and project
+documentation. No credential, private path, private
+IP, private domain, personal email, private key, or approved test-share path
+was found in the current outgoing tree. A synthetic test API token is formed
+from the clear test label `synthetic-test-` plus deterministic filler to meet
+the service's minimum test-token length. The historical commit range contains
+an earlier constructed dummy token in
+`studio-service/tests/test_multicolor_sign.py`. It was assembled from a test
+label and repeated `x` characters and is not a credential. Existing history is
+preserved. Local commit identities use the repository owner's GitHub noreply
+address. The sanitized audit contains repository findings and no unrelated
+library or infrastructure data. The denied operation's specific trigger
+remains unknown because its reason was not supplied in the session.
+
+The outgoing tree now contains 213 paths, including 211 UTF-8 text files and
+two icon assets. The two additional paths are the X09 source module and its
+synthetic test file.
+
+The earlier X11 source review covers the four tracked files changed by commit
+`1f5d7f3`. They contain a bounded Gridfinity-dimensioned organizer prototype,
+its STL/3MF gallery integration, and synthetic service tests. The prototype
+does not implement mating feet, a stacking socket, or hardware recesses and is
+not baseplate-compatible. The earlier A2 source review covers four tracked
+files changed by commit `dbaa380`. They add the pinned Unicode normalization
+dependency and update shared search and folder-prefix behavior with synthetic
+regressions. A targeted scan of the A2 source diff found no credentials,
+private infrastructure addresses, personal data, private paths, or
+model-library content. That increment was later published in the fast-forward
+to `e8d5c31`.
+
+The current X09 source review covers five changed paths from commit `8f914dd`.
+They define the original bounded CPU trophy geometry, schema/gallery
+integration, and synthetic topology, bounds, cancellation and API tests. The
+model intentionally has no handles or engraving. A targeted scan of the X09
+source and accompanying documentation diff found no credentials, private
+infrastructure addresses, personal data, private paths, or model-library
+content. The local test outputs, recovery bundle, virtual environment, and
+other `artifacts/` content are excluded from staging and publication.
+
+At the X09 review checkpoint, the synchronized branch head was
+`022cb714ace8cb6517f34a924ac73dcaf6c19e0c`. The X09 source and documentation
+were published by a normal fast-forward Git push and draft PR #1 was updated.
+Windows validation #86 and Dependency audit #81 passed on that head. The later
+Unicode search increment was also pushed and its current hosted checks passed.
+Prior permitted Git pushes do not clear the separate earlier `create_blob`
+denial.
+
+## Public-safe scan
+
+A fresh pattern scan covered all 208 outgoing UTF-8 text files and found no
+matches for home-directory paths, private IPv4 addresses, email addresses,
+private-key headers, likely credential assignments, or the approved test
+share path. The outgoing tree contains two non-text assets. This scan does
+not substitute for supported human review of the sanitized implementation
+audit and complete outgoing range. Private test locations, credentials,
+personal information, unrelated environment details, and private local file
+paths are excluded from repository documentation.
+
+For the X11 increment, a separate scan of the source commit and pending
+documentation diff found no drive paths, credential assignments, private IPv4
+addresses, private-key headers, or email addresses. Manual review confirmed
+that the fixture data is synthetic and contains no model-library content.
+
+For the A2 increment, a separate scan of the source commit and documentation
+diff found no drive paths, credential assignments, private IPv4 addresses,
+private-key headers, or email addresses. Manual review confirmed the
+regression fixtures are synthetic and the documentation contains no private
+infrastructure or model-library details.
+
+For the X09 increment, a separate scan of the source commit and documentation
+diff found no drive paths, credential assignments, private IPv4 addresses,
+private-key headers, or email addresses. Manual review confirmed the fixture
+is synthetic and the documentation includes no private user or system data.
+
+For the Unicode search increment, the outgoing pair changes nine tracked
+files. The three source/configuration files add a pinned Rust dependency, the
+shared text normalizer and synthetic tests. Six documentation files update the
+progress checkpoint, feature inventory, audit, roadmap, validation record and
+synchronization review. The files contain no user library data or private
+infrastructure paths. A fresh diff and pattern review found no configured
+sensitive-pattern matches.
+
+## Outgoing file inventory relative to main
+
+- .github/workflows/dependency-review.yml
+- .github/workflows/publish-candidate.yml
+- .github/workflows/windows-validation.yml
+- .gitignore
+- AGENTS.md
+- docs/AI-STUDIO-ARCHITECTURE.md
+- docs/AI-STUDIO-REQUIREMENTS.md
+- docs/DEVELOPMENT-HISTORY.md
+- docs/DEVELOPMENT-PREVIEW.md
+- docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md
+- docs/FEATURE-INVENTORY.md
+- docs/IMPLEMENTATION-AUDIT.md
+- docs/MASTER-ROADMAP.md
+- docs/PREVIEW-GUIDE.md
+- docs/PROGRESS.md
+- docs/RELEASE-CHECKLIST.md
+- docs/SYNC-REVIEW.md
+- docs/TEMPLATE-CATALOG.md
+- docs/advanced-duplicates.md
+- docs/archive-cache.md
+- docs/deployment.md
+- docs/file-organization.md
+- docs/meshory-linux-deployment.md
+- docs/model-sidecars.md
+- docs/studio-api.md
+- docs/studio-mcp.md
+- docs/studio-service.md
+- docs/validation-plan.md
+- package-lock.json
+- package.json
+- scripts/Build-Preview.ps1
+- scripts/Build-Windows.ps1
+- scripts/New-Icon.ps1
+- scripts/Studio-Service.ps1
+- scripts/benchmark_archive_hash.py
+- scripts/benchmark_catalog.mjs
+- scripts/benchmark_catalog.py
+- scripts/check-cad-engine.cjs
+- scripts/check-ipc-arguments.mjs
+- scripts/check-ipc.mjs
+- scripts/meshory-systemd.sh
+- scripts/studio-service.sh
+- scripts/test_benchmark_archive_hash.py
+- src-tauri/Cargo.lock
+- src-tauri/Cargo.toml
+- src-tauri/build.rs
+- src-tauri/capabilities/main.json
+- src-tauri/icons/icon.ico
+- src-tauri/icons/source.png
+- src-tauri/migrations/022_geometry_content_hash.sql
+- src-tauri/migrations/023_archive_content_hash.sql
+- src-tauri/migrations/024_copy_journal.sql
+- src-tauri/migrations/025_studio_provenance.sql
+- src-tauri/migrations/026_scheduled_scan_retries.sql
+- src-tauri/migrations/027_thumbnail_revisions.sql
+- src-tauri/migrations/028_copy_undo_recovery.sql
+- src-tauri/src/archive_catalog.rs
+- src-tauri/src/archive_duplicates.rs
+- src-tauri/src/archives.rs
+- src-tauri/src/auto_backup.rs
+- src-tauri/src/background.rs
+- src-tauri/src/cache.rs
+- src-tauri/src/duplicate_review.rs
+- src-tauri/src/duplicates.rs
+- src-tauri/src/file_operations.rs
+- src-tauri/src/file_operations/copy.rs
+- src-tauri/src/file_safety.rs
+- src-tauri/src/geometry_analysis.rs
+- src-tauri/src/lib.rs
+- src-tauri/src/local_ai.rs
+- src-tauri/src/main.rs
+- src-tauri/src/model_sets.rs
+- src-tauri/src/monitor.rs
+- src-tauri/src/organization.rs
+- src-tauri/src/portability.rs
+- src-tauri/src/power.rs
+- src-tauri/src/preview.rs
+- src-tauri/src/print_details.rs
+- src-tauri/src/printing.rs
+- src-tauri/src/relocation.rs
+- src-tauri/src/scanner.rs
+- src-tauri/src/scheduler.rs
+- src-tauri/src/studio.rs
+- src-tauri/src/thumbnail_jobs.rs
+- src-tauri/src/updates.rs
+- src-tauri/tauri.preview.conf.json
+- src-tauri/tests/common-controls-v6.manifest
+- src-tauri/tests/event_bus_harness.rs
+- src/Advanced.tsx
+- src/AiConsent.test.ts
+- src/AiConsent.ts
+- src/AmfGeometry.test.ts
+- src/AmfGeometry.ts
+- src/AmfLoader.test.ts
+- src/ArchiveCompanions.test.ts
+- src/ArchiveCompanions.ts
+- src/ArchiveDuplicateReview.test.tsx
+- src/ArchiveDuplicateReview.tsx
+- src/ArchiveFormat.test.ts
+- src/ArchivePreview.test.tsx
+- src/ArchivePreview.tsx
+- src/ArchivePreviewModel.test.ts
+- src/ArchivePreviewModel.ts
+- src/BackgroundActivity.test.tsx
+- src/BackgroundActivity.tsx
+- src/BackgroundObjDeferral.test.tsx
+- src/BackgroundThumbnails.tsx
+- src/BatchText.test.tsx
+- src/BatchText.tsx
+- src/DuplicateHashProgress.test.tsx
+- src/DuplicateHashProgress.tsx
+- src/Duplicates.tsx
+- src/FbxResources.test.ts
+- src/FbxResources.ts
+- src/FileOrganizationPlanner.tsx
+- src/FilesystemObjThumbnail.test.ts
+- src/Formats.ts
+- src/GeometryAnalysis.worker.ts
+- src/GeometryAnalysisClient.test.ts
+- src/GeometryAnalysisClient.ts
+- src/GeometryDuplicates.tsx
+- src/GeometryFingerprint.test.ts
+- src/GeometryFingerprint.ts
+- src/GeometrySourceHash.test.ts
+- src/GeometrySourceHash.ts
+- src/GltfLoader.test.ts
+- src/GltfResources.test.ts
+- src/GltfResources.ts
+- src/Library.tsx
+- src/ObjMaterials.test.ts
+- src/ObjMaterials.ts
+- src/ObjWorker.test.ts
+- src/Organization.tsx
+- src/Power.tsx
+- src/Preview.tsx
+- src/PrintDetails.tsx
+- src/Printing.tsx
+- src/RelocationReview.tsx
+- src/Safe3mf.ts
+- src/SafeAmf.test.ts
+- src/SafeAmf.ts
+- src/SemanticIndexProgress.test.tsx
+- src/SemanticIndexProgress.tsx
+- src/StudioLineage.tsx
+- src/StudioWorkspace.test.tsx
+- src/StudioWorkspace.tsx
+- src/ThreeMfGeometry.test.ts
+- src/ThreeMfGeometry.ts
+- src/ThreeMfLoader.test.ts
+- src/ThreeMfMetadata.test.ts
+- src/Thumbnail.worker.ts
+- src/ThumbnailCacheKey.test.ts
+- src/ThumbnailCacheKey.ts
+- src/ThumbnailDescription.test.ts
+- src/ThumbnailDescription.ts
+- src/ThumbnailGeometry.test.ts
+- src/ThumbnailGeometry.ts
+- src/ThumbnailRender.worker.ts
+- src/ThumbnailRenderPolicy.test.ts
+- src/ThumbnailRenderPolicy.ts
+- src/ThumbnailStaleResult.test.tsx
+- src/WorkflowEditor.test.ts
+- src/WorkflowEditor.tsx
+- src/main.tsx
+- studio-engines/rembg/pyproject.toml
+- studio-engines/rembg/uv.lock
+- studio-service/deploy/systemd/meshory-studio.service
+- studio-service/meshory/__init__.py
+- studio-service/meshory/api.py
+- studio-service/meshory/artifact_store.py
+- studio-service/meshory/background_removal.py
+- studio-service/meshory/comfy_image.py
+- studio-service/meshory/cookie_cutter.py
+- studio-service/meshory/decorative_insert.py
+- studio-service/meshory/generation.py
+- studio-service/meshory/gridfinity.py
+- studio-service/meshory/image_tools.py
+- studio-service/meshory/layered_relief.py
+- studio-service/meshory/maintenance.py
+- studio-service/meshory/mcp_bridge.py
+- studio-service/meshory/mesh.py
+- studio-service/meshory/mesh_edit.py
+- studio-service/meshory/models.py
+- studio-service/meshory/multicolor_sign.py
+- studio-service/meshory/nameplate.py
+- studio-service/meshory/phone_stand.py
+- studio-service/meshory/print_3mf.py
+- studio-service/meshory/print_checks.py
+- studio-service/meshory/print_gallery.py
+- studio-service/meshory/print_primitives.py
+- studio-service/meshory/queue.py
+- studio-service/meshory/rembg_runner.py
+- studio-service/meshory/segmentation.py
+- studio-service/meshory/svg_extrude.py
+- studio-service/meshory/textures.py
+- studio-service/meshory/trophy.py
+- studio-service/meshory/triposr_runner.py
+- studio-service/meshory/workflows.py
+- studio-service/pyproject.toml
+- studio-service/tests/test_artifact_store.py
+- studio-service/tests/test_comfy_image.py
+- studio-service/tests/test_maintenance.py
+- studio-service/tests/test_mcp_bridge.py
+- studio-service/tests/test_model_registry.py
+- studio-service/tests/test_multicolor_sign.py
+- studio-service/tests/test_queue_history.py
+- studio-service/tests/test_queue_resources.py
+- studio-service/tests/test_layered_relief.py
+- studio-service/tests/test_service.py
+- studio-service/tests/test_systemd_deployment.py
+- studio-service/tests/test_trophy.py
+- studio-service/uv.lock
+- vite.config.ts
+
+## Cargo storage-management increment, 2026-12-18
+
+The commits `b68263c5fcfcffb2e93d01c2dc72e4bbfe6b20f6` and
+`60dcc23b4344632956187d3f0f601ff2bce8f604` record the storage policy,
+validation wrapper and threshold-safety follow-up. Both are synchronized to
+the authorized development branch. Windows validation #88 and Dependency
+audit #83 passed. Formatting wrapper invocations passed; a forced low-threshold
+check preserved protected release output and skipped cleanup. The active Cargo
+target measured 4.62 GiB, below the 10 GiB target at the last recorded scan.
+
+## A2 sidecar-cache increment review, 2026-12-18
+
+The reviewed commit `a920ab9bcc6b65a1e8db599906179ff0a0e45c8c` and status
+checkpoint `15327c35a22304e989e70fb6ef4b6f80e3312371` are synchronized on the
+authorized branch. The source commit was based on head
+`60dcc23b4344632956187d3f0f601ff2bce8f604`. Its Stage A source, tests and
+documentation paths are `src-tauri/src/cache.rs`,
+`src/FilesystemObjThumbnail.test.ts`, `src/Formats.ts`,
+`src/ModelContentFingerprint.test.ts`, `src/ModelContentFingerprint.ts`,
+`src/Preview.tsx`, `src/ThumbnailCacheKey.test.ts`,
+`src/ThumbnailCacheKey.ts`, `src/ThumbnailRenderPolicy.test.ts`,
+`src/ThumbnailRenderPolicy.ts`, `docs/FEATURE-INVENTORY.md`,
+`docs/IMPLEMENTATION-AUDIT.md`, `docs/PROGRESS.md`,
+`docs/validation-plan.md`, and `docs/SYNC-REVIEW.md`.
+
+These changes hash exact primary and companion bytes for persisted filesystem
+preview cache identity and validate the active location revision before cache
+writes. The outgoing diff was reviewed for credentials, access tokens,
+personal information, private paths, private network addresses,
+model-library data and unrelated environment information; none was found.
+Generated outputs, recovery bundles and all uncommitted Stage B files are
+excluded. Publication used the authorized normal fast-forward Git workflow;
+the denied `create_blob` operation was not used. GitHub confirms PR #1 at the
+new head. Inspect Actions runs #89 and #84 before the next release gate.
+
+## A2 durable scan-resume increment review, 2026-12-18
+
+Local commit `ea632a0699153964cff9261e839c5d2f5275ca67` is a direct child of
+the synchronized remote head `8a424e8714900f3156831edc6e7f8ac190d26a0e`.
+The reviewed outgoing paths are:
+
+- `src-tauri/migrations/029_resumable_scan_work.sql`
+- `src-tauri/src/lib.rs`
+- `src-tauri/src/portability.rs`
+- `src-tauri/src/scanner.rs`
+- `src/Library.tsx`
+- `docs/FEATURE-INVENTORY.md`
+- `docs/IMPLEMENTATION-AUDIT.md`
+- `docs/MASTER-ROADMAP.md`
+- `docs/validation-plan.md`
+
+The increment adds a durable per-scan work queue, resume controls, bounded
+queue writes, archive and geometry cache revalidation, and regression coverage.
+The staged diff and commit history were reviewed. A targeted sensitive-pattern
+scan found no credentials, access tokens, private paths, private network
+addresses, personal information, proprietary model-library content, or
+unrelated environment data. Synthetic archives and tests are generated at
+runtime; no user model files or network-share paths are published. Preserved
+dirty Studio files, virtual environment, build output, recovery bundles, and
+`artifacts/` are excluded.
+
+Publication has not yet been attempted for this commit. Use the authorized
+normal Git fast-forward flow and supported command review, then update PR #1
+and inspect the new Windows validation and dependency audit results. Do not use
+the separately denied `create_blob` operation.
+
+## Current local A2 portable relationship increment
+
+The reviewed Stage A paths for the current local increment are
+`src-tauri/src/portability.rs`, `src/Advanced.tsx`, and the related roadmap,
+audit, feature inventory, progress, sync review and validation documentation. The change
+serializes companion basenames/labels and version target paths/labels. The
+import path accepts no filesystem path for companions, copies no model or
+sidecar bytes, and applies relationship changes transactionally only after
+catalog resolution. Test records use synthetic temporary database paths; the
+approved network test share and user library are not read. A targeted source
+review found no credentials, tokens, personal data, private infrastructure
+addresses or proprietary library data. Pending Stage B files, generated
+artifacts and recovery/build outputs are excluded. The complete locked Rust
+suite passes 213 tests plus one MockRuntime event test (8 opt-in diagnostics
+ignored), with the focused portable suite at 8/8.
+
+This local review does not clear the earlier denied publication operation.
+There is no supported approval control available in this session, so the
+increment remains local and must not be pushed through another API or route.
+
+## Current local A2 scan-crash recovery regression
+
+`src-tauri/src/scanner.rs` adds a test-only post-commit hold point and a child
+process regression. The parent kills the child after durable scan work is
+written, verifies production startup recovery, then resumes the synthetic
+catalog. No user files or network shares are read. The full locked Rust suite
+passed 214 tests, eight opt-in diagnostics were ignored, and the MockRuntime
+event test passed. This local change remains subject to the same uncleared
+publication denial; do not attempt synchronization through another route.
+
+## Current local A2 portable-thumbnail increment
+
+The Stage A paths are `src-tauri/src/portability.rs`, `src/Advanced.tsx`, and
+the portable metadata sections of the roadmap, feature inventory, audit,
+progress, validation plan and this review. PNG/JPEG bytes are limited to 4 MiB
+per image and 24 MiB total and are validated before import writes. Tests use
+synthetic signatures and bytes; no real user images, models or library were
+read or published. The outgoing diff scan found no credentials, tokens,
+personal information, private paths, infrastructure addresses or proprietary
+library data. Pending Stage B files and generated artifacts remain excluded.
+The focused portable suite passed 9/9, and the full locked Rust suite passed
+215 tests plus one MockRuntime event test (eight opt-in diagnostics ignored).
+
+This review does not clear the earlier denied GitHub publication. The local
+commit must remain unpublished until the supported approval mechanism clears
+that decision.
+
+## Current local A2 portable import-preview follow-up
+
+This increment changes only `src-tauri/src/portability.rs`, `src/Advanced.tsx`, and the project roadmap, feature inventory, implementation audit, progress, validation, and synchronization review documents. Import results contain counts derived from synthetic catalog records and generated test bytes. No user library, network share, credentials, private paths, model data, or generated artifacts are included. Pending Studio files remain excluded. The focused portable suite passed 9/9; the full offline Rust suite, Vitest, frontend build, Cargo check, formatting, and Clippy passed as recorded in `PROGRESS.md`.
+
+This review is a content inventory only and does not clear the previous publication denial. The increment remains local and must not be synchronized through another route.
+
+## Current local A2 AMF cache-invalidation fix
+
+The implementation diff is limited to `src-tauri/src/scanner.rs` and the related public-safe progress, roadmap, feature inventory, audit, validation, and synchronization review documents. It adds AMF to the existing 64 MiB bounded geometry-content verification and resume policy, with synthetic regression fixtures only. No user models, network-share files, private paths, credentials, or generated artifacts are included. The complete locked Rust suite passed 216 tests, with eight opt-in diagnostics ignored, plus one MockRuntime event test; Cargo check, Clippy, and formatting passed. The earlier GitHub publication denial remains uncleared; this local review does not authorize synchronization.
+
+## Current local A2 OFF parser follow-up
+
+The increment changes `src/Formats.ts`, adds synthetic regression fixtures in `src/Formats.test.ts`, and updates the public-safe roadmap, feature inventory, audit, progress, validation, and synchronization review. It validates concave OFF triangulation and Float32 coordinate bounds; no library data, model files, private paths, credentials, generated build output, or Stage B files are included. Focused tests passed 2/2; the full Vitest suite passed 146 tests across 42 files; the production build passed with existing warnings. This review does not clear the previous GitHub publication denial, so the increment remains local.
+
+## X11 Boolean assembly and X12 nested-contour increment — 2026-12-23
+
+The reviewed implementation commit is `a135707` (based on the cached remote
+head `5b138fb`). It updates the permanent continuous-execution rule, the
+finite Stage B register/catalog/architecture/progress, the printing UI copy,
+the X11 generator, the shared Boolean wrapper, the SVG extrusion engine, and
+the pinned service dependency/lock. Added automated tests use only generated
+tetrahedra and synthetic SVG/Gridfinity geometry. The outgoing increment
+contains no credentials, tokens, user model/library data, private paths,
+personal information, production settings, or infrastructure addresses.
+`artifacts/` is untracked and excluded from the commit. `manifold3d==3.5.4`
+uses a published Apache license and a hash-locked dependency; no external
+model weights or assets are bundled.
+
+Validation on this source: Python `compileall`; full studio-service suite
+113/113; focused SVG/Gridfinity suite 10/10 and pocket-center test 1/1;
+Vitest 146/146; production frontend build; `git diff --check`. The implementation
+commit is one local commit ahead of the cached remote at review time. Fetch and
+inspect for remote divergence before publishing. Historical sections above
+record the denial state at their respective checkpoints; later regular pushes
+were permitted, so the denial is not treated as a blanket ban. Do not retry
+the denied `create_blob` action.
+
+## X12 user-controlled stencil bridges — 2026-12-23
+
+This increment adds an optional 0.6–10 mm bridge width to the authenticated
+SVG extrusion request, carries it through the Tauri command and durable service
+job, and adds a Printing Studio control. A bridge connects each depth-two
+island to surrounding material; the service returns closed-manifold and
+connected-component evidence. Synthetic nested-contour fixtures verify no
+bridge (two components), a selected bridge width (one component), volume, and
+out-of-range rejection. Changed files are `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `studio-service/meshory/api.py`,
+`studio-service/meshory/queue.py`, `studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, plus the public-safe Stage B register,
+catalog, architecture, progress and synchronization review. No private paths,
+user images/models, provider credentials, production data or generated files
+are included; generated `artifacts/` remains untracked. Full Python (113/113),
+frontend (146/146), Cargo (216 unit tests + 1 MockRuntime event test, 8 ignored),
+frontend build, Python compileall and Rust formatting all passed. The full
+Python and Rust wall times were 267.62 and 140.79 seconds respectively.
+
+## E02 bounded raster-to-SVG increment
+
+This local increment adds a bounded, deterministic raster contour engine and
+connects it to the authenticated service queue, Tauri bridge, and Printing
+Studio. It supports thresholding and component filtering for PNG/JPEG images,
+downsamples large input to a 1024-pixel maximum edge, writes reviewable SVG,
+reports nested holes, rejects diagonal/overly complex contours, and preserves
+cancellation without publishing partial output. Direct raster-to-X12 STL/3MF
+submission remains an explicit follow-up.
+
+Changed project files: `studio-service/meshory/raster_vector.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_raster_vector.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src-tauri/src/lib.rs`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/AI-STUDIO-ARCHITECTURE.md`, and
+`docs/PROGRESS.md`. No user model images, production databases, provider keys,
+private paths, or generated preview files are included. Untracked generated
+`artifacts/` is excluded.
+
+Validation: Python compileall passed; the full studio-service suite passed
+120/120 in 146.17 seconds using a short repository-local pytest temp root. A
+run using the sandbox default deep temp root had seven unrelated Windows
+artifact-path failures; the clean short-root rerun confirmed the environmental
+path cause. The final focused raster/API suite passed 10/10 in 4.76 seconds.
+Frontend tests passed 146/146 across 42 files; the frontend production build
+passed with the existing OCCT externalization and large-chunk warnings. Rust
+formatting passed and Cargo passed 216 unit tests plus one MockRuntime event
+test, with eight opt-in tests ignored, in 141.75 seconds. `git diff --check`
+passed. The next implementation task is one-step raster-to-X12 STL/3MF
+processing and manifold regression coverage.
+
+## Direct raster-to-X12 stencil increment
+
+This local increment adds an authenticated `/v1/print/raster-stencil` job that
+reuses the bounded raster tracer, nested SVG Boolean extrusion, optional island
+bridges and existing STL/3MF packaging. A one-step Tauri command and Printing
+Studio action expose raster, threshold, noise filter, simplification, width,
+depth, bridge and output settings. Export/import lineage recognizes the raster
+source. The intermediate SVG is cleaned and never retained as an artifact.
+
+Changed project files: `studio-service/meshory/api.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`src-tauri/src/lib.rs`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/STAGE-B-COMPLETION.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/AI-STUDIO-ARCHITECTURE.md`, `docs/PROGRESS.md`, and this review. Synthetic
+tests verify ring/island contour counts, two separate solids without bridges,
+one connected solid with a 2 mm bridge, STL and 3MF output, and preservation of
+the original input. No user data or generated `artifacts/` are included.
+
+Validation: `studio-service` compileall passed; focused raster, API and stencil
+tests passed 11/11 in 12.98 seconds. Frontend Vitest passed 146/146 and the
+production build passed with the existing OCCT externalization and large-chunk
+warnings. `cargo fmt --check` passed; locked offline Cargo passed 216 unit tests
+and one MockRuntime event test with eight opt-in tests ignored in 145.50
+seconds. GitHub Windows validation and dependency audit passed for the previous
+published head `52f999a`; CI for this local increment will run after publication.
+
+## B5/E07 shared manifold validation increment
+
+Bounded binary STL print inspection now passes a streamed triangle view through
+the shared `manifold3d` backend. Reports include a Boolean manifold-valid flag,
+component count and volume in the selected millimeter scale, alongside existing
+exact edge/winding/dimension data. Open or inconsistently oriented STL input
+still returns a diagnostic job result; this check does not mutate or repair the
+source. The Processing Center displays these validation results.
+
+Changed project files: `studio-service/meshory/print_checks.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/AI-STUDIO-ARCHITECTURE.md`, and `docs/PROGRESS.md`. Tests cover a valid
+scaled closed tetrahedron, an open tetrahedron, and the existing triangular-hole
+repair follow-up. No user meshes, databases, private paths or generated outputs
+are included; `artifacts/` remains untracked.
+
+Validation: focused service tests passed 3/3 in 9.16 seconds and Python
+compileall passed. Frontend Vitest passed 146/146; the production build passed
+with existing OCCT externalization and large-chunk warnings. The preceding full
+Cargo suite remains 216 unit + 1 MockRuntime test (8 opt-in ignored); no Rust
+source changed in this increment. Full studio-service validation will run at
+the next integration boundary.
+
+## B5/E07 bounded planar-hole repair increment
+
+The existing binary STL repair operation now fills simple planar boundary loops
+with ear-clipped triangles, capped at 256 boundary vertices. Nonplanar,
+self-intersecting, malformed, oversized, or otherwise unsupported loops are
+reported in `unfilled_holes`; no geometry is silently claimed repaired. The
+Processing Center displays the unresolved-hole count. Synthetic cases cover a
+quad opening, a concave six-edge opening, a nonplanar opening, manifold closure
+and volume, and original artifact preservation.
+
+Changed files: `studio-service/meshory/mesh_edit.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/PROGRESS.md`, and this review. The changes contain no user models,
+production catalog/settings, credentials, private network details, personal
+information, or generated build artifacts. `artifacts/` and local test temp
+directories are excluded.
+
+Validation: focused Python mesh-edit/print-topology tests passed 4/4 in 9.98
+seconds on project Python 3.12.16; compileall passed. Vitest passed 146/146 and
+the production frontend build passed with the existing OCCT externalization and
+large-chunk warnings. Rust sources did not change. The latest prior Cargo run
+passed 216 unit tests plus one MockRuntime test, with eight ignored. Run the
+full studio-service suite at the next integration boundary. This commit is
+reviewed as public-safe; fetch and inspect the remote branch before publishing.
+
+## B5/E07 boundary regression follow-up
+
+The repair contract now has direct tests for collinear boundary vertices,
+self-intersecting planar loops and degenerate loops. An API-level synthetic
+star-prism test confirms that a self-intersecting opening remains unfilled,
+the job reports one unresolved hole and the uploaded source artifact is
+unchanged. This increment changes only `studio-service/tests/test_service.py`
+and the corresponding status/review documentation. No user data, credentials,
+private infrastructure data or generated outputs are present.
+
+Validation: focused triangulator and API tests passed 3/3 in 2.62 seconds on
+Python 3.12.16. The prior focused mesh-edit/print-topology run passed 4/4;
+frontend and build results are unchanged from the preceding increment. Run the
+full service suite at the next integration boundary. `artifacts/` and pytest
+temporary directories are excluded from publication.
+
+## B5/E07 consistent triangle winding repair
+
+The Studio mesh-edit API adds an explicit `orient_stl` operation. It propagates
+face flips over shared manifold edges, rejects nonmanifold edges or
+contradictory winding constraints, and uses scaled signed volume to orient
+closed components outward. Open components are made consistently wound while
+retaining the first face's direction. Processing Center reports adjusted face
+and closed-component counts. Synthetic tests verify repair of an inconsistent
+closed tetrahedron, positive signed volume, manifold validity, idempotency,
+nonmanifold rejection and source preservation. The first test run exposed that the new
+operation needed artifact publication registration; that queue path was fixed
+before the passing regression run.
+
+Changed source: `studio-service/meshory/mesh_edit.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, with
+the Stage B register and progress updates. The source and synthetic test data
+contain no user models, credentials, private infrastructure details or
+generated files.
+
+Validation: focused mesh-orientation and hole-repair tests passed 5/5 in 5.74
+seconds on Python 3.12.16; Python compileall passed. Frontend tests passed
+146/146 and the production build passed with the existing OCCT externalization
+and large-chunk warnings. The full service suite passed 128/128 in 154.96
+seconds immediately before adding the orientation operation. No Rust files
+changed. `artifacts/` and test temp directories are excluded.
+
+## B5 vertex-clustering displacement report
+
+The existing bounded STL vertex-clustering decimator now reports each welded
+vertex's distance to its output cluster centroid as maximum and RMS
+displacement. Processing Center displays the values next to the job result so
+users can compare geometry changes with the selected cell size. A synthetic
+fixture verifies both values are positive for a reducing case and that maximum
+displacement does not exceed the voxel diagonal. This is a local geometric
+deviation measure, not a surface-distance or slicer-quality guarantee.
+
+Changed source: `studio-service/meshory/mesh_edit.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, plus
+the Stage B requirement/progress documents. No private data, user meshes,
+credentials, paths or generated outputs are included.
+
+Validation: focused clustering, winding, hole and topology tests passed 6/6
+in 10.06 seconds on Python 3.12.16; compileall passed. Vitest and the frontend
+build passed, with 146/146 Vitest tests. The full service suite passed
+130/130 in 154.93 seconds with both winding repair and displacement reporting
+present. No Rust files changed.
+`artifacts/` and pytest temp output remain excluded.
+
+## B5 lossless binary STL archive
+
+The Studio service now validates a bounded binary STL and packages the original
+bytes into a deterministic ZIP containing `model.stl` and a canonical manifest
+with source checksum, byte count, triangle count and lossless flag. The
+authenticated `compress_stl` operation streams input in bounded 1 MiB chunks,
+supports cancellation before publication, and returns the archive checksum and
+sizes. Processing Center exposes the action and reports archive details.
+
+Changed files: `studio-service/meshory/mesh_archive.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/PROGRESS.md`, and this review. The source and synthetic STL contain no
+user data, credentials, private paths, infrastructure details or generated
+artifacts.
+
+Validation: the archive regression passed 1/1 in 3.40 seconds. It verifies
+deterministic repeated output, ZIP integrity, exact extracted source bytes,
+manifest checksum/count, source preservation, transform rejection and
+cancellation without creating a partial destination. Python compileall passed.
+Vitest passed 146/146 and the production frontend build passed with existing
+OCCT externalization and large-chunk warnings. `cargo fmt --check` passed;
+locked offline Cargo passed 217 unit tests and one MockRuntime test, with eight
+ignored. The full service suite passed 131/131 in 154.01 seconds with archive
+support and cancellation tests included.
+Generated `artifacts/` and pytest temp output are excluded.
+
+## B5 deterministic STL-to-OBJ conversion review — 2026-12-23
+
+This increment adds a bounded, deterministic binary STL-to-Wavefront OBJ
+conversion through the existing authenticated Studio job pipeline and
+Processing Center. It validates the source STL, preserves triangle winding,
+deduplicates identical coordinate tuples, writes geometric per-face normals,
+records source SHA-256 and output counts, supports cancellation, and leaves the
+source artifact unchanged. Tauri recognizes and validates OBJ exports and
+retains source lineage for catalog import.
+
+Outgoing files: `studio-service/meshory/mesh_convert.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `docs/STAGE-B-COMPLETION.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/PROGRESS.md`, and this review. The
+regression fixture is synthetic; no user models, credentials, personal data,
+private infrastructure details, private paths, or generated build artifacts
+are included. Untracked `artifacts/` and local pytest temporary directories are
+excluded from publication.
+
+Focused OBJ/archive tests passed 2/2 and Python compileall passed. Vitest passed
+146/146; the production frontend build passed with existing OCCT externalization
+and chunk-size warnings. Cargo formatting passed and locked offline Cargo
+passed 217 unit tests plus one MockRuntime event test, with eight ignored. The full `studio-service/tests` suite passed 132/132 in 166.05 seconds on Python 3.12.16; the focused OBJ/archive file passed 2/2. This increment is ready for commit after the final diff review.
+
+## B5-T49 bounded target-triangle simplification review — 2026-12-23
+
+Processing Center adds a Smart Low Poly job for binary STL. It reuses the
+bounded vertex-clustering decimator and performs at most 18 cell-size search
+steps to find a nonempty result at or below the requested triangle ceiling.
+The output remains a derived copy and reports source/output triangle counts,
+removed triangles, and maximum/RMS vertex displacement. Silhouette error and
+quad output are explicitly still missing; B5-T49 is classified partial.
+Search candidates live in an automatically removed temporary directory under
+the service's artifact workspace and are not published as intermediate outputs.
+
+Outgoing files: `studio-service/meshory/mesh_edit.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review. The fixture
+is generated synthetic geometry. It contains no user models, credentials,
+personal data, private paths, private infrastructure details, or generated
+build artifacts. The untracked `artifacts/` directory is excluded.
+
+Validation: focused simplification and clustering tests passed 2/2; the full
+workspace-local service suite passed 133/133 in 168.77 seconds. An initial full
+run using the sandbox's process-default temp root reported six unrelated
+missing temporary artifact paths; those six cases passed on isolated rerun with
+a workspace-local temp root, and the complete suite passed with that same
+root. Python compileall passed in the focused run. Vitest passed 146/146 and
+the frontend production build passed with existing OCCT externalization and
+large-chunk warnings. `cargo fmt --check` and locked offline Cargo passed 217
+unit tests plus one MockRuntime event test, with eight ignored.
+
+## X11 Gridfinity dimensional-report validation — 2026-12-23
+
+The X11 fit report now distinguishes the documented nominal 6 mm diameter ×
+2 mm thick magnet from the chosen 6.5 mm × 2.4 mm pocket, exposing the 0.5 mm
+diameter and 0.4 mm depth allowances. Synthetic generation tests exercise
+0.1, 0.25 and 0.5 mm per-side XY clearance and verify 42 mm grid/foot spacing,
+41.8/41.5/41.0 mm mating-foot widths, 8 × 7 mm height reporting, closed edge
+consistency and manifold validity. This is dimensional and automated geometry
+evidence only; no slicer, baseplate or physical compatibility claim is made.
+The public community reference is a work-in-progress and lists nominal 6 mm ×
+2 mm magnets: https://gridfinity.xyz/specification/ .
+
+Outgoing files: `studio-service/meshory/gridfinity.py`,
+`studio-service/tests/test_service.py`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, and this review. The fixtures are generated geometry only;
+no user models, credentials, personal information, private infrastructure or
+local paths are included. Untracked `artifacts/` remains excluded.
+
+Validation: all eight Gridfinity-focused tests passed in 4.50 seconds on
+Python 3.12.16, including STL/3MF packaging, dimensions, repeatability, cavity,
+foot and stacking-lip manifold checks. Existing physical/baseplate/slicer
+acceptance remains open.
+
+## Stage B X11 optional M3 mounting bores — 2026-12-24
+
+X11 now offers optional 3 mm diameter, 6 mm deep bores at the documented four
+±13 mm positions per 42 mm cell. They are disabled by default and share the
+magnet-pocket centers, so the user can choose screw mounting without changing
+the standard body/foot dimensions. The fit report states exact centers,
+diameter, depth and bore count; a synthetic regression validates a 2×1 layout
+and closed manifold output. No external physical fastener acceptance is
+claimed. The 3 mm/6 mm values are an implementation convention, not a dimension
+shown on the work-in-progress community drawing. The service regression awaits
+Windows CI; local frontend checks passed 152/152 with production build and
+IPC/CSP checks. No private or user content is included.
+
+## Stage B X11 baseplate socket dimensional report — 2026-12-24
+
+The X11 fit report now exposes the corresponding nominal baseplate socket
+profile (42 mm mouth, 37.7 mm middle, 36.3 mm bottom; 0.7, 1.8 and 2.15 mm
+bands; 4.65 mm depth) and the nominal 0.25 mm per-side foot clearance. A
+synthetic regression compares each foot/socket width pair and checks the
+expected 0.35/0.25/0.25 mm per-side gaps. This is an automated dimensional
+comparison only; there is no modeled baseplate, slicer acceptance or physical
+fit claim. The values were checked against the [Gridfinity community
+drawing](https://gridfinity.xyz/specification/) and [independent dimension
+summary](https://kapycad.com/en/academy/standards/gridfinity). This regression
+has not run because local Python 3.12/uv and permitted publication are
+unavailable in the current usage window. No private or user content is
+included.
+
+## X10 flanged spacer and X15 failure cleanup — 2026-12-24
+
+X10 can now generate a spacer with an optional manifold-fused annular flange.
+Bounded parameter validation reports the bore, radial wall, flange diameter and
+height, and total envelope. Synthetic service coverage confirms closed
+consistent edges, positive volume and the expected 24×24×10 mm bounds; the base
+spacer path remains covered. X15 now removes partial STL output on cancellation
+or post-write validation failure. The full Studio suite passed 228/228 in
+300.90 seconds using a unique repository-local pytest temporary directory;
+Vitest passed 156/156 and the frontend build passed in 15.52 seconds.
+Neither change establishes physical acceptance. Outgoing source is limited to
+the print recipe/editor/gallery, X10 geometry branch, X15 cleanup, tests, and
+sanitized template/progress records. Optional Blender STEP conversion remains
+unavailable and is not represented as executed.
+
+## Stage B T24 bounded OBJ import — 2026-12-24
+
+The service now has an `obj_to_stl` queue operation for UTF-8 OBJ files with
+bounded XYZ vertices and triangular faces. It supports positive and relative
+vertex indices, hashes the source, writes deterministic STL, rejects malformed
+or degenerate faces, and removes partial output after cancellation. A synthetic
+workflow regression covers deterministic output, relative indices, malformed
+indices, convex polygon validation and cancellation cleanup. The focused test
+and full 96/96 service suite pass after the polygon extension. This source
+increment remains local. No proprietary assets, credentials or private
+infrastructure data are included.
+
+### OBJ convex polygon support
+
+OBJ faces can now contain up to 32 vertices. The converter fan-triangulates
+only simple, planar, convex polygons and rejects concave, non-planar,
+self-intersecting, degenerate or over-limit faces. A synthetic quad fixture
+verifies deterministic two-triangle output; negative relative indices are
+covered. The full 96/96 service suite passed after this polygon extension.
+
+## Stage B T24 bounded ASCII PLY conversion — 2026-12-24
+
+The shared conversion service accepts a strict ASCII PLY subset with XYZ and
+up to 13 additional scalar vertex properties, followed by indexed triangle
+faces. It validates declared counts, property types/ranges, finite bounded
+coordinates, row sizes, indices, declared end-of-file, cancellation and source
+stability, then writes deterministic binary STL while preserving the source
+artifact and reporting its SHA-256. Existing binary PLY conversion remains
+unchanged. Synthetic regressions check repeatable output, normal/RGB scalar
+fields and invalid-index rejection; the full service suite passes locally.
+List-valued vertex properties and non-convex polygon faces remain unsupported.
+No user data or private infrastructure information is included.
+
+### ASCII PLY convex polygons
+
+ASCII PLY faces may now contain 3–32 vertex indices. The converter reuses the
+bounded polygon validator and accepts only simple, planar, convex faces before
+fan triangulation. A synthetic quad produces two STL triangles; a concave
+polygon is rejected. The full 97-test service suite passed. No user data or
+private infrastructure information is included.
+
+### Shared-index binary PLY support
+
+The existing `ply_to_stl` operation also accepts a bounded little-endian PLY
+schema with shared XYZ float vertices and indexed triangle faces. It checks
+declared body size, finite coordinate bounds, triangle indices, degeneracy,
+cancellation and source checksum. Synthetic output and invalid-index cases
+pass; the full 97-test service suite passes. The indexed binary schema now
+accepts up to 13 additional scalar properties as well; other element layouts
+remain unsupported. Its face indices now support signed or unsigned 32-bit
+integer types, rejecting negative signed values. This local increment contains
+no user data or private system details.
+
+### Indexed binary PLY convex polygons
+
+Indexed binary PLY faces now support 3–32 indices for signed or unsigned
+32-bit integer schemas. Only simple, planar, convex polygons are
+fan-triangulated; malformed, concave, self-intersecting and out-of-range faces
+are rejected. A synthetic signed-index quad produces two triangles and a
+concave fixture fails safely. The full service suite passed 97/97 in 178.03
+seconds on Python 3.12.16 with the short workspace-local pytest base path.
+The bounded face count and output triangle count remain capped at 50,000; no
+private paths, credentials, model data or user data are included.
+
+## Stage B E01 shape-level SVG affine transforms — 2026-12-24
+
+The shared contour engine parses `matrix`, `translate`, `scale`, `rotate` with
+optional center, `skewX` and `skewY` on the SVG root, nested groups and shapes.
+It composes coordinate transforms using the [W3C SVG transform-list
+semantics](https://www.w3.org/TR/SVG11/coords.html), caps the tree at 64 nodes
+and eight group levels, and bounds each composed transform chain at 32
+functions. CSS and unit-bearing values remain unsupported. X12 and T27 consume
+this parser. Synthetic tests cover list order, root/group composition, centered
+rotation, matrix coordinates, malformed arguments, singular skew and
+transformed STL output. The implementation and tests were committed as
+`36a61fe`; the service suite passed 94/94 at that increment. The commit remains
+unpublished because the Codex usage-limit approval error blocked the prior
+publication request. No user assets or private system details are included.
+
+## Stage B T22 segmentation cancellation cleanup — 2026-12-24
+
+The binary STL segmentation writer now removes its own incomplete ZIP if
+cancellation or another exception occurs after packaging begins. The
+regression cancels after the first part is written and confirms that no
+destination remains; the focused service test passed 1/1 in 4.23 seconds.
+The change is a local synthetic-fixture test and contains no model-library or
+private infrastructure data.
+
+## Stage B E01 rectangular SVG contours — 2026-12-24
+
+The shared SVG contour parser now accepts sharp and rounded rectangle
+elements, applies the existing bounded affine transforms, and feeds the same
+multi-contour extrusion path used by X12 and T27. Synthetic geometry tests
+cover dimensions, rounded-corner bounds, transforms, and invalid dimensions;
+an authenticated workflow test verifies manifold STL output. All 10
+SVG-focused service tests passed locally. CSS, unit-bearing values, other SVG
+shape elements, and external slicer acceptance remain incomplete. The change
+contains synthetic test data only and no private environment details.
+
+## Stage B E01 SVG circles and ellipses — 2026-12-24
+
+The shared SVG parser now flattens circles and ellipses to bounded 64-vertex
+contours, validates positive radii, and preserves the existing per-shape
+affine-transform path. Synthetic tests cover bounds, transforms and invalid
+radii; an end-to-end print job extrudes separate circle/ellipse contours. The
+SVG-focused service suite passed 10/10. The change contains no user files or
+private infrastructure details.
+
+## Stage B E01 absolute SVG shape lengths — 2026-12-24
+
+Numeric rectangle, circle and ellipse attributes now accept bounded unitless,
+px, in, cm, mm, pt, pc and q lengths, normalized to SVG pixels before the
+existing transforms and extrusion. Relative units, percentages, CSS styles and
+units in polygon/path point data remain rejected. Synthetic unit conversion
+and unsupported-unit tests plus an authenticated extrusion job passed in the
+10-test SVG-focused suite. No user content or private paths are included.
+
+## Stage B E13 optional mesh-engine provider scaffold — 2026-12-24
+
+The engine evaluation and comparison are recorded in
+`MESH-PROCESSING-ENGINES.md`. A shared provider record, environment/PATH and
+standard Blender-root discovery, path-safe capability response, and isolated
+subprocess runner now enforce input/output byte limits, a timeout, cancellation,
+validation-before-publish, checksum provenance and temporary cleanup. The
+provider plumbing/API tests passed 9/9 on Python 3.12.16. No Blender,
+AutoRemesher or Instant Meshes executable is configured or present in the
+current environment, and tests do not imply real engine execution. Outgoing
+content is source, synthetic fixtures and public-safe project documentation;
+no user models, credentials, or local executable paths are included.
+
+The reviewed provider scaffold was committed as `a926e6f` and pushed to the
+authorized development branch. A following local-only AutoRemesher adapter
+increment adds a documented CLI argument builder with bounded parameters;
+its 17 focused synthetic tests pass. No executable, generated mesh, private
+configuration value or model-library data is part of this increment.
+
+The optional OBJ queue integration and quad-output validation were committed as
+`09e1421` and `58173ed` and pushed to the authorized branch. The operation
+validates bounded source/output OBJ, reports parsed face/quad counts and target
+delta plus topology, and publishes a derived artifact. The focused provider,
+conversion and API regression set passes 22/22 with synthetic output, including
+job cancellation cleanup and unavailable-engine behavior. The real
+external executable and geometric deviation acceptance remain unverified. No
+user models, executable binaries, credentials or private paths were included.
+
+The current local Blender increment adds a headless, whitelisted OBJ script
+adapter for QuadriFlow, decimation, smoothing, transforms and UV unwrap and
+exposes it through an optional durable service job. The job reuses configured
+engine discovery, validation, timeout, cancellation, provenance and cleanup.
+Its latest filtered synthetic provider/API suite passed 29/29. Blender itself
+is not installed here and has not run. No engine binaries, local paths, models
+or credentials are included in this diff.
+
+Both external OBJ paths validate and strip material-library references from
+isolated inputs and outputs before processing or publication. MTL files and
+textures are not followed or included in the published geometry artifact.
+
+The Instant Meshes deterministic CLI increment is committed locally as
+`254d969` and is the current `origin/codex/meshory-development` head. The
+provider status documentation checkpoint is committed locally as `9f0e2e6`.
+The working increment exposes discovered AutoRemesher, Instant Meshes and
+Blender QuadriFlow providers in Model Workshop, adds bounded queue submission
+parameters, and returns safe provider capability records in the worker health
+response. The outgoing source and documentation inventory is `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `studio-service/meshory/api.py`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md` and
+`docs/PROGRESS.md`. The files contain application code and public-safe
+development documentation only; no credentials, private infrastructure paths,
+user model data or executable binaries are included. Validation: frontend build,
+Vitest 152/152, IPC checks, focused service tests 35/35, focused Rust tests 7/7,
+`cargo check --lib`, and `cargo fmt --check` passed. The local preview worker
+has no external mesh engine installed; no real remeshing was performed.
+
+The current working increment expands Model Workshop's Blender selector to
+QuadriFlow, decimation, smoothing, transforms and UV unwrap with per-operation
+parameters validated by the service. Worker health tests assert that optional
+engine status is exposed without executable paths. Outgoing inventory for this
+increment: `src/StudioWorkspace.tsx`, `studio-service/tests/test_service.py`,
+`docs/PROGRESS.md`, and `docs/STAGE-B-COMPLETION.md`. No user assets,
+credentials, private infrastructure addresses or binaries are included. The
+frontend build and Vitest (152/152) passed; IPC checks passed; focused service
+tests passed 31/31 on the serial rerun. One concurrent run hit a Windows
+temporary-directory cleanup lock in the existing timeout test; its isolated
+rerun and serial focused rerun both passed. External engine execution is still
+unavailable and not claimed.
+
+The next local follow-up adds a typed, bounded Blender parameter builder for
+QuadriFlow, decimation, smoothing, uniform transform and UV unwrap, with unit
+tests for valid payloads and rejected values. Outgoing files are
+`src/StudioWorkspace.tsx` and `src/StudioWorkspace.test.tsx`, plus this progress
+and review record. The production frontend build passed and the focused UI test
+passed 4/4; no external execution is claimed.
+
+The current local B5 diagnostic increment adds a bounded symmetric sampled
+surface-distance report for quad-remesh output. It samples source/output
+vertices plus triangle centroids against the opposite surface using a CPU AABB
+tree, reports sampled maximum/RMS distance with model units, and explicitly
+labels the method as non-certified. Inputs over 50,000 triangles return a
+bounded `not_computed` status. Outgoing files are `studio-service/meshory/mesh_deviation.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_mesh_deviation.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md` and
+`docs/PROGRESS.md`. The focused deviation/queue tests passed 7/7; the optional
+provider suite passed 37/37; frontend build and focused UI tests passed. No
+external engine or user model data is part of the increment.
+
+Integration checkpoint before publication: the complete Studio service suite
+passed 200/200 in 226.45 seconds; the complete frontend suite passed 153/153
+in 12.06 seconds; production frontend build passed with existing OCCT
+externalization and chunk-size warnings. `artifacts/` remains untracked and
+excluded from outgoing files.
+
+The latest local follow-up adds cancellation checks while parsing bounded STL
+deviation inputs and constructing the BVH, so a cancelled remesh does not stay
+busy through diagnostic preparation. The seven focused deviation/queue tests
+passed after this change. Outgoing inventory is the deviation module, its
+service integration/regression tests, Processing Center reporting and progress
+documentation already listed above. No secrets or user data are involved.
+
+This cancellation follow-up also conditions Blender-only controls on the
+selected engine, so stale hidden values do not block AutoRemesher or Instant
+Meshes submissions. The focused deviation/queue suite passed 7/7; frontend
+build and Studio UI tests passed 4/4. `studio-service/.pytest-service40-deviation-cancel`
+is temporary test output and excluded from source publication.
+
+Current local follow-up displays the selected worker's safe engine name,
+version and declared capabilities in Model Workshop. It omits executable
+paths. The production frontend build passed and the focused Studio test file
+passed 4/4 after the change. Outgoing file: `src/StudioWorkspace.tsx` plus this
+progress/sync record; generated user-owned `artifacts/` remains excluded.
+
+Publication status update: local commit `6bd5bd9` adds that capability display.
+The outgoing source is `src/StudioWorkspace.tsx` and public-safe progress/sync
+records. A normal fetch/push attempt failed with GitHub HTTPS connection
+unavailable; the subsequent connected PR read still reported remote head
+`9575deb`. The local commit is preserved and must be published when normal Git
+connectivity returns. No alternate publication mechanism was used.
+
+## Stage B durable quad-remesh workflow integration — 2026-12-24
+
+This local increment adds an optional `quad_remesh` node to the validated
+visual workflow schema/editor. The queue passes the worker's already-detected
+provider records and timeout to the workflow runner. AutoRemesher, Instant
+Meshes and Blender QuadriFlow share the existing isolated provider boundary;
+the output is converted and checked as STL, includes topology and sampled
+surface-deviation diagnostics plus provider/version provenance, and can feed
+later mesh steps. The source artifact is retained. Unavailable optional
+providers return a clear step failure. No real external engine was available
+or executed.
+
+Focused verification: `pytest -q tests/test_service.py -k workflow` passed
+7/7; `npm.cmd test -- src/WorkflowEditor.test.ts` passed 10/10; and
+`npm.cmd run build` passed. The build emitted existing OCCT browser
+externalization and large-chunk warnings. The complete service suite was not
+rerun for this worktree change. Public-safe outgoing inventory is the workflow
+schema/runner, queue, editor and tests, plus this file, the engine comparison,
+the Stage B register, tool requirements and progress. No user assets,
+credentials, private infrastructure details, executables or model data are
+included. The unrelated untracked `artifacts/` directory is user-owned and
+excluded.
+
+Follow-up regression: a durable Blender selection dispatches through the
+Blender adapter with the requested face target, retains provider/version
+metadata in the synthetic result, and leaves the source unchanged. A no-engine
+case confirms clear failure and source preservation. The focused workflow
+suite now passes 9/9. These cases test adapter routing only; no Blender process
+ran. Follow-up outgoing files are `studio-service/tests/test_service.py`, this
+sync record and `docs/PROGRESS.md`.
+
+## Stage B optional-engine process-tree cleanup — 2026-12-24
+
+The shared local engine runner now terminates descendants on cancellation and
+timeout: Windows uses the operating-system `taskkill /T /F` utility resolved
+from `SYSTEMROOT`/`WINDIR`, while POSIX signals the runner's isolated process
+group. It waits for termination before the temporary workspace is removed.
+`pytest -q tests/test_mesh_engines.py tests/test_service.py -k 'mesh_engines or engine or workflow'`
+passed 36/36, including a Windows child-process regression. CPU/memory quotas,
+Windows Job Object limits and an untrusted-process sandbox remain unimplemented;
+do not claim resource isolation beyond byte/time bounds and process-tree
+cleanup. No external engine binary or private data is included. Outgoing
+inventory is `studio-service/meshory/mesh_engines.py`,
+`studio-service/tests/test_mesh_engines.py`, this review, the provider
+comparison, the Stage B register and progress.
+
+## Stage B provider capability reporting correction — 2026-12-24
+
+Blender discovery previously advertised Boolean, format conversion and mesh
+cleanup capabilities even though the service adapter currently wires only
+QuadriFlow, decimation, smoothing, transforms and UV unwrap. The advertised
+capability list now matches those five exposed operations. Native Blender
+possibilities remain in the evaluation as future work and are not reported as
+available features. `pytest -q tests/test_mesh_engines.py` passed 26/26.
+Outgoing inventory: `studio-service/meshory/mesh_engines.py`, its provider
+tests, this file, `docs/MESH-PROCESSING-ENGINES.md`,
+`docs/STAGE-B-COMPLETION.md` and `docs/PROGRESS.md`.
+
+## Stage B Blender geometry-cleanup adapter — 2026-12-24
+
+The optional Blender provider now exposes `cleanup`: a bounded merge-by-
+distance operation followed by consistent normal recalculation. Its source
+unit setting is validated in the service, constructed by the Studio UI and
+allowed by the Tauri request boundary. It does not fill holes. The adapter
+script/settings and service routing are synthetically tested; Blender is not
+installed here, so no real execution or geometry acceptance is claimed. The
+full provider adapter files passed 33/33, focused Blender/workflow service
+cases passed 18/18, Studio settings passed 4/4, the frontend build passed,
+and `cargo fmt --check` plus `cargo check --lib` passed. Outgoing files are
+`studio-service/meshory/blender_adapter.py`, `mesh_engines.py`, API and tests,
+`src/StudioWorkspace.tsx` and test, `src-tauri/src/studio.rs`, this review,
+the engine assessment, Stage B register and progress.
+
+Integration validation after the cleanup increment: the full Studio service
+suite passed 206/206 in 239.60 seconds; the full frontend suite passed 154/154
+in 12.08 seconds; Rust library tests passed 217 with 8 ignored in 114.62
+seconds; `cargo check --lib` and `cargo fmt --check` passed. The frontend
+production build passed with existing OCCT browser-externalization and
+large-chunk warnings. Blender was not available for real execution.
+
+## Stage B shared Boolean workflow capability — 2026-12-24
+
+The existing `manifold3d` solid backend now has bounded binary STL import and
+output helpers and explicit union, difference and intersection operations.
+Durable workflow steps can combine two earlier closed mesh outputs; each input
+is limited to 50,000 triangles and both source artifacts are preserved. The
+visual editor validates the two distinct connections and exposes all three
+operations. Partial output is removed on cancellation. Synthetic engine and
+workflow tests passed 16/16, including pre-existing output preservation and
+interrupted partial cleanup. The writer reopens the serialized STL and checks
+its declared triangle count and degenerate-triangle count before publication.
+WorkflowEditor tests passed 11/11; production
+frontend build passed with existing OCCT and chunk-size warnings. No user mesh
+data or external engine binaries are included. Outgoing inventory is
+`studio-service/meshory/mesh_boolean.py`, workflow runner/queue and tests,
+`src/WorkflowEditor.tsx` and tests, plus the Stage B requirement, register,
+progress and sync review.
+
+Post-integration full validation: the Studio service suite passed 212/212 in
+229.60 seconds and the full frontend suite passed 155/155 in 13.12 seconds.
+The earlier Rust library suite passed 217 with 8 ignored; the Boolean change
+did not modify Rust sources. The frontend production build passed with the
+existing OCCT browser-externalization and large-chunk warnings.
+
+The Boolean follow-up adds an end-to-end batch regression with two valid
+synthetic operands and one malformed source. It confirms completed/completed/
+failed per-item outcomes while the valid jobs publish validated outputs. The
+focused Boolean/workflow selection passed 17/17. No user meshes, credentials,
+private network details or machine-specific paths are in this increment.
+The outgoing files for this follow-up are `studio-service/tests/test_service.py`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review. The last
+full-suite results above predate this final focused test change and are not
+represented as rerun for it.
+
+## Optional Blender workflow steps — 2026-12-24
+
+The durable workflow schema now accepts optional Blender cleanup, decimation,
+smoothing, transform and UV-unwrapping operations. It validates settings with
+the adapter's existing bounds, routes through the same isolated runner,
+converts validated output to STL for later workflow nodes, and reserves output
+quota before execution. The source remains unchanged. `pytest -q
+--basetemp=.pytest-temp` in `studio-service` passed **214/214 in 236.64
+seconds**. The focused Blender/QuadriFlow workflow selection passed 4/4.
+An initial full run using the sandbox's default Windows temp location had
+seven `FileNotFoundError` artifact-path failures; all seven passed when rerun
+under the repository-local pytest temp root, and the complete suite then
+passed. No Blender binary or user mesh is included. Remote worker transport
+and real Blender acceptance remain incomplete.
+
+Outgoing files: `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/AI-STUDIO-ARCHITECTURE.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review.
+
+## Blender workflow editor controls — 2026-12-24
+
+Automation Studio now offers a Blender processing workflow node for cleanup,
+decimation, smoothing, transforms and UV unwrap. The editor validates each
+operation's settings and treats its result as a mesh for later workflow
+connections. `npm.cmd exec vitest run src/WorkflowEditor.test.ts` passed
+12/12; `npm.cmd test` passed 156/156; `npm.cmd run build` passed with the
+existing OCCT browser externalization and large-chunk warnings. No external
+Blender process was run.
+
+Outgoing files: `src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review.
+
+The Blender transform panel now exposes bounded translation, radian rotation
+and nonzero per-axis scale settings, with client-side shape/range validation.
+`npm.cmd exec vitest run src/WorkflowEditor.test.ts` passed 12/12 and
+`npm.cmd run build` passed with the existing externalization and chunk-size
+warnings. The test rejects zero scale before submission. This UI-only change
+does not establish real Blender execution.
+
+The versioned `transform_inspect` template now optionally inserts the shared
+Blender cleanup node with a bounded merge distance. A service regression checks
+step construction, unavailable-engine reporting, source preservation and
+parameter rejection. The focused service test passed 1/1; the full service
+suite result of 214/214 predates this template wrapper update. No real Blender
+execution is claimed.
+
+UV unwrap workflow output was corrected to preserve its required OBJ texture
+coordinates. The workflow validates the converted geometry plus `vt` records,
+publishes the OBJ as a terminal artifact, and rejects any downstream step that
+would otherwise discard UV data. Focused Python service tests passed 3/3 and
+WorkflowEditor tests passed 12/12. The full Studio service suite passed
+215/215 in 238.35 seconds using the project-local pytest temp root, and the
+frontend production build passed with existing OCCT externalization and
+large-chunk warnings. Synthetic tests do not establish real Blender execution.
+
+Blender workflow validation now reports source/output triangle counts, delta,
+dimensions, degenerates, manifold state, component count and topology edges
+for a completed geometry result. These are diagnostic metrics; no tolerance or
+quality threshold is claimed. The full service suite passed 215/215 in 235.03
+seconds, and the focused Blender/template tests passed 3/3 before that run.
+
+The external engine comparison was checked against current primary project
+pages. Blender's official listing reports 5.3.0 and download sizes of 366 MB
+for the Windows installer, 406 MB for portable Windows and 388 MB for Linux;
+these are package sizes, not installed-size measurements. CGAL documents
+triangle-focused isotropic remeshing and package-specific LGPL/GPL terms.
+OpenMesh 4+ uses BSD-3-Clause but remains a low-level mesh library, not a
+quad-remesh provider. No external software was installed or executed.
+
+## Stage B sampled-deviation workflow gate — 2026-12-24
+
+Quad-remesh and Blender workflow steps now accept an optional user-specified
+maximum sampled surface deviation. An over-limit sample or unavailable sample
+fails output publication; no default tolerance is claimed. The metric remains
+sampled, not a certified Hausdorff bound. The Automation Studio editor validates
+and exposes the field. Regression coverage includes passing, exceeding and
+unavailable gates plus a workflow synthetic remesh acceptance. Full Studio
+service tests passed 216/216 in 242.24 seconds; full Vitest passed 156/156 in
+12.90 seconds; the frontend production build passed in 15.22 seconds with the
+existing OCCT path/crypto externalization and chunk-size warnings. Blender and
+other optional mesh binaries were not executed. Outgoing inventory for this
+increment: `src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`studio-service/meshory/mesh_deviation.py`, `studio-service/meshory/mesh_engines.py`,
+`studio-service/meshory/workflows.py`, `studio-service/tests/test_mesh_deviation.py`,
+`studio-service/tests/test_service.py`, and the related public-safe progress,
+completion-register and engine-assessment documentation. No user models,
+production data, machine paths, credentials or generated artifacts are included.
+
+## Stage B template processing dataflow correction — 2026-12-24
+
+`transform_inspect` now routes final inspection through the optional Blender
+cleanup artifact instead of inspecting the earlier transform. Its versioned
+request accepts the same optional sampled-deviation limit as the cleanup
+workflow step and rejects a limit unless cleanup is enabled. Regression checks
+cover the generated step input, limit propagation and invalid parameter use.
+Focused service validation passed 8/8 (the prior full suite passed 216/216
+before this change). The optional Blender executable is still unavailable, so
+engine execution and geometry acceptance remain open. Outgoing increment is
+limited to `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, and the Stage B completion and sync
+review documents; it contains no user model data or host-specific paths.
+
+## Stage B simplification quality gate — 2026-12-24
+
+The built-in `simplify_stl` workflow step now supports the same opt-in maximum
+sampled surface-deviation limit as external remesh and Blender operations.
+The service computes the bounded bidirectional sample before publishing the
+artifact and fails closed if the requested limit is exceeded or cannot be
+verified. Automation Studio validates and exposes the optional setting.
+Regression coverage verifies the accepted path; shared unit coverage checks
+pass, exceed and unavailable results. Full Studio service tests passed 217/217
+in 240.73 seconds; the focused WorkflowEditor tests passed 12/12; the frontend
+production build passed with the existing OCCT path/crypto externalization and
+large-chunk warnings. No external engine or physical geometry acceptance is
+claimed. Outgoing files are `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, and this register/review progress.
+
+## Stage B LOD deviation gate — 2026-12-24
+
+`generate_lods` can now take an optional sampled-deviation maximum. Each level
+is compared with the original input to that workflow step rather than with only
+the preceding LOD. The service stages the entire set and publishes only after
+all requested samples pass. The Automation Studio editor documents the source
+comparison and fail-closed behavior. A synthetic workflow test verifies both
+levels are checked against the same source path; full Studio tests passed
+218/218 in 248.07 seconds, full Vitest passed 156/156 in 11.85 seconds, and the
+frontend production build passed in 13.41 seconds with existing OCCT and chunk
+warnings. Synthetic coverage does not establish real-engine or slicer
+acceptance. Outgoing files: `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, plus the completion register, engine
+assessment and sync review documentation. No user model or host configuration
+is included.
+
+## Stage B fail-closed LOD publication regression — 2026-12-24
+
+Added failure-injection coverage for a multi-level LOD set whose later sampled
+deviation exceeds the requested maximum. The test verifies that no earlier
+staged level is published and temporary outputs are removed. The test-only
+increment passed 2/2 focused workflow tests; the preceding complete integration
+run passed 218/218 service tests, 156/156 Vitest tests and the frontend build.
+No actual mesh engine ran. Outgoing files are limited to
+`studio-service/tests/test_service.py` and this sanitized sync record.
+
+## Stage B X01 custom magnet insert-pocket integration — 2026-12-24
+
+The shared bounded image-relief path now supports one to four backside magnet
+insert pockets cut by the existing manifold Boolean engine. Diameter is bounded
+to 3–12 mm; pocket depth is 0.5–5 mm and must remain shallower than the relief
+base; pocket spacing must fit the selected width. STL and 3MF outputs retain the
+closed geometry and report measured pocket count, dimensions, centers and
+volume. The Studio controls expose the same constraints. Text/logo composition
+and physical insert-fit acceptance remain incomplete. Full Studio tests passed
+219/219 in 389.33 seconds, full Vitest passed 156/156, and the production build
+passed in 25.69 seconds with the known OCCT and chunk warnings. No external
+engine was involved. Outgoing files: `studio-service/meshory/image_tools.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`, and
+`docs/PROGRESS.md`. The GitHub API read confirmed remote head `9575deb`; direct
+`git ls-remote` failed because `github.com` DNS did not resolve. No GitHub write
+was attempted. User-owned `artifacts/` was excluded.
+
+## Shared font-overlay integration for X02 and X05 — 2026-12-24
+
+Added `text_overlay.py` as a reusable local processing capability. It renders
+bounded text from the bundled Aileron font into a shallow relief, applies an
+intersecting closed-mesh union through Manifold, and reports text, font license,
+relief height and output volume. Keychain text is kept clear of its attachment
+hole; coaster text stays inside the open rim. Automation Studio now exposes
+optional text and height fields for both templates. Synthetic service tests
+verify text and blank STL/3MF paths and re-open the fused meshes as closed
+positive-volume geometry. Full Studio tests passed 220/220 in 327.88 seconds,
+full Vitest passed 156/156 and the production build passed in 21.10 seconds
+with existing OCCT/chunk warnings; after a small coaster-layout bound update,
+the two focused keychain/coaster tests passed 2/2. External strength, fit and
+slicer acceptance remain distinct and unclaimed. Outgoing files include the
+shared engine, primitive schema/integration, UI, service tests and the two
+public-safe template registers. No user data or credentials are included.
+
+## B5 external mesh quality-gate correction — 2026-12-24
+
+Synthetic workflow regressions exercise both quad-remesh and Blender paths for
+exceeded and unavailable sampled-deviation results. They exposed a Blender
+validator omission: Blender output validity did not include the sampled quality
+gate. The validator now rejects invalid, over-limit or unverified output before
+publication. Four regression cases verify both providers fail and publish no
+artifact. Full Studio service tests pass 224/224 in 265.16 seconds. The tests
+use synthetic runner doubles; neither Blender nor another remesher executed.
+The frontend suites/build were unchanged since their previous pass: Vitest
+156/156 and production build passed, with existing warnings. Outgoing files are
+`studio-service/meshory/workflows.py`, `studio-service/tests/test_service.py`
+and `docs/STAGE-B-COMPLETION.md`. No credentials, models or host paths are
+included.
+
+## Windows engine cancellation cleanup race — 2026-12-24
+
+The complete service suite exposed a Windows file-handle race in external
+process cancellation: `taskkill /T /F` had returned and the parent process was
+waited, but a child briefly retained the isolated scratch directory. The
+provider boundary now retries only Windows sharing-violation cleanup for up to
+one second; unrelated cleanup errors still surface. The existing cancellation
+and timeout regression passed eight consecutive focused runs and the full
+Studio service suite then passed 224/224 in 300.08 seconds. This tests synthetic
+process cancellation, not a real mesh engine. No frontend or Rust changes are
+part of this fix.
+
+## Shared font-mask extraction and X01 photo-text composition — 2026-12-24
+
+Font mask rendering now lives in `font_masks.py`, shared by X03 nameplates,
+X02/X05 fused relief overlays and X01 photo reliefs. X01 can add optional
+bounded Aileron text to the relief image while preserving configured backside
+magnet pockets. The text API requires a 24-cell-or-larger relief grid and
+reports font/license/layout provenance. STL output is checked for closed
+geometry, and the uploaded source remains unchanged. Full Studio service tests
+passed 224/224 in 300.08 seconds; focused X01/X02/X05 tests passed 2/2; full
+Vitest passed 156/156; frontend production build passed in 19.02 seconds with
+existing OCCT/chunk warnings. This is synthetic local geometry validation, not
+physical insert fit, logo-art, slicer or print acceptance. Outgoing files:
+`studio-service/meshory/font_masks.py`, `studio-service/meshory/text_geometry.py`,
+`studio-service/meshory/text_overlay.py`, `studio-service/meshory/image_tools.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`, and the
+sanitized X01 template register/catalog/progress entries. No proprietary model
+assets or host paths are included.
+
+## X09 fused trophy handles — 2026-12-24
+
+The X09 editor and recipe now support optional paired swept handles with
+bounded projection and tube diameter. Closed handle meshes are fused to the
+existing cup through the already-pinned Apache-2.0 Manifold backend. The
+focused service regression checks a closed, nondegenerate STL and the expanded
+handle envelope; frontend TypeScript/Vitest and production build passed. The
+full Studio suite passed 225/225 in 305.83 seconds using repository-local test
+temporary storage. This does not establish
+physical strength, slicer compatibility, engraving, or print acceptance.
+Outgoing source is limited to `studio-service/meshory/trophy.py`,
+`studio-service/meshory/print_gallery.py`, `studio-service/tests/test_trophy.py`
+and `src/StudioWorkspace.tsx`, with public-safe template and progress records.
+No private paths, credentials, model assets, or host settings are present.
+
+## X15 interrupted-output cleanup — 2026-12-24
+
+Decorative insert STL creation now removes the output if cancellation or
+post-write STL precision validation fails. A focused synthetic cancellation
+test confirms no partial destination remains; both X15 service tests passed
+with repository-local pytest temporary storage. This is failure-recovery
+coverage, not physical insert-fit acceptance. Outgoing files are
+`studio-service/meshory/decorative_insert.py`,
+`studio-service/tests/test_service.py`, and sanitized catalog/register/progress
+entries. No user files, production data, credentials or host paths are
+included.
+
+## X06 diffuser mounting holes — 2026-12-24
+
+X06 can optionally fuse a bounded rear shell and subtract four corner
+through-holes from its grayscale diffuser panel using the shared Manifold
+engine. The synthetic API test checks shell depth/wall fit, closed STL output,
+hole volume, unchanged uploaded bytes, and parses 3MF to verify every indexed
+edge is shared by two faces. Focused lightbox service coverage passed 2/2; the
+frontend suite passed 156/156 and its build passed in 15.05 seconds. The full
+service suite passed 229/229 in 292.66 seconds for the shell integration. LEDs, electrical design,
+cable access, and physical enclosure fit remain unimplemented or unaccepted. Outgoing
+files are the image processor, X06 UI, service tests, E06/X06 register and
+catalog records, progress, and this sanitized review. No personal data,
+credentials or model-library content is included.
+
+## X09 raised and recessed inscription plaque — 2026-12-24
+
+X09 accepts a bounded ASCII inscription and supports bundled Aileron text
+raised on or recessed into a small plaque fused to the trophy base through
+Manifold. The STL regression checks text/font provenance, closed edges and zero
+degenerate facets; a FastAPI integration job combines recessed text with
+optional handles and completes 3MF output. Structural and physical acceptance
+remain open. The last full Studio suite passed 230/230 before this increment;
+focused trophy tests pass 4/4. Frontend validation for the style control is
+pending. Outgoing code is
+limited to the trophy schema/mesh, existing Studio editor, gallery and focused
+test, with sanitized catalog/register/progress entries. It contains no user
+data, private paths, credentials or proprietary model assets.
+
+## Blender portable setup instructions — 2026-12-24
+
+The current host has no discovered Blender executable, so no external engine
+was run. The engine document now gives a no-admin, user-profile extraction
+procedure for Blender 5.2.5 LTS Portable and a headless version check. It does
+not download software, modify the host, or hard-code a local executable path.
+The version and package size are linked to the official Blender archive index.
+This documentation makes no claim of Blender output acceptance.
+
+## Stage B X02/X05 recessed text — 2026-12-24
+
+Keychains and coasters now reuse the shared bounded font mask for either raised
+lettering (Manifold union) or recessed lettering (Manifold difference). Synthetic
+tests exercise both styles on both templates, inspect the closed STL topology,
+and verify corresponding 3MF artifacts. The outgoing files are the primitive
+schema/geometry, Studio controls, service regression and template/progress
+records. No user models, credentials, private paths, or generated artifacts are
+included. Physical strength, cup fit, and slicer acceptance remain open.
+
+## Stage B typed print bridge — 2026-12-24
+
+The native Rust print request now accepts X05 coaster recipes and optional
+raised/recessed text parameters for X02 keychains and X05 coasters. Bounds and
+style-without-text combinations are checked before the API request. A Rust
+unit test covers the coaster payload, recessed keychain payload, and invalid
+style-only coaster. The public-safe change contains application code and tests
+only; no user data, credentials, private paths, or generated artifacts are
+included.
+
+## Stage B X05 coaster artwork relief — 2026-12-24
+
+The X05 request accepts an optional content-addressed PNG/JPEG. The local
+Studio bridge validates and uploads the selected bounded image, and the service
+creates an aspect-preserving grayscale height field sized inside the coaster
+rim, then fuses it to the body with Manifold. The job reports image hash,
+placement dimensions, relief depth and Boolean status. Synthetic tests verify
+closed STL topology, 3MF artifact creation, source preservation, missing-source
+rejection, and the existing no-art coaster path. No user image, model, local
+path, credential or generated artifact is included in the source change.
+
+## Stage B X02 keychain logo relief — 2026-12-24
+
+The X05 bounded image-to-mesh relief was extracted into a shared provider and
+connected to the X02 keychain. A content-addressed PNG/JPEG is fitted in the
+body area clear of the attachment hole and fused as grayscale relief; the UI
+chooses either logo artwork or text. Service tests cover source preservation,
+closed STL, 3MF, attachment clearance, and rejection of text/logo combinations
+or insufficient relief area. The Rust request validates the hash and clear
+area. No user image, private path, credential, or generated artifact is part of
+this source change.
+
+## Stage B P31 concave and nested SVG cutter contours — 2026-12-24
+
+P31 cookie cutters now use the bounded shared SVG parser with Manifold miter
+offsets for concave and nested contours. The output keeps tapered wall geometry;
+offsets that collapse or change contour vertex topology are rejected before
+writing. Synthetic API regressions verify a reopened concave STL has closed
+edges and positive volume, nested-contour 3MF has two-face edge incidence and
+positive signed volume, and original SVG bytes remain unchanged. Focused SVG
+and cutter tests passed 12/12; the final STL/3MF geometry tests passed 2/2.
+Only the cutter implementation, gallery description, tests, template catalog,
+completion register, and this review are included. No user designs, private
+paths, credentials, or generated artifacts are included. Slicer and physical
+cutter acceptance remain external.
+
+## Stage B typed image-template bridge controls — 2026-12-24
+
+The Tauri Rust `ImageRecipe` used `deny_unknown_fields` but did not model the
+X01 magnet pocket/text settings or the X06 mounting-hole/rear-enclosure
+settings already submitted by the Studio UI. The typed bridge now accepts
+those bounded fields, supplies backward-compatible defaults, and validates
+the template-specific constraints before posting to the service. Focused Rust
+tests deserialize the representative UI payloads, check defaults, and reject
+an enclosure that cannot contain its wall. This validates the native request
+boundary only; the existing service tests cover generated geometry. Outgoing
+files are the Rust bridge, its unit tests, and this review. No user data,
+private paths, credentials, or generated artifacts are included.
+
+## Stage B X01 composited logo relief — 2026-12-24
+
+X01 photo magnets can now accept a separate content-addressed PNG/JPEG logo.
+The Tauri bridge uploads and hashes the file, the service verifies the hash,
+and the bounded alpha overlay is composed in the photo's upper-left region
+before relief generation. Results include placement and provenance without a
+local source path. A synthetic service regression compares the output against
+an uncomposited photo, inspects the closed mesh and positive volume, verifies
+both original image bytes remain unchanged, and rejects missing or invalid logo
+references and use on non-X01 templates. Focused magnet/lightbox regressions
+passed 6/6; the final logo regression passed 1/1. The Rust image bridge tests
+passed 2/2, Vitest 156/156, and the production frontend build passed with
+existing OCCT externalization and chunk-size warnings. Outgoing files are the
+X01 UI, typed Rust bridge, image schema/API/queue, image tests and sanitized
+catalog/register/progress records. No user image, private path, credential or
+generated artifact is included. Physical insert fit and slicer acceptance
+remain external.
+
+## Stage B X06 optional enclosure cable opening — 2026-12-24
+
+The optional rear-shell cable opening is a bounded rectangular subtraction
+through the right enclosure wall. Width and height must be supplied together;
+the service rejects a missing enclosure, undersized opening, excessive depth,
+or an opening wider than the actual panel side. The report records side and
+dimensions without exposing a local source path. Synthetic service coverage
+compares volume against the closed shell, verifies unchanged outer bounds,
+closed consistent mesh edges, original image preservation and invalid-input
+rejection. Focused X06 service tests passed 5/5; Rust typed bridge tests passed
+2/2; Vitest passed 156/156; the frontend production build passed with existing
+OCCT externalization and chunk-size warnings; Rust formatting passed. X06 stays
+partial because electrical design, strain relief, service access and physical
+or slicer acceptance remain open. The outgoing files are the bounded image
+recipe, Rust request validation, Studio controls, synthetic geometry tests and
+sanitized catalog/register/progress documentation. No user images, credentials,
+private paths, artifacts or proprietary model data are included.
+
+## Stage B direct mesh source conversion and output gates — 2026-12-24
+
+Direct external mesh jobs now convert their catalog STL input to bounded OBJ
+before calling AutoRemesher, Instant Meshes or Blender. The prior direct queue
+path copied input bytes to an OBJ-named file and did not match the desktop
+STL contract. Direct quad-remesh and Blender requests can also set an optional
+maximum sampled surface deviation. The service rejects over-limit or
+unmeasurable output in the provider validation callback, before publication;
+with no limit, existing workflows retain diagnostic reporting behavior. The
+Tauri bridge and UI carry the optional limit and report its gate status.
+Synthetic direct-job regressions cover both provider families and both failure
+states; the external executables remain mocked and are not claimed as engine
+acceptance. `python -m pytest -q tests/test_service.py -k "quad_remesh_job_validates or direct_mesh_quality_gate or quad_remesh_job_cancellation or blender_mesh_job_routes or instant_meshes_selection or authentication_and_validation"` passed 9/9. The broad service run in the
+sandbox-managed temp root had 232 passes and 7 unrelated artifact-upload
+failures where `.partial` source files disappeared at `os.replace`; all seven
+failed cases passed again with a workspace-local pytest temp root using
+`python -m pytest -q --basetemp .pytest-b5-diagnostic` and the seven named
+failed cases. `cargo test --manifest-path src-tauri/Cargo.toml --lib
+mesh_engine_options_accept_optional_surface_deviation_gate` passed 1/1;
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. `npm.cmd
+test -- --run` passed 156/156; `npm.cmd run build` passed with existing OCCT
+externalization and large-chunk warnings. The
+outgoing files are the queue/API, typed Tauri options, Studio UI, synthetic
+tests and sanitized B5/register/progress documentation. No user model data,
+credentials, private paths, or generated artifacts are included.

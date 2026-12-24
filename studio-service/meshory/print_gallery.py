@@ -1,0 +1,35 @@
+"""Executable print presets and the schemas used by their processing routes."""
+
+from .decorative_insert import DecorativeInsert
+from .image_tools import ImageRecipe
+from .nameplate import Nameplate
+from .phone_stand import PhoneStand
+from .multicolor_sign import MulticolorSign
+from .print_primitives import Coaster, Keychain, Spacer
+from .gridfinity import GridfinityBin
+from .trophy import Trophy
+from .print_primitives import TextMesh
+
+
+def print_gallery(cutter_schema, svg_schema):
+    presets = [
+        ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
+        ("X01", "Custom photo magnet", "magnet", "Photo relief with optional composited PNG/JPEG logo or raised text and separately attached magnet inserts.", ImageRecipe.model_json_schema()),
+        ("X06", "Lightbox diffuser panel", "lightbox", "Grayscale backlit image panel with a bounded thick perimeter. Enclosure and lighting hardware are separate.", ImageRecipe.model_json_schema()),
+        ("X07", "Layered filament relief", "layered_relief", "Brightness-quantized relief with real 3MF material assignments on discrete height layers.", ImageRecipe.model_json_schema()),
+        ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),
+        ("P31", "Instant cookie cutter maker", "svg", "Bounded concave or nested SVG contours with tapered cutter walls.", cutter_schema),
+        ("X12", "Stencil", "stencil", "Up to 16 closed polygon/path contours extruded to STL or 3MF; nested contours become through-holes and nested islands follow even-odd fill.", svg_schema),
+        ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
+        ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),
+        ("T28", "Font to 3D", "text", "Create a dimensioned raised Aileron text relief; font provenance and license are reported.", TextMesh.model_json_schema()),
+        ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),
+        ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
+        ("X09", "Trophy", "trophy", "Dimensioned cup with optional fused side handles and raised inscription plaque; recessed engraving and strength acceptance remain open.", Trophy.model_json_schema()),
+        ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance and optional fused flange.", Spacer.model_json_schema()),
+        ("X11", "Gridfinity organizer", "gridfinity", "42 mm pitch, per-cell mating feet, 6.5 × 2.4 mm magnet recesses and optional 4.4 mm stacking lip; configurable 0.1–0.5 mm per-side XY clearance (0.25 mm nominal). Physical fit is unverified.", GridfinityBin.model_json_schema()),
+        ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),
+        ("X15", "Decorative insert", "decorative_insert", "Patterned insert with per-side clearance.", DecorativeInsert.model_json_schema()),
+    ]
+    return [{"id":id, "name":name, "version":1, "editor":editor, "description":description,
+             "parameter_schema":schema} for id,name,editor,description,schema in presets]

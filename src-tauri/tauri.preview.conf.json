@@ -1,0 +1,11 @@
+{
+  "productName": "ModelVault Preview",
+  "identifier": "app.modelvault.preview",
+  "app": {
+    "windows": [
+      {
+        "title": "ModelVault Development Preview"
+      }
+    ]
+  }
+}

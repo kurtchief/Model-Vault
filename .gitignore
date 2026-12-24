@@ -4,3 +4,13 @@ src-tauri/target/
 *.db
 *.db-wal
 *.db-shm
+src-tauri/gen/
+src-tauri/icons/*
+!src-tauri/icons/icon.ico
+!src-tauri/icons/source.png
+artifacts/validation/
+studio-service/.venv/
+studio-service/.data/
+studio-service/**/__pycache__/
+studio-service/.pytest_cache/
+studio-engines/**/.venv/

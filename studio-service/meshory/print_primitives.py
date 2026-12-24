@@ -1,0 +1,394 @@
+"""Dimension-driven, closed binary STL primitives in millimeters."""
+
+import math
+import struct
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .mesh import Cancelled, process_stl
+from .mesh_edit import normal
+from .phone_stand import PhoneStand, stand_triangles
+from .nameplate import Nameplate, create_nameplate
+from .text_geometry import write_text_relief
+from .decorative_insert import DecorativeInsert, create_insert
+from .multicolor_sign import MulticolorSign, create_multicolor_sign
+from .gridfinity import GridfinityBin, create_gridfinity
+from .trophy import Trophy, create_trophy
+from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
+from .text_overlay import add_text_overlay, subtract_text_cut
+from .image_overlay import add_image_relief
+
+Dimension = Annotated[float, Field(gt=0, le=500)]
+Height = Annotated[float, Field(gt=0, le=100)]
+Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
+class LayerMaterials(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    base_color: Color
+    top_color: Color
+    top_height: Height
+
+    def validate_height(self, height):
+        if self.top_height >= height or self.base_color.lower() == self.top_color.lower():
+            raise ValueError("Material layers need distinct colors and positive base height")
+
+
+class Plate(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["plate"]
+    width: Dimension
+    depth: Dimension
+    height: Height
+    materials: LayerMaterials | None = None
+
+    @model_validator(mode="after")
+    def material_layers(self):
+        if self.materials:
+            self.materials.validate_height(self.height)
+        return self
+
+
+class Disc(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["disc"]
+    diameter: Dimension
+    height: Height
+    hole_diameter: Annotated[float, Field(ge=0, le=500)] = 0
+    materials: LayerMaterials | None = None
+
+    @model_validator(mode="after")
+    def hole_fits(self):
+        if self.hole_diameter >= self.diameter:
+            raise ValueError("Hole diameter must be smaller than the disc")
+        if self.materials:
+            self.materials.validate_height(self.height)
+        return self
+
+
+class Coaster(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["coaster"]
+    diameter: Annotated[float, Field(ge=50, le=150)]
+    height: Annotated[float, Field(ge=2, le=8)]
+    rim_height: Annotated[float, Field(ge=0, le=3)] = 1.2
+    rim_width: Annotated[float, Field(ge=1, le=12)] = 2.5
+    text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
+    text_style: Literal["raised", "recessed"] = "raised"
+    image_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
+    art_relief: Annotated[float, Field(ge=0.4, le=2)] = 1.0
+
+    @model_validator(mode="after")
+    def rim_fits(self):
+        if self.height + self.rim_height > 10:
+            raise ValueError("Coaster rim and total height exceed the supported bounds")
+        if self.text is None and self.text_height != 0.8:
+            raise ValueError("Text height requires coaster text")
+        if self.text is None and self.text_style != "raised":
+            raise ValueError("Text style requires coaster text")
+        if self.text is not None and not any(character.isalnum() for character in self.text):
+            raise ValueError("Coaster text needs at least one letter or digit")
+        if self.image_sha256 is None and self.art_relief != 1.0:
+            raise ValueError("Art relief depth requires a coaster image")
+        return self
+
+
+class Keychain(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["keychain"]
+    width: Annotated[float, Field(ge=15, le=150)]
+    depth: Annotated[float, Field(ge=8, le=80)]
+    height: Annotated[float, Field(ge=1, le=15)]
+    hole_diameter: Annotated[float, Field(ge=2, le=12)]
+    edge: Annotated[float, Field(ge=0.8, le=10)]
+    text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
+    text_style: Literal["raised", "recessed"] = "raised"
+    image_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
+    art_relief: Annotated[float, Field(ge=0.4, le=2)] = 1.0
+
+    @model_validator(mode="after")
+    def hole_fits(self):
+        if self.hole_diameter + 2*self.edge >= self.depth or self.hole_diameter + 2*self.edge >= self.width:
+            raise ValueError("Attachment hole and edge clearance must fit inside the body")
+        if self.text is None and self.text_height != 0.8:
+            raise ValueError("Text height requires keychain text")
+        if self.text is None and self.text_style != "raised":
+            raise ValueError("Text style requires keychain text")
+        if self.image_sha256 is None and self.art_relief != 1.0:
+            raise ValueError("Art relief depth requires keychain artwork")
+        if self.image_sha256 is not None and self.text is not None:
+            raise ValueError("Use either a keychain logo image or an inscription")
+        if self.image_sha256 is not None and (
+            self.width - (self.hole_diameter + 2 * self.edge + 4) < 8
+            or self.depth - 2 * (self.edge + 2) < 5
+        ):
+            raise ValueError("Keychain artwork needs a bounded clear area away from the hole")
+        if self.text is not None:
+            available_width = self.width - (self.hole_diameter + 2 * self.edge + 4)
+            if (not any(character.isalnum() for character in self.text)
+                    or available_width < 8 or self.depth - 2 * (self.edge + 2) < 5):
+                raise ValueError("Keychain text needs a printable region clear of the attachment hole")
+        return self
+
+
+class Spacer(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["spacer"]
+    outer_diameter: Annotated[float, Field(ge=4, le=150)]
+    nominal_bore: Annotated[float, Field(ge=1, le=100)]
+    clearance: Annotated[float, Field(ge=-0.2, le=1.5)]
+    height: Annotated[float, Field(ge=1, le=100)]
+    flange_diameter: Annotated[float, Field(ge=0, le=200)] = 0
+    flange_height: Annotated[float, Field(ge=0.8, le=10)] = 2
+
+    @model_validator(mode="after")
+    def wall_fits(self):
+        bore = self.nominal_bore + self.clearance
+        if bore < 1 or (self.outer_diameter - bore)/2 < 0.8:
+            raise ValueError("Spacer needs a bore of at least 1 mm and a wall of at least 0.8 mm")
+        if self.flange_diameter and self.flange_diameter < self.outer_diameter + 2:
+            raise ValueError("Flange diameter must exceed spacer diameter by at least 2 mm")
+        if self.flange_diameter and (self.flange_diameter - bore)/2 < 1:
+            raise ValueError("Flange needs at least 1 mm of radial material around the bore")
+        return self
+
+
+class TextMesh(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["text_3d"]
+    text: Annotated[str, Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")]
+    width: Annotated[float, Field(ge=10, le=300)]
+    depth: Annotated[float, Field(ge=8, le=150)]
+    base: Annotated[float, Field(ge=0.8, le=20)]
+    relief: Annotated[float, Field(ge=0.4, le=10)]
+    font: Literal["aileron_regular"] = "aileron_regular"
+
+    @model_validator(mode="after")
+    def check_text(self):
+        if not any(character.isalnum() for character in self.text):
+            raise ValueError("Text needs at least one letter or digit")
+        return self
+
+
+Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | TextMesh | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy, Field(discriminator="shape")]
+
+
+def keychain_triangles(recipe):
+    # Cast rays from the offset hole to the rectangular boundary. Include corner
+    # directions so the outer boundary follows the rectangle exactly.
+    x, y, z = recipe["width"]/2, recipe["depth"]/2, recipe["height"]
+    r = recipe["hole_diameter"]/2
+    cx = -x + recipe["edge"] + r
+    corners = [(-x,-y),(x,-y),(x,y),(-x,y)]
+    angles = [math.atan2(b, a-cx) % math.tau for a,b in corners]
+    angles.extend(a for i in range(96) for a in [math.tau*i/96]
+                  if all(abs((a-c+math.pi)%math.tau-math.pi)>1e-7 for c in angles[:4]))
+    angles.sort()
+    outer, inner = [], []
+    for angle in angles:
+        dx, dy = math.cos(angle), math.sin(angle)
+        tx = ((x-cx) if dx > 0 else (-x-cx))/dx if abs(dx)>1e-12 else math.inf
+        ty = (y if dy > 0 else -y)/dy if abs(dy)>1e-12 else math.inf
+        t = min(tx,ty)
+        outer.append((cx+t*dx,t*dy))
+        inner.append((cx+r*dx,r*dy))
+    def at(points, i, h):
+        return (*points[i],h)
+    for i in range(len(angles)):
+        j = (i+1)%len(angles)
+        ob, oj, ot, tj = at(outer,i,0),at(outer,j,0),at(outer,i,z),at(outer,j,z)
+        ib, ij, it, kj = at(inner,i,0),at(inner,j,0),at(inner,i,z),at(inner,j,z)
+        yield ob,oj,tj
+        yield ob,tj,ot
+        yield ib,kj,ij
+        yield ib,it,kj
+        yield ot,tj,kj
+        yield ot,kj,it
+        yield ob,ij,oj
+        yield ob,ib,ij
+
+
+def coaster_triangles(recipe):
+    count = 96
+    radius = recipe["diameter"] / 2
+    floor_z = recipe["height"]
+    rim_z = floor_z + recipe["rim_height"]
+    inner_radius = radius - recipe["rim_width"] if recipe["rim_height"] else radius
+
+    def ring(r, z):
+        return [(r * math.cos(math.tau * i / count),
+                 r * math.sin(math.tau * i / count), z) for i in range(count)]
+
+    outer_bottom, outer_top = ring(radius, 0), ring(radius, rim_z)
+    inner_floor = ring(inner_radius, floor_z)
+    inner_rim_top = ring(inner_radius, rim_z)
+    bottom_center = (0, 0, 0)
+    floor_center = (0, 0, floor_z)
+    for i in range(count):
+        j = (i + 1) % count
+        yield bottom_center, outer_bottom[j], outer_bottom[i]
+        yield outer_bottom[i], outer_bottom[j], outer_top[j]
+        yield outer_bottom[i], outer_top[j], outer_top[i]
+        yield floor_center, inner_floor[i], inner_floor[j]
+        if recipe["rim_height"]:
+            yield inner_floor[i], inner_rim_top[i], inner_rim_top[j]
+            yield inner_floor[i], inner_rim_top[j], inner_floor[j]
+            yield inner_rim_top[i], outer_top[i], outer_top[j]
+            yield inner_rim_top[i], outer_top[j], inner_rim_top[j]
+
+
+def primitive_triangles(recipe):
+    if recipe["shape"] == "spacer":
+        yield from primitive_triangles({"shape":"disc", "diameter":recipe["outer_diameter"],
+                                        "hole_diameter":recipe["nominal_bore"] + recipe["clearance"],
+                                        "height":recipe["height"]})
+        return
+    if recipe["shape"] == "keychain":
+        yield from keychain_triangles(recipe)
+        return
+    if recipe["shape"] == "coaster":
+        yield from coaster_triangles(recipe)
+        return
+    if recipe["shape"] == "phone_stand":
+        yield from stand_triangles(recipe)
+        return
+    if recipe["shape"] == "plate":
+        x,y,z = recipe["width"]/2, recipe["depth"]/2, recipe["height"]
+        v = [(-x,-y,0),(x,-y,0),(x,y,0),(-x,y,0),(-x,-y,z),(x,-y,z),(x,y,z),(-x,y,z)]
+        for a,b,c in ((0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),
+                      (1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,0,4),(3,4,7)):
+            yield v[a],v[b],v[c]
+        return
+    count, radius, height = 96, recipe["diameter"]/2, recipe["height"]
+    hole = recipe["hole_diameter"]/2
+    def circle(r,z):
+        return [(r*math.cos(2*math.pi*i/count),r*math.sin(2*math.pi*i/count),z) for i in range(count)]
+    bottom, top = circle(radius,0), circle(radius,height)
+    inner_bottom, inner_top = circle(hole,0), circle(hole,height)
+    for i in range(count):
+        j = (i+1)%count
+        yield bottom[i],bottom[j],top[j]
+        yield bottom[i],top[j],top[i]
+        if hole:
+            yield inner_top[i],top[i],top[j]
+            yield inner_top[i],top[j],inner_top[j]
+            yield inner_bottom[i],bottom[j],bottom[i]
+            yield inner_bottom[i],inner_bottom[j],bottom[j]
+            yield inner_bottom[i],inner_top[j],inner_bottom[j]
+            yield inner_bottom[i],inner_top[i],inner_top[j]
+        else:
+            yield (0,0,height),top[i],top[j]
+            yield (0,0,0),bottom[j],bottom[i]
+
+
+def create_primitive(recipe: dict, destination: Path, progress, cancelled,
+                    image_source: Path | None = None):
+    if recipe["shape"] == "trophy":
+        return create_trophy(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "gridfinity":
+        return create_gridfinity(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "multicolor_sign":
+        return create_multicolor_sign(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "nameplate":
+        return create_nameplate(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "text_3d":
+        return write_text_relief(recipe, destination, progress, cancelled, "T28")
+    if recipe["shape"] == "decorative_insert":
+        return create_insert(recipe, destination, progress, cancelled)
+    triangles = list(primitive_triangles(recipe))
+    coaster_art = None
+    keychain_art = None
+    if recipe["shape"] == "coaster" and recipe.get("image_sha256"):
+        if image_source is None:
+            raise ValueError("Coaster artwork source is unavailable")
+        open_radius = recipe["diameter"] / 2 - (recipe["rim_width"] if recipe["rim_height"] else 0)
+        image_side = max(2.0, (open_radius - 2.0) * math.sqrt(2))
+        triangles, coaster_art = add_image_relief(
+            triangles, image_source, recipe["image_sha256"], image_side, image_side,
+            recipe["height"], recipe["art_relief"], cancelled,
+            lambda value: progress(0.2 + 0.2 * value))
+    elif recipe["shape"] == "keychain" and recipe.get("image_sha256"):
+        if image_source is None:
+            raise ValueError("Keychain artwork source is unavailable")
+        available_width = recipe["width"] - (recipe["hole_diameter"] + 2 * recipe["edge"] + 4)
+        start_x = -recipe["width"] / 2 + recipe["edge"] + recipe["hole_diameter"] + 2
+        end_x = recipe["width"] / 2 - recipe["edge"]
+        available_depth = recipe["depth"] - 2 * (recipe["edge"] + 2)
+        triangles, keychain_art = add_image_relief(
+            triangles, image_source, recipe["image_sha256"], available_width,
+            available_depth, recipe["height"], recipe["art_relief"], cancelled,
+            lambda value: progress(0.2 + 0.2 * value),
+            center_x_mm=(start_x + end_x) / 2)
+    if recipe["shape"] == "spacer" and recipe.get("flange_diameter", 0) > 0:
+        flange_height = recipe.get("flange_height", 2)
+        # Raise the spacer body onto the annular flange and union the touching solids.
+        body_triangles = [tuple((x, y, z + flange_height) for x, y, z in tri)
+                          for tri in triangles]
+        bore = recipe["nominal_bore"] + recipe["clearance"]
+        flange = primitive_triangles({"shape":"disc", "diameter":recipe["flange_diameter"],
+                                      "hole_diameter":bore, "height":flange_height})
+        solid = union_closed_meshes((from_triangles(body_triangles), from_triangles(flange)))
+        triangles = list(to_triangles(solid))
+    text_report = None
+    if recipe["shape"] == "keychain" and recipe.get("text"):
+        available_width = recipe["width"] - (recipe["hole_diameter"] + 2 * recipe["edge"] + 4)
+        start_x = -recipe["width"] / 2 + recipe["edge"] + recipe["hole_diameter"] + 2
+        end_x = recipe["width"] / 2 - recipe["edge"]
+        overlay = (add_text_overlay if recipe["text_style"] == "raised"
+                   else subtract_text_cut)
+        triangles, text_report = overlay(
+            triangles, recipe["text"], available_width,
+            recipe["depth"] - 2 * (recipe["edge"] + 2), recipe["height"],
+            recipe["text_height"], (start_x + end_x) / 2, 0,
+            cancelled, lambda value: progress(0.4 + 0.4 * value))
+    elif recipe["shape"] == "coaster" and recipe.get("text"):
+        open_radius = recipe["diameter"] / 2 - recipe["rim_width"]
+        text_width = open_radius * 1.1
+        text_depth = open_radius * 0.45
+        overlay = (add_text_overlay if recipe["text_style"] == "raised"
+                   else subtract_text_cut)
+        triangles, text_report = overlay(
+            triangles, recipe["text"], text_width, text_depth, recipe["height"],
+            recipe["text_height"], 0, 0,
+            cancelled, lambda value: progress(0.4 + 0.4 * value))
+    created = False
+    try:
+        with destination.open("xb") as output:
+            created = True
+            output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
+            for i, points in enumerate(triangles):
+                if i % 64 == 0:
+                    if cancelled():
+                        raise Cancelled()
+                    progress(0.5 * i/len(triangles))
+                output.write(struct.pack("<12fH", *normal(points), *(x for p in points for x in p), 0))
+        result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
+        if result["degenerate_triangles"]:
+            raise ValueError("Dimensions are too small for binary STL precision")
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
+    details = {}
+    if recipe["shape"] == "keychain":
+        details = {"template":"X02", "fit_report":{"artwork":keychain_art}}
+    elif recipe["shape"] == "coaster":
+        details = {"template":"X05", "fit_report":{
+            "diameter_mm":recipe["diameter"], "body_thickness_mm":recipe["height"],
+            "rim_height_mm":recipe["rim_height"], "rim_width_mm":recipe["rim_width"],
+            "artwork":coaster_art}}
+    elif recipe["shape"] == "spacer":
+        bore = recipe["nominal_bore"] + recipe["clearance"]
+        details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,
+                   "radial_wall_mm":(recipe["outer_diameter"]-bore)/2,
+                   "diametral_clearance_mm":recipe["clearance"],
+                   "flange_diameter_mm":recipe.get("flange_diameter", 0) or None,
+                   "flange_height_mm":recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0,
+                   "overall_height_mm":recipe["height"] + (recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0)}}
+    if text_report:
+        details["text_overlay"] = text_report
+    return {**result, "format": "stl", "units": "mm", **details}
