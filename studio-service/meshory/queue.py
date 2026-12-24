@@ -33,6 +33,7 @@ from .glb_batch import compress_glb_batch
 from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
                            stl_to_obj, stl_to_ply, ply_to_stl)
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
+from .mesh_deviation import sampled_surface_deviation
 from .blender_adapter import run_blender_operation
 
 
@@ -663,7 +664,6 @@ class Queue:
                     engine_name = "AutoRemesher" if engine_id == "autoremesher" else "Instant Meshes"
                     raise ValueError(f"Optional {engine_name} engine is unavailable")
                 obj_to_stl(source, converted, lambda _p: None, cancelled)
-                converted.unlink(missing_ok=True)
                 copy_obj_without_material_libraries(source, engine_input, cancelled)
 
                 def validate_remesh(path):
@@ -674,6 +674,7 @@ class Queue:
                     converted_obj = obj_to_stl(path, validation_stl, lambda _p: None, cancelled)
                     topology = inspect_print(validation_stl, 1.0, lambda _p: None, cancelled)
                     actual_quads = converted_obj["quad_faces"]
+                    deviation = sampled_surface_deviation(converted, validation_stl, cancelled)
                     return {"valid": converted_obj["triangles"] > 0 and actual_quads > 0,
                             "capability": "quad_remesh", "triangles": converted_obj["triangles"],
                             "quad_faces": actual_quads,
@@ -682,7 +683,8 @@ class Queue:
                             "closed_consistent_edges": topology["closed_consistent_edges"],
                             "boundary_edges": topology["boundary_edges"],
                             "nonmanifold_edges": topology["nonmanifold_edges"],
-                            "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"]}
+                            "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"],
+                            "surface_deviation": deviation}
 
                 def publish_remesh(path, _checksum, _metadata):
                     shutil.copyfile(path, temp)
@@ -698,7 +700,6 @@ class Queue:
                 if engine is None:
                     raise ValueError("Optional Blender engine is unavailable")
                 obj_to_stl(source, converted, lambda _p: None, cancelled)
-                converted.unlink(missing_ok=True)
                 copy_obj_without_material_libraries(source, engine_input, cancelled)
 
                 def validate_blender_output(path):
@@ -712,13 +713,15 @@ class Queue:
                     quad_required = request["engine_operation"] == "quad_remesh"
                     valid = converted_obj["triangles"] > 0 and (
                         not quad_required or converted_obj["quad_faces"] > 0)
+                    deviation = sampled_surface_deviation(converted, validation_stl, cancelled) if quad_required else None
                     return {"valid": valid, "capability": request["engine_operation"],
                             "triangles": converted_obj["triangles"],
                             "quad_faces": converted_obj["quad_faces"],
                             "closed_consistent_edges": topology["closed_consistent_edges"],
                             "boundary_edges": topology["boundary_edges"],
                             "nonmanifold_edges": topology["nonmanifold_edges"],
-                            "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"]}
+                            "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"],
+                            **({"surface_deviation": deviation} if deviation is not None else {})}
 
                 def publish_blender_output(path, _checksum, _metadata):
                     shutil.copyfile(path, temp)

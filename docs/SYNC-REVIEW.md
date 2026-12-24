@@ -1698,3 +1698,16 @@ tests for valid payloads and rejected values. Outgoing files are
 `src/StudioWorkspace.tsx` and `src/StudioWorkspace.test.tsx`, plus this progress
 and review record. The production frontend build passed and the focused UI test
 passed 4/4; no external execution is claimed.
+
+The current local B5 diagnostic increment adds a bounded symmetric sampled
+surface-distance report for quad-remesh output. It samples source/output
+vertices plus triangle centroids against the opposite surface using a CPU AABB
+tree, reports sampled maximum/RMS distance with model units, and explicitly
+labels the method as non-certified. Inputs over 50,000 triangles return a
+bounded `not_computed` status. Outgoing files are `studio-service/meshory/mesh_deviation.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_mesh_deviation.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md` and
+`docs/PROGRESS.md`. The focused deviation/queue tests passed 7/7; the optional
+provider suite passed 37/37; frontend build and focused UI tests passed. No
+external engine or user model data is part of the increment.

@@ -5,9 +5,10 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published commit
-  `7702acb` (version `1.2.0`, Blender mesh controls). Remote PR head
+  `191955f` (version `1.2.0`, Blender parameter tests). Remote PR head
   matches. The current uncommitted follow-up exposes Blender decimation,
-  smoothing, transform and UV operations with tested parameter builders.
+  smoothing, transform and UV operations with sampled geometry-deviation
+  reporting for quad-remesh output.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -20,9 +21,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd` and `7702acb` are published to
+- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd`, `7702acb` and `191955f` are published to
   `codex/meshory-development`; draft PR #1 includes the provider and UI update.
-  No push-triggered Actions run was returned for `7702acb`.
+  No push-triggered Actions run was returned for `191955f`.
   Windows validation
   #155 passed 153/153 and dependency audit #150 passed for
   body/gap invariance. The latest full
@@ -50,14 +51,14 @@
   from external acceptance.
 - **Current task:** B5 mesh-engine UI integration. Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
-  controls. Latest full UI test passed 152/152; targeted parameter-builder
-  regression passed 4/4 and the production frontend build passed; IPC
-  checks pass. The focused service run passed 31/31 when run serially; one
-  earlier concurrent run hit Windows temp-directory cleanup contention in the
-  existing timeout regression, and that case passed alone. Rust format, 7
+  controls. Latest UI build passed and focused UI tests passed 4/4; latest
+  focused provider/deviation suite passed 37/37. IPC checks pass. One earlier
+  concurrent run hit Windows temporary-directory cleanup contention in the
+  existing timeout regression; isolated and serial reruns passed. Rust format, 7
   focused Rust tests and `cargo check --lib` passed for the Tauri command
-  boundary. No external engine has run. Next: geometric deviation reporting,
-  real-engine acceptance when available, and template integrations. The engine
+  boundary. No external engine has run. Next: test sampled deviation across
+  varied geometry and define justified tolerance policy; real-engine acceptance
+  remains unavailable. The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.
   The filtered service/provider suite passes **38/38**, covering provider

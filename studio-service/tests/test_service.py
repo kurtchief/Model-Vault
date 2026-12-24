@@ -128,6 +128,8 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
         validation = validate_output(output)
         assert validation["valid"] and validation["closed_consistent_edges"]
         assert validation["quad_faces"] == 6 and validation["quad_count_delta"] == -94
+        assert validation["surface_deviation"]["status"] == "sampled"
+        assert validation["surface_deviation"]["max_distance"] == pytest.approx(0, abs=1e-12)
         import hashlib
         digest = hashlib.sha256(output.read_bytes()).hexdigest()
         published = publish_output(output, digest, {"validation": validation})
@@ -147,6 +149,7 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
         assert result["result"]["format"] == "obj"
         assert result["result"]["validation"]["closed_consistent_edges"] is True
         assert result["result"]["validation"]["quad_faces"] == 6
+        assert result["result"]["validation"]["surface_deviation"]["rms_distance"] == pytest.approx(0, abs=1e-12)
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
         derived = client.get("/v1/artifacts/" + result["result"]["sha256"], headers=AUTH).content
         assert b"mtllib" not in derived
