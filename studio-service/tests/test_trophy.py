@@ -141,3 +141,21 @@ def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
     assert result["fit_report"]["engraving"] is False
     assert result["degenerate_triangles"] == 0
     assert result["triangles"] == assert_closed_stl(destination.read_bytes())
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH,
+                               json={**recipe(), "handles":True, "inscription":"MVP 2026"})
+        assert response.status_code == 201
+        job = client.get("/v1/jobs/" + response.json()["id"], headers=AUTH).json()
+        for _ in range(500):
+            if job["status"] in ("completed", "failed", "cancelled", "interrupted"):
+                break
+            time.sleep(0.02)
+            job = client.get("/v1/jobs/" + response.json()["id"], headers=AUTH).json()
+        assert job["status"] == "completed", job.get("error")
+        assert job["result"]["fit_report"]["raised_inscription"] is True
+        assert job["result"]["fit_report"]["handles"] is True
+        package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+    with ZipFile(io.BytesIO(package)) as archive:
+        model = ET.fromstring(archive.read("3D/3dmodel.model"))
+    assert model.findall(".//m:triangle", NS)

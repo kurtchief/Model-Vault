@@ -2144,7 +2144,9 @@ credentials or model-library content is included.
 
 X09 now accepts a bounded ASCII inscription and raises bundled Aileron text on
 a small plaque fused to the trophy base through Manifold. The STL regression
-checks text/font provenance, closed edges and zero degenerate facets. This
+checks text/font provenance, closed edges and zero degenerate facets; a FastAPI
+integration job combines the plaque and optional handles and completes 3MF
+output. This
 feature is not recessed engraving; structural and physical acceptance also
 remain open. The full Studio suite passed 230/230 in 293.85 seconds, Vitest
 passed 156/156, and the frontend build passed in 15.03 seconds. Outgoing code is
