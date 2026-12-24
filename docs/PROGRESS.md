@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `17ffac9` (version `1.2.0`, Boolean workflow nodes). Local has nine
+  `643315f` (version `1.2.0`, Boolean integration validation). Local has ten
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
