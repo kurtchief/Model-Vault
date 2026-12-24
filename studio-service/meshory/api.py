@@ -43,7 +43,7 @@ class JobRequest(BaseModel):
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
     target_quads: Annotated[int, Field(ge=4, le=25_000)] | None = None
     remesher: Literal["autoremesher", "instant_meshes"] = "autoremesher"
-    engine_operation: Literal["quad_remesh", "decimate", "smooth", "transform", "uv_unwrap"] | None = None
+    engine_operation: Literal["quad_remesh", "decimate", "smooth", "transform", "uv_unwrap", "cleanup"] | None = None
     engine_parameters: dict = Field(default_factory=dict)
     source_format: Literal["glb", "zip"] | None = None
     compression_level: Annotated[int, Field(ge=1, le=9)] = 6

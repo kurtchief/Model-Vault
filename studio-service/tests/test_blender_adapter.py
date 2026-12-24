@@ -13,6 +13,8 @@ def test_blender_settings_are_bounded_and_normalized():
         "operation": "quad_remesh", "target_faces": 4000, "seed": 0,
         "preserve_sharp": False, "preserve_boundary": False}
     assert adapter.blender_settings("decimate", {"ratio": 0.5})["ratio"] == 0.5
+    assert adapter.blender_settings("cleanup", {"merge_distance": 0.001}) == {
+        "operation": "cleanup", "merge_distance": 0.001}
     assert adapter.blender_settings(
         "transform", {"translation": (0, 0, 1), "rotation_radians": (0, 0, 0),
                       "scale": (1, 1, 1)})["translation"] == [0.0, 0.0, 1.0]
@@ -20,6 +22,8 @@ def test_blender_settings_are_bounded_and_normalized():
         adapter.blender_settings("quad_remesh", {"target_faces": 3})
     with pytest.raises(ValueError):
         adapter.blender_settings("decimate", {"ratio": 0, "script": "bad"})
+    with pytest.raises(ValueError):
+        adapter.blender_settings("cleanup", {"merge_distance": float("inf")})
     with pytest.raises(ValueError):
         adapter.blender_settings("transform", {
             "translation": (0, 0, 0), "rotation_radians": (0, 0, 0),
@@ -65,9 +69,15 @@ def test_blender_headless_script_compiles_and_command_isolated(tmp_path, monkeyp
     ("smooth", {"factor": 0.2, "iterations": 4}),
     ("uv_unwrap", {"island_margin": 0.02}),
     ("decimate", {"ratio": 0.35}),
+    ("cleanup", {"merge_distance": 0.0001}),
 ])
 def test_blender_script_contains_shared_operations(operation, settings):
     normalized = adapter.blender_settings(operation, settings)
     assert normalized["operation"] == operation
     assert f'operation == "{operation}"' in adapter._SCRIPT
+
+
+def test_blender_cleanup_merges_close_vertices_and_recalculates_normals():
+    assert "bpy.ops.mesh.merge_by_distance" in adapter._SCRIPT
+    assert "bpy.ops.mesh.normals_make_consistent(inside=False)" in adapter._SCRIPT
 

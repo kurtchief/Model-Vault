@@ -9,7 +9,7 @@ from typing import Callable
 
 from .mesh_engines import MeshEngine, run_mesh_engine
 
-BLENDER_OPERATIONS = {"quad_remesh", "decimate", "smooth", "transform", "uv_unwrap"}
+BLENDER_OPERATIONS = {"quad_remesh", "decimate", "smooth", "transform", "uv_unwrap", "cleanup"}
 MAX_TARGET_FACES = 25_000
 
 _SCRIPT = r'''
@@ -64,6 +64,12 @@ for obj in objects:
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.smart_project(island_margin=settings["island_margin"])
+        bpy.ops.object.mode_set(mode="OBJECT")
+    elif operation == "cleanup":
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.merge_by_distance(distance=settings["merge_distance"])
+        bpy.ops.mesh.normals_make_consistent(inside=False)
         bpy.ops.object.mode_set(mode="OBJECT")
     obj.data.validate(verbose=False, clean_customdata=False)
 
@@ -124,9 +130,16 @@ def blender_settings(operation: str, values: dict) -> dict:
             raise ValueError("Transform scale values must be nonzero")
         return {"operation": operation, **{key: [float(x) for x in values[key]]
                 for key in ("translation", "rotation_radians", "scale")}}
+    if operation == "cleanup":
+        distance = values.get("merge_distance")
+        if (values.keys() != {"merge_distance"} or
+                not isinstance(distance, (int, float)) or isinstance(distance, bool) or
+                not math.isfinite(distance) or not 0 <= distance <= 50):
+            raise ValueError("Merge distance is outside supported bounds")
+        return {"operation": operation, "merge_distance": float(distance)}
     margin = values.get("island_margin")
     if (values.keys() != {"island_margin"} or not isinstance(margin, (int, float)) or
-            isinstance(margin, bool) or not 0 <= margin <= 0.5):
+            isinstance(margin, bool) or not math.isfinite(margin) or not 0 <= margin <= 0.5):
         raise ValueError("UV island margin is outside supported bounds")
     return {"operation": operation, "island_margin": float(margin)}
 

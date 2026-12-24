@@ -51,9 +51,13 @@ from `ProgramFiles` and `LOCALAPPDATA`. It does not scan model libraries or
 invent fixed machine-specific paths. The `/v1/models` response reports
 optional engines without exposing executable paths. Blender's advertised
 capabilities are limited to the operations wired through the current adapter:
-QuadriFlow, decimation, smoothing, transforms and UV unwrap. Native Boolean,
-broader conversion and cleanup capabilities in the comparison matrix are
-evaluated use cases, not available service operations today.
+QuadriFlow, decimation, smoothing, transforms, UV unwrap and geometry cleanup.
+Cleanup merges vertices within a bounded distance in source units, then
+recalculates normals. It does not fill holes or claim to repair arbitrary
+topology. Native Boolean and broader conversion capabilities in the comparison
+matrix are evaluated use cases, not available service operations today. The
+adapter script and settings have synthetic coverage; Blender itself is not
+installed or executed here.
 
 `run_mesh_engine` is the common local worker boundary. Engine adapters supply
 their argument builder, output validator and publisher. It copies input into

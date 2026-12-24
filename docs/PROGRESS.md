@@ -47,14 +47,14 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** E13 capability reporting accuracy. Durable quad-remesh
-  workflow integration and process-tree cancellation are committed. Blender's
-  public capability list now matches the five operations wired into its
-  adapter; unsupported native Boolean/conversion/cleanup possibilities are no
-  longer advertised. Provider tests pass 26/26; the combined engine and
-  workflow suite passed 36/36, including a Windows process-tree test. OS
-  CPU/memory quotas remain open. No optional engine is installed or has run.
-  The full service suite has not been rerun for recent focused changes.
+- **Current task:** B5 reusable Blender geometry cleanup. The optional Blender
+  adapter now supports bounded vertex merge-by-distance and normal
+  recalculation; its UI parameter, API schema, Tauri allowlist and capability
+  report are wired. Provider adapter tests pass 33/33, relevant workflow and
+  request tests pass 18/18, Studio settings tests pass 4/4, frontend build and
+  Rust library check pass. Rust format passes. Blender itself is unavailable,
+  so real execution and geometry acceptance remain unverified. CPU/memory
+  quotas and remote worker deployment remain open.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service

@@ -1954,7 +1954,12 @@ pub async fn studio_submit(
                     && o.engine_operation.as_deref().is_some_and(|v| {
                         matches!(
                             v,
-                            "quad_remesh" | "decimate" | "smooth" | "transform" | "uv_unwrap"
+                            "quad_remesh"
+                                | "decimate"
+                                | "smooth"
+                                | "transform"
+                                | "uv_unwrap"
+                                | "cleanup"
                         )
                     })
                     && o.engine_parameters

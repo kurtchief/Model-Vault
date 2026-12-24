@@ -30,8 +30,8 @@ export function validStudioTransform(scale:number,translation:number[]):boolean 
  return Number.isFinite(scale)&&scale>0&&scale<=1_000_000&&translation.length===3&&translation.every(v=>Number.isFinite(v)&&Math.abs(v)<=1_000_000);
 }
 
-export type BlenderOperation='quad_remesh'|'decimate'|'smooth'|'transform'|'uv_unwrap';
-export function blenderEngineParameters(operation:BlenderOperation,values:{targetFaces?:number;ratio?:number;factor?:number;iterations?:number;scale?:number;translation?:number[]}):Record<string,number|number[]>{
+export type BlenderOperation='quad_remesh'|'decimate'|'smooth'|'transform'|'uv_unwrap'|'cleanup';
+export function blenderEngineParameters(operation:BlenderOperation,values:{targetFaces?:number;ratio?:number;factor?:number;iterations?:number;scale?:number;translation?:number[];mergeDistance?:number}):Record<string,number|number[]>{
  if(operation==='quad_remesh'){
   if(!Number.isInteger(values.targetFaces)||values.targetFaces!<4||values.targetFaces!>25_000)throw Error('Target faces must be between 4 and 25000');
   return {target_faces:values.targetFaces!};
@@ -47,6 +47,10 @@ export function blenderEngineParameters(operation:BlenderOperation,values:{targe
  if(operation==='transform'){
   if(!validStudioTransform(values.scale??NaN,values.translation??[]))throw Error('Transform settings are outside supported bounds');
   return {translation:values.translation!,rotation_radians:[0,0,0],scale:[values.scale!,values.scale!,values.scale!]};
+ }
+ if(operation==='cleanup'){
+  if(!Number.isFinite(values.mergeDistance)||values.mergeDistance!<0||values.mergeDistance!>50)throw Error('Merge distance must be between 0 and 50');
+  return {merge_distance:values.mergeDistance!};
  }
  return {island_margin:0.02};
 }
@@ -128,7 +132,8 @@ export function StudioWorkspace(){
  const [targetQuads,setTargetQuads]=useState(1000);
  const [remesher,setRemesher]=useState<'autoremesher'|'instant_meshes'|'blender'>('autoremesher');
  const selectedMeshEngine=health?.mesh_engines?.find(engine=>engine.id===remesher);
- const [blenderOperation,setBlenderOperation]=useState<'quad_remesh'|'decimate'|'smooth'|'transform'|'uv_unwrap'>('quad_remesh');
+ const [blenderOperation,setBlenderOperation]=useState<BlenderOperation>('quad_remesh');
+ const [mergeDistance,setMergeDistance]=useState(0.001);
  const [decimateRatio,setDecimateRatio]=useState(0.5);
  const [compressionLevel,setCompressionLevel]=useState(6);
  const [compactGlbJson,setCompactGlbJson]=useState(false);
@@ -347,7 +352,7 @@ export function StudioWorkspace(){
   if(!confirm('Send a copy of this model to the selected optional mesh engine? The source remains unchanged.'))return;
   setBusy(true);setError('');try{
    const engineParameters=blenderEngineParameters(blenderOperation,{targetFaces:targetQuads,ratio:decimateRatio,
-    factor:strength,iterations,scale,translation});
+    factor:strength,iterations,scale,translation,mergeDistance});
    await invoke('studio_submit',{token,assetId:Number(selected),operation:remesher==='blender'?'blender_mesh':'quad_remesh',scale:1,translation:[0,0,0],
     meshOptions:remesher==='blender'?{engine_operation:blenderOperation,engine_parameters:engineParameters}:{remesher,target_quads:targetQuads}});
    await refreshJobs();setSection('Processing Center');
@@ -632,12 +637,13 @@ export function StudioWorkspace(){
      <p>Optional engines run through the local Studio worker. Model-Vault library features do not depend on them. Review topology and dimensions before use.</p>
      <label>Engine<select value={remesher} onChange={e=>setRemesher(e.target.value as typeof remesher)}>{(['autoremesher','instant_meshes','blender'] as const).map(id=><option key={id} value={id} disabled={!health?.mesh_engines?.some(engine=>engine.id===id&&engine.status==='available')}>{id} · {health?.mesh_engines?.some(engine=>engine.id===id&&engine.status==='available')?'available':'not detected'}</option>)}</select></label>
      {selectedMeshEngine?.status==='available'&&<p>{selectedMeshEngine.name||selectedMeshEngine.id}{selectedMeshEngine.version?' · '+selectedMeshEngine.version:''} · capabilities: {selectedMeshEngine.capabilities?.join(', ')||'reported by worker'}</p>}
-     {remesher==='blender'&&<label>Blender operation<select value={blenderOperation} onChange={e=>setBlenderOperation(e.target.value as typeof blenderOperation)}><option value="quad_remesh">QuadriFlow remesh</option><option value="decimate">Decimate</option><option value="smooth">Smooth</option><option value="transform">Transform</option><option value="uv_unwrap">UV unwrap</option></select></label>}
+     {remesher==='blender'&&<label>Blender operation<select value={blenderOperation} onChange={e=>setBlenderOperation(e.target.value as typeof blenderOperation)}><option value="quad_remesh">QuadriFlow remesh</option><option value="decimate">Decimate</option><option value="smooth">Smooth</option><option value="transform">Transform</option><option value="uv_unwrap">UV unwrap</option><option value="cleanup">Merge close vertices and recalculate normals</option></select></label>}
      {(remesher!=='blender'||blenderOperation==='quad_remesh')&&<label>Target quad faces<input type="number" min="4" max="25000" step="1" value={targetQuads} onChange={e=>setTargetQuads(Number(e.target.value))}/></label>}
      {remesher==='blender'&&blenderOperation==='decimate'&&<label>Retained ratio<input type="number" min="0.01" max="1" step="0.01" value={decimateRatio} onChange={e=>setDecimateRatio(Number(e.target.value))}/></label>}
      {remesher==='blender'&&blenderOperation==='smooth'&&<><label>Iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label><label>Factor<input type="number" min="-1" max="1" step="0.05" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label></>}
      {remesher==='blender'&&blenderOperation==='transform'&&<p>Uses the scale and translation values above with zero rotation.</p>}
      {remesher==='blender'&&blenderOperation==='uv_unwrap'&&<p>Creates a smart UV layout using a fixed 0.02 island margin.</p>}
+     {remesher==='blender'&&blenderOperation==='cleanup'&&<label>Merge distance in source units<input type="number" min="0" max="50" step="any" value={mergeDistance} onChange={e=>setMergeDistance(Number(e.target.value))}/></label>}
      <button disabled={!connected||!selected||!selectedIsStl||busy||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher)||((remesher!=='blender'||blenderOperation==='quad_remesh')&&(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25000))||(remesher==='blender'&&blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))||(remesher==='blender'&&blenderOperation==='smooth'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||strength < -1||strength>1))} onClick={()=>void runMeshEngine()}>Run optional mesh operation</button>
     </section>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>

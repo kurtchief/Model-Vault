@@ -46,7 +46,7 @@ class MeshEngine:
 ENGINE_SPECS = (
     ("blender", "Blender", "MESHORY_BLENDER_PATH",
      ("blender", "blender.exe"),
-     ("quad_remesh", "decimate", "smooth", "transform", "uv_unwrap"), ("--version",)),
+     ("quad_remesh", "decimate", "smooth", "transform", "uv_unwrap", "geometry_cleanup"), ("--version",)),
     ("autoremesher", "AutoRemesher", "MESHORY_AUTOREMESHER_PATH",
      ("autoremesher", "autoremesher.exe"), ("quad_remesh", "retopology"), ("--help",)),
     ("instant_meshes", "Instant Meshes", "MESHORY_INSTANT_MESHES_PATH",

@@ -46,9 +46,11 @@ describe('Studio workspace',()=>{
   expect(blenderEngineParameters('smooth',{factor:0.25,iterations:4})).toEqual({factor:0.25,iterations:4});
   expect(blenderEngineParameters('transform',{scale:2,translation:[1,2,3]})).toEqual({translation:[1,2,3],rotation_radians:[0,0,0],scale:[2,2,2]});
   expect(blenderEngineParameters('uv_unwrap',{})).toEqual({island_margin:0.02});
+  expect(blenderEngineParameters('cleanup',{mergeDistance:0.001})).toEqual({merge_distance:0.001});
   expect(()=>blenderEngineParameters('quad_remesh',{targetFaces:3})).toThrow();
   expect(()=>blenderEngineParameters('decimate',{ratio:0})).toThrow();
   expect(()=>blenderEngineParameters('smooth',{factor:2,iterations:1})).toThrow();
   expect(()=>blenderEngineParameters('transform',{scale:0,translation:[0,0,0]})).toThrow();
+  expect(()=>blenderEngineParameters('cleanup',{mergeDistance:51})).toThrow();
  });
 });

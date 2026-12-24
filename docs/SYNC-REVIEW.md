@@ -1801,3 +1801,18 @@ available features. `pytest -q tests/test_mesh_engines.py` passed 26/26.
 Outgoing inventory: `studio-service/meshory/mesh_engines.py`, its provider
 tests, this file, `docs/MESH-PROCESSING-ENGINES.md`,
 `docs/STAGE-B-COMPLETION.md` and `docs/PROGRESS.md`.
+
+## Stage B Blender geometry-cleanup adapter — 2026-12-24
+
+The optional Blender provider now exposes `cleanup`: a bounded merge-by-
+distance operation followed by consistent normal recalculation. Its source
+unit setting is validated in the service, constructed by the Studio UI and
+allowed by the Tauri request boundary. It does not fill holes. The adapter
+script/settings and service routing are synthetically tested; Blender is not
+installed here, so no real execution or geometry acceptance is claimed. The
+full provider adapter files passed 33/33, focused Blender/workflow service
+cases passed 18/18, Studio settings passed 4/4, the frontend build passed,
+and `cargo fmt --check` plus `cargo check --lib` passed. Outgoing files are
+`studio-service/meshory/blender_adapter.py`, `mesh_engines.py`, API and tests,
+`src/StudioWorkspace.tsx` and test, `src-tauri/src/studio.rs`, this review,
+the engine assessment, Stage B register and progress.

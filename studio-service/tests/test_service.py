@@ -103,6 +103,10 @@ def test_authentication_and_validation(tmp_path):
                                  "engine_operation": "decimate",
                                  "engine_parameters": {"ratio": 0.5},
                                  "scale": 2}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "blender_mesh", "sha256": digest,
+                                 "engine_operation": "cleanup",
+                                 "engine_parameters": {"merge_distance": 51}}).status_code == 422
 
 
 def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeypatch):
@@ -317,7 +321,7 @@ def test_blender_mesh_job_routes_to_shared_provider_and_publishes_obj(tmp_path, 
     import meshory.queue as queue_module
 
     engine = MeshEngine("blender", "Blender", Path(sys.executable),
-                        "synthetic test", ("decimate", "quad_remesh"))
+                        "synthetic test", ("decimate", "quad_remesh", "geometry_cleanup"))
     monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
     source_obj = ("mtllib external.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
                   "f 1 2 3 4\n").encode()
