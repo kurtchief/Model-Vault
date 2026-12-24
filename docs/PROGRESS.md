@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `fc90325` (version `1.2.0`, serialized Boolean validation). Local has thirteen
+  `f0f8b8c` (version `1.2.0`, live Boolean checkpoint). Local has fourteen
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -49,18 +49,18 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 reusable Boolean workflow capability. A bounded STL
-  Boolean engine now implements union, difference and intersection, and the
-  durable workflow can combine two prior closed mesh nodes. Synthetic Boolean
-  and workflow tests pass 16/16; WorkflowEditor tests pass 11/11 and the
-  frontend build passes. The full service suite (206/206), full Vitest suite
-  service suite passed 212/212 and Vitest passed 155/155 after Boolean
-  integration; Rust's last full library run passed 217 with 8 ignored before
-  the Boolean changes (no Rust code changed in that increment). The writer
-  reopens and validates the serialized STL, preserves pre-existing
-  destinations and removes its own interrupted partial output. Blender adapter cleanup is implemented but has no real Blender
-  execution on this host. Next P1: apply the shared Boolean node to another
-  concrete template workflow and add template-level acceptance evidence.
+- **Current task:** B5 reusable Boolean processing. Union, difference and
+  intersection run in durable workflows and batch requests; sources and
+  existing destinations are preserved, serialized STL is reopened and
+  validated, and cancellation removes partial output. Focused Boolean and
+  workflow tests pass 17/17, including per-item batch partial success;
+  WorkflowEditor tests pass 11/11. The last full Studio service suite passed
+  212/212, Vitest 155/155 and frontend build passed before the final batch
+  regression was added. Rust library tests passed 217 with 8 ignored; Rust
+  sources have not changed since. Blender adapter cleanup has synthetic
+  coverage only, not real Blender execution. Next P1: wire the shared Boolean
+  capability into another compatible template flow and add template-level
+  acceptance evidence.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service

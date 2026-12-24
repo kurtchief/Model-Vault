@@ -27,8 +27,10 @@ def stl(triangles=1):
     return b"test".ljust(80, b"\0") + struct.pack("<I", triangles) + record * triangles
 
 
-def closed_tetrahedron_stl():
-    a, b, c, d = (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
+def closed_tetrahedron_stl(scale=1.0, offset_x=0.0):
+    def point(x, y, z):
+        return (x * scale + offset_x, y * scale, z * scale)
+    a, b, c, d = point(0, 0, 0), point(1, 0, 0), point(0, 1, 0), point(0, 0, 1)
     triangles = ((a, c, b), (a, b, d), (a, d, c), (b, c, d))
     data = bytearray(b"synthetic tetrahedron".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
     for triangle in triangles:
@@ -256,6 +258,27 @@ def test_boolean_workflow_combines_two_prior_mesh_outputs_and_keeps_source(tmp_p
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
         output = client.get("/v1/artifacts/" + boolean["sha256"], headers=AUTH).content
         assert len(output) == 84 + struct.unpack_from("<I", output, 80)[0] * 50
+
+
+def test_boolean_workflow_runs_as_a_partial_success_batch(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        first = upload(client, closed_tetrahedron_stl())
+        second = upload(client, closed_tetrahedron_stl(scale=2, offset_x=2))
+        invalid = upload(client, b"not an STL")
+        response = client.post("/v1/workflows/batch", headers=AUTH, json={
+            "sources": [first, second, invalid],
+            "steps": [
+                {"id": "scaled", "operation": "transform_stl", "scale": 2},
+                {"id": "union", "operation": "boolean_stl", "input": "scaled",
+                 "operand": "$source", "boolean_operation": "union"}]})
+        assert response.status_code == 201, response.text
+        batch = response.json()
+        jobs = [wait_for(client, job_id) for job_id in batch["job_ids"]]
+        assert [job["status"] for job in jobs] == ["completed", "completed", "failed"]
+        assert all(job["batch_id"] == batch["id"] for job in jobs)
+        for job in jobs[:2]:
+            result = job["result"]["steps"][1]["result"]
+            assert result["format"] == "stl" and result["volume"] > 0
 
 
 def test_quad_remesh_workflow_routes_blender_through_adapter(tmp_path, monkeypatch):

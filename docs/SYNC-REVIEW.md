@@ -1847,3 +1847,13 @@ Post-integration full validation: the Studio service suite passed 212/212 in
 The earlier Rust library suite passed 217 with 8 ignored; the Boolean change
 did not modify Rust sources. The frontend production build passed with the
 existing OCCT browser-externalization and large-chunk warnings.
+
+The Boolean follow-up adds an end-to-end batch regression with two valid
+synthetic operands and one malformed source. It confirms completed/completed/
+failed per-item outcomes while the valid jobs publish validated outputs. The
+focused Boolean/workflow selection passed 17/17. No user meshes, credentials,
+private network details or machine-specific paths are in this increment.
+The outgoing files for this follow-up are `studio-service/tests/test_service.py`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review. The last
+full-suite results above predate this final focused test change and are not
+represented as rerun for it.
