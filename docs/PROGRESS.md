@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `5e074a7`; cached remote is `9575deb`, with
-  29 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `58d8572`; cached remote is `9575deb`, with
+  32 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
@@ -19,7 +19,8 @@
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
 - **Latest validation:** Studio service 218/218 (`pytest -q
-  --basetemp=.pytest-temp`, 248.07 s); full Vitest 156/156 (11.85 s);
+  --basetemp=.pytest-temp`, 248.07 s); latest focused LOD rollback tests 2/2;
+  full Vitest 156/156 (11.85 s);
   frontend production build passed (13.41 s)
   with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
@@ -37,10 +38,10 @@
   Automation Studio editor
   exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
-- **Next tasks:** add a fail-closed workflow regression for an over-limit or
-  unavailable sample and verify no staged LOD artifact is published; continue
-  B5 repair/decimation/retopology quality validation, then advance the
-  outstanding B0–B16/template register.
+- **Next tasks:** add failed-publication regression coverage for quad-remesh
+  and Blender provider output gates; continue B5 repair, Boolean and
+  decimation/retopology requirements, then advance the outstanding
+  B0–B16/template register.
 - **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
   in this environment; remote worker transport and GitHub HTTPS connectivity
   remain open. The last HTTPS attempt failed; do not retry without an actual
