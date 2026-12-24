@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `75a3ee1` (version `1.2.0`, validated indexed binary PLY polygons). Latest
-  remote remains `24c1bd2`; twelve commits are not synchronized. Current
-  increment fixes and tests cleanup of partially written segmentation ZIPs.
+  `b15efd4` (version `1.2.0`, segmentation cancellation cleanup). Local and
+  GitHub heads matched at `b15efd4`, with zero unpublished commits before the
+  current SVG rectangle increment. Keep generated `artifacts/` untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -18,9 +18,11 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Draft PR #1 is at `24c1bd2`. Windows validation #155 passed
-  153/153 and dependency audit #150 passed for body/gap invariance. The local
-  M3/socket, E01 and T24 format work is not in a new hosted run. The latest full
+- **Remote/sync:** Draft PR #1 is updated to `b15efd4`; the GitHub branch
+  comparison reports identical heads and no unpublished commits. Windows
+  validation #155 passed 153/153 and dependency audit #150 passed for
+  body/gap invariance. No hosted run for `b15efd4` had reported at the last
+  check. The latest full
   local service suite: 97/97 passed on Python 3.12.16 using a short
   workspace-local pytest
   base path; the normal sandbox temp prefix reproduced WinError 3 on two
@@ -46,15 +48,13 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** T22 packaging creates a ZIP directly at its temporary
-  destination; cancellation after one part can leave an unusable partial file.
-  Exception cleanup is now implemented and its cancellation-during-packaging
-  regression passed **1/1**. T24's
-  bounded indexed binary PLY polygon support is committed at `75a3ee1`; the
-  full service suite passed **97/97** on Python 3.12.16 in 178.03 seconds.
-  Next: inspect B5 remaining operations and implement the next concrete
-  unblocked P1 gap; keep semantic segmentation and external format acceptance
-  clearly incomplete.
+- **Current task:** Add bounded `<rect>` contours to the shared SVG extrusion
+  engine for sharp and rounded SVG rectangle inputs. Shape and transform tests
+  plus an end-to-end STL/manifold regression now pass: **10/10 SVG-focused
+  service tests passed**. The prior `b15efd4` increment is synchronized; the
+  last full service run passed 97/97, and the segmentation cancellation
+  regression passed 1/1. Next: add bounded circle/ellipse SVG contours through
+  this same engine. CSS, SVG units and slicer acceptance stay incomplete.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,

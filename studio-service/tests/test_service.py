@@ -1346,6 +1346,19 @@ def test_svg_extrusion_is_a_bounded_workflow_source_and_preserves_input(tmp_path
         assert inspected["triangles"] > 0 and inspected["degenerate_triangles"] == 0
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == svg_data
 
+        rectangle_svg = upload(client, b'<svg><g transform="translate(2 3)">'
+                               b'<rect x="0" y="0" width="12" height="8" rx="2" ry="1"/>'
+                               b'</g></svg>')
+        rectangle_response = client.post("/v1/print/svg", headers=AUTH,
+                                         json={"sha256":rectangle_svg,"width_mm":24,"height_mm":3})
+        rectangle_job = wait_for(client, rectangle_response.json()["id"])
+        assert rectangle_job["status"] == "completed", rectangle_job["error"]
+        assert rectangle_job["result"]["contours"] == 1
+        rectangle_check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":rectangle_job["result"]["sha256"]})
+        rectangle_topology = wait_for(client, rectangle_check.json()["id"])["result"]
+        assert rectangle_topology["closed_consistent_edges"] and rectangle_topology["manifold_valid"]
+
         oversized = b"<svg/>" + b" " * (256 * 1024)
         oversized_hash = upload(client, oversized)
         rejected = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":oversized_hash,"steps":[
@@ -1443,6 +1456,18 @@ def test_svg_affine_transform_functions_follow_list_order_and_bounds(tmp_path):
                             'points="0,0 2,0 2,2 0,2"/>')
     assert all(point == pytest.approx(expected) for point, expected in zip(
         _read_shape(pivoted), [(2, 0), (2, 2), (0, 2), (0, 0)]))
+    rectangle = ET.fromstring('<rect x="1" y="2" width="10" height="6" '
+                              'transform="translate(10 5) scale(2)"/>')
+    assert _read_shape(rectangle) == [(12, 9), (32, 9), (32, 21), (12, 21)]
+    rounded = ET.fromstring('<rect width="10" height="6" rx="2" ry="1"/>')
+    rounded_points = _read_shape(rounded)
+    assert len(rounded_points) == 36
+    assert [min(p[0] for p in rounded_points), min(p[1] for p in rounded_points),
+            max(p[0] for p in rounded_points), max(p[1] for p in rounded_points)] == pytest.approx(
+                [0, 0, 10, 6])
+    for attrs in ('width="0" height="2"', 'width="2" height="2" rx="-1"'):
+        with pytest.raises(ValueError):
+            _read_shape(ET.fromstring(f'<rect {attrs}/>'))
     affine = ET.fromstring('<polygon transform="matrix(1 0.5 0 1 2 3)" '
                            'points="0,0 2,0 2,2 0,2"/>')
     assert _read_shape(affine) == [(2, 3), (4, 4), (4, 6), (2, 5)]

@@ -153,9 +153,37 @@ def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
 
 
 def _read_shape(shape, inherited_transform=""):
-    if len(shape) or set(shape.attrib) - {"id","fill","points","d","transform"} or shape.attrib.get("fill") == "none":
+    allowed = {"id", "fill", "points", "d", "transform"}
+    if shape.tag in ("rect", NS + "rect"):
+        allowed = {"id", "fill", "x", "y", "width", "height", "rx", "ry", "transform"}
+    if len(shape) or set(shape.attrib) - allowed or shape.attrib.get("fill") == "none":
         raise ValueError("SVG styles and nested shapes are unsupported")
-    if shape.tag in ("polygon", NS+"polygon") and "points" in shape.attrib and "d" not in shape.attrib:
+    if shape.tag in ("rect", NS + "rect"):
+        if "width" not in shape.attrib or "height" not in shape.attrib:
+            raise ValueError("SVG rectangles require width and height")
+        x, y = number(shape.attrib.get("x", "0")), number(shape.attrib.get("y", "0"))
+        width, height = number(shape.attrib["width"]), number(shape.attrib["height"])
+        if width <= 0 or height <= 0:
+            raise ValueError("SVG rectangle dimensions must be positive")
+        rx, ry = number(shape.attrib.get("rx", shape.attrib.get("ry", "0"))), \
+            number(shape.attrib.get("ry", shape.attrib.get("rx", "0")))
+        if rx < 0 or ry < 0:
+            raise ValueError("SVG rectangle corner radii cannot be negative")
+        if rx == 0 or ry == 0:
+            points = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)]
+        else:
+            rx, ry = min(rx, width / 2), min(ry, height / 2)
+            points = []
+            for center_x, center_y, start in (
+                    (x + rx, y + ry, math.pi),
+                    (x + width - rx, y + ry, 1.5 * math.pi),
+                    (x + width - rx, y + height - ry, 0),
+                    (x + rx, y + height - ry, 0.5 * math.pi)):
+                for step in range(9):
+                    angle = start + step * math.pi / 16
+                    points.append((center_x + rx * math.cos(angle),
+                                   center_y + ry * math.sin(angle)))
+    elif shape.tag in ("polygon", NS+"polygon") and "points" in shape.attrib and "d" not in shape.attrib:
         values = [number(t) for t in tokens(shape.attrib["points"])]
         if len(values) % 2:
             raise ValueError("Polygon requires coordinate pairs")

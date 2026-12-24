@@ -1593,3 +1593,14 @@ regression cancels after the first part is written and confirms that no
 destination remains; the focused service test passed 1/1 in 4.23 seconds.
 The change is a local synthetic-fixture test and contains no model-library or
 private infrastructure data.
+
+## Stage B E01 rectangular SVG contours — 2026-12-24
+
+The shared SVG contour parser now accepts sharp and rounded rectangle
+elements, applies the existing bounded affine transforms, and feeds the same
+multi-contour extrusion path used by X12 and T27. Synthetic geometry tests
+cover dimensions, rounded-corner bounds, transforms, and invalid dimensions;
+an authenticated workflow test verifies manifold STL output. All 10
+SVG-focused service tests passed locally. CSS, unit-bearing values, other SVG
+shape elements, and external slicer acceptance remain incomplete. The change
+contains synthetic test data only and no private environment details.
