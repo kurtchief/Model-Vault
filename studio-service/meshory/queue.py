@@ -813,8 +813,13 @@ class Queue:
                 result = edit_stl(source, temp, request["operation"], request["iterations"],
                                   request["strength"], request.get("cell_size", 0), progress, cancelled)
             elif request["operation"] == "create_print":
-                create = create_material_3mf if request["recipe"].get("materials") else create_primitive
-                result = create(request["recipe"], temp, progress, cancelled)
+                if request["recipe"].get("materials"):
+                    result = create_material_3mf(request["recipe"], temp, progress, cancelled)
+                else:
+                    image_sha256 = request["recipe"].get("image_sha256")
+                    image_source = self.artifact_store.root / image_sha256 if image_sha256 else None
+                    result = create_primitive(request["recipe"], temp, progress, cancelled,
+                                              image_source=image_source)
             elif request["operation"] in ("image_edit", "image_relief"):
                 if request["recipe"]["operation"] == "remove_background":
                     if self.background_remover is None:

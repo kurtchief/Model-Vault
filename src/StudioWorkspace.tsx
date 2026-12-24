@@ -169,6 +169,8 @@ export function StudioWorkspace(){
  const [hole,setHole]=useState(0);
  const [coasterRimHeight,setCoasterRimHeight]=useState(1.2);
  const [coasterRimWidth,setCoasterRimWidth]=useState(2.5);
+ const [coasterArtPath,setCoasterArtPath]=useState('');
+ const [coasterArtRelief,setCoasterArtRelief]=useState(1);
  const [keyHole,setKeyHole]=useState(4);
  const [keyEdge,setKeyEdge]=useState(2);
  const [outerDiameter,setOuterDiameter]=useState(12);
@@ -393,6 +395,7 @@ export function StudioWorkspace(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
    const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
+     art_relief:coasterArtRelief,
      ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height,
@@ -412,7 +415,8 @@ export function StudioWorkspace(){
     shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
-   await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat,
+    imagePath:shape==='coaster'&&coasterArtPath?coasterArtPath:null});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function extrudeSvg(){
@@ -737,7 +741,11 @@ export function StudioWorkspace(){
      <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
      {primitiveText.trim()&&<><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
-    {shape==='coaster'&&<><label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
+    {shape==='coaster'&&<><p>Optional PNG/JPEG artwork becomes a bounded grayscale relief inside the rim. The source image remains unchanged.</p>
+     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Coaster artwork',extensions:['png','jpg','jpeg']}]}).then(value=>{if(typeof value==='string')setCoasterArtPath(value)}).catch(e=>setError(String(e)))}>Choose artwork</button>
+     <p>{coasterArtPath?coasterArtPath.split(/[\\/]/).pop():'No artwork selected'}</p>
+     {coasterArtPath&&<label>Artwork relief height (mm)<input type="number" min="0.4" max="2" step="any" value={coasterArtRelief} onChange={e=>setCoasterArtRelief(Number(e.target.value))}/></label>}
+     <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
      {primitiveText.trim()&&<><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
     {(shape==='nameplate'||shape==='text_3d')&&<><p>Text uses the bundled Aileron Regular subset (CC0 1.0). Use up to 24 Latin letters, digits or spaces and . _ -.</p>

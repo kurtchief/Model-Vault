@@ -2586,6 +2586,43 @@ def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
                                json={**without_text, "text_style":"recessed"}).status_code == 422
 
 
+def test_coaster_composes_bounded_image_relief_and_preserves_source(tmp_path):
+    artwork = Image.new("L", (48, 32))
+    for y in range(artwork.height):
+        for x in range(artwork.width):
+            artwork.putpixel((x, y), (x * 5 + y * 3) % 256)
+    source = io.BytesIO()
+    artwork.save(source, format="PNG")
+    image_bytes = source.getvalue()
+    digest = hashlib.sha256(image_bytes).hexdigest()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert upload(client, image_bytes) == digest
+        recipe = {"shape":"coaster", "diameter":80, "height":4,
+                  "rim_height":1.2, "rim_width":3, "image_sha256":digest,
+                  "art_relief":1.2}
+        for output_format in ("stl", "3mf"):
+            response = client.post(f"/v1/print/primitives?format={output_format}",
+                                   headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            art = job["result"]["fit_report"]["artwork"]
+            assert art["image_sha256"] == digest
+            assert art["manifold_union"] and art["relief_mm"] == pytest.approx(1.2)
+            assert art["width_mm"] < 2 * (40 - 3 - 2)
+            assert art["depth_mm"] < 2 * (40 - 3 - 2)
+            assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == image_bytes
+            if output_format == "stl":
+                check = client.post("/v1/jobs", headers=AUTH, json={
+                    "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            else:
+                assert client.get("/v1/artifacts/" + job["result"]["sha256"],
+                                  headers=AUTH).content.startswith(b"PK")
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe, "image_sha256":"0" * 64}).status_code == 404
+
+
 def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,"clearance":0.2,"height":8}
@@ -2650,8 +2687,10 @@ def test_coaster_template_has_bounded_rim_and_closed_mesh(tmp_path):
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         assert job["result"]["template"] == "X05"
-        assert job["result"]["fit_report"] == pytest.approx({
+        fit = job["result"]["fit_report"]
+        assert {key:value for key,value in fit.items() if key != "artwork"} == pytest.approx({
             "diameter_mm":100, "body_thickness_mm":4, "rim_height_mm":1.2, "rim_width_mm":2.5})
+        assert fit["artwork"] is None
         check = client.post("/v1/jobs", headers=AUTH,
                             json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
         report = wait_for(client, check.json()["id"])["result"]

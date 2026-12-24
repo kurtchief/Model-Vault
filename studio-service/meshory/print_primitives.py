@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 from typing import Annotated, Literal
 
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
@@ -18,6 +19,7 @@ from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
 from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
 from .text_overlay import add_text_overlay, subtract_text_cut
+from .image_tools import read_image, relief_triangles
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -77,6 +79,8 @@ class Coaster(BaseModel):
     text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
     text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
+    image_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
+    art_relief: Annotated[float, Field(ge=0.4, le=2)] = 1.0
 
     @model_validator(mode="after")
     def rim_fits(self):
@@ -88,6 +92,8 @@ class Coaster(BaseModel):
             raise ValueError("Text style requires coaster text")
         if self.text is not None and not any(character.isalnum() for character in self.text):
             raise ValueError("Coaster text needs at least one letter or digit")
+        if self.image_sha256 is None and self.art_relief != 1.0:
+            raise ValueError("Art relief depth requires a coaster image")
         return self
 
 
@@ -269,7 +275,8 @@ def primitive_triangles(recipe):
             yield (0,0,0),bottom[j],bottom[i]
 
 
-def create_primitive(recipe: dict, destination: Path, progress, cancelled):
+def create_primitive(recipe: dict, destination: Path, progress, cancelled,
+                    image_source: Path | None = None):
     if recipe["shape"] == "trophy":
         return create_trophy(recipe, destination, progress, cancelled)
     if recipe["shape"] == "gridfinity":
@@ -283,8 +290,39 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
+    coaster_art = None
+    if recipe["shape"] == "coaster" and recipe.get("image_sha256"):
+        if image_source is None:
+            raise ValueError("Coaster artwork source is unavailable")
+        image = read_image(image_source)
+        if cancelled():
+            raise Cancelled()
+        open_radius = recipe["diameter"] / 2 - (recipe["rim_width"] if recipe["rim_height"] else 0)
+        image_side = max(2.0, (open_radius - 2.0) * math.sqrt(2))
+        image_scale = min(image_side / image.width, image_side / image.height)
+        art_width, art_depth = image.width * image_scale, image.height * image_scale
+        grayscale = Image.new("RGBA", image.size, (255, 255, 255, 255))
+        grayscale.alpha_composite(image)
+        relief = list(relief_triangles(grayscale.convert("L"), {
+            "resolution": 96,
+            "max_rows": 96,
+            "width_mm": art_width,
+            "depth_mm": art_depth,
+            "base_mm": 0.05,
+            "relief_mm": recipe["art_relief"],
+            "invert": False,
+        }))
+        shifted = [tuple((x - art_width / 2, y - art_depth / 2,
+                          z + recipe["height"] - 0.025) for x, y, z in triangle)
+                   for triangle in relief]
+        if cancelled():
+            raise Cancelled()
+        solid = union_closed_meshes((from_triangles(triangles), from_triangles(shifted)))
+        triangles = list(to_triangles(solid))
+        coaster_art = {"image_sha256": recipe["image_sha256"],
+                       "width_mm": art_width, "depth_mm": art_depth,
+                       "relief_mm": recipe["art_relief"], "manifold_union": True}
     if recipe["shape"] == "spacer" and recipe.get("flange_diameter", 0) > 0:
-        from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
         flange_height = recipe.get("flange_height", 2)
         # Raise the spacer body onto the annular flange and union the touching solids.
         body_triangles = [tuple((x, y, z + flange_height) for x, y, z in tri)
@@ -340,7 +378,8 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     elif recipe["shape"] == "coaster":
         details = {"template":"X05", "fit_report":{
             "diameter_mm":recipe["diameter"], "body_thickness_mm":recipe["height"],
-            "rim_height_mm":recipe["rim_height"], "rim_width_mm":recipe["rim_width"]}}
+            "rim_height_mm":recipe["rim_height"], "rim_width_mm":recipe["rim_width"],
+            "artwork":coaster_art}}
     elif recipe["shape"] == "spacer":
         bore = recipe["nominal_bore"] + recipe["clearance"]
         details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,

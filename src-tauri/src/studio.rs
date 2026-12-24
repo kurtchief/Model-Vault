@@ -297,6 +297,10 @@ pub enum PrintRecipe {
         text_height: f64,
         #[serde(default = "raised_text_style")]
         text_style: String,
+        #[serde(default)]
+        image_sha256: Option<String>,
+        #[serde(default = "default_art_relief")]
+        art_relief: f64,
     },
     #[serde(rename = "phone_stand")]
     PhoneStand {
@@ -355,6 +359,10 @@ fn default_text_height() -> f64 {
 
 fn raised_text_style() -> String {
     "raised".into()
+}
+
+fn default_art_relief() -> f64 {
+    1.0
 }
 
 fn valid_print_text(text: &Option<String>, height: f64, style: &str) -> bool {
@@ -419,6 +427,8 @@ impl PrintRecipe {
                 text,
                 text_height,
                 text_style,
+                image_sha256,
+                art_relief,
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 range(diameter, 50.0, 150.0)
@@ -427,6 +437,12 @@ impl PrintRecipe {
                     && range(rim_width, 1.0, 12.0)
                     && h + rim_height <= 10.0
                     && valid_print_text(&text, text_height, &text_style)
+                    && image_sha256.as_deref().is_none_or(valid_digest)
+                    && if image_sha256.is_some() {
+                        range(art_relief, 0.4, 2.0)
+                    } else {
+                        art_relief == 1.0
+                    }
             }
             Self::PhoneStand {
                 width,
@@ -1876,6 +1892,7 @@ pub async fn studio_create_print(
     token: String,
     recipe: PrintRecipe,
     output_format: Option<String>,
+    image_path: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let requested_format = print_format(output_format)?;
@@ -1897,16 +1914,62 @@ pub async fn studio_create_print(
         return Err("Invalid print dimensions".into());
     }
     let submitted_recipe = recipe.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let (result, image_sha256) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
-        response_json(
+        let mut submitted_recipe = submitted_recipe;
+        let image_sha256 = if let Some(image_path) = image_path {
+            if !matches!(&submitted_recipe, PrintRecipe::Coaster { .. }) {
+                return Err("Coaster artwork is supported only for the X05 template".into());
+            }
+            let image_path = Path::new(&image_path);
+            let metadata = super::file_safety::regular(image_path)?;
+            if metadata.len() > 64 * 1024 * 1024
+                || !image_path.extension().is_some_and(|extension| {
+                    extension.eq_ignore_ascii_case("png")
+                        || extension.eq_ignore_ascii_case("jpg")
+                        || extension.eq_ignore_ascii_case("jpeg")
+                })
+            {
+                return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+            }
+            let mut bytes = Vec::new();
+            fs::File::open(image_path)
+                .map_err(db_err)?
+                .take(64 * 1024 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(db_err)?;
+            if bytes.len() > 64 * 1024 * 1024
+                || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+                    || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+            {
+                return Err("Invalid PNG or JPEG image".into());
+            }
+            let digest = format!("{:x}", Sha256::digest(&bytes));
+            response_json(
+                client
+                    .put(format!("{BASE}/artifacts/{digest}"))
+                    .bearer_auth(&token)
+                    .body(bytes)
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            match &mut submitted_recipe {
+                PrintRecipe::Coaster { image_sha256, .. } => *image_sha256 = Some(digest.clone()),
+                _ => return Err("Coaster artwork is supported only for the X05 template".into()),
+            }
+            Some(digest)
+        } else {
+            None
+        };
+        let response = response_json(
             client
                 .post(format!("{BASE}/print/primitives?format={format}"))
                 .bearer_auth(token)
                 .json(&submitted_recipe)
                 .send()
                 .map_err(send_error)?,
-        )
+        )?;
+        Ok::<_, String>((response, image_sha256))
     })
     .await
     .map_err(db_err)??;
@@ -1920,7 +1983,8 @@ pub async fn studio_create_print(
         .ok_or("Invalid recipe checksum")?;
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'create_print',?3)",
-        params![job_id,source_hash,json!({"recipe":recipe,"format":format}).to_string()]).map_err(db_err)?;
+        params![job_id,source_hash,json!({"recipe":recipe,"format":format,
+            "image_sha256":image_sha256}).to_string()]).map_err(db_err)?;
     Ok(result)
 }
 
@@ -2167,7 +2231,9 @@ mod tests {
         let coaster: PrintRecipe = serde_json::from_value(json!({
             "shape":"coaster", "diameter":70, "height":4,
             "rim_height":1, "rim_width":2.5, "text":"A7",
-            "text_height":0.8, "text_style":"recessed"
+            "text_height":0.8, "text_style":"recessed",
+            "image_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "art_relief":1.2
         }))
         .unwrap();
         assert!(coaster.clone().valid());
@@ -2186,6 +2252,14 @@ mod tests {
         }))
         .unwrap();
         assert!(!invalid.valid());
+
+        let invalid_hash: PrintRecipe = serde_json::from_value(json!({
+            "shape":"coaster", "diameter":70, "height":4,
+            "rim_height":1, "rim_width":2.5,
+            "image_sha256":"not-a-digest"
+        }))
+        .unwrap();
+        assert!(!invalid_hash.valid());
     }
 
     #[test]

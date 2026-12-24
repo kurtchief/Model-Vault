@@ -2182,3 +2182,14 @@ unit test covers the coaster payload, recessed keychain payload, and invalid
 style-only coaster. The public-safe change contains application code and tests
 only; no user data, credentials, private paths, or generated artifacts are
 included.
+
+## Stage B X05 coaster artwork relief — 2026-12-24
+
+The X05 request accepts an optional content-addressed PNG/JPEG. The local
+Studio bridge validates and uploads the selected bounded image, and the service
+creates an aspect-preserving grayscale height field sized inside the coaster
+rim, then fuses it to the body with Manifold. The job reports image hash,
+placement dimensions, relief depth and Boolean status. Synthetic tests verify
+closed STL topology, 3MF artifact creation, source preservation, missing-source
+rejection, and the existing no-art coaster path. No user image, model, local
+path, credential or generated artifact is included in the source change.
