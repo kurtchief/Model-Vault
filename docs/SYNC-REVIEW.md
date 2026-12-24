@@ -1833,7 +1833,9 @@ is limited to 50,000 triangles and both source artifacts are preserved. The
 visual editor validates the two distinct connections and exposes all three
 operations. Partial output is removed on cancellation. Synthetic engine and
 workflow tests passed 16/16, including pre-existing output preservation and
-interrupted partial cleanup; WorkflowEditor tests passed 11/11; production
+interrupted partial cleanup. The writer reopens the serialized STL and checks
+its declared triangle count and degenerate-triangle count before publication.
+WorkflowEditor tests passed 11/11; production
 frontend build passed with existing OCCT and chunk-size warnings. No user mesh
 data or external engine binaries are included. Outgoing inventory is
 `studio-service/meshory/mesh_boolean.py`, workflow runner/queue and tests,

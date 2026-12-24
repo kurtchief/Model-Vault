@@ -10,7 +10,7 @@ from pathlib import Path
 import manifold3d
 import numpy as np
 
-from .mesh import Cancelled
+from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 
 MAX_BOOLEAN_INPUT_TRIANGLES = 50_000
@@ -138,6 +138,10 @@ def boolean_stl(source: Path, operand: Path, destination: Path, operation: str,
                     progress(0.4 + 0.6 * index / triangle_count)
                 output.write(struct.pack("<12fH", *normal(triangle),
                                          *(value for point in triangle for value in point), 0))
+        checked = process_stl(destination, None, 1, (0, 0, 0),
+                              lambda value: progress(0.9 + value * 0.1), cancelled)
+        if checked["triangles"] != triangle_count or checked["degenerate_triangles"]:
+            raise ValueError("Serialized Boolean output failed STL validation")
     except BaseException:
         if created:
             destination.unlink(missing_ok=True)

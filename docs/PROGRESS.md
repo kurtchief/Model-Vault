@@ -57,8 +57,8 @@
   service suite passed 212/212 and Vitest passed 155/155 after Boolean
   integration; Rust's last full library run passed 217 with 8 ignored before
   the Boolean changes (no Rust code changed in that increment). The writer
-  preserves pre-existing destinations and removes its own interrupted partial
-  output. Blender adapter cleanup is implemented but has no real Blender
+  reopens and validates the serialized STL, preserves pre-existing
+  destinations and removes its own interrupted partial output. Blender adapter cleanup is implemented but has no real Blender
   execution on this host. Next P1: apply the shared Boolean node to another
   concrete template workflow and add template-level acceptance evidence.
   Model Workshop exposes
