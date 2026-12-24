@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `b3ebef6` (version `1.2.0`, engine process-tree cleanup). Local has five
+  `1394909` (version `1.2.0`, Blender geometry cleanup). Local has seven
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -26,8 +26,10 @@
   No push-triggered Actions run was returned for `9575deb`. The attempted
   `6bd5bd9` fetch/push failed to connect to GitHub on port 443; no publication
   was confirmed. Latest full Studio
-  service tests passed **200/200** in 226.45 seconds and full Vitest passed
-  **153/153** in 12.06 seconds. Frontend build passed with existing OCCT
+  service tests passed **206/206** in 239.60 seconds and full Vitest passed
+  **154/154** in 12.08 seconds. Rust library tests passed **217**, with 8
+  ignored, in 114.62 seconds; `cargo check --lib` and `cargo fmt --check`
+  passed. Frontend build passed with existing OCCT
   externalization and chunk-size warnings. Ruff is not installed in the venv,
   so lint/format checks were
   not run. T23 compaction validation #154 passed 153/153. No previous
@@ -54,11 +56,13 @@
   request tests pass 18/18, Studio settings tests pass 4/4, frontend build and
   Rust library check pass. Rust format passes. Blender itself is unavailable,
   so real execution and geometry acceptance remain unverified. CPU/memory
-  quotas and remote worker deployment remain open.
+  quotas and remote worker deployment remain open. Next P1: expose shared
+  `manifold3d` Boolean operations as a reusable durable workflow capability,
+  then apply it to additional compatible workflows.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service
-  200/200 and Vitest 153/153. IPC checks pass. One earlier concurrent run hit
+  206/206 and Vitest 154/154. IPC checks pass. One earlier concurrent run hit
   Windows temporary-directory cleanup contention in the existing timeout
   regression; isolated and serial reruns and the full suite passed. Rust format, 7
   focused Rust tests and `cargo check --lib` passed for the Tauri command

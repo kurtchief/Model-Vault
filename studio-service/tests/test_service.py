@@ -55,6 +55,12 @@ def upload(client, data):
 
 
 def test_authentication_and_validation(tmp_path):
+    from meshory.api import JobRequest
+
+    cleanup_request = JobRequest.model_validate({
+        "operation": "blender_mesh", "sha256": "a" * 64,
+        "engine_operation": "cleanup", "engine_parameters": {"merge_distance": 0.001}})
+    assert cleanup_request.engine_operation == "cleanup"
     with pytest.raises(RuntimeError):
         create_app(tmp_path, "short")
     with TestClient(create_app(tmp_path, TOKEN)) as client:

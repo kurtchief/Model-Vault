@@ -1816,3 +1816,10 @@ and `cargo fmt --check` plus `cargo check --lib` passed. Outgoing files are
 `studio-service/meshory/blender_adapter.py`, `mesh_engines.py`, API and tests,
 `src/StudioWorkspace.tsx` and test, `src-tauri/src/studio.rs`, this review,
 the engine assessment, Stage B register and progress.
+
+Integration validation after the cleanup increment: the full Studio service
+suite passed 206/206 in 239.60 seconds; the full frontend suite passed 154/154
+in 12.08 seconds; Rust library tests passed 217 with 8 ignored in 114.62
+seconds; `cargo check --lib` and `cargo fmt --check` passed. The frontend
+production build passed with existing OCCT browser-externalization and
+large-chunk warnings. Blender was not available for real execution.
