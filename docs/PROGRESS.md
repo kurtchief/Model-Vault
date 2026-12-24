@@ -22,13 +22,17 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** Studio service 228/228 (`.venv\Scripts\python.exe -m
+- **Latest validation:** focused X06 service tests 2/2 (mounting-hole geometry
+  and panel regression); prior full Studio suite 228/228 (`.venv\Scripts\python.exe -m
   pytest -q --basetemp=.pytest-temp-unique-20261224`, 300.90 s); Vitest
-  156/156; frontend production build passed (15.52 s) with existing OCCT path/crypto externalization and
+  156/156; frontend production build passed (12.34 s) with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X10 now offers an optional manifold-fused flange for its
+- **Current task:** X06 now supports four optional Boolean-cut corner mounting
+  holes; focused tests confirm the panel remains closed, hole-bearing volume is
+  lower, and the image source is unchanged. X10 now offers an optional
+  manifold-fused flange for its
   spacer/bushing, reports its fit envelope and bore, and rejects undersized
   flanges. X15 output cleanup removes partial STL files after cancellation or
   post-write validation failure. Full service, frontend and build gates pass.

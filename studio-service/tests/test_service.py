@@ -2290,12 +2290,15 @@ def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
             report = wait_for(client, check.json()["id"])["result"]
             assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
             assert report["dimensions_mm"] == pytest.approx([120, 65.6842105263, 3])
-            assert result["fit_report"] == pytest.approx({
+            fit = result["fit_report"]
+            assert {key:value for key,value in fit.items() if value is not None} == pytest.approx({
                 "width_mm":120, "height_mm":65.6842105263,
                 "image_width_mm":107.368421053, "image_height_mm":53.052631579,
                 "perimeter_border_mm":6.315789474,
                 "minimum_thickness_mm":1.2, "maximum_thickness_mm":3,
+                "mounting_holes":0,
             })
+            assert fit["mount_hole_diameter_mm"] is None
         assert stl_hashes[0] == stl_hashes[1]
 
         outputs = []
@@ -2325,6 +2328,38 @@ def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
         ):
             assert client.post("/v1/images/process", headers=AUTH,
                                json={"sha256":source,"recipe":invalid}).status_code == 422
+
+
+def test_lightbox_mounting_holes_are_cut_through_border(tmp_path):
+    import io
+    from PIL import Image
+    image = Image.new("RGB", (8, 5), (60, 130, 190))
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    recipe = {"operation":"relief","template_id":"X06","width_mm":120,
+              "base_mm":1.2,"relief_mm":1.8,"resolution":96,"border_mm":6,
+              "invert":True,"mounting_holes":True,"mount_hole_diameter_mm":2.4}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source,"recipe":recipe})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["fit_report"]["mounting_holes"] == 4
+        assert result["fit_report"]["mount_hole_diameter_mm"] == 2.4
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print","sha256":result["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        plain_response = client.post("/v1/images/process", headers=AUTH,
+                                     json={"sha256":source,"recipe":{**recipe,"mounting_holes":False}})
+        plain_job = wait_for(client, plain_response.json()["id"])
+        plain_check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print","sha256":plain_job["result"]["sha256"]})
+        plain_report = wait_for(client, plain_check.json()["id"])["result"]
+        assert report["signed_volume_mm3"] < plain_report["signed_volume_mm3"]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
 
 
 def test_lightbox_large_source_has_bounded_mesh_size(tmp_path):

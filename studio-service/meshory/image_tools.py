@@ -3,6 +3,7 @@
 import struct
 import warnings
 import re
+import math
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -39,6 +40,8 @@ class ImageRecipe(BaseModel):
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
     template_id: Literal["P11", "X01", "X06", "X07", "X13"] | None = None
     border_mm: Annotated[float, Field(ge=3, le=20)] = 6
+    mounting_holes: bool = False
+    mount_hole_diameter_mm: Annotated[float, Field(ge=2, le=4)] = 2.4
     base_color: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")] = "#303030"
     palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
         default_factory=lambda: ["#282828", "#E65B3D", "#F4D35E"]
@@ -85,11 +88,16 @@ class ImageRecipe(BaseModel):
             or not 0.2 <= self.relief_mm <= 3
             or self.width_mm <= 2 * self.border_mm + 10
             or self.resolution < 32
+            or (self.mounting_holes and self.border_mm < self.mount_hole_diameter_mm + 1)
         ):
             raise ValueError(
                 "Lightbox panel requires inverted relief, 80–300 mm width, "
-                "a 1–10 mm base, up to 3 mm relief, and a fitting border"
+                "a 1–10 mm base, up to 3 mm relief, and a fitting border/hole size"
             )
+        if self.template_id != "X06" and (
+            self.mounting_holes or self.mount_hole_diameter_mm != 2.4
+        ):
+            raise ValueError("Mounting-hole settings are supported only by the lightbox template")
         if self.template_id == "X07":
             colors = [self.base_color, *self.palette]
             if (
@@ -205,6 +213,34 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
         "invert": True,
     }
     triangles = list(relief_triangles(field, panel_recipe))
+    border_actual = border_pixels * pixel_pitch_mm
+    if recipe.get("mounting_holes"):
+        if cancelled():
+            raise Cancelled()
+        from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
+
+        segments = 32
+        hole_radius = recipe.get("mount_hole_diameter_mm", 2.4) / 2
+        cutter_height = recipe["base_mm"] + recipe["relief_mm"] + 2
+        def through_hole(center_x, center_y):
+            bottom = [(center_x + hole_radius * math.cos(math.tau * i / segments),
+                       center_y + hole_radius * math.sin(math.tau * i / segments), -1)
+                      for i in range(segments)]
+            top = [(x, y, cutter_height - 1) for x, y, _ in bottom]
+            for index in range(segments):
+                nxt = (index + 1) % segments
+                yield (bottom[index], bottom[nxt], top[nxt])
+                yield (bottom[index], top[nxt], top[index])
+                yield ((center_x, center_y, -1), bottom[nxt], bottom[index])
+                yield ((center_x, center_y, cutter_height - 1), top[index], top[nxt])
+
+        inset = border_actual / 2
+        locations = ((inset, inset), (recipe["width_mm"] - inset, inset),
+                     (inset, height_mm - inset),
+                     (recipe["width_mm"] - inset, height_mm - inset))
+        solid = from_triangles(triangles)
+        cutters = [from_triangles(through_hole(x, y)) for x, y in locations]
+        triangles = list(to_triangles(subtract_closed_meshes(solid, cutters)))
     with destination.open("xb") as output:
         output.write(b"Meshory lightbox panel mm".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
         for index, points in enumerate(triangles):
@@ -216,7 +252,6 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
     result = process_stl(destination, None, 1, (0, 0, 0), lambda value: progress(0.8 + 0.2 * value), cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("Lightbox dimensions exceed STL precision")
-    border_actual = border_pixels * pixel_pitch_mm
     return {
         **result,
         "format": "stl",
@@ -230,6 +265,9 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
             "perimeter_border_mm": border_actual,
             "minimum_thickness_mm": recipe["base_mm"],
             "maximum_thickness_mm": recipe["base_mm"] + recipe["relief_mm"],
+            "mounting_holes": 4 if recipe.get("mounting_holes") else 0,
+            "mount_hole_diameter_mm": recipe.get("mount_hole_diameter_mm", 2.4)
+                if recipe.get("mounting_holes") else None,
         },
         "limitations": [
             "The output is a grayscale diffuser panel, not an enclosure",

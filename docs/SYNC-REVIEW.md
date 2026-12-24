@@ -2125,3 +2125,16 @@ coverage, not physical insert-fit acceptance. Outgoing files are
 `studio-service/tests/test_service.py`, and sanitized catalog/register/progress
 entries. No user files, production data, credentials or host paths are
 included.
+
+## X06 diffuser mounting holes — 2026-12-24
+
+X06 can optionally subtract four bounded corner through-holes from its
+grayscale diffuser panel using the shared Manifold engine. The synthetic API
+test verifies the closed output, lower volume than the matching hole-free
+panel, fit metadata, and unchanged uploaded image bytes. Focused lightbox
+service coverage passed 2/2; the frontend suite passed 156/156 and its build
+passed in 12.34 seconds. The X06 enclosure, electrical components and physical
+mount compatibility remain unimplemented or externally unaccepted. Outgoing
+files are the image processor, X06 UI, service tests, E06/X06 register and
+catalog records, progress, and this sanitized review. No personal data,
+credentials or model-library content is included.
