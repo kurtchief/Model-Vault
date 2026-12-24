@@ -1613,3 +1613,12 @@ affine-transform path. Synthetic tests cover bounds, transforms and invalid
 radii; an end-to-end print job extrudes separate circle/ellipse contours. The
 SVG-focused service suite passed 10/10. The change contains no user files or
 private infrastructure details.
+
+## Stage B E01 absolute SVG shape lengths — 2026-12-24
+
+Numeric rectangle, circle and ellipse attributes now accept bounded unitless,
+px, in, cm, mm, pt, pc and q lengths, normalized to SVG pixels before the
+existing transforms and extrusion. Relative units, percentages, CSS styles and
+units in polygon/path point data remain rejected. Synthetic unit conversion
+and unsupported-unit tests plus an authenticated extrusion job passed in the
+10-test SVG-focused suite. No user content or private paths are included.

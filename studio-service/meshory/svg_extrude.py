@@ -10,6 +10,7 @@ from .mesh_boolean import from_triangles, subtract_closed_meshes, union_closed_m
 from .mesh_edit import normal
 
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+LENGTH = re.compile(r"^\s*(" + NUMBER + r")\s*(px|in|cm|mm|pt|pc|q)?\s*$")
 TOKEN = re.compile(NUMBER + r"|[A-Za-z]")
 TRANSFORM_FUNCTION = re.compile(r"([A-Za-z]+)\s*\(([^()]*)\)")
 TRANSFORM_SEPARATOR = re.compile(r"\s*(?:,\s*|\s+)\s*")
@@ -36,6 +37,17 @@ def number(token):
     if not math.isfinite(value) or abs(value) > 1_000_000:
         raise ValueError("SVG coordinate exceeds supported bounds")
     return value
+
+
+def length(token):
+    """Parse a bounded SVG shape length and normalize absolute units to px."""
+    match = LENGTH.fullmatch(token)
+    if not match:
+        raise ValueError("SVG shape lengths must use bounded absolute units")
+    value = number(match.group(1))
+    factor = {None: 1.0, "px": 1.0, "in": 96.0, "cm": 96 / 2.54,
+              "mm": 96 / 25.4, "pt": 96 / 72, "pc": 16.0, "q": 96 / 101.6}[match.group(2)]
+    return number(str(value * factor))
 
 
 def _transform_arguments(text):
@@ -163,16 +175,16 @@ def _read_shape(shape, inherited_transform=""):
     if len(shape) or set(shape.attrib) - allowed or shape.attrib.get("fill") == "none":
         raise ValueError("SVG styles and nested shapes are unsupported")
     if shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
-        center_x = number(shape.attrib.get("cx", "0"))
-        center_y = number(shape.attrib.get("cy", "0"))
+        center_x = length(shape.attrib.get("cx", "0"))
+        center_y = length(shape.attrib.get("cy", "0"))
         if shape.tag in ("circle", NS + "circle"):
             if "r" not in shape.attrib:
                 raise ValueError("SVG circles require a radius")
-            radius_x = radius_y = number(shape.attrib["r"])
+            radius_x = radius_y = length(shape.attrib["r"])
         else:
             if "rx" not in shape.attrib or "ry" not in shape.attrib:
                 raise ValueError("SVG ellipses require horizontal and vertical radii")
-            radius_x, radius_y = number(shape.attrib["rx"]), number(shape.attrib["ry"])
+            radius_x, radius_y = length(shape.attrib["rx"]), length(shape.attrib["ry"])
         if radius_x <= 0 or radius_y <= 0:
             raise ValueError("SVG circle and ellipse radii must be positive")
         points = [(center_x + radius_x * math.cos(math.tau * step / 64),
@@ -181,12 +193,12 @@ def _read_shape(shape, inherited_transform=""):
     elif shape.tag in ("rect", NS + "rect"):
         if "width" not in shape.attrib or "height" not in shape.attrib:
             raise ValueError("SVG rectangles require width and height")
-        x, y = number(shape.attrib.get("x", "0")), number(shape.attrib.get("y", "0"))
-        width, height = number(shape.attrib["width"]), number(shape.attrib["height"])
+        x, y = length(shape.attrib.get("x", "0")), length(shape.attrib.get("y", "0"))
+        width, height = length(shape.attrib["width"]), length(shape.attrib["height"])
         if width <= 0 or height <= 0:
             raise ValueError("SVG rectangle dimensions must be positive")
-        rx, ry = number(shape.attrib.get("rx", shape.attrib.get("ry", "0"))), \
-            number(shape.attrib.get("ry", shape.attrib.get("rx", "0")))
+        rx, ry = length(shape.attrib.get("rx", shape.attrib.get("ry", "0"))), \
+            length(shape.attrib.get("ry", shape.attrib.get("rx", "0")))
         if rx < 0 or ry < 0:
             raise ValueError("SVG rectangle corner radii cannot be negative")
         if rx == 0 or ry == 0:

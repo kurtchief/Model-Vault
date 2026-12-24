@@ -1365,6 +1365,13 @@ def test_svg_extrusion_is_a_bounded_workflow_source_and_preserves_input(tmp_path
         round_job = wait_for(client, round_response.json()["id"])
         assert round_job["status"] == "completed", round_job["error"]
         assert round_job["result"]["contours"] == 2
+        unit_svg = upload(client, b'<svg><rect x="1in" y="25.4mm" width="2.54cm" '
+                          b'height="72pt" rx="2.54mm"/></svg>')
+        unit_response = client.post("/v1/print/svg", headers=AUTH,
+                                    json={"sha256":unit_svg,"width_mm":24,"height_mm":3})
+        unit_job = wait_for(client, unit_response.json()["id"])
+        assert unit_job["status"] == "completed", unit_job["error"]
+        assert unit_job["result"]["contours"] == 1
 
         oversized = b"<svg/>" + b" " * (256 * 1024)
         oversized_hash = upload(client, oversized)
@@ -1491,6 +1498,14 @@ def test_svg_affine_transform_functions_follow_list_order_and_bounds(tmp_path):
         tag = "circle" if attrs.startswith("r=") else "ellipse"
         with pytest.raises(ValueError):
             _read_shape(ET.fromstring(f'<{tag} {attrs}/>'))
+    absolute_units = ET.fromstring('<rect x="1in" y="2.54cm" width="25.4mm" '
+                                   'height="72pt"/>')
+    unit_points = _read_shape(absolute_units)
+    assert all(point == pytest.approx(expected) for point, expected in zip(
+        unit_points, [(96, 96), (192, 96), (192, 192), (96, 192)]))
+    for attrs in ('width="50%" height="2"', 'width="2em" height="2"'):
+        with pytest.raises(ValueError):
+            _read_shape(ET.fromstring(f'<rect {attrs}/>'))
     affine = ET.fromstring('<polygon transform="matrix(1 0.5 0 1 2 3)" '
                            'points="0,0 2,0 2,2 0,2"/>')
     assert _read_shape(affine) == [(2, 3), (4, 4), (4, 6), (2, 5)]
