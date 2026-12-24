@@ -16,6 +16,7 @@ from .textures import make_texture_package
 from .layered_relief import create_layered_relief
 from .multicolor_logo import create_multicolor_logo
 from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
+from .font_masks import FONT_FAMILY, FONT_LICENSE, render_text_mask
 
 MAX_PIXELS = 4_194_304
 
@@ -45,6 +46,7 @@ class ImageRecipe(BaseModel):
     magnet_diameter_mm: Annotated[float, Field(ge=3, le=12)] = 6
     magnet_depth_mm: Annotated[float, Field(ge=0.5, le=5)] = 1.5
     magnet_count: Annotated[int, Field(ge=1, le=4)] = 2
+    overlay_text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
 
     @model_validator(mode="after")
     def texture_size(self):
@@ -72,6 +74,9 @@ class ImageRecipe(BaseModel):
             self.magnet_diameter_mm != 6 or self.magnet_depth_mm != 1.5 or self.magnet_count != 2
         ):
             raise ValueError("Magnet pocket settings are supported only by the custom magnet template")
+        if self.overlay_text is not None and (self.template_id != "X01" or self.resolution < 24
+                                               or not any(c.isalnum() for c in self.overlay_text)):
+            raise ValueError("Magnet text requires X01, 24 or more grid cells and supported letters or digits")
         if self.template_id == "X06" and (
             self.operation != "relief"
             or not self.invert
@@ -248,6 +253,28 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
             return create_layered_relief(image, destination, recipe, progress, cancelled)
         if recipe.get("template_id") == "X13":
             return create_multicolor_logo(image, destination, recipe, progress, cancelled)
+        text_report = None
+        overlay_text = recipe.get("overlay_text")
+        if recipe.get("template_id") == "X01" and overlay_text:
+            image_depth_mm = recipe["width_mm"] * image.height / image.width
+            text_width_mm = min(recipe["width_mm"] * 0.75, 120)
+            text_depth_mm = min(text_width_mm * 0.2, image_depth_mm * 0.3)
+            if text_depth_mm < 2:
+                raise ValueError("Photo is too short for a readable text overlay")
+            text_width_mm = min(text_width_mm, text_depth_mm * 6)
+            mask = render_text_mask(overlay_text, text_width_mm, text_depth_mm, max_dimension=96)
+            pixel_width = max(8, round(recipe["resolution"] * text_width_mm / recipe["width_mm"]))
+            pixel_depth = max(3, round(recipe["resolution"] * text_depth_mm / recipe["width_mm"]))
+            if pixel_width > recipe["resolution"] or pixel_depth >= recipe["resolution"]:
+                raise ValueError("Photo text overlay exceeds the relief grid")
+            mask = mask.resize((pixel_width, pixel_depth), Image.Resampling.LANCZOS)
+            text_layer = Image.new("L", image.size, 0)
+            text_layer.paste(mask, ((image.width - pixel_width) // 2,
+                                    image.height - pixel_depth - max(1, image.height // 32)))
+            image = ImageChops.lighter(image.convert("L"), text_layer)
+            text_report = {"text": overlay_text, "font": FONT_FAMILY,
+                           "font_license": FONT_LICENSE, "raised_by_brightness": True,
+                           "width_mm": text_width_mm, "height_mm": text_depth_mm}
         triangles = list(relief_triangles(image, recipe))
         magnet_report = None
         if recipe.get("template_id") == "X01":
@@ -290,7 +317,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         if result["degenerate_triangles"]:
             raise ValueError("Relief dimensions exceed STL precision")
         return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id"),
-                **({"magnet_pockets": magnet_report} if magnet_report else {})}
+                **({"magnet_pockets": magnet_report} if magnet_report else {}),
+                **({"text_overlay": text_report} if text_report else {})}
     if operation == "resize":
         height = max(2, round(recipe["width"] * image.height / image.width))
         if height > 2048 or recipe["width"] * height > MAX_PIXELS:

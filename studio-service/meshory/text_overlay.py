@@ -2,7 +2,7 @@
 
 from .image_tools import relief_triangles
 from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
-from .text_geometry import FONT_FAMILY, FONT_LICENSE, render_text_mask
+from .font_masks import FONT_FAMILY, FONT_LICENSE, render_text_mask
 from .mesh import Cancelled
 
 

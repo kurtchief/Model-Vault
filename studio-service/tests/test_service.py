@@ -2227,6 +2227,15 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
                 report = wait_for(client, check.json()["id"])["result"]
                 assert report["closed_consistent_edges"]
                 assert report["dimensions_mm"] == pytest.approx([60, 60, 2 + 1.5 * 128 / 255])
+        overlay_response = client.post("/v1/images/process?format=stl", headers=AUTH, json={
+            "sha256": source, "recipe": {**recipe, "resolution":32, "overlay_text":"MV"}})
+        overlay_job = wait_for(client, overlay_response.json()["id"])
+        assert overlay_job["status"] == "completed", overlay_job["error"]
+        assert overlay_job["result"]["text_overlay"]["text"] == "MV"
+        assert overlay_job["result"]["text_overlay"]["raised_by_brightness"] is True
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":overlay_job["result"]["sha256"]})
+        assert wait_for(client, check.json()["id"])["result"]["closed_consistent_edges"]
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
 
         for invalid in (
@@ -2236,6 +2245,7 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
             {**recipe, "relief_mm":5.1},
             {**recipe, "magnet_depth_mm":2},
             {**recipe, "magnet_count":4, "magnet_diameter_mm":12},
+            {**recipe, "overlay_text":"MV", "resolution":16},
             {**recipe, "operation":"resize"},
         ):
             assert client.post("/v1/images/process", headers=AUTH,

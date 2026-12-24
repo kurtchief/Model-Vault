@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `ea81ea7`; cached remote is `9575deb`, with
-  35 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Current committed HEAD:** `d4ab764`; cached remote is `9575deb`, with
+  37 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
@@ -21,16 +21,16 @@
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
 - **Latest validation:** Studio service 224/224 (`pytest -q
-  --basetemp=.pytest-temp`, 265.16 s); full Vitest 156/156; frontend
-  production build passed (21.10 s)
+  --basetemp=.pytest-temp`, 300.08 s); focused X01/X02/X05 tests 2/2; full
+  Vitest 156/156; frontend production build passed (19.02 s)
   with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
 - **Current task:** synthetic publication regressions caught and fixed a
-  Blender sampled-deviation validity omission. X01 now has bounded magnet
-  pockets. A reusable bundled-font relief plus Manifold union engine gives X02
-  and X05 optional raised text; logo/photo integration remains. The opt-in
+  Blender sampled-deviation validity omission. A reusable font-mask engine
+  serves X01 photo text and Manifold-fused X02/X05 text. X01 also has bounded
+  magnet pockets; logo artwork and physical fit acceptance remain. The opt-in
   sampled deviation gate covers quad remesh,
   Blender mesh processing, built-in simplification and each generated LOD
   compared with its original input. Template

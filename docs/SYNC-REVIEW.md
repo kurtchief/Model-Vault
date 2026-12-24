@@ -2065,3 +2065,21 @@ and timeout regression passed eight consecutive focused runs and the full
 Studio service suite then passed 224/224 in 300.08 seconds. This tests synthetic
 process cancellation, not a real mesh engine. No frontend or Rust changes are
 part of this fix.
+
+## Shared font-mask extraction and X01 photo-text composition — 2026-12-24
+
+Font mask rendering now lives in `font_masks.py`, shared by X03 nameplates,
+X02/X05 fused relief overlays and X01 photo reliefs. X01 can add optional
+bounded Aileron text to the relief image while preserving configured backside
+magnet pockets. The text API requires a 24-cell-or-larger relief grid and
+reports font/license/layout provenance. STL output is checked for closed
+geometry, and the uploaded source remains unchanged. Full Studio service tests
+passed 224/224 in 300.08 seconds; focused X01/X02/X05 tests passed 2/2; full
+Vitest passed 156/156; frontend production build passed in 19.02 seconds with
+existing OCCT/chunk warnings. This is synthetic local geometry validation, not
+physical insert fit, logo-art, slicer or print acceptance. Outgoing files:
+`studio-service/meshory/font_masks.py`, `studio-service/meshory/text_geometry.py`,
+`studio-service/meshory/text_overlay.py`, `studio-service/meshory/image_tools.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`, and the
+sanitized X01 template register/catalog/progress entries. No proprietary model
+assets or host paths are included.
