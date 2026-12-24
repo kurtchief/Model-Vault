@@ -2418,6 +2418,27 @@ def test_keychain_has_offset_hole_and_closed_geometry(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipes = [
+            {"shape":"keychain", "width":50, "depth":20, "height":3,
+             "hole_diameter":4, "edge":2, "text":"A7", "text_height":0.8},
+            {"shape":"coaster", "diameter":70, "height":4, "rim_height":1,
+             "rim_width":2.5, "text":"A7", "text_height":0.8},
+        ]
+        for recipe in recipes:
+            response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["text_overlay"]["text"] == "A7"
+            assert job["result"]["text_overlay"]["manifold_union"] is True
+            check = client.post("/v1/jobs", headers=AUTH, json={
+                "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"]
+            assert report["signed_volume_mm3"] > 0
+
+
 def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,"clearance":0.2,"height":8}

@@ -174,6 +174,8 @@ export function StudioWorkspace(){
  const [lip,setLip]=useState(10);
  const [tilt,setTilt]=useState(15);
  const [plateText,setPlateText]=useState('Name');
+ const [primitiveText,setPrimitiveText]=useState('');
+ const [primitiveTextHeight,setPrimitiveTextHeight]=useState(0.8);
  const [plateBase,setPlateBase]=useState(2);
  const [plateRelief,setPlateRelief]=useState(1);
  const [signText,setSignText]=useState('MAKE THINGS');
@@ -376,14 +378,16 @@ export function StudioWorkspace(){
  async function createPrint(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
-   const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth}:
+   const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
+     ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight}:{})}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
     shape==='gridfinity'?{shape,cells_x:gridCellsX,cells_y:gridCellsY,height_units:gridHeightUnits,
      xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
      include_screw_holes:gridScrewHoles}:
-    shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
+    shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge,
+     ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight}:{})}:
     shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
     shape==='text_3d'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,font:'aileron_regular'}:
     shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed}:
@@ -701,7 +705,11 @@ export function StudioWorkspace(){
      <label>Pattern<select value={insertPattern} onChange={e=>setInsertPattern(e.target.value as typeof insertPattern)}><option value="diamond">Diamond</option><option value="ribs">Ribs</option></select></label></>}
     {shape==='keychain'&&<><p>The attachment hole sits near the left end. Clearance is measured from the hole edge to the end of the blank.</p>
      <label>Hole diameter (mm)<input type="number" min="2" max="12" step="any" value={keyHole} onChange={e=>setKeyHole(Number(e.target.value))}/></label>
-     <label>Edge clearance (mm)<input type="number" min="0.8" max="10" step="any" value={keyEdge} onChange={e=>setKeyEdge(Number(e.target.value))}/></label></>}
+     <label>Edge clearance (mm)<input type="number" min="0.8" max="10" step="any" value={keyEdge} onChange={e=>setKeyEdge(Number(e.target.value))}/></label>
+     <label>Optional raised text<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
+     {primitiveText.trim()&&<label>Text height (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label>}</>}
+    {shape==='coaster'&&<><label>Optional raised text<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
+     {primitiveText.trim()&&<label>Text height (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label>}</>}
     {(shape==='nameplate'||shape==='text_3d')&&<><p>Text uses the bundled Aileron Regular subset (CC0 1.0). Use up to 24 Latin letters, digits or spaces and . _ -.</p>
      <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
      <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>

@@ -16,6 +16,8 @@ from .decorative_insert import DecorativeInsert, create_insert
 from .multicolor_sign import MulticolorSign, create_multicolor_sign
 from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
+from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
+from .text_overlay import add_text_overlay
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -72,11 +74,17 @@ class Coaster(BaseModel):
     height: Annotated[float, Field(ge=2, le=8)]
     rim_height: Annotated[float, Field(ge=0, le=3)] = 1.2
     rim_width: Annotated[float, Field(ge=1, le=12)] = 2.5
+    text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
 
     @model_validator(mode="after")
     def rim_fits(self):
         if self.height + self.rim_height > 10:
             raise ValueError("Coaster rim and total height exceed the supported bounds")
+        if self.text is None and self.text_height != 0.8:
+            raise ValueError("Text height requires coaster text")
+        if self.text is not None and not any(character.isalnum() for character in self.text):
+            raise ValueError("Coaster text needs at least one letter or digit")
         return self
 
 
@@ -88,11 +96,20 @@ class Keychain(BaseModel):
     height: Annotated[float, Field(ge=1, le=15)]
     hole_diameter: Annotated[float, Field(ge=2, le=12)]
     edge: Annotated[float, Field(ge=0.8, le=10)]
+    text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
 
     @model_validator(mode="after")
     def hole_fits(self):
         if self.hole_diameter + 2*self.edge >= self.depth or self.hole_diameter + 2*self.edge >= self.width:
             raise ValueError("Attachment hole and edge clearance must fit inside the body")
+        if self.text is None and self.text_height != 0.8:
+            raise ValueError("Text height requires keychain text")
+        if self.text is not None:
+            available_width = self.width - (self.hole_diameter + 2 * self.edge + 4)
+            if (not any(character.isalnum() for character in self.text)
+                    or available_width < 8 or self.depth - 2 * (self.edge + 2) < 5):
+                raise ValueError("Keychain text needs a printable region clear of the attachment hole")
         return self
 
 
@@ -254,6 +271,24 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
+    text_report = None
+    if recipe["shape"] == "keychain" and recipe.get("text"):
+        available_width = recipe["width"] - (recipe["hole_diameter"] + 2 * recipe["edge"] + 4)
+        start_x = -recipe["width"] / 2 + recipe["edge"] + recipe["hole_diameter"] + 2
+        end_x = recipe["width"] / 2 - recipe["edge"]
+        triangles, text_report = add_text_overlay(
+            triangles, recipe["text"], available_width,
+            recipe["depth"] - 2 * (recipe["edge"] + 2), recipe["height"],
+            recipe["text_height"], (start_x + end_x) / 2, 0,
+            cancelled, lambda value: progress(0.4 + 0.4 * value))
+    elif recipe["shape"] == "coaster" and recipe.get("text"):
+        open_radius = recipe["diameter"] / 2 - recipe["rim_width"]
+        text_width = open_radius * 1.1
+        text_depth = open_radius * 0.45
+        triangles, text_report = add_text_overlay(
+            triangles, recipe["text"], text_width, text_depth, recipe["height"],
+            recipe["text_height"], 0, 0,
+            cancelled, lambda value: progress(0.4 + 0.4 * value))
     with destination.open("xb") as output:
         output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
         for i, points in enumerate(triangles):
@@ -277,4 +312,6 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
         details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,
                    "radial_wall_mm":(recipe["outer_diameter"]-bore)/2,
                    "diametral_clearance_mm":recipe["clearance"]}}
+    if text_report:
+        details["text_overlay"] = text_report
     return {**result, "format": "stl", "units": "mm", **details}

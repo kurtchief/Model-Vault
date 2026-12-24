@@ -2021,3 +2021,20 @@ engine was involved. Outgoing files: `studio-service/meshory/image_tools.py`,
 `docs/PROGRESS.md`. The GitHub API read confirmed remote head `9575deb`; direct
 `git ls-remote` failed because `github.com` DNS did not resolve. No GitHub write
 was attempted. User-owned `artifacts/` was excluded.
+
+## Shared font-overlay integration for X02 and X05 — 2026-12-24
+
+Added `text_overlay.py` as a reusable local processing capability. It renders
+bounded text from the bundled Aileron font into a shallow relief, applies an
+intersecting closed-mesh union through Manifold, and reports text, font license,
+relief height and output volume. Keychain text is kept clear of its attachment
+hole; coaster text stays inside the open rim. Automation Studio now exposes
+optional text and height fields for both templates. Synthetic service tests
+verify text and blank STL/3MF paths and re-open the fused meshes as closed
+positive-volume geometry. Full Studio tests passed 220/220 in 327.88 seconds,
+full Vitest passed 156/156 and the production build passed in 21.10 seconds
+with existing OCCT/chunk warnings; after a small coaster-layout bound update,
+the two focused keychain/coaster tests passed 2/2. External strength, fit and
+slicer acceptance remain distinct and unclaimed. Outgoing files include the
+shared engine, primitive schema/integration, UI, service tests and the two
+public-safe template registers. No user data or credentials are included.
