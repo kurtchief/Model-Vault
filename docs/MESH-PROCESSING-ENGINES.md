@@ -90,6 +90,13 @@ record the engine binary checksum/version and host resources. User acceptance
 must separately cover Blender and slicer/DCC behavior. No current tests in this
 repository claim real external-engine execution.
 
+The AutoRemesher argument builder maps the documented input/output/report,
+target-quad, edge-scaling, sharp-edge, normal-smoothing, adaptivity and
+anisotropy flags and bounds their numeric settings. Unit tests verify the exact
+argument vector and reject invalid ranges. It is not yet connected to a user
+job endpoint; output geometry parsing, face-count/deviation checks and real
+executable acceptance remain outstanding.
+
 ## Sources
 
 - [Blender download and current package sizes](https://www.blender.org/download/)

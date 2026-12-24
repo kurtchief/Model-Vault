@@ -55,6 +55,31 @@ ENGINE_SPECS = (
 )
 
 
+def autoremesher_arguments(input_path: Path, output_path: Path, report_path: Path,
+                           target_quads: int, edge_scaling: float = 1.0,
+                           sharp_edge: float = 90.0, smooth_normal: float = 0.0,
+                           adaptivity: float = 1.0, anisotropy: float = 1.0) -> list[str]:
+    """Build AutoRemesher's documented headless CLI without invoking a shell."""
+    if not 4 <= target_quads <= 1_000_000:
+        raise ValueError("Target quad count is outside supported bounds")
+    if not 0.05 <= edge_scaling <= 20:
+        raise ValueError("Edge scaling is outside supported bounds")
+    if not 0 <= sharp_edge <= 180:
+        raise ValueError("Sharp-edge angle is outside supported bounds")
+    if not 0 <= smooth_normal <= 1:
+        raise ValueError("Normal smoothing is outside supported bounds")
+    if not 0 <= adaptivity <= 1 or not 0 <= anisotropy <= 1:
+        raise ValueError("Adaptivity and anisotropy must be between zero and one")
+    paths = (input_path, output_path, report_path)
+    if any("\0" in str(path) for path in paths) or len(set(map(str, paths))) != 3:
+        raise ValueError("AutoRemesher paths must be distinct and valid")
+    return ["--input", str(input_path), "--output", str(output_path),
+            "--report", str(report_path), "--target-quads", str(target_quads),
+            "--edge-scaling", str(edge_scaling), "--sharp-edge", str(sharp_edge),
+            "--smooth-normal", str(smooth_normal), "--adaptivity", str(adaptivity),
+            "--anisotropy", str(anisotropy)]
+
+
 def _version(executable: Path, arguments: tuple[str, ...]) -> str | None:
     try:
         result = subprocess.run([str(executable), *arguments], cwd=executable.parent,

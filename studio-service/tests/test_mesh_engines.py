@@ -8,7 +8,36 @@ import pytest
 
 from meshory.mesh import Cancelled
 from meshory.mesh_engines import (MeshEngine, _windows_blender_candidates,
-                                  discover_mesh_engines, run_mesh_engine)
+                                  autoremesher_arguments, discover_mesh_engines,
+                                  run_mesh_engine)
+
+
+def test_autoremesher_arguments_follow_documented_headless_cli(tmp_path):
+    source = tmp_path / "input.obj"
+    output = tmp_path / "remeshed.obj"
+    report = tmp_path / "report.txt"
+    args = autoremesher_arguments(source, output, report, 12000,
+                                  edge_scaling=1.25, sharp_edge=75,
+                                  smooth_normal=0.2, adaptivity=0.8, anisotropy=0.9)
+    assert args == ["--input", str(source), "--output", str(output),
+                    "--report", str(report), "--target-quads", "12000",
+                    "--edge-scaling", "1.25", "--sharp-edge", "75",
+                    "--smooth-normal", "0.2", "--adaptivity", "0.8",
+                    "--anisotropy", "0.9"]
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"target_quads": 3}, {"target_quads": 1_000_001},
+    {"target_quads": 400, "edge_scaling": 0},
+    {"target_quads": 400, "sharp_edge": 181},
+    {"target_quads": 400, "smooth_normal": 1.1},
+    {"target_quads": 400, "adaptivity": -0.1},
+    {"target_quads": 400, "anisotropy": 1.1},
+])
+def test_autoremesher_arguments_reject_out_of_bounds_options(tmp_path, kwargs):
+    with pytest.raises(ValueError):
+        autoremesher_arguments(tmp_path / "a.obj", tmp_path / "b.obj",
+                               tmp_path / "report.txt", **kwargs)
 
 
 def test_engine_discovery_uses_config_and_path_without_exposing_executable(tmp_path):

@@ -5,9 +5,10 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `f43b806` (version `1.2.0`, bounded absolute SVG shape units). Local and
-  GitHub heads matched at `f43b806`, with zero unpublished commits before the
-  current optional mesh-engine provider work. Keep generated `artifacts/`
+  `a926e6f` (version `1.2.0`, optional mesh-engine provider scaffold). Local
+  and GitHub heads matched at `a926e6f` after publishing the reviewed provider
+  increment. Current uncommitted work adds bounded AutoRemesher CLI argument
+  construction. Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
@@ -19,9 +20,10 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Draft PR #1 is updated to `f43b806`; the GitHub branch
-  comparison reports identical heads and no unpublished commits. Windows
-  validation #155 passed 153/153 and dependency audit #150 passed for
+- **Remote/sync:** The reviewed provider commit `a926e6f` is pushed to the
+  authorized branch, and draft PR #1 now includes this increment. GitHub
+  Actions reports no push-triggered run for `a926e6f`. Windows validation
+  #155 passed 153/153 and dependency audit #150 passed for
   body/gap invariance. No hosted run for `f43b806` had reported at the last
   check. The latest full
   local service suite: 97/97 passed on Python 3.12.16 using a short
@@ -55,11 +57,13 @@
   Blender install-root discovery, and isolated subprocess runner are in place.
   Synthetic tests verify discovery, public capability reporting, source
   preservation, validation-before-publish, cancellation, timeout and scratch
-  cleanup; they do not prove a real external engine ran. Provider tests passed
-  **9/9** after Windows standard-root discovery and `/v1/models`
-  capability-report coverage. Next: connect the first real AutoRemesher
-  adapter and keep geometry acceptance blocked until an external executable
-  is configured. The last full service suite passed
+  cleanup; they do not prove a real external engine ran. Discovery/runner tests
+  passed **9/9**. AutoRemesher CLI argument validation passes in a combined
+  **17/17** focused provider suite. No external engine has run. Current task:
+  connect the adapter to a durable workflow and add bounded output geometry
+  validation. Next: implement OBJ output validation with count/deviation
+  reporting, then expose opt-in quad-remesh jobs without affecting Model-Vault.
+  The last full service suite passed
   97/97; the latest SVG-focused suite passed 10/10.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/

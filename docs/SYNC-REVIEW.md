@@ -1635,3 +1635,9 @@ AutoRemesher or Instant Meshes executable is configured or present in the
 current environment, and tests do not imply real engine execution. Outgoing
 content is source, synthetic fixtures and public-safe project documentation;
 no user models, credentials, or local executable paths are included.
+
+The reviewed provider scaffold was committed as `a926e6f` and pushed to the
+authorized development branch. A following local-only AutoRemesher adapter
+increment adds a documented CLI argument builder with bounded parameters;
+its 17 focused synthetic tests pass. No executable, generated mesh, private
+configuration value or model-library data is part of this increment.
