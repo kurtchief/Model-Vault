@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 
 type WorkflowCondition={step:string;metric:'triangles'|'degenerate_triangles';operator:'gt'|'lt'|'eq';value:number};
-export type MeshStep={id:string;operation:'analyze_stl'|'transform_stl'|'simplify_stl'|'generate_lods'|'repair_stl'|'add_base'|'svg_extrude'|'quad_remesh';input:string;scale:number;translation:[number,number,number];target_triangles?:number;target_quads?:number;remesher?:'autoremesher'|'instant_meshes'|'blender';lod_targets?:number[];base_shape?:'rectangular'|'circular';base_margin?:number;base_thickness?:number;width_mm?:number;height_mm?:number;bridge_mm?:number;condition:WorkflowCondition|null};
+export type MeshStep={id:string;operation:'analyze_stl'|'transform_stl'|'simplify_stl'|'generate_lods'|'repair_stl'|'add_base'|'svg_extrude'|'quad_remesh'|'boolean_stl';input:string;operand?:string;boolean_operation?:'union'|'difference'|'intersection';scale:number;translation:[number,number,number];target_triangles?:number;target_quads?:number;remesher?:'autoremesher'|'instant_meshes'|'blender';lod_targets?:number[];base_shape?:'rectangular'|'circular';base_margin?:number;base_thickness?:number;width_mm?:number;height_mm?:number;bridge_mm?:number;condition:WorkflowCondition|null};
 const idPattern=/^[a-z][a-z0-9_]{0,31}$/;
 
 export function parseWorkflowSteps(json:string):MeshStep[]{
@@ -11,19 +11,22 @@ export function parseWorkflowSteps(json:string):MeshStep[]{
  return raw.map((item:unknown)=>{
   if(!item||typeof item!=='object'||Array.isArray(item))throw Error('Invalid step');
   const s=item as Record<string,unknown>;
-  if(Object.keys(s).some(k=>!['id','operation','input','scale','translation','target_triangles','target_quads','remesher','lod_targets','base_shape','base_margin','base_thickness','width_mm','height_mm','bridge_mm','condition'].includes(k)))throw Error('Unknown step field');
+  if(Object.keys(s).some(k=>!['id','operation','input','operand','boolean_operation','scale','translation','target_triangles','target_quads','remesher','lod_targets','base_shape','base_margin','base_thickness','width_mm','height_mm','bridge_mm','condition'].includes(k)))throw Error('Unknown step field');
   const {id,operation}=s, input=s.input??'$source', scale=s.scale??1, translation=s.translation??[0,0,0];
   if(typeof id!=='string'||!idPattern.test(id)||ids.has(id)||
-   (operation!=='analyze_stl'&&operation!=='transform_stl'&&operation!=='simplify_stl'&&operation!=='generate_lods'&&operation!=='repair_stl'&&operation!=='add_base'&&operation!=='svg_extrude'&&operation!=='quad_remesh')||typeof input!=='string'||!meshes.has(input))throw Error('Invalid step or mesh connection');
+   (operation!=='analyze_stl'&&operation!=='transform_stl'&&operation!=='simplify_stl'&&operation!=='generate_lods'&&operation!=='repair_stl'&&operation!=='add_base'&&operation!=='svg_extrude'&&operation!=='quad_remesh'&&operation!=='boolean_stl')||typeof input!=='string'||!meshes.has(input))throw Error('Invalid step or mesh connection');
   if(typeof scale!=='number'||!Number.isFinite(scale)||scale<=0||scale>1_000_000||!Array.isArray(translation)||translation.length!==3||
    translation.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>1_000_000)||
-   ((operation==='analyze_stl'||operation==='simplify_stl'||operation==='generate_lods'||operation==='repair_stl'||operation==='add_base'||operation==='svg_extrude'||operation==='quad_remesh')&&(scale!==1||translation.some(v=>v!==0))))throw Error('Invalid transform parameters');
+   ((operation==='analyze_stl'||operation==='simplify_stl'||operation==='generate_lods'||operation==='repair_stl'||operation==='add_base'||operation==='svg_extrude'||operation==='quad_remesh'||operation==='boolean_stl')&&(scale!==1||translation.some(v=>v!==0))))throw Error('Invalid transform parameters');
   const targetTriangles=s.target_triangles;
   if((operation==='simplify_stl'&&(!Number.isInteger(targetTriangles)||Number(targetTriangles)<1||Number(targetTriangles)>49_999))||
    (operation!=='simplify_stl'&&targetTriangles!==undefined))throw Error('Invalid target triangle count');
   const targetQuads=s.target_quads,remesher=s.remesher??'autoremesher';
   if((operation==='quad_remesh'&&(!Number.isInteger(targetQuads)||Number(targetQuads)<4||Number(targetQuads)>25000||!['autoremesher','instant_meshes','blender'].includes(String(remesher))))||
    (operation!=='quad_remesh'&&(targetQuads!==undefined||s.remesher!==undefined)))throw Error('Quad-remesh settings are outside supported bounds');
+  const operand=s.operand, booleanOperation=s.boolean_operation;
+  if((operation==='boolean_stl'&&(typeof operand!=='string'||!meshes.has(operand)||operand===input||!['union','difference','intersection'].includes(String(booleanOperation))))||
+   (operation!=='boolean_stl'&&(operand!==undefined||booleanOperation!==undefined)))throw Error('Boolean settings require two earlier mesh inputs and a supported operation');
   const lodTargets=s.lod_targets;
   if((operation==='generate_lods'&&(!Array.isArray(lodTargets)||lodTargets.length<2||lodTargets.length>8||
     lodTargets.some(v=>!Number.isInteger(v)||Number(v)<1||Number(v)>49_999)||lodTargets.some((v,i)=>i>0&&Number(lodTargets[i-1])<=Number(v))))||
@@ -45,8 +48,8 @@ export function parseWorkflowSteps(json:string):MeshStep[]{
     typeof c.value!=='number'||!Number.isInteger(c.value)||c.value<0||c.value>2_000_000)throw Error('Invalid analysis condition');
    condition={step:c.step,metric:c.metric,operator:c.operator,value:c.value};
   }
-  ids.add(id);if(operation==='transform_stl'||operation==='simplify_stl'||operation==='generate_lods'||operation==='repair_stl'||operation==='add_base'||operation==='svg_extrude'||operation==='quad_remesh')meshes.add(id);else analyses.add(id);
-  return {id,operation,input,scale,translation:translation as [number,number,number],...(operation==='simplify_stl'?{target_triangles:Number(targetTriangles)}:{}),...(operation==='quad_remesh'?{target_quads:Number(targetQuads),remesher:remesher as MeshStep['remesher']}:{}) ,...(operation==='generate_lods'?{lod_targets:lodTargets as number[]}:{}),...(operation==='add_base'?{base_shape:baseShape as 'rectangular'|'circular',base_margin:baseMargin as number,base_thickness:baseThickness as number}:{}),...(operation==='svg_extrude'?{width_mm:Number(width),height_mm:Number(height),bridge_mm:Number(bridge)}:{}),condition};
+  ids.add(id);if(operation==='transform_stl'||operation==='simplify_stl'||operation==='generate_lods'||operation==='repair_stl'||operation==='add_base'||operation==='svg_extrude'||operation==='quad_remesh'||operation==='boolean_stl')meshes.add(id);else analyses.add(id);
+  return {id,operation,input,scale,translation:translation as [number,number,number],...(operation==='simplify_stl'?{target_triangles:Number(targetTriangles)}:{}),...(operation==='quad_remesh'?{target_quads:Number(targetQuads),remesher:remesher as MeshStep['remesher']}:{}) ,...(operation==='boolean_stl'?{operand:operand as string,boolean_operation:booleanOperation as MeshStep['boolean_operation']}:{}) ,...(operation==='generate_lods'?{lod_targets:lodTargets as number[]}:{}),...(operation==='add_base'?{base_shape:baseShape as 'rectangular'|'circular',base_margin:baseMargin as number,base_thickness:baseThickness as number}:{}),...(operation==='svg_extrude'?{width_mm:Number(width),height_mm:Number(height),bridge_mm:Number(bridge)}:{}),condition};
  });
 }
 
@@ -63,14 +66,15 @@ export function parseRecipeDocument(json:string):{schema_version:1;name:string;s
 export function removeWorkflowStep(steps:MeshStep[],id:string):MeshStep[]{
  const removed=steps.find(s=>s.id===id);
  if(!removed||steps.length===1||steps.some(s=>s.condition?.step===id))return steps;
- return steps.filter(s=>s.id!==id).map(s=>s.input===id?{...s,input:removed.input}:s);
+ const next=steps.filter(s=>s.id!==id).map(s=>({...s,input:s.input===id?removed.input:s.input,operand:s.operand===id?removed.input:s.operand}));
+ return next.some(s=>s.operation==='boolean_stl'&&s.input===s.operand)?steps:next;
 }
 
 export function addWorkflowStep(steps:MeshStep[],operation:MeshStep['operation']):MeshStep[]{
  if(steps.length>=16)return steps;
  let n=1;while(steps.some(s=>s.id==='step_'+n))n++;
- const input=operation==='svg_extrude'?'$source':[...steps].reverse().find(s=>s.operation==='transform_stl'||s.operation==='simplify_stl'||s.operation==='generate_lods'||s.operation==='repair_stl'||s.operation==='add_base'||s.operation==='svg_extrude'||s.operation==='quad_remesh')?.id??'$source';
- return [...steps,{id:'step_'+n,operation,input,scale:1,translation:[0,0,0],...(operation==='simplify_stl'?{target_triangles:10_000}:{}),...(operation==='quad_remesh'?{target_quads:1000,remesher:'autoremesher' as const}:{}),...(operation==='generate_lods'?{lod_targets:[20_000,10_000,5_000]}:{}),...(operation==='add_base'?{base_shape:'rectangular' as const,base_margin:5,base_thickness:2}:{}),...(operation==='svg_extrude'?{width_mm:100,height_mm:3,bridge_mm:0}:{}),condition:null}];
+ const input=operation==='svg_extrude'?'$source':[...steps].reverse().find(s=>s.operation==='transform_stl'||s.operation==='simplify_stl'||s.operation==='generate_lods'||s.operation==='repair_stl'||s.operation==='add_base'||s.operation==='svg_extrude'||s.operation==='quad_remesh'||s.operation==='boolean_stl')?.id??'$source';
+ return [...steps,{id:'step_'+n,operation,input,scale:1,translation:[0,0,0],...(operation==='simplify_stl'?{target_triangles:10_000}:{}),...(operation==='quad_remesh'?{target_quads:1000,remesher:'autoremesher' as const}:{}),...(operation==='boolean_stl'?{operand:'$source',boolean_operation:'union' as const}:{}),...(operation==='generate_lods'?{lod_targets:[20_000,10_000,5_000]}:{}),...(operation==='add_base'?{base_shape:'rectangular' as const,base_margin:5,base_thickness:2}:{}),...(operation==='svg_extrude'?{width_mm:100,height_mm:3,bridge_mm:0}:{}),condition:null}];
 }
 
 export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:string)=>void}){
@@ -81,13 +85,15 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
   let next=steps.map((s,i)=>i===index?{...s,...patch}:s);
   if(patch.operation==='simplify_stl')next[index]={...next[index],target_triangles:steps[index].target_triangles??10_000,target_quads:undefined,remesher:undefined,lod_targets:undefined,scale:1,translation:[0,0,0]};
   else if(patch.operation==='quad_remesh')next[index]={...next[index],target_triangles:undefined,target_quads:steps[index].target_quads??1000,remesher:steps[index].remesher??'autoremesher',lod_targets:undefined,scale:1,translation:[0,0,0]};
+  else if(patch.operation==='boolean_stl')next[index]={...next[index],target_triangles:undefined,target_quads:undefined,remesher:undefined,lod_targets:undefined,base_shape:undefined,base_margin:undefined,base_thickness:undefined,width_mm:undefined,height_mm:undefined,bridge_mm:undefined,operand:steps[index].operand??'$source',boolean_operation:steps[index].boolean_operation??'union',scale:1,translation:[0,0,0]};
   else if(patch.operation==='generate_lods')next[index]={...next[index],target_triangles:undefined,target_quads:undefined,remesher:undefined,lod_targets:steps[index].lod_targets??[20_000,10_000,5_000],base_shape:undefined,base_margin:undefined,base_thickness:undefined,scale:1,translation:[0,0,0]};
   else if(patch.operation==='add_base')next[index]={...next[index],target_triangles:undefined,target_quads:undefined,remesher:undefined,lod_targets:undefined,base_shape:steps[index].base_shape??'rectangular',base_margin:steps[index].base_margin??5,base_thickness:steps[index].base_thickness??2,scale:1,translation:[0,0,0]};
   else if(patch.operation==='svg_extrude')next[index]={...next[index],target_triangles:undefined,target_quads:undefined,remesher:undefined,lod_targets:undefined,base_shape:undefined,base_margin:undefined,base_thickness:undefined,width_mm:steps[index].width_mm??100,height_mm:steps[index].height_mm??3,bridge_mm:steps[index].bridge_mm??0,scale:1,translation:[0,0,0]};
-  else if(patch.operation)next[index]={...next[index],target_triangles:undefined,target_quads:undefined,remesher:undefined,lod_targets:undefined,base_shape:undefined,base_margin:undefined,base_thickness:undefined,width_mm:undefined,height_mm:undefined,bridge_mm:undefined,...(['repair_stl','analyze_stl'].includes(patch.operation)?{scale:1,translation:[0,0,0]}:{})};
+  else if(patch.operation)next[index]={...next[index],target_triangles:undefined,target_quads:undefined,remesher:undefined,operand:undefined,boolean_operation:undefined,lod_targets:undefined,base_shape:undefined,base_margin:undefined,base_thickness:undefined,width_mm:undefined,height_mm:undefined,bridge_mm:undefined,...(['repair_stl','analyze_stl'].includes(patch.operation)?{scale:1,translation:[0,0,0]}:{})};
+  if(patch.operation&&patch.operation!=='boolean_stl')next[index]={...next[index],operand:undefined,boolean_operation:undefined};
   if(patch.operation==='analyze_stl'){
    const old=steps[index];
-   next=next.map((s,i)=>i>index&&s.input===old.id?{...s,input:old.input}:s);
+   next=next.map((s,i)=>i>index?{...s,input:s.input===old.id?old.input:s.input,operand:s.operand===old.id?old.input:s.operand}:s);
    next[index]={...next[index],scale:1,translation:[0,0,0]};
   }
   publish(next);
@@ -98,11 +104,12 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
   {steps.map((s,i)=><article className="panel" key={s.id}>
    <strong>{i+1}. {s.id}</strong>
    <label>Operation<select value={s.operation} disabled={steps.some(p=>p.condition?.step===s.id)} onChange={e=>update(i,{operation:e.target.value as MeshStep['operation']})}>
-    <option value="transform_stl">Transform mesh</option><option value="simplify_stl">Simplify mesh</option><option value="quad_remesh">Quad remesh (optional engine)</option><option value="generate_lods">Generate LOD set</option><option value="repair_stl">Conservative repair</option><option value="add_base">Add printable base</option><option value="svg_extrude">Extrude source SVG</option><option value="analyze_stl">Analyze mesh</option>
+    <option value="transform_stl">Transform mesh</option><option value="simplify_stl">Simplify mesh</option><option value="quad_remesh">Quad remesh (optional engine)</option><option value="boolean_stl">Boolean combine meshes</option><option value="generate_lods">Generate LOD set</option><option value="repair_stl">Conservative repair</option><option value="add_base">Add printable base</option><option value="svg_extrude">Extrude source SVG</option><option value="analyze_stl">Analyze mesh</option>
    </select></label>
    <label>Mesh input<select value={s.input} onChange={e=>update(i,{input:e.target.value})}>
-    <option value="$source">Source mesh</option>{steps.slice(0,i).filter(p=>p.operation==='transform_stl'||p.operation==='simplify_stl'||p.operation==='generate_lods'||p.operation==='repair_stl'||p.operation==='add_base'||p.operation==='svg_extrude'||p.operation==='quad_remesh').map(p=><option key={p.id} value={p.id}>{p.id}</option>)}
+    <option value="$source">Source mesh</option>{steps.slice(0,i).filter(p=>p.operation==='transform_stl'||p.operation==='simplify_stl'||p.operation==='generate_lods'||p.operation==='repair_stl'||p.operation==='add_base'||p.operation==='svg_extrude'||p.operation==='quad_remesh'||p.operation==='boolean_stl').map(p=><option key={p.id} value={p.id}>{p.id}</option>)}
    </select></label>
+   {s.operation==='boolean_stl'&&<fieldset><legend>Closed mesh Boolean</legend><label>Second mesh<select value={s.operand??'$source'} onChange={e=>update(i,{operand:e.target.value})}><option value="$source">Source mesh</option>{steps.slice(0,i).filter(p=>p.operation==='transform_stl'||p.operation==='simplify_stl'||p.operation==='generate_lods'||p.operation==='repair_stl'||p.operation==='add_base'||p.operation==='svg_extrude'||p.operation==='quad_remesh'||p.operation==='boolean_stl').map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select></label><label>Operation<select value={s.boolean_operation??'union'} onChange={e=>update(i,{boolean_operation:e.target.value as MeshStep['boolean_operation']})}><option value="union">Union</option><option value="difference">Difference</option><option value="intersection">Intersection</option></select></label><p>Both inputs must be closed, oriented binary STL solids. Each input is limited to 50,000 triangles; originals are retained.</p></fieldset>}
    <label>Run when<select value={s.condition?.step??''} onChange={e=>update(i,{condition:e.target.value?{step:e.target.value,metric:'triangles',operator:'gt',value:0}:null})}>
     <option value="">Always</option>{steps.slice(0,i).filter(p=>p.operation==='analyze_stl').map(p=><option key={p.id} value={p.id}>{p.id} matches</option>)}
    </select></label>
@@ -129,7 +136,7 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
     <label>Bridge width (mm)<input type="number" min="0" max="10" step="any" value={s.bridge_mm??0} onChange={e=>update(i,{bridge_mm:Math.min(10,Math.max(0,Number(e.target.value)))})}/></label></fieldset>}
    <button className="secondary" disabled={steps.length===1||steps.some(p=>p.condition?.step===s.id)} onClick={()=>publish(removeWorkflowStep(steps,s.id))}>Remove node</button>
   </article>)}
-  <div className="view-angles">{(['transform_stl','simplify_stl','quad_remesh','generate_lods','repair_stl','add_base','svg_extrude','analyze_stl'] as const).map(op=><button key={op} disabled={steps.length>=16||(op==='svg_extrude'&&steps.length>0)}
-   onClick={()=>publish(addWorkflowStep(steps,op))}>Add {op==='transform_stl'?'transform':op==='simplify_stl'?'simplification':op==='quad_remesh'?'quad remesh':op==='generate_lods'?'LOD set':op==='repair_stl'?'repair':op==='add_base'?'base':op==='svg_extrude'?'SVG extrusion':'analysis'}</button>)}</div>
+  <div className="view-angles">{(['transform_stl','simplify_stl','quad_remesh','boolean_stl','generate_lods','repair_stl','add_base','svg_extrude','analyze_stl'] as const).map(op=><button key={op} disabled={steps.length>=16||(op==='svg_extrude'&&steps.length>0)||(op==='boolean_stl'&&!steps.some(s=>s.operation==='transform_stl'||s.operation==='simplify_stl'||s.operation==='generate_lods'||s.operation==='repair_stl'||s.operation==='add_base'||s.operation==='svg_extrude'||s.operation==='quad_remesh'||s.operation==='boolean_stl'))}
+   onClick={()=>publish(addWorkflowStep(steps,op))}>Add {op==='transform_stl'?'transform':op==='simplify_stl'?'simplification':op==='quad_remesh'?'quad remesh':op==='boolean_stl'?'Boolean':op==='generate_lods'?'LOD set':op==='repair_stl'?'repair':op==='add_base'?'base':op==='svg_extrude'?'SVG extrusion':'analysis'}</button>)}</div>
  </section>;
 }

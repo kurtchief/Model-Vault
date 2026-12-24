@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .mesh import Cancelled, process_stl
 from .mesh_base import add_base_stl
 from .mesh_edit import edit_stl, simplify_stl
+from .mesh_boolean import boolean_stl
 from .mesh_convert import obj_to_stl, stl_to_obj
 from .mesh_deviation import sampled_surface_deviation
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
@@ -40,8 +41,10 @@ class Condition(BaseModel):
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: StepId
-    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh"]
+    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl"]
     input: str = "$source"
+    operand: str | None = None
+    boolean_operation: Literal["union", "difference", "intersection"] | None = None
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
@@ -62,7 +65,7 @@ class Step(BaseModel):
             raise ValueError("Translation exceeds supported bounds")
         if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
             raise ValueError("Analysis does not accept transforms")
-        if self.operation in ("simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh") and (self.scale != 1 or any(self.translation)):
+        if self.operation in ("simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl") and (self.scale != 1 or any(self.translation)):
             raise ValueError("Mesh processing does not accept transforms")
         if (self.operation == "simplify_stl") != (self.target_triangles is not None):
             raise ValueError("Target triangle count requires simplification")
@@ -70,6 +73,13 @@ class Step(BaseModel):
             raise ValueError("Target quad count requires remeshing")
         if self.operation != "quad_remesh" and self.remesher != "autoremesher":
             raise ValueError("Remesher selection requires quad remeshing")
+        if self.operation == "boolean_stl":
+            if self.operand is None or self.boolean_operation is None:
+                raise ValueError("Boolean steps require an operand and operation")
+            if self.operand == self.input:
+                raise ValueError("Boolean operands must refer to different meshes")
+        elif self.operand is not None or self.boolean_operation is not None:
+            raise ValueError("Boolean parameters require a boolean_stl step")
         if (self.operation == "generate_lods") != (self.lod_targets is not None):
             raise ValueError("LOD targets require a generate_lods step")
         if self.lod_targets is not None and any(a <= b for a, b in zip(self.lod_targets, self.lod_targets[1:])):
@@ -99,12 +109,14 @@ class Workflow(BaseModel):
         for step in self.steps:
             if step.id in ids or step.input not in meshes:
                 raise ValueError("Steps require unique IDs and an earlier mesh input")
+            if step.operation == "boolean_stl" and step.operand not in meshes:
+                raise ValueError("Boolean operands require an earlier mesh input")
             if step.operation == "svg_extrude" and (ids or step.input != "$source"):
                 raise ValueError("SVG extrusion must be the first step and use the source SVG")
             if step.condition and step.condition.step not in analyses:
                 raise ValueError("Conditions require an earlier analysis step")
             ids.add(step.id)
-            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl"):
                 meshes.add(step.id)
             else:
                 analyses.add(step.id)
@@ -150,13 +162,13 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             raise Cancelled()
         if step.condition and not step.condition.matches(measurements):
             skipped = {"skipped": True}
-            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl"):
                 meshes[step.id] = meshes[step.input]
                 skipped.update({"sha256": meshes[step.input], "format": "stl"})
             results.append({"id": step.id, "operation": step.operation, "result": skipped})
             progress((index + 1) / count)
             continue
-        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl", "repair_stl", "add_base", "svg_extrude", "quad_remesh") else None
+        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl") else None
         try:
             step_progress = lambda value: progress((index + value) / count)
             if step.operation == "generate_lods":
@@ -261,6 +273,10 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                         validate_remesh, publish_remesh)
                 finally:
                     obj_input.unlink(missing_ok=True)
+            elif step.operation == "boolean_stl":
+                result = boolean_stl(root / meshes[step.input], root / meshes[step.operand],
+                                     temporary, step.boolean_operation,
+                                     step_progress, cancelled)
             elif step.operation == "add_base":
                 result = add_base_stl(root / meshes[step.input], temporary, step.base_shape,
                                       step.base_margin, step.base_thickness, step_progress, cancelled)

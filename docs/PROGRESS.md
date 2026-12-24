@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `1394909` (version `1.2.0`, Blender geometry cleanup). Local has seven
+  `1b3b50e` (version `1.2.0`, full test checkpoint). Local has eight
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -49,16 +49,17 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 reusable Blender geometry cleanup. The optional Blender
-  adapter now supports bounded vertex merge-by-distance and normal
-  recalculation; its UI parameter, API schema, Tauri allowlist and capability
-  report are wired. Provider adapter tests pass 33/33, relevant workflow and
-  request tests pass 18/18, Studio settings tests pass 4/4, frontend build and
-  Rust library check pass. Rust format passes. Blender itself is unavailable,
-  so real execution and geometry acceptance remain unverified. CPU/memory
-  quotas and remote worker deployment remain open. Next P1: expose shared
-  `manifold3d` Boolean operations as a reusable durable workflow capability,
-  then apply it to additional compatible workflows.
+- **Current task:** B5 reusable Boolean workflow capability. A bounded STL
+  Boolean engine now implements union, difference and intersection, and the
+  durable workflow can combine two prior closed mesh nodes. Synthetic Boolean
+  and workflow tests pass 16/16; WorkflowEditor tests pass 11/11 and the
+  frontend build passes. The full service suite (206/206), full Vitest suite
+  (154/154) and Rust tests (217 passed, 8 ignored) passed before this latest
+  Boolean increment. The writer preserves pre-existing destinations and
+  removes its own interrupted partial output. Blender adapter cleanup is also implemented but has no
+  real Blender execution on this host. Next: integrate Boolean nodes into a
+  compatible template workflow, then complete a full service pass after that
+  integration.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service

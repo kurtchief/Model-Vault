@@ -33,6 +33,17 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":3}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":100,"remesher":"unknown"}]')).toThrow();
  });
+ it('validates Boolean workflow inputs and exposes the result to later mesh steps',()=>{
+  const steps=parseWorkflowSteps(JSON.stringify([
+   {id:'scaled',operation:'transform_stl',scale:2},
+   {id:'combine',operation:'boolean_stl',input:'scaled',operand:'$source',boolean_operation:'union'},
+   {id:'check',operation:'analyze_stl',input:'combine'}]));
+  expect(steps[1]).toMatchObject({operation:'boolean_stl',input:'scaled',operand:'$source',boolean_operation:'union'});
+  expect(removeWorkflowStep(steps,'scaled')).toEqual(steps);
+  expect(addWorkflowStep(steps.slice(0,1),'boolean_stl')[1]).toMatchObject({input:'scaled',operand:'$source',boolean_operation:'union'});
+  expect(()=>parseWorkflowSteps('[{"id":"scaled","operation":"transform_stl","scale":2},{"id":"bad","operation":"boolean_stl","input":"scaled","operand":"missing","boolean_operation":"union"}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"scaled","operation":"transform_stl","scale":2},{"id":"bad","operation":"boolean_stl","input":"scaled","operand":"scaled","boolean_operation":"difference"}]')).toThrow();
+ });
  it('validates a strictly descending bounded LOD set and exposes it as a mesh output',()=>{
   const steps=parseWorkflowSteps(JSON.stringify([{id:'levels',operation:'generate_lods',lod_targets:[20000,10000,5000]},
    {id:'check',operation:'analyze_stl',input:'levels'}]));

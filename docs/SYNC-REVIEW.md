@@ -1823,3 +1823,19 @@ in 12.08 seconds; Rust library tests passed 217 with 8 ignored in 114.62
 seconds; `cargo check --lib` and `cargo fmt --check` passed. The frontend
 production build passed with existing OCCT browser-externalization and
 large-chunk warnings. Blender was not available for real execution.
+
+## Stage B shared Boolean workflow capability — 2026-12-24
+
+The existing `manifold3d` solid backend now has bounded binary STL import and
+output helpers and explicit union, difference and intersection operations.
+Durable workflow steps can combine two earlier closed mesh outputs; each input
+is limited to 50,000 triangles and both source artifacts are preserved. The
+visual editor validates the two distinct connections and exposes all three
+operations. Partial output is removed on cancellation. Synthetic engine and
+workflow tests passed 16/16, including pre-existing output preservation and
+interrupted partial cleanup; WorkflowEditor tests passed 11/11; production
+frontend build passed with existing OCCT and chunk-size warnings. No user mesh
+data or external engine binaries are included. Outgoing inventory is
+`studio-service/meshory/mesh_boolean.py`, workflow runner/queue and tests,
+`src/WorkflowEditor.tsx` and tests, plus the Stage B requirement, register,
+progress and sync review.

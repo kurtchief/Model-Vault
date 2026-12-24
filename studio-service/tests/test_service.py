@@ -27,6 +27,16 @@ def stl(triangles=1):
     return b"test".ljust(80, b"\0") + struct.pack("<I", triangles) + record * triangles
 
 
+def closed_tetrahedron_stl():
+    a, b, c, d = (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
+    triangles = ((a, c, b), (a, b, d), (a, d, c), (b, c, d))
+    data = bytearray(b"synthetic tetrahedron".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
+    for triangle in triangles:
+        data.extend(struct.pack("<12fH", 0, 0, 0,
+                                *(coordinate for point in triangle for coordinate in point), 0))
+    return bytes(data)
+
+
 def glb(meshes=0, padding=0):
     document = json.dumps({"asset":{"version":"2.0"},
                            "extras":{"padding":"x" * padding},
@@ -224,6 +234,28 @@ def test_quad_remesh_workflow_step_uses_optional_provider_and_retains_stl(tmp_pa
         assert step["format"] == "stl" and step["triangles"] == 2
         assert step["validation"]["surface_deviation"]["status"] == "sampled"
         assert len(client.get("/v1/artifacts/" + step["sha256"], headers=AUTH).content) > 84
+
+
+def test_boolean_workflow_combines_two_prior_mesh_outputs_and_keeps_source(tmp_path):
+    source = closed_tetrahedron_stl()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": source_hash,
+            "steps": [
+                {"id": "scaled", "operation": "transform_stl", "scale": 2},
+                {"id": "union", "operation": "boolean_stl", "input": "scaled",
+                 "operand": "$source", "boolean_operation": "union"},
+                {"id": "inspect", "operation": "analyze_stl", "input": "union"}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        boolean = job["result"]["steps"][1]["result"]
+        assert boolean["format"] == "stl" and boolean["volume"] > 0
+        assert boolean["source_preserved"] is True
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
+        output = client.get("/v1/artifacts/" + boolean["sha256"], headers=AUTH).content
+        assert len(output) == 84 + struct.unpack_from("<I", output, 80)[0] * 50
 
 
 def test_quad_remesh_workflow_routes_blender_through_adapter(tmp_path, monkeypatch):
