@@ -143,7 +143,7 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
         response = client.post("/v1/jobs", headers=AUTH,
                                json={"operation": "quad_remesh", "sha256": source_hash,
                                      "target_quads": 100})
-        assert response.status_code == 201
+        assert response.status_code == 201, response.text
         result = wait_for(client, response.json()["id"])
         assert result["status"] == "completed"
         assert result["result"]["format"] == "obj"
@@ -176,6 +176,44 @@ def test_quad_remesh_job_fails_cleanly_when_optional_engine_is_unavailable(tmp_p
         assert instant_job["status"] == "failed"
         assert instant_job["error"] == "Optional Instant Meshes engine is unavailable"
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
+
+
+def test_quad_remesh_workflow_step_uses_optional_provider_and_retains_stl(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.workflows as workflow_module
+
+    engine = MeshEngine("autoremesher", "AutoRemesher", Path(sys.executable), None,
+                        ("quad_remesh",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    output_obj = b"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n"
+
+    def synthetic_runner(_engine, _input, scratch_root, target, _timeout, progress,
+                         cancelled, validate, publish):
+        assert target == 4
+        output = scratch_root / "workflow-remesh.obj"
+        output.write_bytes(output_obj)
+        report = validate(output)
+        assert report["valid"] and report["quad_faces"] == 1
+        published = publish(output, "synthetic", {"validation": report})
+        output.unlink()
+        progress(1)
+        return {"validation": report, **published}
+
+    monkeypatch.setattr(workflow_module, "run_autoremesher", synthetic_runner)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, stl(2))
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": source_hash,
+            "steps": [{"id": "remesh", "operation": "quad_remesh",
+                       "target_quads": 4, "remesher": "autoremesher"}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        step = job["result"]["steps"][0]["result"]
+        assert step["format"] == "stl" and step["triangles"] == 2
+        assert step["validation"]["surface_deviation"]["status"] == "sampled"
+        assert len(client.get("/v1/artifacts/" + step["sha256"], headers=AUTH).content) > 84
 
 
 def test_quad_remesh_job_cancellation_leaves_source_and_no_output(tmp_path, monkeypatch):

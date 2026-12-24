@@ -427,7 +427,7 @@ class Queue:
         if operation == "workflow":
             mesh_outputs = sum(
                 len(step.get("lod_targets", [])) if step["operation"] == "generate_lods"
-                else int(step["operation"] in ("transform_stl", "simplify_stl", "repair_stl", "add_base", "svg_extrude"))
+                else int(step["operation"] in ("transform_stl", "simplify_stl", "repair_stl", "add_base", "svg_extrude", "quad_remesh"))
                 for step in request["steps"])
             return mesh_outputs * MAX_BYTES
         if operation in ("analyze_stl", "inspect_print"):
@@ -782,7 +782,9 @@ class Queue:
             elif request["operation"] == "workflow":
                 result = run_workflow(
                     self.artifacts, request, progress, cancelled,
-                    publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
+                    publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease),
+                    mesh_engines=tuple(self.mesh_engines),
+                    timeout_seconds=self.mesh_engine_timeout_seconds)
             elif request["operation"] == "split_stl":
                 result = split_stl(source, temp, progress, cancelled)
             elif request["operation"] == "compress_stl":

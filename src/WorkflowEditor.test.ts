@@ -24,6 +24,15 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"reduce","operation":"simplify_stl","target_triangles":50000}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"check","operation":"analyze_stl","target_triangles":500}]')).toThrow();
  });
+ it('adds optional quad remeshing to durable mesh workflows with bounded engine selection',()=>{
+  const steps=parseWorkflowSteps(JSON.stringify([{id:'remesh',operation:'quad_remesh',target_quads:150,remesher:'instant_meshes'},
+   {id:'check',operation:'analyze_stl',input:'remesh'}]));
+  expect(steps[0].target_quads).toBe(150);
+  expect(steps[1].input).toBe('remesh');
+  expect(addWorkflowStep([], 'quad_remesh')[0]).toMatchObject({target_quads:1000,remesher:'autoremesher'});
+  expect(()=>parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":3}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":100,"remesher":"unknown"}]')).toThrow();
+ });
  it('validates a strictly descending bounded LOD set and exposes it as a mesh output',()=>{
   const steps=parseWorkflowSteps(JSON.stringify([{id:'levels',operation:'generate_lods',lod_targets:[20000,10000,5000]},
    {id:'check',operation:'analyze_stl',input:'levels'}]));

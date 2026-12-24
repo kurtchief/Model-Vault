@@ -5,8 +5,8 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `6bd5bd9` (version `1.2.0`, mesh engine capability display). Local has one
-  unpublished commit; last verified remote/PR head is `9575deb`. Git HTTPS
+  `3757dcf` (version `1.2.0`, pending sync checkpoint). Local has two
+  unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
   Keep generated `artifacts/`
@@ -47,7 +47,13 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 mesh-engine quality reporting. Model Workshop exposes
+- **Current task:** B5 quad-remesh integration in durable mesh workflows.
+  Worktree changes add a bounded provider selector and connect AutoRemesher,
+  Instant Meshes and Blender QuadriFlow results to subsequent workflow steps.
+  The source stays immutable and output validation/provenance is retained.
+  Focused service workflow tests passed 7/7 and WorkflowEditor tests passed
+  10/10. The full service suite has not been rerun for this worktree change.
+  Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service
   200/200 and Vitest 153/153. IPC checks pass. One earlier concurrent run hit

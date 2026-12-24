@@ -71,7 +71,11 @@ this wrapper. Until those OS-level controls and an untrusted-file sandbox are
 implemented, adapters must remain restricted to trusted local inputs or an
 appropriately isolated worker. Synthetic command tests verify plumbing only;
 they do not establish that Blender, AutoRemesher or Instant Meshes is installed
-or that their geometry is accepted.
+or that their geometry is accepted. Quad remeshing is also available as a
+durable workflow step. Its validated STL artifact can feed later transforms,
+simplification, repair, LOD, base, SVG or analysis steps; the initial source
+artifact remains unchanged. Workflow progress, cancellation and timeout use
+the same queue/provider boundaries as standalone jobs.
 
 ## Optional installation and configuration
 

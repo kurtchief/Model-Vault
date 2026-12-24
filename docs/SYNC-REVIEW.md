@@ -1743,3 +1743,26 @@ records. A normal fetch/push attempt failed with GitHub HTTPS connection
 unavailable; the subsequent connected PR read still reported remote head
 `9575deb`. The local commit is preserved and must be published when normal Git
 connectivity returns. No alternate publication mechanism was used.
+
+## Stage B durable quad-remesh workflow integration — 2026-12-24
+
+This local increment adds an optional `quad_remesh` node to the validated
+visual workflow schema/editor. The queue passes the worker's already-detected
+provider records and timeout to the workflow runner. AutoRemesher, Instant
+Meshes and Blender QuadriFlow share the existing isolated provider boundary;
+the output is converted and checked as STL, includes topology and sampled
+surface-deviation diagnostics plus provider/version provenance, and can feed
+later mesh steps. The source artifact is retained. Unavailable optional
+providers return a clear step failure. No real external engine was available
+or executed.
+
+Focused verification: `pytest -q tests/test_service.py -k workflow` passed
+7/7; `npm.cmd test -- src/WorkflowEditor.test.ts` passed 10/10; and
+`npm.cmd run build` passed. The build emitted existing OCCT browser
+externalization and large-chunk warnings. The complete service suite was not
+rerun for this worktree change. Public-safe outgoing inventory is the workflow
+schema/runner, queue, editor and tests, plus this file, the engine comparison,
+the Stage B register, tool requirements and progress. No user assets,
+credentials, private infrastructure details, executables or model data are
+included. The unrelated untracked `artifacts/` directory is user-owned and
+excluded.
