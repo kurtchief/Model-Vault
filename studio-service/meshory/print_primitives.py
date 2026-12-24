@@ -5,7 +5,6 @@ import struct
 from pathlib import Path
 from typing import Annotated, Literal
 
-from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
@@ -19,7 +18,7 @@ from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
 from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
 from .text_overlay import add_text_overlay, subtract_text_cut
-from .image_tools import read_image, relief_triangles
+from .image_overlay import add_image_relief
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
 Height = Annotated[float, Field(gt=0, le=100)]
@@ -108,6 +107,8 @@ class Keychain(BaseModel):
     text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
     text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
+    image_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
+    art_relief: Annotated[float, Field(ge=0.4, le=2)] = 1.0
 
     @model_validator(mode="after")
     def hole_fits(self):
@@ -117,6 +118,15 @@ class Keychain(BaseModel):
             raise ValueError("Text height requires keychain text")
         if self.text is None and self.text_style != "raised":
             raise ValueError("Text style requires keychain text")
+        if self.image_sha256 is None and self.art_relief != 1.0:
+            raise ValueError("Art relief depth requires keychain artwork")
+        if self.image_sha256 is not None and self.text is not None:
+            raise ValueError("Use either a keychain logo image or an inscription")
+        if self.image_sha256 is not None and (
+            self.width - (self.hole_diameter + 2 * self.edge + 4) < 8
+            or self.depth - 2 * (self.edge + 2) < 5
+        ):
+            raise ValueError("Keychain artwork needs a bounded clear area away from the hole")
         if self.text is not None:
             available_width = self.width - (self.hole_diameter + 2 * self.edge + 4)
             if (not any(character.isalnum() for character in self.text)
@@ -291,37 +301,28 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
     coaster_art = None
+    keychain_art = None
     if recipe["shape"] == "coaster" and recipe.get("image_sha256"):
         if image_source is None:
             raise ValueError("Coaster artwork source is unavailable")
-        image = read_image(image_source)
-        if cancelled():
-            raise Cancelled()
         open_radius = recipe["diameter"] / 2 - (recipe["rim_width"] if recipe["rim_height"] else 0)
         image_side = max(2.0, (open_radius - 2.0) * math.sqrt(2))
-        image_scale = min(image_side / image.width, image_side / image.height)
-        art_width, art_depth = image.width * image_scale, image.height * image_scale
-        grayscale = Image.new("RGBA", image.size, (255, 255, 255, 255))
-        grayscale.alpha_composite(image)
-        relief = list(relief_triangles(grayscale.convert("L"), {
-            "resolution": 96,
-            "max_rows": 96,
-            "width_mm": art_width,
-            "depth_mm": art_depth,
-            "base_mm": 0.05,
-            "relief_mm": recipe["art_relief"],
-            "invert": False,
-        }))
-        shifted = [tuple((x - art_width / 2, y - art_depth / 2,
-                          z + recipe["height"] - 0.025) for x, y, z in triangle)
-                   for triangle in relief]
-        if cancelled():
-            raise Cancelled()
-        solid = union_closed_meshes((from_triangles(triangles), from_triangles(shifted)))
-        triangles = list(to_triangles(solid))
-        coaster_art = {"image_sha256": recipe["image_sha256"],
-                       "width_mm": art_width, "depth_mm": art_depth,
-                       "relief_mm": recipe["art_relief"], "manifold_union": True}
+        triangles, coaster_art = add_image_relief(
+            triangles, image_source, recipe["image_sha256"], image_side, image_side,
+            recipe["height"], recipe["art_relief"], cancelled,
+            lambda value: progress(0.2 + 0.2 * value))
+    elif recipe["shape"] == "keychain" and recipe.get("image_sha256"):
+        if image_source is None:
+            raise ValueError("Keychain artwork source is unavailable")
+        available_width = recipe["width"] - (recipe["hole_diameter"] + 2 * recipe["edge"] + 4)
+        start_x = -recipe["width"] / 2 + recipe["edge"] + recipe["hole_diameter"] + 2
+        end_x = recipe["width"] / 2 - recipe["edge"]
+        available_depth = recipe["depth"] - 2 * (recipe["edge"] + 2)
+        triangles, keychain_art = add_image_relief(
+            triangles, image_source, recipe["image_sha256"], available_width,
+            available_depth, recipe["height"], recipe["art_relief"], cancelled,
+            lambda value: progress(0.2 + 0.2 * value),
+            center_x_mm=(start_x + end_x) / 2)
     if recipe["shape"] == "spacer" and recipe.get("flange_diameter", 0) > 0:
         flange_height = recipe.get("flange_height", 2)
         # Raise the spacer body onto the annular flange and union the touching solids.
@@ -374,7 +375,7 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         raise
     details = {}
     if recipe["shape"] == "keychain":
-        details = {"template":"X02"}
+        details = {"template":"X02", "fit_report":{"artwork":keychain_art}}
     elif recipe["shape"] == "coaster":
         details = {"template":"X05", "fit_report":{
             "diameter_mm":recipe["diameter"], "body_thickness_mm":recipe["height"],

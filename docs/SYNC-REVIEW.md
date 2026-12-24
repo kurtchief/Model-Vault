@@ -2193,3 +2193,14 @@ placement dimensions, relief depth and Boolean status. Synthetic tests verify
 closed STL topology, 3MF artifact creation, source preservation, missing-source
 rejection, and the existing no-art coaster path. No user image, model, local
 path, credential or generated artifact is included in the source change.
+
+## Stage B X02 keychain logo relief — 2026-12-24
+
+The X05 bounded image-to-mesh relief was extracted into a shared provider and
+connected to the X02 keychain. A content-addressed PNG/JPEG is fitted in the
+body area clear of the attachment hole and fused as grayscale relief; the UI
+chooses either logo artwork or text. Service tests cover source preservation,
+closed STL, 3MF, attachment clearance, and rejection of text/logo combinations
+or insufficient relief area. The Rust request validates the hash and clear
+area. No user image, private path, credential, or generated artifact is part of
+this source change.

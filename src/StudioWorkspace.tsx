@@ -171,6 +171,8 @@ export function StudioWorkspace(){
  const [coasterRimWidth,setCoasterRimWidth]=useState(2.5);
  const [coasterArtPath,setCoasterArtPath]=useState('');
  const [coasterArtRelief,setCoasterArtRelief]=useState(1);
+ const [keychainArtPath,setKeychainArtPath]=useState('');
+ const [keychainArtRelief,setKeychainArtRelief]=useState(1);
  const [keyHole,setKeyHole]=useState(4);
  const [keyEdge,setKeyEdge]=useState(2);
  const [outerDiameter,setOuterDiameter]=useState(12);
@@ -407,7 +409,7 @@ export function StudioWorkspace(){
     shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
      handle_tube_diameter:trophyHandleTube,inscription:trophyInscription,
      inscription_style:trophyInscriptionStyle,inscription_height:trophyInscriptionHeight}:
-    shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge,
+    shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge,art_relief:keychainArtRelief,
      ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
     shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
     shape==='text_3d'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,font:'aileron_regular'}:
@@ -416,7 +418,7 @@ export function StudioWorkspace(){
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat,
-    imagePath:shape==='coaster'&&coasterArtPath?coasterArtPath:null});await refreshJobs();setSection('Processing Center');
+    imagePath:shape==='coaster'&&coasterArtPath?coasterArtPath:shape==='keychain'&&keychainArtPath?keychainArtPath:null});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function extrudeSvg(){
@@ -738,9 +740,13 @@ export function StudioWorkspace(){
     {shape==='keychain'&&<><p>The attachment hole sits near the left end. Clearance is measured from the hole edge to the end of the blank.</p>
      <label>Hole diameter (mm)<input type="number" min="2" max="12" step="any" value={keyHole} onChange={e=>setKeyHole(Number(e.target.value))}/></label>
      <label>Edge clearance (mm)<input type="number" min="0.8" max="10" step="any" value={keyEdge} onChange={e=>setKeyEdge(Number(e.target.value))}/></label>
-     <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
-     {primitiveText.trim()&&<><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
-      <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
+     <p>Optional PNG/JPEG logo artwork becomes a bounded grayscale relief. Choose artwork or use text.</p>
+     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Keychain artwork',extensions:['png','jpg','jpeg']}]}).then(value=>{if(typeof value==='string'){setKeychainArtPath(value);setPrimitiveText('')}}).catch(e=>setError(String(e)))}>Choose logo artwork</button>
+     <p>{keychainArtPath?keychainArtPath.split(/[\\/]/).pop():'No logo artwork selected'}</p>
+     {keychainArtPath?<label>Logo relief height (mm)<input type="number" min="0.4" max="2" step="any" value={keychainArtRelief} onChange={e=>setKeychainArtRelief(Number(e.target.value))}/></label>:<>
+      <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
+      {primitiveText.trim()&&<><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
+       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}</>}
     {shape==='coaster'&&<><p>Optional PNG/JPEG artwork becomes a bounded grayscale relief inside the rim. The source image remains unchanged.</p>
      <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Coaster artwork',extensions:['png','jpg','jpeg']}]}).then(value=>{if(typeof value==='string')setCoasterArtPath(value)}).catch(e=>setError(String(e)))}>Choose artwork</button>
      <p>{coasterArtPath?coasterArtPath.split(/[\\/]/).pop():'No artwork selected'}</p>

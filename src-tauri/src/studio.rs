@@ -334,6 +334,10 @@ pub enum PrintRecipe {
         text_height: f64,
         #[serde(default = "raised_text_style")]
         text_style: String,
+        #[serde(default)]
+        image_sha256: Option<String>,
+        #[serde(default = "default_art_relief")]
+        art_relief: f64,
     },
     Spacer {
         outer_diameter: f64,
@@ -495,6 +499,8 @@ impl PrintRecipe {
                 text,
                 text_height,
                 text_style,
+                image_sha256,
+                art_relief,
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 range(width, 15.0, 150.0)
@@ -505,6 +511,15 @@ impl PrintRecipe {
                     && hole_diameter + 2.0 * edge < depth
                     && hole_diameter + 2.0 * edge < width
                     && valid_print_text(&text, text_height, &text_style)
+                    && image_sha256.as_deref().is_none_or(valid_digest)
+                    && if image_sha256.is_some() {
+                        text.is_none()
+                            && range(art_relief, 0.4, 2.0)
+                            && width - (hole_diameter + 2.0 * edge + 4.0) >= 8.0
+                            && depth - 2.0 * (edge + 2.0) >= 5.0
+                    } else {
+                        art_relief == 1.0
+                    }
             }
             Self::Spacer {
                 outer_diameter,
@@ -1918,8 +1933,13 @@ pub async fn studio_create_print(
         let client = client(&token)?;
         let mut submitted_recipe = submitted_recipe;
         let image_sha256 = if let Some(image_path) = image_path {
-            if !matches!(&submitted_recipe, PrintRecipe::Coaster { .. }) {
-                return Err("Coaster artwork is supported only for the X05 template".into());
+            if !matches!(
+                &submitted_recipe,
+                PrintRecipe::Coaster { .. } | PrintRecipe::Keychain { .. }
+            ) {
+                return Err(
+                    "Artwork relief is supported only for X02 keychains and X05 coasters".into(),
+                );
             }
             let image_path = Path::new(&image_path);
             let metadata = super::file_safety::regular(image_path)?;
@@ -1954,8 +1974,11 @@ pub async fn studio_create_print(
                     .map_err(send_error)?,
             )?;
             match &mut submitted_recipe {
-                PrintRecipe::Coaster { image_sha256, .. } => *image_sha256 = Some(digest.clone()),
-                _ => return Err("Coaster artwork is supported only for the X05 template".into()),
+                PrintRecipe::Coaster { image_sha256, .. }
+                | PrintRecipe::Keychain { image_sha256, .. } => {
+                    *image_sha256 = Some(digest.clone())
+                }
+                _ => unreachable!("recipe kind checked above"),
             }
             Some(digest)
         } else {
@@ -2246,6 +2269,15 @@ mod tests {
         .unwrap();
         assert!(keychain.clone().valid());
 
+        let logo_keychain: PrintRecipe = serde_json::from_value(json!({
+            "shape":"keychain", "width":50, "depth":20, "height":3,
+            "hole_diameter":4, "edge":2,
+            "image_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "art_relief":1.1
+        }))
+        .unwrap();
+        assert!(logo_keychain.valid());
+
         let invalid: PrintRecipe = serde_json::from_value(json!({
             "shape":"coaster", "diameter":70, "height":4,
             "rim_height":1, "rim_width":2.5, "text_style":"recessed"
@@ -2260,6 +2292,14 @@ mod tests {
         }))
         .unwrap();
         assert!(!invalid_hash.valid());
+
+        let invalid_logo_fit: PrintRecipe = serde_json::from_value(json!({
+            "shape":"keychain", "width":15, "depth":20, "height":3,
+            "hole_diameter":6, "edge":4,
+            "image_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }))
+        .unwrap();
+        assert!(!invalid_logo_fit.valid());
     }
 
     #[test]

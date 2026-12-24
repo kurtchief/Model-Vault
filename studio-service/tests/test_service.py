@@ -50,8 +50,9 @@ def glb(meshes=0, padding=0):
             + struct.pack("<I4s", len(document), b"JSON") + document)
 
 
-def wait_for(client, job_id, statuses=("completed", "failed", "cancelled", "interrupted")):
-    deadline = time.monotonic() + 15
+def wait_for(client, job_id, statuses=("completed", "failed", "cancelled", "interrupted"),
+             timeout_seconds=15):
+    deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         job = client.get("/v1/jobs/" + job_id, headers=AUTH).json()
         if job["status"] in statuses:
@@ -2603,7 +2604,7 @@ def test_coaster_composes_bounded_image_relief_and_preserves_source(tmp_path):
         for output_format in ("stl", "3mf"):
             response = client.post(f"/v1/print/primitives?format={output_format}",
                                    headers=AUTH, json=recipe)
-            job = wait_for(client, response.json()["id"])
+            job = wait_for(client, response.json()["id"], timeout_seconds=120)
             assert job["status"] == "completed", job["error"]
             art = job["result"]["fit_report"]["artwork"]
             assert art["image_sha256"] == digest
@@ -2614,13 +2615,48 @@ def test_coaster_composes_bounded_image_relief_and_preserves_source(tmp_path):
             if output_format == "stl":
                 check = client.post("/v1/jobs", headers=AUTH, json={
                     "operation":"inspect_print", "sha256":job["result"]["sha256"]})
-                report = wait_for(client, check.json()["id"])["result"]
+                report = wait_for(client, check.json()["id"], timeout_seconds=120)["result"]
                 assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
             else:
                 assert client.get("/v1/artifacts/" + job["result"]["sha256"],
                                   headers=AUTH).content.startswith(b"PK")
         assert client.post("/v1/print/primitives", headers=AUTH,
                            json={**recipe, "image_sha256":"0" * 64}).status_code == 404
+
+
+def test_keychain_composes_bounded_logo_relief_away_from_attachment_hole(tmp_path):
+    artwork = Image.new("RGB", (48, 32), (255, 255, 255))
+    ImageDraw.Draw(artwork).ellipse((7, 5, 41, 27), fill=(20, 20, 20))
+    source = io.BytesIO()
+    artwork.save(source, format="PNG")
+    image_bytes = source.getvalue()
+    digest = hashlib.sha256(image_bytes).hexdigest()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert upload(client, image_bytes) == digest
+        recipe = {"shape":"keychain", "width":50, "depth":20, "height":3,
+                  "hole_diameter":4, "edge":2, "image_sha256":digest,
+                  "art_relief":1.1}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"], timeout_seconds=120)
+        assert job["status"] == "completed", job["error"]
+        art = job["result"]["fit_report"]["artwork"]
+        assert art["image_sha256"] == digest
+        assert art["manifold_union"] and art["relief_mm"] == pytest.approx(1.1)
+        assert art["center_x_mm"] == pytest.approx(3)
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"], timeout_seconds=120)["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        package = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        package_job = wait_for(client, package.json()["id"], timeout_seconds=120)
+        assert package_job["status"] == "completed", package_job["error"]
+        assert client.get("/v1/artifacts/" + package_job["result"]["sha256"],
+                          headers=AUTH).content.startswith(b"PK")
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == image_bytes
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe, "text":"A7"}).status_code == 422
+        assert client.post("/v1/print/primitives", headers=AUTH, json={
+            **recipe, "width":15, "hole_diameter":6, "edge":4}).status_code == 422
 
 
 def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):

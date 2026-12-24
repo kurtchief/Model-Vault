@@ -3,42 +3,44 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `3d4ebe1`. Cached remote remains `9575deb`: 57 local
-  commits ahead and zero cached remote-only commits. GitHub HTTPS previously
+  latest local commit `2bc66cb` before the current uncommitted increment.
+  Cached remote remains `9575deb`: 58 local commits ahead and zero cached
+  remote-only commits. GitHub HTTPS previously
   failed DNS resolution; no retry or write occurred. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from changes.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
 - **Stage B:** no milestone is fully accepted yet (0/17). The 92 template
-  classifications are mutually exclusive: 76 not started, 11 partial, 5 with
+  classifications are mutually exclusive: 76 not started, 10 partial, 6 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
   automated validation; 0 externally accepted. Functional estimate remains
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** Studio service full suite 231/231 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-full-x05-art-relief-final-20261224`,
-  326.34 s); focused X02/X05 lettering and artwork regressions passed; Vitest
+- **Latest validation:** Studio service full suite 232/232 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp-x02-x05-shared-image-checkpoint-20261224`,
+  350.01 s); focused X02/X05 text and image regressions 3/3; Vitest
   156/156; frontend production build passed in 20.17 s with existing OCCT
   path/crypto externalization and large-chunk warnings. Rust full suite passed
   218 tests with 8 ignored, plus 1 event-bus integration test; `cargo fmt
   --check` passed. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no installer packaging was run in this increment.
-- **Current task:** X05 now offers content-addressed PNG/JPEG grayscale relief,
-  bounded to the rim opening and fused into the coaster. Synthetic tests verify
-  unchanged source bytes, fit report, closed STL, 3MF, and missing-source
-  rejection. X02/X05 support raised or recessed Aileron text through shared
-  font-mask/Manifold union and subtraction. X05 is the fifth template with
-  automated validation; 11 templates remain partial. Physical cup-fit and
-  representative slicer acceptance remain external. X09 also has tested
-  raised/recessed plaque inscription and fused handles. The native Rust bridge
-  validates image hashes and lettering settings for X05.
-- **Next tasks:** extract the X05 image relief composition into a shared bounded
-  image-to-mesh overlay engine and connect it to X02 keychain logo artwork;
-  then group the next template batch around reusable SVG/raster and mesh
-  capabilities. Continue B5 repair and Boolean-output validation.
+- **Current task:** the extracted bounded image-to-mesh overlay now serves X05
+  coaster artwork and X02 keychain logos. X02 supports either raised/recessed
+  Aileron text or a content-addressed PNG/JPEG logo, fits artwork clear of its
+  attachment hole, and rejects too-small surfaces. Synthetic regressions cover
+  unchanged image bytes, STL closure, 3MF output, text/logo exclusivity and fit
+  rejection; the Rust bridge checks hashes and bounds. X02 moved to automated
+  validation complete, leaving 10 partial templates. Physical fit and print
+  strength remain external acceptance.
+- **Next tasks:** connect existing shared SVG/image/mesh capabilities to the
+  highest-yield partial templates, then continue B5 output-validation coverage.
+  Check for an isolated Blender executable before requesting any external
+  installation; no Blender executable was found in PATH or the checked common
+  per-machine install roots. Preserve the separate external-engine acceptance
+  state.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport and GitHub HTTPS remain unavailable.
   Do not retry HTTPS until connectivity changes. No user action is required for
