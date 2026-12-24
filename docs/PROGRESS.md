@@ -2,75 +2,46 @@
 
 ## Live checkpoint — 2026-12-24
 
-- **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Latest code checkpoint:** `ae509c7`; cached remote is `9575deb`, with
-  50 local commits ahead and zero remote-only commits. A read-only GitHub API
-  check confirmed the remote is still `9575deb`; `git ls-remote` failed because
-  `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
-  last known PR. `artifacts/` is user-owned and excluded from all changes.
-- **Stage A:** original functional register 19/19 complete; provisional
-  baseline and production acceptance gates remain separately tracked. Estimated
-  original functional implementation: 100%; release acceptance remains open.
-- **Stage B:** 0/17 milestones and 0/60 named tools fully accepted; exclusive
-  template states sum to 92: 76 not started, 12 partial, 0 functionally
-  complete without automated validation, 4 automated-validation complete,
-  0 external-acceptance complete. Engines: 2 not started, 11 partial, 0
-  functionally complete without automated validation, 1 automated-validation
-  complete, 0 external-acceptance complete. No real AI inference or
-  optional mesh engine execution has been accepted. Estimated functional
-  implementation remains about 25%; fully accepted milestone count is 0/17.
-- **Overall estimate:** about 44% implementation, based on Stage A's complete
-  original functional register and Stage B's partial reusable infrastructure
-  and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** focused X09 recessed-inscription STL/API/3MF trophy
-  tests 4/4; full Studio service suite 230/230 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-full-x09-recessed-20261224`, 312.27 s);
-  Vitest 156/156; frontend production build passed (16.65 s) with existing OCCT path/crypto externalization and
-  large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
-  in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
-  no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X09 now supports either raised or genuinely recessed
-  inscription in a fused front plaque. Recessing uses the shared Aileron text
-  mask and Manifold subtraction; synthetic STL and API 3MF tests verify closed
-  geometry, fit reporting, and composition with optional handles. Physical
-  strength and slicer acceptance remain open. X06 can fuse an optional rear shell to its grayscale panel
-  and cut four optional mounting holes through the whole assembly. Full service
-  output includes closed 3MF edge checks; physical/light/electrical fit remain
-  open. X10 now offers an optional
-  manifold-fused flange for its
-  spacer/bushing, reports its fit envelope and bore, and rejects undersized
-  flanges. X15 output cleanup removes partial STL files after cancellation or
-  post-write validation failure. Full service, frontend and build gates pass.
-  X09 also offers optional bounded fused side handles, backed by
-  the existing Manifold engine. A closed-mesh test checks the union and output
-  envelope; the editor exposes the handle dimensions.
-  Blender remains absent from PATH and checked standard locations; portable
-  Windows setup is documented, but no external engine was run.
-  Synthetic publication regressions caught and fixed a
-  Blender sampled-deviation validity omission. A reusable font-mask engine
-  serves X01 photo text, Manifold-fused X02/X05 text, and existing X03 geometry.
-  X01 also has bounded
-  magnet pockets; logo artwork and physical fit acceptance remain. The opt-in
-  sampled deviation gate covers quad remesh,
-  Blender mesh processing, built-in simplification and each generated LOD
-  compared with its original input. Template
-  cleanup output now feeds its final inspection. An explicitly requested
-  limit fails closed when sampling is unavailable; measured deviation is
-  sampled, not a certified Hausdorff or silhouette bound. The
-  `transform_inspect` template optionally inserts Blender cleanup, UV unwrap
-  validates and preserves OBJ UV records as a terminal artifact, and provider
-  reports include source/output triangle counts and topology/bounds diagnostics.
-  No default quality threshold is set. Full service suite passes 224/224. The
-  Automation Studio editor
-  exposes cleanup, decimation, smoothing, transform and UV operations;
-  focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
-- **Next tasks:** integrate shared SVG/raster/font geometry into another
-  partially implemented template; continue grouping remaining templates by
-  reusable geometry capability; advance B5 repair and Boolean validation.
-- **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
-  in this environment; remote worker transport and GitHub HTTPS connectivity
-  remain open. The last HTTPS attempt failed; do not retry without an actual
-  connectivity change. No user action is required for the current local task.
+- **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
+  latest local commit `52cf110`. Cached remote remains `9575deb`: 53 local
+  commits ahead and zero cached remote-only commits. GitHub HTTPS previously
+  failed DNS resolution; no retry or write occurred. Draft PR #1 remains the
+  last known PR. `artifacts/` is user-owned and excluded from changes.
+- **Stage A:** 19/19 original functional packages complete (100% functional
+  implementation); provisional baseline and production acceptance remain
+  separately tracked. Stage B remains active after the approved transition.
+- **Stage B:** no milestone is fully accepted yet (0/17). The 92 template
+  classifications are mutually exclusive: 76 not started, 12 partial, 4 with
+  automated validation, 0 functionally complete without automated validation,
+  and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
+  automated validation; 0 externally accepted. Functional estimate remains
+  about 25%; no real AI inference or optional mesh-engine execution is accepted.
+- **Overall estimate:** about 44% functional implementation; acceptance and
+  release readiness are tracked separately and remain lower.
+- **Latest validation:** Studio service full suite 230/230 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp-full-x02-x05-engraving-verified-20261224`,
+  338.55 s); focused X02/X05 raised/recessed STL and 3MF regression 1/1; Vitest
+  156/156; frontend production build passed in 15.86 s with existing OCCT
+  path/crypto externalization and large-chunk warnings. Rust was unchanged;
+  latest recorded Rust result is 217 passed, 8 ignored. Last recorded Cargo
+  generated-artifact use is 7.48 GiB; no Rust build or installer packaging was
+  run in this increment.
+- **Current task:** X02 keychains and X05 coasters now offer raised or recessed
+  Aileron inscriptions through the shared font-mask/Manifold union and
+  subtraction engine. Synthetic tests check closed STL topology, positive
+  volume, depth reporting, generated 3MF artifacts, and rejection of style
+  without text. Both templates remain partial because logo/art workflows and
+  external strength/cup-fit/slicer acceptance remain. X09 also supports raised
+  or recessed plaque inscription with handles, tested through STL and API 3MF.
+- **Next tasks:** connect shared image relief to a partially implemented print
+  template where source/artifact flow supports it; then add a reusable SVG or
+  raster capability to the next eligible template batch. Continue B5 repair,
+  Boolean-output validation, and template implementation without reopening
+  completed Stage A scope.
+- **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
+  executed here; remote-worker transport and GitHub HTTPS remain unavailable.
+  Do not retry HTTPS until connectivity changes. No user action is required for
+  the current local work.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 
