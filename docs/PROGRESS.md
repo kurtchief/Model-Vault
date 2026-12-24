@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Latest code commit:** `88220ce`; cached remote is `9575deb`, with
-  40 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Latest committed checkpoint before this increment:** `bb801df`; cached remote is `9575deb`, with
+  42 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
@@ -22,15 +22,17 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** Studio service 225/225 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp`, 305.83 s); focused Vitest 4/4;
-  frontend production build passed (16.07 s) with existing OCCT path/crypto externalization and
+- **Latest validation:** Studio service 228/228 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp-unique-20261224`, 300.90 s); Vitest
+  156/156; frontend production build passed (15.52 s) with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X15 output cleanup now removes partial STL files after
-  cancellation or post-write validation failure; the two focused X15 service
-  tests pass. X09 also offers optional bounded fused side handles, backed by
+- **Current task:** X10 now offers an optional manifold-fused flange for its
+  spacer/bushing, reports its fit envelope and bore, and rejects undersized
+  flanges. X15 output cleanup removes partial STL files after cancellation or
+  post-write validation failure. Full service, frontend and build gates pass.
+  X09 also offers optional bounded fused side handles, backed by
   the existing Manifold engine. A closed-mesh test checks the union and output
   envelope; the editor exposes the handle dimensions. Engraving remains missing.
   Blender remains absent from PATH and checked standard locations; portable

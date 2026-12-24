@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
 from meshory.mesh_edit import _triangulate_planar_hole
+from meshory.print_primitives import create_primitive
 from meshory.queue import Queue, QueueCapacityError
 from meshory.workflows import run_workflow
 
@@ -2507,12 +2508,15 @@ def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
 def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,"clearance":0.2,"height":8}
-        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         assert job["result"]["template"] == "X10"
-        assert job["result"]["fit_report"] == pytest.approx({"bore_diameter_mm":6.2,
-            "radial_wall_mm":2.9,"diametral_clearance_mm":0.2})
+        fit = job["result"]["fit_report"]
+        assert {key:value for key,value in fit.items() if key != "flange_diameter_mm"} == pytest.approx({
+            "bore_diameter_mm":6.2,"radial_wall_mm":2.9,"diametral_clearance_mm":0.2,
+            "flange_height_mm":0,"overall_height_mm":8})
+        assert fit["flange_diameter_mm"] is None
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         job = wait_for(client, response.json()["id"])
         check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print",
@@ -2522,6 +2526,34 @@ def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
         assert report["dimensions_mm"] == pytest.approx([12,12,8])
         recipe["outer_diameter"] = 7
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
+
+
+def test_spacer_optional_flange_is_fused_and_reports_fit_envelope(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,
+                  "clearance":0.2,"height":8,"flange_diameter":24,"flange_height":2}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["fit_report"] == pytest.approx({
+            "bore_diameter_mm":6.2,"radial_wall_mm":2.9,"diametral_clearance_mm":0.2,
+            "flange_diameter_mm":24,"flange_height_mm":2,"overall_height_mm":10})
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print","sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([24,24,10])
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"flange_diameter":13}).status_code == 422
+
+
+def test_spacer_cancellation_removes_partial_output(tmp_path):
+    destination = tmp_path / "cancelled-flanged-spacer.stl"
+    with pytest.raises(Cancelled):
+        create_primitive({"shape":"spacer","outer_diameter":12,"nominal_bore":6,
+                          "clearance":0.2,"height":8,"flange_diameter":24,
+                          "flange_height":2}, destination, lambda _: None, lambda: True)
+    assert not destination.exists()
 
 
 def test_coaster_template_has_bounded_rim_and_closed_mesh(tmp_path):

@@ -26,7 +26,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),
         ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
         ("X09", "Trophy", "trophy", "Dimensioned single-piece trophy cup with optional manifold-fused side handles and an explicit opening and wall-thickness report. Engraving and strength acceptance remain open.", Trophy.model_json_schema()),
-        ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance.", Spacer.model_json_schema()),
+        ("X10", "Dimension-driven spacer", "spacer", "Cylindrical spacer with bore clearance and optional fused flange.", Spacer.model_json_schema()),
         ("X11", "Gridfinity organizer", "gridfinity", "42 mm pitch, per-cell mating feet, 6.5 × 2.4 mm magnet recesses and optional 4.4 mm stacking lip; configurable 0.1–0.5 mm per-side XY clearance (0.25 mm nominal). Physical fit is unverified.", GridfinityBin.model_json_schema()),
         ("X14", "Phone stand", "phone_stand", "Dimensioned stand with a device slot.", PhoneStand.model_json_schema()),
         ("X15", "Decorative insert", "decorative_insert", "Patterned insert with per-side clearance.", DecorativeInsert.model_json_schema()),

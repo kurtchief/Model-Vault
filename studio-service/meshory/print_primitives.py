@@ -120,12 +120,18 @@ class Spacer(BaseModel):
     nominal_bore: Annotated[float, Field(ge=1, le=100)]
     clearance: Annotated[float, Field(ge=-0.2, le=1.5)]
     height: Annotated[float, Field(ge=1, le=100)]
+    flange_diameter: Annotated[float, Field(ge=0, le=200)] = 0
+    flange_height: Annotated[float, Field(ge=0.8, le=10)] = 2
 
     @model_validator(mode="after")
     def wall_fits(self):
         bore = self.nominal_bore + self.clearance
         if bore < 1 or (self.outer_diameter - bore)/2 < 0.8:
             raise ValueError("Spacer needs a bore of at least 1 mm and a wall of at least 0.8 mm")
+        if self.flange_diameter and self.flange_diameter < self.outer_diameter + 2:
+            raise ValueError("Flange diameter must exceed spacer diameter by at least 2 mm")
+        if self.flange_diameter and (self.flange_diameter - bore)/2 < 1:
+            raise ValueError("Flange needs at least 1 mm of radial material around the bore")
         return self
 
 
@@ -271,6 +277,17 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
+    if recipe["shape"] == "spacer" and recipe.get("flange_diameter", 0) > 0:
+        from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
+        flange_height = recipe.get("flange_height", 2)
+        # Raise the spacer body onto the annular flange and union the touching solids.
+        body_triangles = [tuple((x, y, z + flange_height) for x, y, z in tri)
+                          for tri in triangles]
+        bore = recipe["nominal_bore"] + recipe["clearance"]
+        flange = primitive_triangles({"shape":"disc", "diameter":recipe["flange_diameter"],
+                                      "hole_diameter":bore, "height":flange_height})
+        solid = union_closed_meshes((from_triangles(body_triangles), from_triangles(flange)))
+        triangles = list(to_triangles(solid))
     text_report = None
     if recipe["shape"] == "keychain" and recipe.get("text"):
         available_width = recipe["width"] - (recipe["hole_diameter"] + 2 * recipe["edge"] + 4)
@@ -289,17 +306,24 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
             triangles, recipe["text"], text_width, text_depth, recipe["height"],
             recipe["text_height"], 0, 0,
             cancelled, lambda value: progress(0.4 + 0.4 * value))
-    with destination.open("xb") as output:
-        output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
-        for i, points in enumerate(triangles):
-            if i % 64 == 0:
-                if cancelled():
-                    raise Cancelled()
-                progress(0.5 * i/len(triangles))
-            output.write(struct.pack("<12fH", *normal(points), *(x for p in points for x in p), 0))
-    result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
-    if result["degenerate_triangles"]:
-        raise ValueError("Dimensions are too small for binary STL precision")
+    created = False
+    try:
+        with destination.open("xb") as output:
+            created = True
+            output.write(b"Meshory print primitive mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
+            for i, points in enumerate(triangles):
+                if i % 64 == 0:
+                    if cancelled():
+                        raise Cancelled()
+                    progress(0.5 * i/len(triangles))
+                output.write(struct.pack("<12fH", *normal(points), *(x for p in points for x in p), 0))
+        result = process_stl(destination, None, 1, (0,0,0), progress, cancelled)
+        if result["degenerate_triangles"]:
+            raise ValueError("Dimensions are too small for binary STL precision")
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
     details = {}
     if recipe["shape"] == "keychain":
         details = {"template":"X02"}
@@ -311,7 +335,10 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
         bore = recipe["nominal_bore"] + recipe["clearance"]
         details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,
                    "radial_wall_mm":(recipe["outer_diameter"]-bore)/2,
-                   "diametral_clearance_mm":recipe["clearance"]}}
+                   "diametral_clearance_mm":recipe["clearance"],
+                   "flange_diameter_mm":recipe.get("flange_diameter", 0) or None,
+                   "flange_height_mm":recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0,
+                   "overall_height_mm":recipe["height"] + (recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0)}}
     if text_report:
         details["text_overlay"] = text_report
     return {**result, "format": "stl", "units": "mm", **details}

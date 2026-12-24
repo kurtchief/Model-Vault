@@ -1506,6 +1506,21 @@ has not run because local Python 3.12/uv and permitted publication are
 unavailable in the current usage window. No private or user content is
 included.
 
+## X10 flanged spacer and X15 failure cleanup — 2026-12-24
+
+X10 can now generate a spacer with an optional manifold-fused annular flange.
+Bounded parameter validation reports the bore, radial wall, flange diameter and
+height, and total envelope. Synthetic service coverage confirms closed
+consistent edges, positive volume and the expected 24×24×10 mm bounds; the base
+spacer path remains covered. X15 now removes partial STL output on cancellation
+or post-write validation failure. The full Studio suite passed 228/228 in
+300.90 seconds using a unique repository-local pytest temporary directory;
+Vitest passed 156/156 and the frontend build passed in 15.52 seconds.
+Neither change establishes physical acceptance. Outgoing source is limited to
+the print recipe/editor/gallery, X10 geometry branch, X15 cleanup, tests, and
+sanitized template/progress records. Optional Blender STEP conversion remains
+unavailable and is not represented as executed.
+
 ## Stage B T24 bounded OBJ import — 2026-12-24
 
 The service now has an `obj_to_stl` queue operation for UTF-8 OBJ files with

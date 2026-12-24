@@ -165,6 +165,8 @@ export function StudioWorkspace(){
  const [keyHole,setKeyHole]=useState(4);
  const [keyEdge,setKeyEdge]=useState(2);
  const [outerDiameter,setOuterDiameter]=useState(12);
+ const [spacerFlangeDiameter,setSpacerFlangeDiameter]=useState(0);
+ const [spacerFlangeHeight,setSpacerFlangeHeight]=useState(2);
  const [nominalBore,setNominalBore]=useState(6);
  const [clearance,setClearance]=useState(0.2);
  const [insertClearance,setInsertClearance]=useState(0.3);
@@ -385,7 +387,8 @@ export function StudioWorkspace(){
    const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
      ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight}:{})}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
-    shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
+    shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height,
+     flange_diameter:spacerFlangeDiameter,flange_height:spacerFlangeHeight}:
     shape==='gridfinity'?{shape,cells_x:gridCellsX,cells_y:gridCellsY,height_units:gridHeightUnits,
      xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
@@ -699,7 +702,9 @@ export function StudioWorkspace(){
      <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label>
      <label><input type="checkbox" checked={gridScrewHoles} onChange={e=>setGridScrewHoles(e.target.checked)}/> Add optional M3 screw bores (3 mm × 6 mm)</label></>:
      shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
-     {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>:
+     {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+     <label>Optional flange diameter (mm; 0 disables)<input type="number" min="0" max="200" step="any" value={spacerFlangeDiameter} onChange={e=>setSpacerFlangeDiameter(Number(e.target.value))}/></label>
+     {spacerFlangeDiameter>0&&<label>Flange height (mm)<input type="number" min="0.8" max="10" step="any" value={spacerFlangeHeight} onChange={e=>setSpacerFlangeHeight(Number(e.target.value))}/></label>}</>:
      shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>{shape==='decorative_insert'?'Opening depth':'Depth'} (mm)<input type="number" min={shape==='multicolor_sign'?15:shape==='decorative_insert'?10:shape==='nameplate'||shape==='text_3d'?8:0.01} max={shape==='multicolor_sign'||shape==='nameplate'||shape==='text_3d'?150:shape==='decorative_insert'?300:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
     <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:0.01} max={shape==='coaster'?150:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
