@@ -41,6 +41,7 @@ class GridfinityBin(BaseModel):
     height_units: Annotated[int, Field(ge=2, le=8)] = 3
     xy_clearance_mm: Annotated[float, Field(ge=0.1, le=0.5)] = 0.25
     include_stacking_lip: bool = False
+    include_screw_holes: bool = False
     compartments_x: Annotated[int, Field(ge=1, le=3)] = 1
     compartments_y: Annotated[int, Field(ge=1, le=3)] = 1
     wall_mm: Annotated[float, Field(ge=1.0, le=3.0)] = 1.2
@@ -285,6 +286,9 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                                   for dx in (-13.0, 13.0) for dy in (-13.0, 13.0))
     cutters = [manifold3d.Manifold.cylinder(2.4, 3.25, circular_segments=48)
                .translate((x, y, 0)) for x, y in magnet_centers]
+    screw_centers = magnet_centers if validated["include_screw_holes"] else []
+    cutters.extend(manifold3d.Manifold.cylinder(6.0, 1.5, circular_segments=48)
+                   .translate((x, y, 0)) for x, y in screw_centers)
     combined = subtract_closed_meshes(combined, cutters)
     if combined.num_tri() > 1_000_000:
         raise ValueError("Boolean output exceeds the bounded triangle limit")
@@ -340,13 +344,17 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                                         "height": 4.4,
                                         "top_flat_mm": 0.6}
                                       if validated["include_stacking_lip"] else None,
-            "magnet_and_screw_recesses": False,
+            "magnet_pockets_present": True,
             "magnet_recesses": {"diameter_mm": 6.5, "depth_mm": 2.4,
                                 "nominal_magnet_mm": {"diameter": 6.0, "thickness": 2.0},
                                 "pocket_allowance_mm": {"diameter": 0.5, "depth": 0.4},
                                 "centers_mm": magnet_centers,
                                 "holes_per_cell": 4, "circle_segments": 48},
-            "screw_recesses": False,
+            "screw_recesses": bool(screw_centers),
+            "screw_holes": {"diameter_mm": 3.0, "depth_mm": 6.0,
+                            "centers_mm": screw_centers, "count": len(screw_centers),
+                            "nominal_fastener": "M3"}
+                           if screw_centers else None,
             "boolean_backend": "manifold3d 3.5.4",
             "closed_manifold_output": True,
             "compatibility_note": ("Grid pitch, feet, height units, optional stacking profile, and magnet pockets follow documented dimensions. Physical fit, slicer acceptance, and printer-specific tolerances remain unverified."),

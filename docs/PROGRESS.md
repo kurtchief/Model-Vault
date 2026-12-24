@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest synchronized commit
-  `32968d2` (version `1.2.0`, opt-in lossless GLB JSON compaction).
+  `24c1bd2` (version `1.2.0`, Gridfinity body/gap dimensions fixed).
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,11 +16,11 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Branch and draft PR #1 are synchronized at `32968d2` via a
-  normal fast-forward. Windows validation #154 and dependency audit #149 are
-  running for T23 compaction. Never retry the old denied create_blob action.
-  Earlier curve/arc validation #153 and audit #148 passed (service 152/152,
-  frontend/backend and audit jobs passed).
+- **Remote/sync:** Branch and draft PR #1 are synchronized at `24c1bd2` via a
+  normal fast-forward. Windows validation #155 passed 153/153 and dependency
+  audit #150 passed for X11 body/gap invariance. The optional screw-bore
+  increment is local and awaits commit/CI. Never retry the old denied
+  create_blob action. T23 compaction validation #154 also passed 153/153.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -35,9 +35,9 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** X11 Gridfinity dimension correction. Keep the nominal body
-  footprint and 0.5 mm bin gap fixed while varying mating-foot clearance; test
-  body/foot envelopes and maintain the external physical-fit gate.
+- **Current task:** X11 optional M3 screw bores. Add disabled-by-default,
+  position-reported 3 mm × 6 mm bores and prove their synthetic output remains
+  closed/manifold; preserve the external physical-fit gate.
 - **Implemented this increment:** T28 adds shared, bounded Aileron text-mask
   and heightfield-relief processing. A new font-to-3D workflow emits an STL
   with dimensions and CC0 font provenance; existing X03 nameplates and X04
@@ -54,9 +54,10 @@
   the shared manifold Boolean engine to attach it at minimum Z. It reports
   dimensions and volume; source files remain unchanged. T26 remains partial
   because circular-base and external fit/slicer acceptance remain.
-- **X11 change in progress:** preserve the standard 42n−0.5 mm body size and
+- **Latest X11 increment:** preserve the standard 42n−0.5 mm body size and
   nominal 0.5 mm inter-bin gap independently from the exposed foot-clearance
-  parameter. Report body, mating-foot and overall footprints separately.
+  parameter. Body, mating-foot and overall footprints are reported separately;
+  synthetic dimensional regressions passed Windows validation #155.
 - **Current implementation increment:** T23 adds opt-in lossless GLB JSON
   chunk compaction to the existing batch package tool. It retains parsed JSON
   values, preserves binary/other chunk payloads byte-for-byte, emits source and

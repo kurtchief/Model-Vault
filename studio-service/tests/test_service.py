@@ -1924,8 +1924,9 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
             "lower_chamfer": 0.7, "vertical_band": 1.8,
             "upper_chamfer": 1.9, "height": 4.4, "top_flat_mm": 0.6,
         }
-        assert report["magnet_and_screw_recesses"] is False
+        assert report["magnet_pockets_present"] is True
         assert report["screw_recesses"] is False
+        assert report["screw_holes"] is None
         assert report["magnet_recesses"]["diameter_mm"] == 6.5
         assert report["magnet_recesses"]["depth_mm"] == 2.4
         assert report["magnet_recesses"]["nominal_magnet_mm"] == {
@@ -2097,6 +2098,28 @@ def test_gridfinity_clearance_range_and_height_units_are_reported(tmp_path):
                                  lambda _: None, lambda: False)
         assert topology["closed_consistent_edges"] is True
         assert topology["manifold_valid"] is True
+
+
+def test_gridfinity_optional_m3_bores_are_reported_and_manifold(tmp_path):
+    from meshory.gridfinity import GridfinityBin, create_gridfinity
+    from meshory.print_checks import inspect_print
+
+    recipe = GridfinityBin(shape="gridfinity", cells_x=2, cells_y=1,
+                           include_screw_holes=True).model_dump(mode="json")
+    output = tmp_path / "gridfinity-screw-holes.stl"
+    result = create_gridfinity(recipe, output, lambda _: None, lambda: False)
+    holes = result["fit_report"]["screw_holes"]
+    assert result["fit_report"]["screw_recesses"] is True
+    assert holes["nominal_fastener"] == "M3"
+    assert holes["diameter_mm"] == 3.0
+    assert holes["depth_mm"] == 6.0
+    assert holes["count"] == 8
+    assert set(map(tuple, holes["centers_mm"])) == {
+        (x, y) for x in (-34.0, -8.0, 8.0, 34.0) for y in (-13.0, 13.0)
+    }
+    topology = inspect_print(output, 1, lambda _: None, lambda: False)
+    assert topology["closed_consistent_edges"] is True
+    assert topology["manifold_valid"] is True
 
 
 def test_gridfinity_generator_honors_cancellation_before_publication(tmp_path):

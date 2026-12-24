@@ -116,6 +116,7 @@ export function StudioWorkspace(){
  const [gridWallMm,setGridWallMm]=useState(1.2);
  const [gridFloorMm,setGridFloorMm]=useState(0.8);
  const [gridStackingLip,setGridStackingLip]=useState(false);
+ const [gridScrewHoles,setGridScrewHoles]=useState(false);
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
@@ -333,7 +334,8 @@ export function StudioWorkspace(){
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height}:
     shape==='gridfinity'?{shape,cells_x:gridCellsX,cells_y:gridCellsY,height_units:gridHeightUnits,
      xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
-     wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip}:
+     wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
+     include_screw_holes:gridScrewHoles}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge}:
     shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
     shape==='text_3d'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,font:'aileron_regular'}:
@@ -617,7 +619,8 @@ export function StudioWorkspace(){
      <label>Compartments deep<input type="number" min="1" max={gridCellsY} step="1" value={gridCompartmentsY} onChange={e=>setGridCompartmentsY(Number(e.target.value))}/></label>
      <label>Wall thickness (mm)<input type="number" min="1" max="3" step="0.1" value={gridWallMm} onChange={e=>setGridWallMm(Number(e.target.value))}/></label>
      <label>Floor thickness (mm)<input type="number" min="0.8" max="3" step="0.1" value={gridFloorMm} onChange={e=>setGridFloorMm(Number(e.target.value))}/></label>
-     <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label></>:
+     <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label>
+     <label><input type="checkbox" checked={gridScrewHoles} onChange={e=>setGridScrewHoles(e.target.checked)}/> Add optional M3 screw bores (3 mm × 6 mm)</label></>:
      shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
      {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>:
      shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>

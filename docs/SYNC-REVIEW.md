@@ -1477,3 +1477,16 @@ Validation: all eight Gridfinity-focused tests passed in 4.50 seconds on
 Python 3.12.16, including STL/3MF packaging, dimensions, repeatability, cavity,
 foot and stacking-lip manifold checks. Existing physical/baseplate/slicer
 acceptance remains open.
+
+## Stage B X11 optional M3 mounting bores — 2026-12-24
+
+X11 now offers optional 3 mm diameter, 6 mm deep bores at the documented four
+±13 mm positions per 42 mm cell. They are disabled by default and share the
+magnet-pocket centers, so the user can choose screw mounting without changing
+the standard body/foot dimensions. The fit report states exact centers,
+diameter, depth and bore count; a synthetic regression validates a 2×1 layout
+and closed manifold output. No external physical fastener acceptance is
+claimed. The 3 mm/6 mm values are an implementation convention, not a dimension
+shown on the work-in-progress community drawing. The service regression awaits
+Windows CI; local frontend checks will be run before commit. No private or user
+content is included.
