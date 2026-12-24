@@ -2131,7 +2131,8 @@ included.
 X06 can optionally subtract four bounded corner through-holes from its
 grayscale diffuser panel using the shared Manifold engine. The synthetic API
 test verifies the closed output, lower volume than the matching hole-free
-panel, fit metadata, and unchanged uploaded image bytes. Focused lightbox
+panel, fit metadata, unchanged uploaded image bytes, and parses the 3MF to
+check that every indexed edge is shared by two faces. Focused lightbox
 service coverage passed 2/2; the frontend suite passed 156/156 and its build
 passed in 12.34 seconds. The X06 enclosure, electrical components and physical
 mount compatibility remain unimplemented or externally unaccepted. Outgoing

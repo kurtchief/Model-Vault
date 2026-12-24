@@ -2332,6 +2332,9 @@ def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
 
 def test_lightbox_mounting_holes_are_cut_through_border(tmp_path):
     import io
+    from collections import Counter
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
     from PIL import Image
     image = Image.new("RGB", (8, 5), (60, 130, 190))
     encoded = io.BytesIO()
@@ -2359,6 +2362,25 @@ def test_lightbox_mounting_holes_are_cut_through_border(tmp_path):
             "operation":"inspect_print","sha256":plain_job["result"]["sha256"]})
         plain_report = wait_for(client, plain_check.json()["id"])["result"]
         assert report["signed_volume_mm3"] < plain_report["signed_volume_mm3"]
+
+        package_response = client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                       json={"sha256":source,"recipe":recipe})
+        package_job = wait_for(client, package_response.json()["id"])
+        assert package_job["status"] == "completed", package_job["error"]
+        package = client.get("/v1/artifacts/" + package_job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            model = ET.fromstring(archive.read("3D/3dmodel.model"))
+        ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        vertices = model.findall(".//m:vertex", ns)
+        faces = model.findall(".//m:triangle", ns)
+        assert model.attrib["unit"] == "millimeter" and faces
+        edge_counts = Counter()
+        for face in faces:
+            points = [int(face.attrib[key]) for key in ("v1", "v2", "v3")]
+            assert max(points) < len(vertices)
+            for first, second in zip(points, points[1:] + points[:1]):
+                edge_counts[tuple(sorted((first, second)))] += 1
+        assert all(count == 2 for count in edge_counts.values())
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
 
 
