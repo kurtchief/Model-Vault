@@ -66,10 +66,13 @@ Current process limits are 256 MiB input, 256 MiB output and one hour per job.
 The durable queue uses a configurable MESHORY_ENGINE_TIMEOUT_SECONDS
 (default 1800, allowed range 1–3600); the AutoRemesher and Blender OBJ
 adapters cap output at 64 MiB.
-Memory/CPU quotas and Windows process-tree job objects are not yet enforced by
-this wrapper. Until those OS-level controls and an untrusted-file sandbox are
-implemented, adapters must remain restricted to trusted local inputs or an
-appropriately isolated worker. Synthetic command tests verify plumbing only;
+CPU/memory quotas are not yet enforced by this wrapper. Cancellation and
+timeout terminate the process tree (`taskkill /T /F` via the Windows system
+root on Windows; the isolated process group on POSIX), then remove the private
+workspace. This is not a Windows Job Object resource quota or an untrusted-file
+sandbox. Until OS resource quotas and sandboxing are implemented, adapters
+must remain restricted to trusted local inputs or an appropriately isolated
+worker. Synthetic command tests verify plumbing only;
 they do not establish that Blender, AutoRemesher or Instant Meshes is installed
 or that their geometry is accepted. Quad remeshing is also available as a
 durable workflow step. Its validated STL artifact can feed later transforms,

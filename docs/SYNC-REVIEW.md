@@ -1774,3 +1774,18 @@ case confirms clear failure and source preservation. The focused workflow
 suite now passes 9/9. These cases test adapter routing only; no Blender process
 ran. Follow-up outgoing files are `studio-service/tests/test_service.py`, this
 sync record and `docs/PROGRESS.md`.
+
+## Stage B optional-engine process-tree cleanup — 2026-12-24
+
+The shared local engine runner now terminates descendants on cancellation and
+timeout: Windows uses the operating-system `taskkill /T /F` utility resolved
+from `SYSTEMROOT`/`WINDIR`, while POSIX signals the runner's isolated process
+group. It waits for termination before the temporary workspace is removed.
+`pytest -q tests/test_mesh_engines.py tests/test_service.py -k 'mesh_engines or engine or workflow'`
+passed 36/36, including a Windows child-process regression. CPU/memory quotas,
+Windows Job Object limits and an untrusted-process sandbox remain unimplemented;
+do not claim resource isolation beyond byte/time bounds and process-tree
+cleanup. No external engine binary or private data is included. Outgoing
+inventory is `studio-service/meshory/mesh_engines.py`,
+`studio-service/tests/test_mesh_engines.py`, this review, the provider
+comparison, the Stage B register and progress.

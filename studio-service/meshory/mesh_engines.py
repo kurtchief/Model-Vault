@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import signal
 import shutil
 import subprocess
 import tempfile
@@ -53,6 +54,39 @@ ENGINE_SPECS = (
      ("Instant Meshes.exe", "InstantMeshes.exe", "instant-meshes"),
      ("quad_remesh", "retopology"), ("--help",)),
 )
+
+
+def _terminate_engine_process(process: subprocess.Popen) -> None:
+    """Stop an optional engine and its descendants before removing its workspace."""
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        system_root = os.environ.get("SYSTEMROOT") or os.environ.get("WINDIR")
+        taskkill = Path(system_root) / "System32" / "taskkill.exe" if system_root else None
+        if taskkill is not None and taskkill.is_file():
+            try:
+                subprocess.run([str(taskkill), "/PID", str(process.pid), "/T", "/F"],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=5, check=False,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    try:
+        process.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            process.kill()
+        else:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        process.wait()
 
 
 def autoremesher_arguments(input_path: Path, output_path: Path, report_path: Path,
@@ -256,20 +290,10 @@ def run_mesh_engine(engine: MeshEngine, input_path: Path, scratch_root: Path,
         progress(0.1)
         while process.poll() is None:
             if cancelled():
-                process.terminate()
-                try:
-                    process.wait(timeout=1)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+                _terminate_engine_process(process)
                 raise Cancelled()
             if time.monotonic() - started > timeout_seconds:
-                process.terminate()
-                try:
-                    process.wait(timeout=1)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+                _terminate_engine_process(process)
                 raise ValueError("Optional mesh engine exceeded its time limit")
             time.sleep(0.05)
         if process.returncode != 0:

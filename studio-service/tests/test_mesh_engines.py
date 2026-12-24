@@ -1,5 +1,7 @@
 import hashlib
+import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -10,7 +12,7 @@ from meshory.mesh import Cancelled
 from meshory.mesh_engines import (MeshEngine, _windows_blender_candidates,
                                   autoremesher_arguments, discover_mesh_engines,
                                   instant_meshes_arguments,
-                                  run_mesh_engine)
+                                  run_mesh_engine, _terminate_engine_process)
 
 
 def test_autoremesher_arguments_follow_documented_headless_cli(tmp_path):
@@ -187,6 +189,31 @@ def test_external_provider_cancellation_and_timeout_clean_temporary_artifacts(tm
                         lambda _: None, lambda: False, lambda _: {"valid": True}, lambda *_: {})
     assert time.monotonic() - started < 4
     assert list(scratch_timeout.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="verifies Windows taskkill process-tree behavior")
+def test_engine_cancellation_terminates_descendant_processes_on_windows(tmp_path):
+    child_pid_path = tmp_path / "child.pid"
+    child_script = "import os,pathlib,sys,time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
+    parent_script = ("import subprocess,sys,time; "
+                     f"subprocess.Popen([sys.executable, '-c', {child_script!r}, sys.argv[1]]); "
+                     "time.sleep(30)")
+    process = subprocess.Popen([sys.executable, "-c", parent_script, str(child_pid_path)],
+                               creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) |
+                               getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        deadline = time.monotonic() + 5
+        while not child_pid_path.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert child_pid_path.exists()
+        child_pid = int(child_pid_path.read_text(encoding="ascii"))
+        _terminate_engine_process(process)
+        assert process.poll() is not None
+        with pytest.raises(OSError):
+            os.kill(child_pid, 0)
+    finally:
+        if process.poll() is None:
+            _terminate_engine_process(process)
 
 
 @pytest.mark.parametrize("output_name", ("..\\escape.obj", "../escape.obj", ""))

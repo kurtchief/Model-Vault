@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `f8ccd07` (version `1.2.0`, quad-remesh workflow step). Local has three
+  `6d01ad8` (version `1.2.0`, Blender workflow dispatch tests). Local has four
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -47,16 +47,13 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 quad-remesh integration in durable mesh workflows.
-  Worktree changes add a bounded provider selector and connect AutoRemesher,
-  Instant Meshes and Blender QuadriFlow results to subsequent workflow steps.
-  The source stays immutable and output validation/provenance is retained.
-  Workflow service regressions now pass 9/9, including synthetic Blender
-  adapter routing and unavailable-engine/source-preservation behavior;
-  WorkflowEditor tests pass 10/10 and the frontend production build passes.
-  These mocked provider cases do not establish real engine execution or
-  geometry acceptance. The full service suite has not been rerun for this
-  worktree change.
+- **Current task:** E13 provider process-tree cleanup. Durable quad-remesh
+  workflow integration is committed. The latest provider/workflow tests pass
+  36/36, including a Windows parent/child process-tree cancellation test;
+  this does not test OS CPU or memory quotas. WorkflowEditor tests pass 10/10
+  and the frontend production build passes. No optional mesh engine is
+  installed or has run. The full service suite has not been rerun for these
+  recent focused changes.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service
