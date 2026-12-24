@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `f5a824d` (version `1.2.0`, live progress refresh). Local has eleven
+  `fc90325` (version `1.2.0`, serialized Boolean validation). Local has thirteen
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
