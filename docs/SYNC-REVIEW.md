@@ -1622,3 +1622,16 @@ existing transforms and extrusion. Relative units, percentages, CSS styles and
 units in polygon/path point data remain rejected. Synthetic unit conversion
 and unsupported-unit tests plus an authenticated extrusion job passed in the
 10-test SVG-focused suite. No user content or private paths are included.
+
+## Stage B E13 optional mesh-engine provider scaffold — 2026-12-24
+
+The engine evaluation and comparison are recorded in
+`MESH-PROCESSING-ENGINES.md`. A shared provider record, environment/PATH and
+standard Blender-root discovery, path-safe capability response, and isolated
+subprocess runner now enforce input/output byte limits, a timeout, cancellation,
+validation-before-publish, checksum provenance and temporary cleanup. The
+provider plumbing/API tests passed 9/9 on Python 3.12.16. No Blender,
+AutoRemesher or Instant Meshes executable is configured or present in the
+current environment, and tests do not imply real engine execution. Outgoing
+content is source, synthetic fixtures and public-safe project documentation;
+no user models, credentials, or local executable paths are included.

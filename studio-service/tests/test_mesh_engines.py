@@ -1,0 +1,154 @@
+import hashlib
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from meshory.mesh import Cancelled
+from meshory.mesh_engines import (MeshEngine, _windows_blender_candidates,
+                                  discover_mesh_engines, run_mesh_engine)
+
+
+def test_engine_discovery_uses_config_and_path_without_exposing_executable(tmp_path):
+    configured = tmp_path / "portable" / "blender.exe"
+    configured.parent.mkdir()
+    configured.write_bytes(b"synthetic executable placeholder")
+    calls = []
+
+    def locate(name):
+        calls.append(name)
+        return None
+
+    engines = discover_mesh_engines(
+        configured_paths={"blender": str(configured)}, environ={}, which=locate,
+        version_probe=lambda path, arguments: "Blender 5.3.0")
+    blender = next(engine for engine in engines if engine.id == "blender")
+    auto = next(engine for engine in engines if engine.id == "autoremesher")
+    assert blender.available and blender.version == "Blender 5.3.0"
+    assert "quad_remesh" in blender.capabilities and "uv_unwrap" in blender.capabilities
+    assert not auto.available and auto.version is None
+    assert blender.executable == configured.resolve()
+    assert "executable" not in blender.public_record()
+    assert "blender" not in calls
+
+
+def test_blender_standard_locations_are_derived_from_environment(tmp_path):
+    program_files = tmp_path / "program-files"
+    local_data = tmp_path / "local-data"
+    installed = program_files / "Blender Foundation" / "Blender 5.3" / "blender.exe"
+    portable = local_data / "Programs" / "Blender Foundation" / "Blender 4.5" / "blender.exe"
+    installed.parent.mkdir(parents=True)
+    portable.parent.mkdir(parents=True)
+    installed.write_bytes(b"synthetic")
+    portable.write_bytes(b"synthetic")
+    paths = _windows_blender_candidates({"PROGRAMFILES": str(program_files),
+                                         "LOCALAPPDATA": str(local_data)})
+    assert installed in paths and portable in paths
+
+
+def test_models_endpoint_reports_optional_mesh_engine_capabilities(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import meshory.api as api
+
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [
+        MeshEngine("blender", "Blender", None, None, ("quad_remesh", "uv_unwrap"))])
+    with TestClient(api.create_app(tmp_path, "x" * 40)) as client:
+        result = client.get("/v1/models", headers={"Authorization": "Bearer " + "x" * 40}).json()
+    assert result["mesh_engines"] == [{
+        "id": "blender", "name": "Blender", "status": "disabled", "version": None,
+        "capabilities": ["quad_remesh", "uv_unwrap"], "optional": True}]
+
+
+def test_external_provider_executes_validates_publishes_and_cleans_scratch(tmp_path):
+    source = tmp_path / "source.stl"
+    source.write_bytes(b"synthetic input")
+    scratch = tmp_path / "scratch"
+    artifact = tmp_path / "published.stl"
+    engine = MeshEngine("test", "Synthetic test command", Path(sys.executable),
+                        "Python test runtime", ("test_mesh",))
+
+    def arguments(input_path, output_path):
+        code = "from pathlib import Path; import sys; Path(sys.argv[2]).write_bytes(Path(sys.argv[1]).read_bytes()+b'-processed')"
+        return ["-c", code, str(input_path), str(output_path)]
+
+    def validate(path):
+        assert path.read_bytes() == b"synthetic input-processed"
+        return {"valid": True, "capability": "test_mesh", "triangles": 12}
+
+    def publish(path, digest, metadata):
+        shutil.copyfile(path, artifact)
+        assert digest == hashlib.sha256(artifact.read_bytes()).hexdigest()
+        return {"format": "synthetic-test"}
+
+    progress = []
+    result = run_mesh_engine(engine, source, scratch, "result.stl", arguments,
+                             timeout_seconds=5, max_output_bytes=1024,
+                             progress=progress.append, cancelled=lambda: False,
+                             validate_output=validate, publish_output=publish)
+    assert artifact.read_bytes() == b"synthetic input-processed"
+    assert result["engine_id"] == "test" and result["engine_version"] == "Python test runtime"
+    assert result["validation"]["triangles"] == 12
+    assert progress == [0.05, 0.1, 0.9, 1.0]
+    assert list(scratch.iterdir()) == []
+    assert source.read_bytes() == b"synthetic input"
+
+
+def test_external_provider_rejects_invalid_geometry_and_cleans_scratch(tmp_path):
+    source = tmp_path / "source.obj"
+    source.write_text("synthetic input", encoding="ascii")
+    scratch = tmp_path / "scratch"
+    engine = MeshEngine("test", "Synthetic test command", Path(sys.executable), None, ())
+
+    def arguments(_input_path, output_path):
+        return ["-c", "from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(b'bad')",
+                str(output_path)]
+
+    with pytest.raises(ValueError, match="geometry validation"):
+        run_mesh_engine(engine, source, scratch, "result.obj", arguments, 5, 1024,
+                        lambda _: None, lambda: False,
+                        lambda _path: {"valid": False}, lambda *_: pytest.fail("invalid output published"))
+    assert list(scratch.iterdir()) == []
+
+
+def test_external_provider_cancellation_and_timeout_clean_temporary_artifacts(tmp_path):
+    source = tmp_path / "source.obj"
+    source.write_text("synthetic input", encoding="ascii")
+    engine = MeshEngine("test", "Synthetic test command", Path(sys.executable), None, ())
+
+    def sleeping_arguments(_input_path, _output_path):
+        return ["-c", "import time; time.sleep(5)"]
+
+    scratch_cancel = tmp_path / "cancelled"
+    checks = 0
+
+    def cancel():
+        nonlocal checks
+        checks += 1
+        return checks >= 2
+
+    with pytest.raises(Cancelled):
+        run_mesh_engine(engine, source, scratch_cancel, "result.obj", sleeping_arguments, 5, 1024,
+                        lambda _: None, cancel, lambda _: {"valid": True}, lambda *_: {})
+    assert list(scratch_cancel.iterdir()) == []
+
+    scratch_timeout = tmp_path / "timeout"
+    started = time.monotonic()
+    with pytest.raises(ValueError, match="time limit"):
+        run_mesh_engine(engine, source, scratch_timeout, "result.obj", sleeping_arguments, 1, 1024,
+                        lambda _: None, lambda: False, lambda _: {"valid": True}, lambda *_: {})
+    assert time.monotonic() - started < 4
+    assert list(scratch_timeout.iterdir()) == []
+
+
+@pytest.mark.parametrize("output_name", ("..\\escape.obj", "../escape.obj", ""))
+def test_external_provider_rejects_output_path_escape(tmp_path, output_name):
+    source = tmp_path / "source.obj"
+    source.write_text("synthetic input", encoding="ascii")
+    engine = MeshEngine("test", "Synthetic test command", Path(sys.executable), None, ())
+    with pytest.raises(ValueError, match="output name"):
+        run_mesh_engine(engine, source, tmp_path / "scratch", output_name,
+                        lambda *_: [], 5, 1024, lambda _: None, lambda: False,
+                        lambda _: {"valid": True}, lambda *_: {})
+

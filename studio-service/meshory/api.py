@@ -24,6 +24,7 @@ from .raster_vector import RasterVectorRecipe
 from .print_gallery import print_gallery
 from .background_removal import BackgroundRemover
 from .comfy_image import ComfyImageProvider
+from .mesh_engines import discover_mesh_engines
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -198,6 +199,7 @@ def create_app(root: Path | None = None, token: str | None = None,
     text_provider = ComfyImageProvider.from_environment()
     queue = Queue(root, generator=generator, background_remover=background_remover, text_provider=text_provider,
                   artifact_quota_bytes=artifact_quota_bytes)
+    mesh_engines = discover_mesh_engines()
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -259,7 +261,9 @@ def create_app(root: Path | None = None, token: str | None = None,
 
     @app.get("/v1/models")
     def models():
-        return provider_registry(generator, background_remover, text_provider)
+        result = provider_registry(generator, background_remover, text_provider)
+        result["mesh_engines"] = [engine.public_record() for engine in mesh_engines]
+        return result
 
     @app.put("/v1/artifacts/{sha256}", status_code=201)
     async def upload(sha256: Digest, request: Request):

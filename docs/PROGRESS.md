@@ -5,9 +5,10 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `b15efd4` (version `1.2.0`, segmentation cancellation cleanup). Local and
-  GitHub heads matched at `b15efd4`, with zero unpublished commits before the
-  current SVG rectangle increment. Keep generated `artifacts/` untouched.
+  `f43b806` (version `1.2.0`, bounded absolute SVG shape units). Local and
+  GitHub heads matched at `f43b806`, with zero unpublished commits before the
+  current optional mesh-engine provider work. Keep generated `artifacts/`
+  untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -18,10 +19,10 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Draft PR #1 is updated to `b15efd4`; the GitHub branch
+- **Remote/sync:** Draft PR #1 is updated to `f43b806`; the GitHub branch
   comparison reports identical heads and no unpublished commits. Windows
   validation #155 passed 153/153 and dependency audit #150 passed for
-  body/gap invariance. No hosted run for `b15efd4` had reported at the last
+  body/gap invariance. No hosted run for `f43b806` had reported at the last
   check. The latest full
   local service suite: 97/97 passed on Python 3.12.16 using a short
   workspace-local pytest
@@ -41,22 +42,25 @@
   accepted; tool classifications are now 44 not started and 16 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
-  split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
-  partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T21,
+  split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 11
+  partial (including E13 optional mesh providers); 3 AI providers registered,
+  0 real-inference accepted. B5-T20, T21,
   T24, T25, T26, T48 and T49 are partial; template classifications are unchanged. Aggregate
   register counts: 124 not started, 41 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Shared E01 SVG parsing now accepts bounded sharp/rounded
-  rectangles, circles and ellipses with existing affine transforms and
-  bounded absolute px/in/cm/mm/pt/pc/q lengths on numeric shape attributes.
-  The SVG-focused suite passed **10/10**; end-to-end jobs extrude rounded
-  rectangles, separate circle/ellipse contours, and shapes with absolute
-  units. A test assertion issue was fixed and rerun successfully. The last
-  full service run passed 97/97; T22 cancellation cleanup passed 1/1. Next:
-  continue common SVG shape support; CSS/relative units, path-coordinate units,
-  and slicer acceptance stay incomplete.
+- **Current task:** Optional B5 mesh-engine infrastructure. The engine
+  comparison, common metadata records, environment/PATH discovery, standard
+  Blender install-root discovery, and isolated subprocess runner are in place.
+  Synthetic tests verify discovery, public capability reporting, source
+  preservation, validation-before-publish, cancellation, timeout and scratch
+  cleanup; they do not prove a real external engine ran. Provider tests passed
+  **9/9** after Windows standard-root discovery and `/v1/models`
+  capability-report coverage. Next: connect the first real AutoRemesher
+  adapter and keep geometry acceptance blocked until an external executable
+  is configured. The last full service suite passed
+  97/97; the latest SVG-focused suite passed 10/10.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,

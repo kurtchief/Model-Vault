@@ -1,0 +1,105 @@
+# Mesh processing engine evaluation
+
+Reviewed 2026-12-24. This evaluation informs optional B5 providers. External
+engines remain optional; Model-Vault catalog, indexing and file-management
+features do not depend on them. No engine was installed or run on this host.
+
+## Candidate comparison
+
+| Engine | Geometry and quad remeshing | Platforms and execution | License and distribution | Resource, operations and integration assessment |
+|---|---|---|---|---|
+| Blender + QuadriFlow | Blender's QuadriFlow operator creates quad topology with curvature-aware edge loops and relatively few poles. It is higher quality for final topology than the simple triangle decimators already in the service, but can be slow, changes topology and drops original mesh data layers. Reproducibility must be checked across Blender versions/seeds. | Windows and Linux; `--background --python script.py` supports headless jobs and remote shell workers. The operator is CPU geometry work; GPU is not required for this remesh path. | Blender is GPL-2.0-or-later. It can be an independently installed executable invoked as a process, but bundling it or distributing scripts/add-ons requires a separate license review. | Official download page listed a 366 MB Windows installer and 406 MB portable ZIP at review time; installed size is larger and not measured here. Broadest reuse: QuadriFlow, decimation, Boolean, smoothing, transforms, UVs, cleanup and file conversion. Process cancellation/timeout can be enforced by the worker, but detailed operator progress, memory limits and child-process cleanup need adapter/OS support. Medium integration complexity. |
+| AutoRemesher | Direct quad remeshing with target quad count, edge scaling, sharp-edge, smooth-normal, adaptivity and anisotropy controls. Release notes report improved quad extraction, reporting, progress and resampling safety. It is the strongest focused headless candidate for T19. Output quality and failure cases still need our fixtures and DCC acceptance. | Windows ZIP, Linux AppImage and macOS DMG are documented. The project documents CLI input/output/report flags and a headless progress percentage. CPU/TBB based; no GPU requirement is documented. | Application repository states MIT. Its acknowledgements and bundled third-party components require a separate redistribution notice/license audit before bundling. | Release asset sizes are not stated in the README; measure before packaging. The released CLI avoids an in-process native binding and can run on a local or remote service worker. Low-to-medium integration cost; cancellation, output validation, timeout and quotas are provided by our process wrapper. Latest release visible in the reviewed release list is 1.2.0. |
+| Instant Meshes | Field-aligned remeshing produces coherent quad-dominant topology and supports target faces/vertices, edge scale, crease, smoothing and deterministic mode. Quality is useful for organic retopology; compare hard edges, thin parts, open boundaries and volume drift against QuadriFlow/AutoRemesher. | Windows and Linux binaries are linked by the project. Source supports batch input/output and threaded processing. A Linux GUI dependency (`zenity`) is documented; batch behavior should be verified separately. CPU/multithreaded; GPU is not required by the CLI path. | BSD-style license; binary redistribution must include notices. The source license also contains enhancement terms. | The project README asks users to place a datasets folder beside the executable; binary and dataset size should be measured. The repository has no current release cadence established in its README, so maintenance/security risk is higher than Blender or AutoRemesher. Medium integration complexity. |
+| OpenMesh | Useful half-edge mesh data structures and low-level operations, but not a turnkey automatic quad-remesh engine. It could support future native topology algorithms, but would duplicate substantial work without itself satisfying T19. | C++ library, suitable for Windows/Linux native builds; no standard headless executable or remote protocol. | OpenMesh 4+ uses BSD-3-Clause; older 3.3 and earlier versions used LGPL-3 with an exception. Pin and review the exact version. | Small relative to a full DCC, but requires native bindings and maintenance. CPU library. No out-of-process cancellation or progress without an adapter. Not selected as the primary engine. |
+| CGAL | Strong, robust computational geometry and mesh-processing algorithms. It has useful repair and remeshing packages, but it is not a one-command quad-retopology executable; a native integration and package-specific algorithm evaluation would be needed. | C++ library supports Windows/Linux builds; headless and remote execution would be application-owned. | Package-specific LGPL-3-or-later or GPL-3-or-later, with commercial licenses available. Exact package and transitive license review is mandatory. | Larger native build/integration burden, CPU-oriented. Not selected for the first provider because licensing and integration costs exceed the immediate B5 need. |
+| Open3D | Strong triangle mesh, point-cloud, registration, cleanup and decimation utilities; it does not provide the quad remeshing target by itself. | Windows/Linux wheels and C++ binaries; Python/C++ headless and remote service use are practical. CPU package exists; GPU support depends on build and operation. | MIT. | Prebuilt packages are larger than a small Python module and package size varies by platform. Good future validation/point-cloud adapter, not the B5 quad provider. |
+| Trimesh and existing Manifold3D | Trimesh is a maintained pure-Python triangle mesh library; Manifold3D already supplies validated Boolean operations. Neither is an automatic quad-remeshing engine. | Trimesh works on Windows/Linux and is headless. Manifold3D is already integrated in the service. | Trimesh is MIT; Manifold3D is pinned in the service with its existing license record. | Low integration cost for triangle validation and conversion; useful shared building blocks, not a T19 replacement. |
+
+The first adapter target is **AutoRemesher** because it has a documented
+headless CLI and direct quad controls under a permissive top-level license.
+Blender is the broader second provider for UV and general mesh workflows.
+Instant Meshes remains a benchmark/fallback candidate. No engine is bundled
+until third-party notices, binary provenance, package size and security checks
+are resolved.
+
+## Provider architecture
+
+`studio-service/meshory/mesh_engines.py` declares engine identity and capability
+metadata, discovers executables from an explicit per-engine environment
+setting or `PATH`, and checks Blender's standard Windows install roots derived
+from `ProgramFiles` and `LOCALAPPDATA`. It does not scan model libraries or
+invent fixed machine-specific paths. The `/v1/models` response reports
+optional engines without exposing executable paths.
+
+`run_mesh_engine` is the common local worker boundary. Engine adapters supply
+their argument builder, output validator and publisher. It copies input into
+a private temporary workspace; invokes argument arrays with `shell=False`;
+uses isolated user/config directories; enforces input/output byte ceilings and
+a timeout; cooperatively cancels the process; validates output before
+publication; records engine/version, duration, checksum and validation
+metadata; and removes scratch data on every exit. The existing authenticated
+FastAPI service can run this same provider on a remote Linux worker; network
+transport/authentication remains B2's responsibility. The first version
+reports phase progress only, not fabricated percentages.
+
+Current process limits are 256 MiB input, 256 MiB output and one hour per job.
+Memory/CPU quotas and Windows process-tree job objects are not yet enforced by
+this wrapper. Until those OS-level controls and an untrusted-file sandbox are
+implemented, adapters must remain restricted to trusted local inputs or an
+appropriately isolated worker. Synthetic command tests verify plumbing only;
+they do not establish that Blender, AutoRemesher or Instant Meshes is installed
+or that their geometry is accepted.
+
+## Optional installation and configuration
+
+No system-wide install is required. Download an official portable package,
+extract it under a user-approved tool directory, then set the executable path
+for the service process. Example PowerShell settings (replace paths with the
+actual extracted locations):
+
+```powershell
+$env:MESHORY_BLENDER_PATH = 'D:\Tools\Blender\blender.exe'
+$env:MESHORY_AUTOREMESHER_PATH = 'D:\Tools\AutoRemesher\autoremesher.exe'
+$env:MESHORY_INSTANT_MESHES_PATH = 'D:\Tools\Instant Meshes\Instant Meshes.exe'
+```
+
+Blender may also be discovered from conventional Windows install directories
+and all engines from `PATH`. AutoRemesher and Instant Meshes have no assumed
+fixed installation folder; use their environment setting or add the portable
+directory to the service's `PATH`. Restart the service after changing
+environment settings. On Linux, set the same variables in the user service
+environment. Do not put executable paths into API requests.
+
+For source builds, use each project's official instructions. AutoRemesher's
+Windows source build requires Visual Studio 2022 C++, Qt 5.15.2 and TBB; its
+Linux source build requires C++14, Qt 5, TBB, CMake and OpenGL development
+libraries. Its official Windows release ZIP/AppImage is simpler. Blender
+offers Windows and Linux portable releases. Instant Meshes documents Windows,
+Linux and macOS prebuilt binaries and a separate datasets archive. This repo
+does not install or update any of these tools.
+
+## Validation required before functional acceptance
+
+For every real engine/version: run a license-cleared synthetic corpus covering
+closed/open meshes, sharp edges, thin parts, disconnected components,
+non-manifold input, target count, deterministic rerun, cancellation, timeout,
+oversized output and malformed output. Measure geometric deviation, manifold
+status, quad count and processing time. Reopen output in a second mesh tool;
+record the engine binary checksum/version and host resources. User acceptance
+must separately cover Blender and slicer/DCC behavior. No current tests in this
+repository claim real external-engine execution.
+
+## Sources
+
+- [Blender download and current package sizes](https://www.blender.org/download/)
+- [Blender supported systems and portable installs](https://www.blender.org/download/requirements/)
+- [Blender license](https://www.blender.org/about/license/)
+- [Blender QuadriFlow documentation](https://docs.blender.org/manual/en/4.2/modeling/meshes/retopology.html)
+- [AutoRemesher CLI, build and license documentation](https://github.com/huxingyi/autoremesher)
+- [AutoRemesher releases](https://github.com/huxingyi/autoremesher/releases)
+- [Instant Meshes source, binaries and CLI implementation](https://github.com/wjakob/instant-meshes)
+- [OpenMesh licenses](https://www.graphics.rwth-aachen.de/software/openmesh/license/)
+- [CGAL license choices](https://www.cgal.org/license.html)
+- [Open3D license](https://github.com/isl-org/Open3D/blob/main/LICENSE)
+- [Trimesh project and license](https://github.com/mikedh/trimesh)

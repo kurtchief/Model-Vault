@@ -27,10 +27,11 @@ using even-odd containment. Users can request 0.6–10 mm bridges from nested
 islands to enclosing stencil material; the result reports connected component
 count. SVG quadratic and cubic paths flatten to eight segments per curve,
 while elliptical arcs use at most 22.5-degree subdivisions; all contours have
-a 256-vertex ceiling. SVG transforms remain unsupported. Imported meshes must
-already be closed
-and oriented for this kernel; broader untrusted-mesh repair remains a separate
-B5 task.
+a 256-vertex ceiling. The shared parser also supports bounded root/group/shape
+affine transforms, rectangles, circles, ellipses and absolute numeric shape
+lengths. Relative CSS lengths and other SVG shape types remain unsupported.
+Imported meshes must already be closed and oriented for this kernel; broader
+untrusted-mesh repair remains a separate B5 task.
 
 The existing binary-STL print check also imports bounded inputs through this
 backend. It reports manifold acceptance, component count and scaled volume in
@@ -53,6 +54,11 @@ The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall
 report. Handles, engraving, structural strength and physical acceptance remain
 unverified.
+
+Optional mesh-engine discovery and an isolated subprocess boundary are being
+implemented for B5. See the [mesh processing engine evaluation](MESH-PROCESSING-ENGINES.md)
+for candidate quality, licensing and packaging tradeoffs. Synthetic provider
+tests verify only process plumbing; no external engine has run on this host.
 
 The sections below describe the target architecture. Baseline Model-Vault remains
 a local Tauri/React app with Rust commands and SQLite. It must remain useful when
