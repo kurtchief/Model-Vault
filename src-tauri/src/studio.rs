@@ -114,6 +114,15 @@ pub struct EditOptions {
     compact_glb_json: Option<bool>,
 }
 
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeshEngineOptions {
+    target_quads: Option<u32>,
+    remesher: Option<String>,
+    engine_operation: Option<String>,
+    engine_parameters: Option<Value>,
+}
+
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CutterOptions {
@@ -1871,6 +1880,7 @@ pub async fn studio_submit(
     template_id: Option<String>,
     steps: Option<Value>,
     edit_options: Option<EditOptions>,
+    mesh_options: Option<MeshEngineOptions>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     if !studio_operation_allowed(&operation)
@@ -1928,6 +1938,30 @@ pub async fn studio_submit(
             operation.as_str(),
             "smooth_stl" | "cluster_stl" | "simplify_stl" | "compress_glb_batch"
         ) && edit_options.is_some())
+        || (operation == "quad_remesh"
+            && !mesh_options.as_ref().is_some_and(|o| {
+                o.target_quads.is_some_and(|n| (4..=25_000).contains(&n))
+                    && o.remesher
+                        .as_deref()
+                        .is_some_and(|v| matches!(v, "autoremesher" | "instant_meshes"))
+                    && o.engine_operation.is_none()
+                    && o.engine_parameters.is_none()
+            }))
+        || (operation == "blender_mesh"
+            && !mesh_options.as_ref().is_some_and(|o| {
+                o.target_quads.is_none()
+                    && o.remesher.is_none()
+                    && o.engine_operation.as_deref().is_some_and(|v| {
+                        matches!(
+                            v,
+                            "quad_remesh" | "decimate" | "smooth" | "transform" | "uv_unwrap"
+                        )
+                    })
+                    && o.engine_parameters
+                        .as_ref()
+                        .is_none_or(|v| v.to_string().len() <= 8192)
+            }))
+        || (!matches!(operation.as_str(), "quad_remesh" | "blender_mesh") && mesh_options.is_some())
     {
         return Err("Invalid Studio operation parameters".into());
     }
@@ -1983,6 +2017,10 @@ pub async fn studio_submit(
                 "target_triangles":edit_options.and_then(|e|e.target_triangles),
                 "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
                 "compact_glb_json":edit_options.and_then(|e|e.compact_glb_json).unwrap_or(false),
+                "target_quads":mesh_options.as_ref().and_then(|o|o.target_quads),
+                "remesher":mesh_options.as_ref().and_then(|o|o.remesher.clone()).unwrap_or_else(||"autoremesher".into()),
+                "engine_operation":mesh_options.as_ref().and_then(|o|o.engine_operation.clone()),
+                "engine_parameters":mesh_options.as_ref().and_then(|o|o.engine_parameters.clone()).unwrap_or_else(||json!({})),
                 "source_format":source_format}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
@@ -2017,6 +2055,8 @@ fn studio_operation_allowed(operation: &str) -> bool {
             | "ply_to_stl"
             | "simplify_stl"
             | "split_stl"
+            | "quad_remesh"
+            | "blender_mesh"
     )
 }
 
@@ -2045,6 +2085,8 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
             | "ply_to_stl"
             | "simplify_stl"
             | "split_stl"
+            | "quad_remesh"
+            | "blender_mesh"
     )
 }
 

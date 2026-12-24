@@ -1663,8 +1663,18 @@ Both external OBJ paths validate and strip material-library references from
 isolated inputs and outputs before processing or publication. MTL files and
 textures are not followed or included in the published geometry artifact.
 
-The current uncommitted Instant Meshes increment adds documented deterministic
-batch arguments and an explicit provider selector for the existing quad-remesh
-job. Its candidate-specific synthetic validation is included in the 38/38
-filtered provider/API run. No executable was found or run, and the change
-contains no binaries or private data.
+The Instant Meshes deterministic CLI increment is committed locally as
+`254d969` and is the current `origin/codex/meshory-development` head. The
+provider status documentation checkpoint is committed locally as `9f0e2e6`.
+The working increment exposes discovered AutoRemesher, Instant Meshes and
+Blender QuadriFlow providers in Model Workshop, adds bounded queue submission
+parameters, and returns safe provider capability records in the worker health
+response. The outgoing source and documentation inventory is `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `studio-service/meshory/api.py`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md` and
+`docs/PROGRESS.md`. The files contain application code and public-safe
+development documentation only; no credentials, private infrastructure paths,
+user model data or executable binaries are included. Validation: frontend build,
+Vitest 152/152, IPC checks, focused service tests 35/35, focused Rust tests 7/7,
+`cargo check --lib`, and `cargo fmt --check` passed. The local preview worker
+has no external mesh engine installed; no real remeshing was performed.

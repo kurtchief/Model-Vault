@@ -5,10 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `254d969` (version `1.2.0`, selectable deterministic Instant Meshes quad
-  remeshing). This commit is local; cached remote state still points at
-  `a3695d7`. Do not treat the local commit as synchronized until a reviewed
-  push is verified.
+  `9f0e2e6` (version `1.2.0`, Instant Meshes status checkpoint). The current
+  uncommitted increment wires detected AutoRemesher, Instant Meshes and Blender
+  QuadriFlow selection into Model Workshop.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -50,10 +49,13 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 mesh-engine UI integration. Optional engine discovery,
-  execution wrappers and queue selection for AutoRemesher, Instant Meshes and
-  Blender QuadriFlow are implemented, but the Studio interface does not yet
-  expose them. The engine
+- **Current task:** B5 mesh-engine UI integration. Model Workshop now exposes
+  discovered AutoRemesher, Instant Meshes and Blender QuadriFlow selection and
+  bounded face-count controls. This increment passes frontend build, all 152
+  Vitest tests, IPC checks, 35 focused service tests, Rust formatting, 7
+  focused Rust Studio tests and `cargo check --lib`. No external engine has
+  run. Remaining work includes richer Blender operation controls, geometric
+  deviation reporting and real-engine acceptance. The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.
   The filtered service/provider suite passes **38/38**, covering provider

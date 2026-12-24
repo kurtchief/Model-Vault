@@ -5,7 +5,7 @@ import {Printing} from './Printing';
 import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
-type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
+type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;mesh_engines?:{id:string;status:'available'|'disabled';version?:string;capabilities?:string[]}[];background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;parts?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;compression_level?:number;compact_json?:boolean;glb_json_compacted_files?:number;glb_json_bytes_saved?:number;files?:{name:string;status:string;error?:string;input_bytes?:number;archive_member_bytes?:number;archive_member_bytes_saved?:number;archive_member_ratio?:number}[];degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;archive_bytes_saved?:number;archive_ratio?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
@@ -104,6 +104,8 @@ export function StudioWorkspace(){
  const [strength,setStrength]=useState(0.25);
  const [cellSize,setCellSize]=useState(0.5);
  const [targetTriangles,setTargetTriangles]=useState(1000);
+ const [targetQuads,setTargetQuads]=useState(1000);
+ const [remesher,setRemesher]=useState<'autoremesher'|'instant_meshes'|'blender'>('autoremesher');
  const [compressionLevel,setCompressionLevel]=useState(6);
  const [compactGlbJson,setCompactGlbJson]=useState(false);
  const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'>('plate');
@@ -311,6 +313,16 @@ export function StudioWorkspace(){
   if(!confirm('Send a copy of this model to the local worker for print checks?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_submit',{token,assetId:Number(selected),operation:'inspect_print',scale:printUnits,translation:[0,0,0]});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function runMeshEngine(){
+  if(!connected||!selected||!selectedIsStl||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher))return;
+  if(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25_000)return;
+  if(!confirm('Send a copy of this model to the selected optional mesh engine? The source remains unchanged.'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit',{token,assetId:Number(selected),operation:remesher==='blender'?'blender_mesh':'quad_remesh',scale:1,translation:[0,0,0],
+    meshOptions:remesher==='blender'?{engine_operation:'quad_remesh',engine_parameters:{target_faces:targetQuads}}:{remesher,target_quads:targetQuads}});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -589,6 +601,13 @@ export function StudioWorkspace(){
     <button disabled={!connected||!selected||!selectedIsStl||busy||!Number.isFinite(cellSize)||cellSize<0.000001||cellSize>1_000_000} onClick={()=>void editMesh('cluster_stl')}>Create clustered copy</button>
     <label>Maximum triangle count<input type="number" min={1} max={49999} step={1} value={targetTriangles} onChange={e=>setTargetTriangles(Number(e.target.value))}/></label>
     <button disabled={!connected||!selected||!selectedIsStl||busy||!Number.isInteger(targetTriangles)||targetTriangles<1||targetTriangles>49999} onClick={()=>void editMesh('simplify_stl')}>Create low-poly copy</button>
+    <section className="panel"><h4>Optional external mesh processing</h4>
+     <p>Optional engines run through the local Studio worker. Model-Vault library features do not depend on them. Review topology and dimensions before use.</p>
+     <label>Engine<select value={remesher} onChange={e=>setRemesher(e.target.value as typeof remesher)}>{(['autoremesher','instant_meshes','blender'] as const).map(id=><option key={id} value={id} disabled={!health?.mesh_engines?.some(engine=>engine.id===id&&engine.status==='available')}>{id} · {health?.mesh_engines?.some(engine=>engine.id===id&&engine.status==='available')?'available':'not detected'}</option>)}</select></label>
+     {remesher==='blender'&&<p>Blender QuadriFlow uses deterministic headless remeshing. Other Blender operations remain available through the service API but are not yet exposed here.</p>}
+     <label>Target quad faces<input type="number" min="4" max="25000" step="1" value={targetQuads} onChange={e=>setTargetQuads(Number(e.target.value))}/></label>
+     <button disabled={!connected||!selected||!selectedIsStl||busy||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher)||!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25000} onClick={()=>void runMeshEngine()}>Run optional mesh engine</button>
+    </section>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('compress_stl')}>Create lossless STL archive</button>
