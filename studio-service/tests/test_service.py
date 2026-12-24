@@ -216,6 +216,61 @@ def test_quad_remesh_workflow_step_uses_optional_provider_and_retains_stl(tmp_pa
         assert len(client.get("/v1/artifacts/" + step["sha256"], headers=AUTH).content) > 84
 
 
+def test_quad_remesh_workflow_routes_blender_through_adapter(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.workflows as workflow_module
+
+    engine = MeshEngine("blender", "Blender", Path(sys.executable), "synthetic", ("quad_remesh",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    output_obj = b"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n"
+
+    def synthetic_blender(_engine, _input, scratch_root, operation, settings, _timeout,
+                          progress, _cancelled, validate, publish):
+        assert operation == "quad_remesh" and settings["target_faces"] == 4
+        output = scratch_root / "blender-workflow-remesh.obj"
+        output.write_bytes(output_obj)
+        report = validate(output)
+        published = publish(output, "synthetic", {"validation": report})
+        output.unlink()
+        progress(1)
+        return {"engine_id": "blender", "engine_version": "synthetic",
+                "validation": report, **published}
+
+    monkeypatch.setattr(workflow_module, "run_blender_operation", synthetic_blender)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, stl(2))
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": source_hash,
+            "steps": [{"id": "remesh", "operation": "quad_remesh",
+                       "target_quads": 4, "remesher": "blender"}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        step = job["result"]["steps"][0]["result"]
+        assert step["engine_id"] == "blender"
+        assert step["validation"]["quad_faces"] == 1
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == stl(2)
+
+
+def test_quad_remesh_workflow_reports_unavailable_engine_without_mutating_source(tmp_path, monkeypatch):
+    import meshory.api as api
+
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [])
+    source = stl(2)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": source_hash,
+            "steps": [{"id": "remesh", "operation": "quad_remesh",
+                       "target_quads": 4, "remesher": "blender"}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed"
+        assert job["error"] == "Optional blender mesh engine is unavailable"
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
+
+
 def test_quad_remesh_job_cancellation_leaves_source_and_no_output(tmp_path, monkeypatch):
     from meshory.mesh_engines import MeshEngine
     import meshory.api as api

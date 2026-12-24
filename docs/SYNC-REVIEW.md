@@ -1766,3 +1766,11 @@ the Stage B register, tool requirements and progress. No user assets,
 credentials, private infrastructure details, executables or model data are
 included. The unrelated untracked `artifacts/` directory is user-owned and
 excluded.
+
+Follow-up regression: a durable Blender selection dispatches through the
+Blender adapter with the requested face target, retains provider/version
+metadata in the synthetic result, and leaves the source unchanged. A no-engine
+case confirms clear failure and source preservation. The focused workflow
+suite now passes 9/9. These cases test adapter routing only; no Blender process
+ran. Follow-up outgoing files are `studio-service/tests/test_service.py`, this
+sync record and `docs/PROGRESS.md`.
