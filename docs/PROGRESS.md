@@ -3,7 +3,7 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `52cf110`. Cached remote remains `9575deb`: 53 local
+  latest local commit `ef1b050`. Cached remote remains `9575deb`: 55 local
   commits ahead and zero cached remote-only commits. GitHub HTTPS previously
   failed DNS resolution; no retry or write occurred. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from changes.
@@ -22,10 +22,10 @@
   pytest -q --basetemp=.pytest-temp-full-x02-x05-engraving-verified-20261224`,
   338.55 s); focused X02/X05 raised/recessed STL and 3MF regression 1/1; Vitest
   156/156; frontend production build passed in 15.86 s with existing OCCT
-  path/crypto externalization and large-chunk warnings. Rust was unchanged;
-  latest recorded Rust result is 217 passed, 8 ignored. Last recorded Cargo
-  generated-artifact use is 7.48 GiB; no Rust build or installer packaging was
-  run in this increment.
+  path/crypto externalization and large-chunk warnings. Rust full suite passed
+  218 tests with 8 ignored, plus 1 event-bus integration test; `cargo fmt
+  --check` passed. Last recorded Cargo generated-artifact use is 7.48 GiB;
+  no installer packaging was run in this increment.
 - **Current task:** X02 keychains and X05 coasters now offer raised or recessed
   Aileron inscriptions through the shared font-mask/Manifold union and
   subtraction engine. Synthetic tests check closed STL topology, positive
@@ -33,11 +33,12 @@
   without text. Both templates remain partial because logo/art workflows and
   external strength/cup-fit/slicer acceptance remain. X09 also supports raised
   or recessed plaque inscription with handles, tested through STL and API 3MF.
-- **Next tasks:** connect shared image relief to a partially implemented print
-  template where source/artifact flow supports it; then add a reusable SVG or
-  raster capability to the next eligible template batch. Continue B5 repair,
-  Boolean-output validation, and template implementation without reopening
-  completed Stage A scope.
+  The native Rust bridge now accepts X05 coaster and recessed X02/X05 recipes,
+  validates bounds and disallows a lettering style without text.
+- **Next tasks:** integrate bounded source-image relief into the X05 coaster
+  through content-addressed input and the existing local image pipeline; then
+  add a reusable SVG or raster capability to the next eligible template batch.
+  Continue B5 repair and Boolean-output validation.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport and GitHub HTTPS remain unavailable.
   Do not retry HTTPS until connectivity changes. No user action is required for
