@@ -1919,3 +1919,11 @@ dimensions, degenerates, manifold state, component count and topology edges
 for a completed geometry result. These are diagnostic metrics; no tolerance or
 quality threshold is claimed. The full service suite passed 215/215 in 235.03
 seconds, and the focused Blender/template tests passed 3/3 before that run.
+
+The external engine comparison was checked against current primary project
+pages. Blender's official listing reports 5.3.0 and download sizes of 366 MB
+for the Windows installer, 406 MB for portable Windows and 388 MB for Linux;
+these are package sizes, not installed-size measurements. CGAL documents
+triangle-focused isotropic remeshing and package-specific LGPL/GPL terms.
+OpenMesh 4+ uses BSD-3-Clause but remains a low-level mesh library, not a
+quad-remesh provider. No external software was installed or executed.
