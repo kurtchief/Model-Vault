@@ -3,20 +3,25 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `d862ae2`; cached remote is `9575deb`, with
-  28 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `5e074a7`; cached remote is `9575deb`, with
+  29 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
-  baseline and production acceptance gates remain separately tracked.
+  baseline and production acceptance gates remain separately tracked. Estimated
+  original functional implementation: 100%; release acceptance remains open.
 - **Stage B:** 0/17 milestones and 0/60 named tools fully accepted; templates:
   76 not started, 12 partial, 4 automated-validation complete, 0 externally
   accepted. Engines: 2 not started, 11 partial. No real AI inference or
-  optional mesh engine execution has been accepted.
+  optional mesh engine execution has been accepted. Estimated functional
+  implementation remains about 25%; fully accepted milestone count is 0/17.
+- **Overall estimate:** about 44% implementation, based on Stage A's complete
+  original functional register and Stage B's partial reusable infrastructure
+  and template implementation; acceptance and release readiness are lower.
 - **Latest validation:** Studio service 217/217 (`pytest -q
   --basetemp=.pytest-temp`, 240.73 s); focused WorkflowEditor tests 12/12;
-  full Vitest 156/156 (12.90 s); frontend
-  production build passed with existing OCCT path/crypto externalization and
+  full Vitest 156/156 (11.82 s); frontend production build passed (13.03 s)
+  with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. No MSI/NSIS package was generated here.
 - **Current task:** the opt-in sampled deviation gate now covers quad remesh,
