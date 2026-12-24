@@ -1,5 +1,33 @@
 # GitHub synchronization review
 
+## Stage B T28 shared font-to-geometry increment — 2026-12-24
+
+Adds a shared bounded text mask and printable heightfield-relief engine. T28
+accepts up to 24 restricted Latin letters/digits/punctuation, dimension and
+relief bounds, and the bundled Pillow Aileron Regular subset; it reports the
+font family and CC0 1.0 provenance. Existing X03 nameplates and X04 multicolor
+signs reuse the shared text renderer. The Automation Studio printing UI exposes
+the T28 output as STL or 3MF through the existing print pipeline. T28 remains
+partial because curved vector glyph outlines and additional font families are
+not part of this increment. Outgoing files are `src/StudioWorkspace.tsx`,
+`studio-service/meshory/text_geometry.py`, `studio-service/meshory/nameplate.py`,
+`studio-service/meshory/multicolor_sign.py`,
+`studio-service/meshory/print_primitives.py`,
+`studio-service/meshory/print_gallery.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review.
+
+The font source and license were reviewed against Pillow's
+[ImageFont documentation](https://pillow.readthedocs.io/en/stable/reference/ImageFont.html)
+and the [Aileron font creator's page](https://dotcolon.net/fonts/aileron/).
+Tests use synthetic text only; no model-library files, production catalog,
+credentials, private infrastructure or unrelated environment information were
+accessed. User-owned generated artifacts, installers and recovery refs are
+excluded. The full Studio service suite passed 149/149, full frontend tests
+passed 152/152, and the production build and Python compileall passed. Focused
+T28/X03/X04 tests passed 3/3. Existing OCCT externalization and large-chunk
+warnings remain.
+
 ## Stage B X11 bounded 3×3 Gridfinity increment — 2026-12-24
 
 Gridfinity generation now accepts bounded footprints from 1×1 through 3×3

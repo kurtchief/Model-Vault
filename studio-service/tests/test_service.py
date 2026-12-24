@@ -1178,6 +1178,41 @@ def test_nameplate_template_embosses_closed_geometry(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_font_to_3d_template_reports_licensed_font_and_closed_dimensions(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"text_3d", "text":"B8 Workshop", "width":80,
+                  "depth":24, "base":2, "relief":1, "font":"aileron_regular"}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["template"] == "T28"
+        assert result["font"] == "Aileron Regular (Pillow bundled subset)"
+        assert result["font_license"] == "CC0 1.0"
+        assert result["units"] == "mm" and result["triangles"] > 0
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":result["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["manifold_valid"]
+        assert report["dimensions_mm"] == pytest.approx([80,24,3])
+        assert client.post("/v1/print/primitives", headers=AUTH, json={
+            **recipe,"font":"system"}).status_code == 422
+
+
+def test_multicolor_sign_reuses_shared_bounded_text_mask(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json={
+            "shape":"multicolor_sign", "text":"B8", "width":80, "depth":24,
+            "base":2, "relief":1, "base_color":"#25324A", "text_color":"#F3C969"})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "X04"
+        assert job["result"]["format"] == "3mf"
+        assert job["result"]["fit_report"]["colors_are_assigned_to_mesh_facets"] is True
+
+
 def test_lithophane_template_requires_inverted_relief(tmp_path):
     import io
     from PIL import Image
@@ -1670,7 +1705,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X12","X13","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","T28","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X12","X13","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
 

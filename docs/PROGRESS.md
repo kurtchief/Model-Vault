@@ -5,7 +5,8 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest implementation
-  commit `05b7e4a` (version `1.2.0`, X11 footprint increment).
+  commit `217b856` (version `1.2.0`, X11 footprint progress refresh); T28 is
+  implemented and locally validated but not yet committed.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,28 +17,32 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 were last confirmed at
-  `1f84de0`; the X11 commit and this checkpoint update are awaiting the next
-  reviewed push. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 are synchronized at
+  `217b856`; T28 is in progress locally. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
-  `c42b5ee`; Windows validation #139 and Dependency audit #134 ran for
-  `4738a39`; GitHub has not returned Actions runs for `1f84de0` yet.
+  `c42b5ee`; Windows validation #147 and Dependency audit #142 are in progress
+  for the current branch head.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 46 not started and 14 partial. Template
+  accepted; tool classifications are now 45 not started and 15 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
   partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T21,
   T24, T25, T26, T48 and T49 are partial; template classifications are unchanged. Aggregate
-  register counts: 126 not started, 39 partial, 4 automated-validation complete.
+  register counts: 125 not started, 40 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** B6-T27 adds a durable SVG-first workflow
+- **Implemented this increment:** T28 adds shared, bounded Aileron text-mask
+  and heightfield-relief processing. A new font-to-3D workflow emits an STL
+  with dimensions and CC0 font provenance; existing X03 nameplates and X04
+  multicolor signs now reuse the shared text renderer. T28 remains partial
+  because curved glyph outlines and additional font families are not covered.
+  B6-T27 adds a durable SVG-first workflow
   source using the shared multi-contour/hole extrusion engine, supports
   downstream mesh analysis, validates file size and node order, preserves the
   SVG source and records workflow provenance. T27 remains partial: curves,
@@ -51,17 +56,16 @@
   footprints. A synthetic 3×3/3×3-compartment job generated a 125.5 mm square
   STL and passed closed-manifold inspection; X11 is still partial pending
   baseplate, slicer and physical fit checks.
-- **Latest actual validation:** full Studio service suite passed 146/146 using a
-  workspace-local pytest temp base. T27 regression covers a nested-hole SVG,
-  downstream analysis, source preservation, the 256 KiB limit and invalid node
-  order. Full Vitest passed 152/152; `npm run build` passed with the existing
-  OCCT externalization and chunk-size warnings. Python compileall passed;
-  `cargo check --locked --offline` and `cargo fmt -- --check` passed. Focused
-  Gridfinity 3×3 and invalid-dimension tests passed 2/2 after the X11 change.
-  T26 regression verifies the Boolean base footprint, source-coordinate-unit reporting, manifold output and source
-  preservation. Focused WorkflowEditor Vitest passed 8/8. `npm run build` passed
-  (existing OCCT externalization and large-chunk warnings). Python compileall
-  passed. The prior T25 full suite passed 83/83, verifying correction of an
+- **Latest actual validation:** full Studio service suite passed 149/149 using
+  a workspace-local pytest temp base; full Vitest passed 152/152; `npm run
+  build` and Python compileall passed. T28 tests verify Aileron/CC0 metadata,
+  an 80×24×3 mm closed manifold text relief, and X04's shared-renderer 3MF
+  output. Existing OCCT externalization and chunk-size warnings remain. The
+  latest locked offline Cargo check and format check passed at T27; T28 changed
+  no Rust files. X11 focused 3×3 and invalid-dimension tests passed 2/2.
+  T27 regression verifies nested SVG holes, downstream analysis, source
+  preservation, the 256 KiB limit and invalid node order. The prior T25 full
+  suite passed 83/83, verifying correction of an
   inverted closed tetrahedron and capping of an open tetrahedron; output passed
   manifold checks and sources stayed unchanged. The
   preceding T20 batch regression and full 80-test Studio suite passed; T20's
@@ -79,9 +83,10 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** publish the tested X11 3×3 footprint increment, then begin
-  the shared font-to-geometry workflow (T28). T20, T21, T25, T26 and T27 are
-  committed; T27 is synchronized and documented in
+- **Current task:** commit T28; next investigate the planned GLB compression
+  capability T23 while keeping the separate semantic-segmentation gap in T22
+  visible. T20, T21, T25, T26 and T27 are
+  committed; T27 and X11 are synchronized and documented in
   draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure

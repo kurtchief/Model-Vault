@@ -11,6 +11,7 @@ from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 from .phone_stand import PhoneStand, stand_triangles
 from .nameplate import Nameplate, create_nameplate
+from .text_geometry import write_text_relief
 from .decorative_insert import DecorativeInsert, create_insert
 from .multicolor_sign import MulticolorSign, create_multicolor_sign
 from .gridfinity import GridfinityBin, create_gridfinity
@@ -111,7 +112,24 @@ class Spacer(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy, Field(discriminator="shape")]
+class TextMesh(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["text_3d"]
+    text: Annotated[str, Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")]
+    width: Annotated[float, Field(ge=10, le=300)]
+    depth: Annotated[float, Field(ge=8, le=150)]
+    base: Annotated[float, Field(ge=0.8, le=20)]
+    relief: Annotated[float, Field(ge=0.4, le=10)]
+    font: Literal["aileron_regular"] = "aileron_regular"
+
+    @model_validator(mode="after")
+    def check_text(self):
+        if not any(character.isalnum() for character in self.text):
+            raise ValueError("Text needs at least one letter or digit")
+        return self
+
+
+Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | TextMesh | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy, Field(discriminator="shape")]
 
 
 def keychain_triangles(recipe):
@@ -231,6 +249,8 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled):
         return create_multicolor_sign(recipe, destination, progress, cancelled)
     if recipe["shape"] == "nameplate":
         return create_nameplate(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "text_3d":
+        return write_text_relief(recipe, destination, progress, cancelled, "T28")
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))

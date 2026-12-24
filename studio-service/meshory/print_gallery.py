@@ -8,6 +8,7 @@ from .multicolor_sign import MulticolorSign
 from .print_primitives import Coaster, Keychain, Spacer
 from .gridfinity import GridfinityBin
 from .trophy import Trophy
+from .print_primitives import TextMesh
 
 
 def print_gallery(cutter_schema, svg_schema):
@@ -21,6 +22,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X12", "Stencil", "stencil", "Up to 16 closed polygon/path contours extruded to STL or 3MF; nested contours become through-holes and nested islands follow even-odd fill.", svg_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
         ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),
+        ("T28", "Font to 3D", "text", "Create a dimensioned raised Aileron text relief; font provenance and license are reported.", TextMesh.model_json_schema()),
         ("X04", "Multicolor wall sign", "multicolor_sign", "Raised lettering with separate 3MF facet-material assignments; use a compatible multicolor slicer.", MulticolorSign.model_json_schema()),
         ("X05", "Coaster", "coaster", "Circular body with a shallow raised rim.", Coaster.model_json_schema()),
         ("X09", "Trophy", "trophy", "Dimensioned single-piece trophy cup with an explicit opening and wall-thickness report. Handles and engraving are not included.", Trophy.model_json_schema()),

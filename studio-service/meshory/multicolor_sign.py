@@ -2,11 +2,12 @@
 
 from typing import Annotated, Literal
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .image_tools import relief_triangles
 from .mesh import Cancelled
+from .text_geometry import render_text_mask
 
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -34,27 +35,8 @@ class MulticolorSign(BaseModel):
 def create_multicolor_sign(recipe, destination, progress, cancelled):
     from .print_3mf import create_material_mesh_3mf
 
-    width, depth = 152, max(2, round(152 * recipe["depth"] / recipe["width"]))
-    if depth > 152:
-        width, depth = max(2, round(152 * recipe["width"] / recipe["depth"])), 152
-    image = Image.new("L", (width, depth), 0)
-    draw = ImageDraw.Draw(image)
-    font, bounds = None, None
-    low, high = 6, min(width, depth)
-    while low <= high:
-        size = (low + high) // 2
-        candidate = ImageFont.load_default(size=size)
-        left, top, right, bottom = draw.textbbox((0, 0), recipe["text"], font=candidate)
-        if right - left <= width * 0.86 and bottom - top <= depth * 0.75:
-            font, bounds, low = candidate, (left, top, right, bottom), size + 1
-        else:
-            high = size - 1
-    if font is None:
-        raise ValueError("Sign text is too small for the selected dimensions")
-    left, top, right, bottom = bounds
-    x = (width - (right - left)) / 2 - left
-    y = (depth - (bottom - top)) / 2 - top
-    draw.text((x, y), recipe["text"], fill=255, font=font)
+    image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"])
+    width, depth = image.size
 
     panel_recipe = {
         "resolution": width,
