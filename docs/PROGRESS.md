@@ -5,10 +5,8 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published commit
-  `191955f` (version `1.2.0`, Blender parameter tests). Remote PR head
-  matches. The current uncommitted follow-up exposes Blender decimation,
-  smoothing, transform and UV operations with sampled geometry-deviation
-  reporting for quad-remesh output.
+  `7b54fda` (version `1.2.0`, sampled remesh deviation). Remote PR head
+  matches. The working tree has only user-owned `artifacts/` untracked.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -21,17 +19,13 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd`, `7702acb` and `191955f` are published to
+- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd`, `7702acb`, `191955f` and `7b54fda` are published to
   `codex/meshory-development`; draft PR #1 includes the provider and UI update.
-  No push-triggered Actions run was returned for `191955f`.
-  Windows validation
-  #155 passed 153/153 and dependency audit #150 passed for
-  body/gap invariance. The latest full
-  local service and engine suite before the newest focused cases: 114/114
-  passed on Python 3.12.16 using a short workspace-local pytest
-  base path; the normal sandbox temp prefix reproduced WinError 3 on two
-  unrelated provider tests because the longer paths exceed the Windows API
-  path boundary. Ruff is not installed in the venv, so lint/format checks were
+  No push-triggered Actions run was returned for `7b54fda`. Latest full Studio
+  service tests passed **200/200** in 226.45 seconds and full Vitest passed
+  **153/153** in 12.06 seconds. Frontend build passed with existing OCCT
+  externalization and chunk-size warnings. Ruff is not installed in the venv,
+  so lint/format checks were
   not run. T23 compaction validation #154 passed 153/153. No previous
   create_blob denial is being retried.
 - **Stage A:** 19/19 original functional packages complete; zero functional
@@ -49,12 +43,12 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 mesh-engine UI integration. Model Workshop exposes
+- **Current task:** B5 mesh-engine quality reporting. Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
-  controls. Latest UI build passed and focused UI tests passed 4/4; latest
-  focused provider/deviation suite passed 37/37. IPC checks pass. One earlier
-  concurrent run hit Windows temporary-directory cleanup contention in the
-  existing timeout regression; isolated and serial reruns passed. Rust format, 7
+  controls and sampled deviation results. Latest full suites are service
+  200/200 and Vitest 153/153. IPC checks pass. One earlier concurrent run hit
+  Windows temporary-directory cleanup contention in the existing timeout
+  regression; isolated and serial reruns and the full suite passed. Rust format, 7
   focused Rust tests and `cargo check --lib` passed for the Tauri command
   boundary. No external engine has run. Next: test sampled deviation across
   varied geometry and define justified tolerance policy; real-engine acceptance

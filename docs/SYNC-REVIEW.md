@@ -1711,3 +1711,9 @@ bounded `not_computed` status. Outgoing files are `studio-service/meshory/mesh_d
 `docs/PROGRESS.md`. The focused deviation/queue tests passed 7/7; the optional
 provider suite passed 37/37; frontend build and focused UI tests passed. No
 external engine or user model data is part of the increment.
+
+Integration checkpoint before publication: the complete Studio service suite
+passed 200/200 in 226.45 seconds; the complete frontend suite passed 153/153
+in 12.06 seconds; production frontend build passed with existing OCCT
+externalization and chunk-size warnings. `artifacts/` remains untracked and
+excluded from outgoing files.
