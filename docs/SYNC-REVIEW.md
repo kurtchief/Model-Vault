@@ -2153,3 +2153,12 @@ passed 156/156, and the frontend build passed in 15.03 seconds. Outgoing code is
 limited to the trophy schema/mesh, existing Studio editor, gallery and focused
 test, with sanitized catalog/register/progress entries. It contains no user
 data, private paths, credentials or proprietary model assets.
+
+## Blender portable setup instructions — 2026-12-24
+
+The current host has no discovered Blender executable, so no external engine
+was run. The engine document now gives a no-admin, user-profile extraction
+procedure for Blender 5.2.5 LTS Portable and a headless version check. It does
+not download software, modify the host, or hard-code a local executable path.
+The version and package size are linked to the official Blender archive index.
+This documentation makes no claim of Blender output acceptance.

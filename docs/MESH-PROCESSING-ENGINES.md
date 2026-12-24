@@ -112,13 +112,13 @@ Host discovery on 2026-12-24 found no Blender executable on `PATH` or in the
 standard Windows user/system locations checked by the adapter. Blender was not
 installed or downloaded in this session, so no real Blender output gate has
 been exercised. Blender's official Windows Portable ZIP is available from its
-download page; the current LTS line is 5.2. The ZIP route needs no administrator
-rights when extracted to a user-writable directory. To install without changing
-system configuration, download the **Windows Portable (.zip)** package from
-[Blender's official download page](https://www.blender.org/download/), extract
-it to a user-selected tools directory, and identify the contained
-`blender.exe`. Then use these exact commands, replacing only the selected
-directory with the extraction location:
+ download page; the current LTS line is 5.2. The ZIP route needs no administrator
+ rights when extracted to a user-writable directory. To install without changing
+ system configuration, download the **Windows Portable (.zip)** package from
+ [Blender's official download page](https://www.blender.org/download/), extract
+ it to a user-selected tools directory, and identify the contained
+ `blender.exe`. Then use these exact commands, replacing only the selected
+ directory with the extraction location:
 
 ```powershell
 $env:MESHORY_BLENDER_PATH = Join-Path $env:USERPROFILE 'Tools\Blender\blender.exe'
@@ -128,6 +128,23 @@ $env:MESHORY_AUTOREMESHER_PATH = 'D:\Tools\AutoRemesher\autoremesher.exe'
 $env:MESHORY_INSTANT_MESHES_PATH = 'D:\Tools\Instant Meshes\Instant Meshes.exe'
 $env:MESHORY_ENGINE_TIMEOUT_SECONDS = '1800'
 ```
+
+Pinned no-admin download and extraction commands for the 5.2.5 LTS Windows x64
+portable ZIP (405,726,688 bytes in Blender's archive index):
+
+```powershell
+$blenderZip = Join-Path $env:TEMP 'blender-5.2.5-windows-x64.zip'
+$blenderRoot = Join-Path $env:USERPROFILE 'Tools\Blender\5.2.5'
+if (Test-Path -LiteralPath $blenderRoot) { throw "Choose a new empty path: $blenderRoot" }
+New-Item -ItemType Directory -Path $blenderRoot | Out-Null
+Invoke-WebRequest 'https://download.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip' -OutFile $blenderZip
+Expand-Archive -LiteralPath $blenderZip -DestinationPath $blenderRoot
+$env:MESHORY_BLENDER_PATH = Join-Path $blenderRoot 'blender-5.2.5-windows-x64\blender.exe'
+if (-not (Test-Path -LiteralPath $env:MESHORY_BLENDER_PATH)) { throw 'blender.exe was not found after extraction' }
+& $env:MESHORY_BLENDER_PATH --background --factory-startup --python-expr "import bpy; print('MESHORY_BLENDER_VERSION', bpy.app.version_string)" --quit
+```
+
+See Blender's [official archive index](https://download.blender.org/release/Blender5.2/).
 
 Set `MESHORY_BLENDER_PATH` in the service launch environment (or the
 user-scoped environment for future launches) and restart the service. Do not
