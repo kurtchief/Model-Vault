@@ -532,6 +532,19 @@ def test_ascii_ply_triangle_conversion_is_deterministic_and_bounded(tmp_path):
             assert struct.unpack_from("<9f", data, 96) == pytest.approx(
                 (0, 0, 0, 1, 0, 0, 0, 1, 0))
         assert output_hashes[0] == output_hashes[1]
+        rich_ascii = (b"ply\nformat ascii 1.0\nelement vertex 3\n"
+                      b"property float x\nproperty float y\nproperty float z\n"
+                      b"property float nx\nproperty float ny\nproperty float nz\n"
+                      b"property uchar red\nproperty uchar green\nproperty uchar blue\n"
+                      b"element face 1\nproperty list uchar int vertex_indices\nend_header\n"
+                      b"0 0 0 0 0 1 255 0 0\n1 0 0 0 0 1 0 255 0\n"
+                      b"0 1 0 0 0 1 0 0 255\n3 0 1 2\n")
+        rich_digest = upload(client, rich_ascii)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":rich_digest})
+        rich_job = wait_for(client, response.json()["id"])
+        assert rich_job["status"] == "completed", rich_job["error"]
+        assert rich_job["result"]["triangles"] == 1
         invalid = upload(client, source.rsplit(b"3 0 1 2", 1)[0] + b"3 0 1 8\n")
         response = client.post("/v1/jobs", headers=AUTH,
                                json={"operation":"ply_to_stl", "sha256":invalid})

@@ -1528,16 +1528,16 @@ covered. The full 96/96 service suite passed after this polygon extension.
 
 ## Stage B T24 bounded ASCII PLY conversion — 2026-12-24
 
-The shared conversion service now accepts an additional strict ASCII PLY
-subset: XYZ-only scalar vertex records, followed by indexed triangle faces.
-It validates declared counts, finite bounded coordinates, row sizes, indices,
-declared end-of-file, cancellation and source stability, then writes
-deterministic binary STL while preserving the source artifact and reporting its
-SHA-256. Existing binary PLY conversion remains unchanged. A synthetic
-regression checks repeatable output and invalid-index rejection; the full
-service suite passes locally. Arbitrary PLY properties, polygon triangulation
-and other formats remain unsupported. No user data or private infrastructure
-information is included.
+The shared conversion service accepts a strict ASCII PLY subset with XYZ and
+up to 13 additional scalar vertex properties, followed by indexed triangle
+faces. It validates declared counts, property types/ranges, finite bounded
+coordinates, row sizes, indices, declared end-of-file, cancellation and source
+stability, then writes deterministic binary STL while preserving the source
+artifact and reporting its SHA-256. Existing binary PLY conversion remains
+unchanged. Synthetic regressions check repeatable output, normal/RGB scalar
+fields and invalid-index rejection; the full service suite passes locally.
+List-valued vertex properties, polygon faces and other formats remain
+unsupported. No user data or private infrastructure information is included.
 
 ### Shared-index binary PLY support
 

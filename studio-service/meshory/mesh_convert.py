@@ -514,7 +514,8 @@ def _ascii_ply_to_stl(source: Path, destination: Path, size: int,
         if (not 0 < vertex_element["count"] <= MAX_EDIT_TRIANGLES * 3 or
                 not 0 < face_element["count"] <= MAX_EDIT_TRIANGLES or
                 any(prop[0] != "scalar" for prop in vertex_properties) or
-                len(vertex_properties) != 3 or
+                not 3 <= len(vertex_properties) <= 16 or
+                len({prop[2] for prop in vertex_properties}) != len(vertex_properties) or
                 not {"x", "y", "z"}.issubset({prop[2] for prop in vertex_properties}) or
                 len(face_element["properties"]) != 1 or
                 face_element["properties"][0][0] != "list" or
@@ -536,7 +537,24 @@ def _ascii_ply_to_stl(source: Path, destination: Path, size: int,
                 values = raw.decode("ascii", "strict").split()
                 if len(values) != len(vertex_properties):
                     raise ValueError
-                point = tuple(float(values[position]) for position in coordinate_indices)
+                parsed = []
+                for token, property_schema in zip(values, vertex_properties):
+                    property_type = property_schema[1]
+                    if property_type in {"char", "uchar", "short", "ushort", "int", "uint"}:
+                        value = int(token)
+                        limits = {"char":(-128, 127), "uchar":(0, 255),
+                                  "short":(-32768, 32767), "ushort":(0, 65535),
+                                  "int":(-2147483648, 2147483647),
+                                  "uint":(0, 4294967295)}[property_type]
+                        if not limits[0] <= value <= limits[1]:
+                            raise ValueError
+                        parsed.append(float(value))
+                    else:
+                        value = float(token)
+                        if not math.isfinite(value) or abs(value) > 1e30:
+                            raise ValueError
+                        parsed.append(value)
+                point = tuple(parsed[position] for position in coordinate_indices)
             except (UnicodeDecodeError, ValueError):
                 raise ValueError("ASCII PLY vertex record is invalid") from None
             if not all(math.isfinite(value) and abs(value) <= 1e30 for value in point):
