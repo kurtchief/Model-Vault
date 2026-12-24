@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `1b3b50e` (version `1.2.0`, full test checkpoint). Local has eight
+  `17ffac9` (version `1.2.0`, Boolean workflow nodes). Local has nine
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -26,8 +26,8 @@
   No push-triggered Actions run was returned for `9575deb`. The attempted
   `6bd5bd9` fetch/push failed to connect to GitHub on port 443; no publication
   was confirmed. Latest full Studio
-  service tests passed **206/206** in 239.60 seconds and full Vitest passed
-  **154/154** in 12.08 seconds. Rust library tests passed **217**, with 8
+  service tests passed **212/212** in 229.60 seconds and full Vitest passed
+  **155/155** in 13.12 seconds. Rust library tests passed **217**, with 8
   ignored, in 114.62 seconds; `cargo check --lib` and `cargo fmt --check`
   passed. Frontend build passed with existing OCCT
   externalization and chunk-size warnings. Ruff is not installed in the venv,
@@ -54,12 +54,13 @@
   durable workflow can combine two prior closed mesh nodes. Synthetic Boolean
   and workflow tests pass 16/16; WorkflowEditor tests pass 11/11 and the
   frontend build passes. The full service suite (206/206), full Vitest suite
-  (154/154) and Rust tests (217 passed, 8 ignored) passed before this latest
-  Boolean increment. The writer preserves pre-existing destinations and
-  removes its own interrupted partial output. Blender adapter cleanup is also implemented but has no
-  real Blender execution on this host. Next: integrate Boolean nodes into a
-  compatible template workflow, then complete a full service pass after that
-  integration.
+  service suite passed 212/212 and Vitest passed 155/155 after Boolean
+  integration; Rust's last full library run passed 217 with 8 ignored before
+  the Boolean changes (no Rust code changed in that increment). The writer
+  preserves pre-existing destinations and removes its own interrupted partial
+  output. Blender adapter cleanup is implemented but has no real Blender
+  execution on this host. Next P1: apply the shared Boolean node to another
+  concrete template workflow and add template-level acceptance evidence.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service

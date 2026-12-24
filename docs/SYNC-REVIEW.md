@@ -1839,3 +1839,9 @@ data or external engine binaries are included. Outgoing inventory is
 `studio-service/meshory/mesh_boolean.py`, workflow runner/queue and tests,
 `src/WorkflowEditor.tsx` and tests, plus the Stage B requirement, register,
 progress and sync review.
+
+Post-integration full validation: the Studio service suite passed 212/212 in
+229.60 seconds and the full frontend suite passed 155/155 in 13.12 seconds.
+The earlier Rust library suite passed 217 with 8 ignored; the Boolean change
+did not modify Rust sources. The frontend production build passed with the
+existing OCCT browser-externalization and large-chunk warnings.
