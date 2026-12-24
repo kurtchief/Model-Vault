@@ -3,50 +3,49 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `021b4ec` (`feat(studio): add keychain logo relief
-  overlay`). Cached remote remains `9575deb`: 59 local commits ahead and zero cached
-  remote-only commits. A non-mutating DNS check was blocked by the execution
-  environment (`Resolve-DnsName`: Access is denied); no fetch or write occurred.
-  Draft PR #1 remains the
-  last known PR. `artifacts/` is user-owned and excluded from changes.
+  latest local commit `9fe8c1e` (`feat(studio): support concave cookie cutter
+  outlines`). GitHub branch and draft PR #1 were synchronized at `d16b3ff`;
+  this P31 increment is 1 local commit ahead. The connected GitHub read
+  interface confirmed exact head equality after the preceding 60-commit push;
+  Actions for `d16b3ff` were still running at last check. `artifacts/` is
+  user-owned and excluded from changes.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
 - **Stage B:** no milestone is fully accepted yet (0/17). The 92 template
-  classifications are mutually exclusive: 76 not started, 10 partial, 6 with
+  classifications are mutually exclusive: 76 not started, 9 partial, 7 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
   automated validation; 0 externally accepted. Functional estimate remains
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** Studio service full suite 232/232 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-x02-x05-shared-image-checkpoint-20261224`,
-  350.01 s); focused X02/X05 text and image regressions 3/3; Vitest
-  156/156; frontend production build passed in 20.17 s with existing OCCT
-  path/crypto externalization and large-chunk warnings. Rust full suite passed
-  218 tests with 8 ignored, plus 1 event-bus integration test; `cargo fmt
-  --check` passed. Last recorded Cargo generated-artifact use is 7.48 GiB;
-  no installer packaging was run in this increment.
-- **Current task:** the extracted bounded image-to-mesh overlay now serves X05
-  coaster artwork and X02 keychain logos. X02 supports either raised/recessed
-  Aileron text or a content-addressed PNG/JPEG logo, fits artwork clear of its
-  attachment hole, and rejects too-small surfaces. Synthetic regressions cover
-  unchanged image bytes, STL closure, 3MF output, text/logo exclusivity and fit
-  rejection; the Rust bridge checks hashes and bounds. X02 moved to automated
-  validation complete, leaving 10 partial templates. Physical fit and print
-  strength remain external acceptance.
-- **Next tasks:** connect existing shared SVG/image/mesh capabilities to the
-  highest-yield partial templates, then continue B5 output-validation coverage.
+- **Latest validation:** P31 focused cutter/SVG selection passed 12/12 and final
+  concave STL/nested-contour 3MF geometry checks passed 2/2. The previous
+  complete Studio service suite was 232/232 before this increment. Vitest
+  156/156; frontend production build passed with existing OCCT path/crypto
+  externalization and chunk-size warnings. Rust full suite passed 218 tests
+  with 8 ignored, plus 1 event-bus integration test; `cargo fmt --check` passed.
+  Latest measured Cargo generated-artifact usage is 7.48 GiB; no installer was
+  built in this increment.
+- **Current task:** P31 now supports bounded concave and nested SVG contours
+  using Manifold miter offsets. Concave STL is reopened and checked for closed
+  edges/positive volume; nested-contour 3MF checks two-face edge incidence and
+  positive signed volume. Original SVG bytes remain unchanged, and contours
+  whose offsets collapse or change topology fail before writing. P31 moved from
+  partial to automated validation complete, leaving 9 partial templates.
+  Physical cutter tolerance, slicer and print acceptance remain external.
+- **Next tasks:** extend the shared bounded image composition path to X01 logo
+  artwork, then continue the next P1 partial templates and B5 output gates.
   Check for an isolated Blender executable before requesting any external
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
-  state. Recovery ref: `refs/codex/recovery-stageb-x02-keychain-HEAD` at
-  `021b4ec`.
+  state. Recovery ref: `refs/codex/recovery-stageb-p31-contours-HEAD` at
+  `9fe8c1e`.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
-  executed here; remote-worker transport and GitHub HTTPS remain unavailable.
-  Do not retry HTTPS until connectivity changes. No user action is required for
-  the current local work.
+  executed here; remote-worker transport remains unvalidated. The direct shell
+  DNS probe is access-restricted, while the approved GitHub connector and
+  reviewed Git push worked. No user action is required for the next local work.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 
