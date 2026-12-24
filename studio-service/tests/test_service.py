@@ -575,12 +575,13 @@ def test_binary_indexed_ply_conversion_preserves_shared_vertex_faces(tmp_path):
                        b"property float x\nproperty float y\nproperty float z\n"
                        b"property float nx\nproperty float ny\nproperty float nz\n"
                        b"property uchar red\nproperty uchar green\nproperty uchar blue\n"
-                       b"element face 2\nproperty list uchar uint vertex_indices\nend_header\n")
+                       b"element face 2\nproperty list uchar int vertex_indices\nend_header\n")
         rich_vertices = b"".join(struct.pack("<6f3B", *point, 0, 0, 1, *color)
                                   for point, color in zip(
                                       ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)),
                                       ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255))))
-        rich_source = rich_header + rich_vertices + faces
+        rich_faces = struct.pack("<Biii", 3, 0, 1, 2) + struct.pack("<Biii", 3, 0, 2, 3)
+        rich_source = rich_header + rich_vertices + rich_faces
         rich_digest = upload(client, rich_source)
         response = client.post("/v1/jobs", headers=AUTH,
                                json={"operation":"ply_to_stl", "sha256":rich_digest})
@@ -593,6 +594,13 @@ def test_binary_indexed_ply_conversion_preserves_shared_vertex_faces(tmp_path):
                                json={"operation":"ply_to_stl", "sha256":bad_digest})
         failed = wait_for(client, response.json()["id"])
         assert failed["status"] == "failed" and "index" in failed["error"].lower()
+        invalid_signed = rich_header + rich_vertices + struct.pack(
+            "<Biii", 3, 0, -1, 2) + struct.pack("<Biii", 3, 0, 2, 3)
+        signed_digest = upload(client, invalid_signed)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":signed_digest})
+        signed_job = wait_for(client, response.json()["id"])
+        assert signed_job["status"] == "failed" and "index" in signed_job["error"].lower()
 
 
 def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tmp_path):

@@ -417,7 +417,7 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
         elif len(fields) == 3 and fields[0] == "property" and elements and fields[1] in type_codes:
             elements[-1]["properties"].append((fields[1], fields[2]))
         elif (len(fields) == 5 and fields[0:2] == ["property", "list"] and elements and
-              fields[2:4] == ["uchar", "uint"]):
+              fields[2] == "uchar" and fields[3] in {"int", "uint"}):
             elements[-1]["properties"].append(("list", fields[2], fields[3], fields[4]))
         else:
             raise ValueError("Indexed binary PLY declaration is unsupported")
@@ -429,7 +429,9 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
     if (not 3 <= len(properties) <= 16 or len(set(names)) != len(names) or
             not {"x", "y", "z"}.issubset(names) or
             len(face_element["properties"]) != 1 or
-            face_element["properties"][0] != ("list", "uchar", "uint", "vertex_indices")):
+            face_element["properties"][0] not in {
+                ("list", "uchar", "uint", "vertex_indices"),
+                ("list", "uchar", "int", "vertex_indices")}):
         raise ValueError("Indexed binary PLY must contain scalar XYZ vertices and indexed faces")
     try:
         vertex_count, face_count = vertex_element["count"], face_element["count"]
@@ -437,6 +439,7 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
     except (IndexError, KeyError):
         raise ValueError("Indexed binary PLY properties are unsupported") from None
     coordinate_indices = tuple(names.index(axis) for axis in ("x", "y", "z"))
+    face_index_format = "I" if face_element["properties"][0][2] == "uint" else "i"
     stride = struct.calcsize("<" + formats)
     if (not 3 <= vertex_count <= MAX_EDIT_TRIANGLES * 3 or
             not 0 < face_count <= MAX_EDIT_TRIANGLES or
@@ -477,8 +480,9 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
                     if len(raw) != 13:
                         raise ValueError("Indexed PLY face data is truncated")
                     digest.update(raw)
-                    record = struct.unpack("<BIII", raw)
-                    if record[0] != 3 or any(vertex >= vertex_count for vertex in record[1:]):
+                    record = struct.unpack("<B" + face_index_format * 3, raw)
+                    if record[0] != 3 or any(vertex < 0 or vertex >= vertex_count
+                                             for vertex in record[1:]):
                         raise ValueError("Indexed PLY contains an invalid face index")
                     triangle = [vertices[vertex] for vertex in record[1:]]
                     face_normal = normal(triangle)

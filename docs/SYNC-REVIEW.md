@@ -1547,8 +1547,9 @@ declared body size, finite coordinate bounds, triangle indices, degeneracy,
 cancellation and source checksum. Synthetic output and invalid-index cases
 pass; the full 97-test service suite passes. The indexed binary schema now
 accepts up to 13 additional scalar properties as well; other element layouts
-remain unsupported. This local increment contains no user data or private
-system details.
+remain unsupported. Its face indices now support signed or unsigned 32-bit
+integer types, rejecting negative signed values. This local increment contains
+no user data or private system details.
 
 ## Stage B E01 shape-level SVG affine transforms — 2026-12-24
 
