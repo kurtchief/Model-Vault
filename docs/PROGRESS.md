@@ -14,7 +14,9 @@
 - **Stage B:** 0/17 milestones and 0/60 named tools fully accepted; exclusive
   template states sum to 92: 76 not started, 12 partial, 0 functionally
   complete without automated validation, 4 automated-validation complete,
-  0 external-acceptance complete. Engines: 2 not started, 11 partial. No real AI inference or
+  0 external-acceptance complete. Engines: 2 not started, 11 partial, 0
+  functionally complete without automated validation, 1 automated-validation
+  complete, 0 external-acceptance complete. No real AI inference or
   optional mesh engine execution has been accepted. Estimated functional
   implementation remains about 25%; fully accepted milestone count is 0/17.
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
@@ -29,7 +31,8 @@
   no Rust build was run here and MSI/NSIS packaging was not attempted.
 - **Current task:** synthetic publication regressions caught and fixed a
   Blender sampled-deviation validity omission. A reusable font-mask engine
-  serves X01 photo text and Manifold-fused X02/X05 text. X01 also has bounded
+  serves X01 photo text, Manifold-fused X02/X05 text, and existing X03 geometry.
+  X01 also has bounded
   magnet pockets; logo artwork and physical fit acceptance remain. The opt-in
   sampled deviation gate covers quad remesh,
   Blender mesh processing, built-in simplification and each generated LOD
