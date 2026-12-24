@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `189351e`; cached remote is `9575deb`, with
-  19 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `48051a3`; cached remote is `9575deb`, with
+  20 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
@@ -13,16 +13,16 @@
   76 not started, 12 partial, 4 automated-validation complete, 0 externally
   accepted. Engines: 2 not started, 11 partial. No real AI inference or
   optional mesh engine execution has been accepted.
-- **Latest validation:** Studio service 214/214 (`pytest -q
-  --basetemp=.pytest-temp`, 236.64 s); full Vitest 156/156 (11.41 s); frontend
+- **Latest validation:** Studio service 215/215 (`pytest -q
+  --basetemp=.pytest-temp`, 238.35 s); full Vitest 156/156 (11.41 s); frontend
   production build passed with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. No MSI/NSIS package was generated here.
 - **Current task:** improve validated mesh quality reporting for optional
-  providers. The `transform_inspect` template now optionally inserts Blender
-  cleanup; the focused service test passes 1/1. The full service suite last
-  passed 214/214 before this template wrapper change. The Automation Studio
-  editor exposes cleanup, decimation, smoothing, transform and UV operations;
+  providers. The `transform_inspect` template optionally inserts Blender
+  cleanup, and UV unwrap validates and preserves OBJ UV records in a terminal
+  output. The full service suite passes 215/215. The Automation Studio editor
+  exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
 - **Next tasks:** add representative template acceptance for Blender cleanup;
   define output quality limits; continue B5 shared engines,

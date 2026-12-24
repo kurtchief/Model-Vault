@@ -47,6 +47,11 @@ The existing `transform_inspect` service template can opt into Blender cleanup
 with a bounded merge distance. If Blender is not configured, the job fails
 with an explicit optional-engine-unavailable result while leaving the source
 artifact intact; cleanup is never silently substituted by another operation.
+Blender UV unwrap remains a validated terminal OBJ workflow output so its
+texture-coordinate records are preserved. The workflow rejects missing UV
+records and disallows downstream STL nodes after unwrap. This contract is
+covered with synthetic OBJ fixtures only; a real Blender export remains
+unverified.
 
 Before either external OBJ engine sees an input, the service validates its
 bounded geometry and strips `mtllib` statements from an isolated copy. It

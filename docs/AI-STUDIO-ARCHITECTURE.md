@@ -62,7 +62,9 @@ tests verify only process plumbing; no external engine has run on this host.
 Blender's headless decimation, smoothing, transform, UV unwrap and geometry
 cleanup adapters can now be used as durable workflow steps, with bounded
 settings, validation before publication and output conversion for subsequent
-steps. This remains optional and local; remote worker transport and real
+steps. UV unwrap is the exception: it returns a terminal OBJ with validated
+texture-coordinate records, preserving the result rather than converting it
+to STL. This remains optional and local; remote worker transport and real
 Blender acceptance are not implemented.
 
 The sections below describe the target architecture. Baseline Model-Vault remains

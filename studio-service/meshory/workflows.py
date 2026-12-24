@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import shutil
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -126,6 +127,12 @@ class Workflow(BaseModel):
                 raise ValueError("SVG extrusion must be the first step and use the source SVG")
             if step.condition and step.condition.step not in analyses:
                 raise ValueError("Conditions require an earlier analysis step")
+            if step.operation == "blender_mesh" and step.engine_operation == "uv_unwrap":
+                if step.condition is not None or len(self.steps) != len(ids) + 1:
+                    raise ValueError("UV unwrap must be an unconditional final workflow step")
+            if any(previous.operation == "blender_mesh" and previous.engine_operation == "uv_unwrap"
+                   for previous in self.steps[:len(ids)]):
+                raise ValueError("No workflow step may follow UV unwrap")
             ids.add(step.id)
             if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl", "blender_mesh"):
                 meshes.add(step.id)
@@ -320,14 +327,37 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                                lambda _value: None, cancelled)
                         topology = inspect_print(validation_stl, 1.0,
                                                  lambda _value: None, cancelled)
-                        return {"valid": converted["triangles"] > 0,
+                        uv_coordinates = 0
+                        with path.open("rb") as stream:
+                            while True:
+                                if cancelled():
+                                    raise Cancelled()
+                                line = stream.readline(4097)
+                                if not line:
+                                    break
+                                if len(line) > 4096 or not line.endswith(b"\n"):
+                                    raise ValueError("Blender OBJ output contains an oversized line")
+                                if line.startswith(b"vt "):
+                                    uv_coordinates += 1
+                        valid = converted["triangles"] > 0 and (
+                            step.engine_operation != "uv_unwrap" or uv_coordinates > 0)
+                        return {"valid": valid,
                                 "capability": step.engine_operation,
                                 "triangles": converted["triangles"],
+                                "uv_coordinates": uv_coordinates,
                                 "closed_consistent_edges": topology["closed_consistent_edges"],
                                 "boundary_edges": topology["boundary_edges"],
                                 "nonmanifold_edges": topology["nonmanifold_edges"]}
 
-                    def publish_blender_output(path, _checksum, _metadata):
+                    def publish_blender_output(path, _checksum, metadata):
+                        if step.engine_operation == "uv_unwrap":
+                            if cancelled():
+                                raise Cancelled()
+                            shutil.copyfile(path, temporary)
+                            if cancelled():
+                                raise Cancelled()
+                            return {"format": "obj", "triangles": metadata["validation"]["triangles"],
+                                    "uv_coordinates": metadata["validation"]["uv_coordinates"]}
                         converted = obj_to_stl(path, temporary,
                                                lambda value: step_progress(0.9 + value * 0.1), cancelled)
                         return {"format": "stl", "triangles": converted["triangles"]}

@@ -1904,3 +1904,12 @@ step construction, unavailable-engine reporting, source preservation and
 parameter rejection. The focused service test passed 1/1; the full service
 suite result of 214/214 predates this template wrapper update. No real Blender
 execution is claimed.
+
+UV unwrap workflow output was corrected to preserve its required OBJ texture
+coordinates. The workflow validates the converted geometry plus `vt` records,
+publishes the OBJ as a terminal artifact, and rejects any downstream step that
+would otherwise discard UV data. Focused Python service tests passed 3/3 and
+WorkflowEditor tests passed 12/12. The full Studio service suite passed
+215/215 in 238.35 seconds using the project-local pytest temp root, and the
+frontend production build passed with existing OCCT externalization and
+large-chunk warnings. Synthetic tests do not establish real Blender execution.

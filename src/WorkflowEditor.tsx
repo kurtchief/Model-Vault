@@ -9,6 +9,7 @@ const isMeshOutput=(operation:string)=>['transform_stl','simplify_stl','generate
 export function parseWorkflowSteps(json:string):MeshStep[]{
  const raw:unknown=JSON.parse(json);
  if(!Array.isArray(raw)||raw.length<1||raw.length>16)throw Error('Use 1 to 16 steps');
+ if(raw.some((item,index)=>item&&typeof item==='object'&&!Array.isArray(item)&&(item as Record<string,unknown>).engine_operation==='uv_unwrap'&&index!==raw.length-1))throw Error('UV unwrap must be the final workflow step');
  const meshes=new Set(['$source']), ids=new Set<string>(), analyses=new Set<string>();
  return raw.map((item:unknown)=>{
   if(!item||typeof item!=='object'||Array.isArray(item))throw Error('Invalid step');
