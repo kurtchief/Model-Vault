@@ -19,6 +19,17 @@ PITCH_MM = 42.0
 FOOT_BOTTOM_MM = 35.6
 FOOT_HEIGHT_MM = 4.75
 BASE_HEIGHT_MM = 7.0
+NOMINAL_BIN_GAP_MM = 0.5
+
+
+def _footprint_dimension(cells: int) -> float:
+    """Gridfinity outer size keeps its nominal 0.5 mm inter-bin gap."""
+    return cells * PITCH_MM - NOMINAL_BIN_GAP_MM
+
+
+def _mating_footprint_dimension(cells: int, clearance_mm: float) -> float:
+    """Envelope across mating feet; clearance tunes feet, not the bin body."""
+    return (cells - 1) * PITCH_MM + PITCH_MM - 2 * clearance_mm
 
 
 class GridfinityBin(BaseModel):
@@ -41,8 +52,8 @@ class GridfinityBin(BaseModel):
             raise ValueError("Compartment counts cannot exceed grid cell counts")
         if self.cells_x * self.cells_y > 9:
             raise ValueError("A bin may cover at most nine grid cells")
-        width = self.cells_x * PITCH_MM - 2 * self.xy_clearance_mm
-        depth = self.cells_y * PITCH_MM - 2 * self.xy_clearance_mm
+        width = _footprint_dimension(self.cells_x)
+        depth = _footprint_dimension(self.cells_y)
         if width <= (self.compartments_x + 1) * self.wall_mm:
             raise ValueError("Wall thickness leaves no usable compartment width")
         if depth <= (self.compartments_y + 1) * self.wall_mm:
@@ -74,8 +85,8 @@ def _inside_open_compartment(value: float, low: float, high: float,
 
 
 def _axes(recipe: dict) -> tuple[list[float], list[float], list[float]]:
-    width = recipe["cells_x"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
-    depth = recipe["cells_y"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
+    width = _footprint_dimension(recipe["cells_x"])
+    depth = _footprint_dimension(recipe["cells_y"])
     half_x, half_y = width / 2, depth / 2
     wall = recipe["wall_mm"]
     xs = _axis_partitions(-half_x, half_x, wall, recipe["compartments_x"])
@@ -150,8 +161,8 @@ def _stacking_lip_triangles(width: float, depth: float, z_base: float):
 def _occupancy(recipe: dict, xs: list[float], ys: list[float], zs: list[float],
                cancelled) -> bytearray:
     nx, ny, nz = len(xs) - 1, len(ys) - 1, len(zs) - 1
-    width = recipe["cells_x"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
-    depth = recipe["cells_y"] * PITCH_MM - 2 * recipe["xy_clearance_mm"]
+    width = _footprint_dimension(recipe["cells_x"])
+    depth = _footprint_dimension(recipe["cells_y"])
     half_x, half_y = width / 2, depth / 2
     wall = recipe["wall_mm"]
     inner_x0, inner_x1 = -half_x + wall, half_x - wall
@@ -220,8 +231,12 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
         if occupied[(k * ny + j) * nx + i]
     )
     foot_count = validated["cells_x"] * validated["cells_y"]
-    width = validated["cells_x"] * PITCH_MM - 2 * validated["xy_clearance_mm"]
-    depth = validated["cells_y"] * PITCH_MM - 2 * validated["xy_clearance_mm"]
+    width = _footprint_dimension(validated["cells_x"])
+    depth = _footprint_dimension(validated["cells_y"])
+    mating_width = _mating_footprint_dimension(validated["cells_x"],
+                                                validated["xy_clearance_mm"])
+    mating_depth = _mating_footprint_dimension(validated["cells_y"],
+                                                validated["xy_clearance_mm"])
     lip_count = 64 if validated["include_stacking_lip"] else 0
     triangle_count = face_count * 2 + foot_count * 60 + lip_count
     if not triangle_count or triangle_count > 100_000:
@@ -297,8 +312,10 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
         "template": "X11",
         "fit_report": {
             "grid_pitch_mm": PITCH_MM,
-            "footprint_mm": [validated["cells_x"] * PITCH_MM - 2 * validated["xy_clearance_mm"],
-                             validated["cells_y"] * PITCH_MM - 2 * validated["xy_clearance_mm"]],
+            "footprint_mm": [width, depth],
+            "mating_footprint_mm": [mating_width, mating_depth],
+            "overall_footprint_mm": [max(width, mating_width), max(depth, mating_depth)],
+            "inter_bin_gap_mm": NOMINAL_BIN_GAP_MM,
             "height_mm": validated["height_units"] * BASE_HEIGHT_MM +
                          (4.4 if validated["include_stacking_lip"] else 0),
             "height_units": validated["height_units"],

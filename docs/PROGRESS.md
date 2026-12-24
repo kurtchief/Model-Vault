@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest synchronized commit
-  `75ece8b` (version `1.2.0`, bounded elliptical-arc SVG support).
+  `32968d2` (version `1.2.0`, opt-in lossless GLB JSON compaction).
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,13 +16,11 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Last observed GitHub branch and draft PR #1 are synchronized
-  at `75ece8b`; no current source or local history edits were present before
-  this increment. The current T23 change is still uncommitted and unpublished.
-  Never retry the old denied create_blob action. Earlier #151/#152 failures
-  came from a stale curve rejection assertion; it was corrected. Windows CI
-  #153 validated the updated curve and arc source (service 152/152 and frontend
-  passed); confirm backend and audit results before recording those as passed.
+- **Remote/sync:** Branch and draft PR #1 are synchronized at `32968d2` via a
+  normal fast-forward. Windows validation #154 and dependency audit #149 are
+  running for T23 compaction. Never retry the old denied create_blob action.
+  Earlier curve/arc validation #153 and audit #148 passed (service 152/152,
+  frontend/backend and audit jobs passed).
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -37,9 +35,9 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Finish T23 opt-in lossless GLB JSON compaction, test and
-  publish the coherent increment, then immediately continue the finite Stage B
-  register with the next highest-priority unblocked processing requirement.
+- **Current task:** X11 Gridfinity dimension correction. Keep the nominal body
+  footprint and 0.5 mm bin gap fixed while varying mating-foot clearance; test
+  body/foot envelopes and maintain the external physical-fit gate.
 - **Implemented this increment:** T28 adds shared, bounded Aileron text-mask
   and heightfield-relief processing. A new font-to-3D workflow emits an STL
   with dimensions and CC0 font provenance; existing X03 nameplates and X04
@@ -56,29 +54,29 @@
   the shared manifold Boolean engine to attach it at minimum Z. It reports
   dimensions and volume; source files remain unchanged. T26 remains partial
   because circular-base and external fit/slicer acceptance remain.
-- **Implemented next:** X11 Gridfinity now accepts bounded 1×1 through 3×3
-  footprints. A synthetic 3×3/3×3-compartment job generated a 125.5 mm square
-  STL and passed closed-manifold inspection; X11 is still partial pending
-  baseplate, slicer and physical fit checks.
+- **X11 change in progress:** preserve the standard 42n−0.5 mm body size and
+  nominal 0.5 mm inter-bin gap independently from the exposed foot-clearance
+  parameter. Report body, mating-foot and overall footprints separately.
 - **Current implementation increment:** T23 adds opt-in lossless GLB JSON
   chunk compaction to the existing batch package tool. It retains parsed JSON
   values, preserves binary/other chunk payloads byte-for-byte, emits source and
   output hashes, and reports bytes saved per file and in aggregate. The
   Processing Center exposes the option. GLB geometry optimization remains
-  missing. The service regression is added but has not run locally because the
-  pinned Python 3.12/uv environment is unavailable.
+  missing. The synthetic service regression is included in Windows validation
+  #154; local Python 3.12/uv remain unavailable.
 - **Latest closed increment:** shared SVG parsing now flattens quadratic/cubic
   contours into eight segments per curve and elliptical arcs into bounded
   angular segments, capped at 256 vertices per contour. X12 and T27 consume
   the same engine. Windows CI #153 and dependency audit #148 passed; its
-  service suite passed 152/152, and frontend CI passed.
+  service suite passed 152/152, frontend/backend passed, and dependency audit
+  passed. This also closed the updated T22 manifest regression.
 - **T22 follow-on:** connected-part export now records source SHA-256 and
   reconciles source/output triangle totals in its deterministic manifest; the
   Processing Center shows the connectivity basis and source hash. Its updated
-  synthetic regression awaits Windows service CI.
-- **Latest actual validation:** Windows CI #153 passed (152/152 service tests,
-  frontend and backend jobs); dependency audit #148 passed. For the current
-  uncommitted T23 increment, `npm test -- --run` passed 152/152, `npm run build`
+  synthetic regression passed in Windows validation #153.
+- **Latest actual validation:** Windows CI #154 passed (153/153 service tests,
+  frontend and backend jobs); dependency audit #149 passed. For T23,
+  `npm test -- --run` passed 152/152, `npm run build`
   passed with existing OCCT externalization and bundle-size warnings, and
   `cargo fmt --all -- --check`, `npm run check:ipc`, and `npm run cargo:check`
   passed. `npm run cargo:test` passed 217 Rust tests and one MockRuntime test;

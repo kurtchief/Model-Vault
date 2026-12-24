@@ -92,9 +92,36 @@ library content, credentials, personal data, private paths, infrastructure
 details or generated artifacts are included.
 
 Vitest passed 152/152, the production frontend build passed with existing
-OCCT externalization and chunk-size warnings, and Rust formatting passed. The
-Python service test and Cargo checks are pending; run them in the supported
-Windows CI after committing. Local Python 3.12/uv remain unavailable.
+OCCT externalization and chunk-size warnings, IPC/CSP checks passed, Cargo
+format/check/tests passed (217 unit tests and one MockRuntime test; 8 ignored),
+and the service suite passed 153/153 in Windows validation #154. Dependency
+audit #149 passed. Local Python 3.12/uv remain unavailable.
+
+## Stage B X11 invariant Gridfinity body footprint — 2026-12-24
+
+The X11 parametric bin previously used the adjustable foot-clearance value to
+change body and lip dimensions too, which changed the documented inter-bin gap
+outside the nominal setting. The body now remains 42 mm pitch minus the fixed
+0.5 mm nominal gap per cell; the 0.1–0.5 mm per-side setting affects only the
+mating-foot envelope. The report exposes body, mating-foot and overall
+footprints separately, and the UI names the setting accordingly. Synthetic
+regressions cover the full clearance range and non-nominal body/foot report.
+No baseplate or physical fit is claimed. Changed files are `studio-service/
+meshory/gridfinity.py`, `studio-service/tests/test_service.py`,
+`src/StudioWorkspace.tsx`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/EXTERNAL-ACCEPTANCE-CHECKLIST.md`, `docs/PROGRESS.md`, and this review.
+All validation inputs are synthetic; no user models, private paths,
+credentials, infrastructure details or generated artifacts are included.
+
+The dimension rule was cross-checked against the [Gridfinity community
+reference](https://gridfinity.xyz/specification/) and the [independent
+dimension summary](https://kapycad.com/en/academy/standards/gridfinity), which
+lists 42 mm pitch, a nominal 41.5 mm bin body, and a 0.5 mm adjacent-bin gap.
+The focused service regressions await Windows validation because local Python
+3.12/uv are unavailable. The current UI passed Vitest 152/152, the production
+frontend build passed with existing OCCT externalization and chunk-size
+warnings, and IPC/CSP checks passed. No Rust source changed in this increment.
 
 ## Stage B T28 shared font-to-geometry increment — 2026-12-24
 

@@ -133,10 +133,10 @@ non-system test volume. Never fill the physical Windows system drive.
 - [ ] Test each Tesla T4 independently. Record CPU fallback and out-of-memory
   recovery. Do not assume the two devices share VRAM.
 - [ ] Validate outputs in representative slicers and supported DCC tools.
-- [ ] Validate X11 organizer dimensions and drawer fit in a target slicer and
-  with a physical test print. Treat baseplate compatibility as unsupported
-  until mating feet and a stacking interface are implemented and separately
-  verified.
+- [ ] Validate X11 organizer dimensions in a target slicer and with a physical
+  1×1 (or 2×1) bin/baseplate test pair. Mating feet and an optional stacking
+  interface are implemented, with automated dimensional/manifold checks, but
+  physical baseplate compatibility is not yet accepted.
 - [ ] Validate authenticated remote processing and deployment scripts on the
   approved Linux/Proxmox test system without deploying from this development
   environment.

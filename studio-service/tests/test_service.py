@@ -2060,7 +2060,10 @@ def test_gridfinity_output_respects_total_height_and_repeats_identically(tmp_pat
                              height_units=3, xy_clearance_mm=0.4).model_dump(mode="json")
     adjusted_result = create_gridfinity(adjusted, tmp_path / "adjusted.stl",
                                         lambda _: None, lambda: False)
-    assert adjusted_result["fit_report"]["footprint_mm"] == [83.2, 41.2]
+    assert adjusted_result["fit_report"]["footprint_mm"] == [83.5, 41.5]
+    assert adjusted_result["fit_report"]["mating_footprint_mm"] == [83.2, 41.2]
+    assert adjusted_result["fit_report"]["overall_footprint_mm"] == [83.5, 41.5]
+    assert adjusted_result["fit_report"]["inter_bin_gap_mm"] == 0.5
     assert adjusted_result["fit_report"]["xy_clearance_mm_per_side"] == pytest.approx(0.4)
     assert adjusted_result["fit_report"]["foot_profile_mm"]["bottom_width"] == pytest.approx(35.3)
     assert adjusted_result["fit_report"]["foot_profile_mm"]["top_width"] == pytest.approx(41.2)
@@ -2077,6 +2080,14 @@ def test_gridfinity_clearance_range_and_height_units_are_reported(tmp_path):
                                    lambda _: None, lambda: False)
         fit = result["fit_report"]
         assert fit["grid_pitch_mm"] == 42.0
+        assert fit["footprint_mm"] == [41.5, 41.5]
+        assert fit["mating_footprint_mm"] == pytest.approx([expected_top_width, expected_top_width])
+        assert fit["overall_footprint_mm"] == pytest.approx(
+            [max(41.5, expected_top_width)] * 2)
+        assert result["bounds_max"][0] - result["bounds_min"][0] == pytest.approx(
+            fit["overall_footprint_mm"][0])
+        assert result["bounds_max"][1] - result["bounds_min"][1] == pytest.approx(
+            fit["overall_footprint_mm"][1])
         assert fit["foot_profile_mm"]["center_spacing"] == 42.0
         assert fit["foot_profile_mm"]["top_width"] == pytest.approx(expected_top_width)
         assert fit["xy_clearance_mm_per_side"] == pytest.approx(clearance)
