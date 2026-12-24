@@ -3,7 +3,7 @@ import struct
 import pytest
 
 from meshory.mesh import Cancelled
-from meshory.mesh_deviation import sampled_surface_deviation
+from meshory.mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
 
 
 def write_stl(path, triangles):
@@ -72,3 +72,13 @@ def test_sampling_observes_cancellation(tmp_path):
     write_stl(output, [triangle] * 16)
     with pytest.raises(Cancelled):
         sampled_surface_deviation(source, output, lambda: True)
+
+
+def test_user_deviation_gate_passes_fails_and_fails_closed_when_unavailable():
+    sampled = {"status": "sampled", "max_distance": 0.2}
+    assert evaluate_deviation_limit(sampled, 0.25)["status"] == "within_limit"
+    failed = evaluate_deviation_limit(sampled, 0.1)
+    assert failed["status"] == "exceeds_limit" and failed["passed"] is False
+    unavailable = evaluate_deviation_limit({"status": "not_computed"}, 0.25)
+    assert unavailable["status"] == "unverified" and unavailable["passed"] is False
+    assert evaluate_deviation_limit(sampled, None)["status"] == "not_requested"

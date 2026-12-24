@@ -302,6 +302,9 @@ def run_mesh_engine(engine: MeshEngine, input_path: Path, scratch_root: Path,
         progress(0.9)
         validation = validate_output(output_path)
         if not isinstance(validation, dict) or validation.get("valid") is not True:
+            detail = validation.get("error") if isinstance(validation, dict) else None
+            if isinstance(detail, str) and 0 < len(detail) <= 160:
+                raise ValueError(detail)
             raise ValueError("Optional mesh engine output failed geometry validation")
         digest = hashlib.sha256()
         with output_path.open("rb") as stream:

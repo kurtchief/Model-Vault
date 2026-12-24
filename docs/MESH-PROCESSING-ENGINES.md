@@ -181,3 +181,12 @@ retopology input to be closed.
 - [CGAL license choices](https://www.cgal.org/license.html)
 - [Open3D license](https://github.com/isl-org/Open3D/blob/main/LICENSE)
 - [Trimesh project and license](https://github.com/mikedh/trimesh)
+
+The workflow editor may attach a positive maximum sampled surface deviation
+to a quad-remesh or non-UV Blender step. This is opt-in: there is no default
+tolerance because acceptable error depends on model scale and use. The service
+compares bounded bidirectional samples against the source and fails publication
+when the sample exceeds the requested value or cannot be computed. The report
+is not a certified Hausdorff bound and does not establish physical suitability.
+Synthetic tests cover pass, exceed and unavailable cases; no real external
+engine was available for acceptance.

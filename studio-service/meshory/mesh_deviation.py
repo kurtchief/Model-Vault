@@ -14,6 +14,23 @@ MAX_DEVIATION_TRIANGLES = 50_000
 SAMPLE_TRIANGLES = 128
 
 
+def evaluate_deviation_limit(report: dict, maximum: float | None) -> dict:
+    """Evaluate an explicit user limit against sampled (not certified) deviation."""
+    if maximum is None:
+        return {"requested": False, "passed": True, "status": "not_requested"}
+    if (not isinstance(maximum, (int, float)) or isinstance(maximum, bool) or
+            not math.isfinite(maximum) or maximum <= 0):
+        raise ValueError("Sampled deviation limit is invalid")
+    if report.get("status") != "sampled" or not isinstance(report.get("max_distance"), (int, float)):
+        return {"requested": True, "maximum": float(maximum), "passed": False,
+                "status": "unverified", "reason": "sample_not_computed"}
+    measured = float(report["max_distance"])
+    passed = math.isfinite(measured) and measured <= maximum
+    return {"requested": True, "maximum": float(maximum), "sampled_maximum": measured,
+            "passed": passed, "status": "within_limit" if passed else "exceeds_limit",
+            "measurement": "sampled bidirectional surface distance; not a certified Hausdorff bound"}
+
+
 @dataclass
 class _Node:
     low: tuple[float, float, float]

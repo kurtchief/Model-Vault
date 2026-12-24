@@ -15,7 +15,7 @@ from .mesh_base import add_base_stl
 from .mesh_edit import edit_stl, simplify_stl
 from .mesh_boolean import boolean_stl
 from .mesh_convert import obj_to_stl, stl_to_obj
-from .mesh_deviation import sampled_surface_deviation
+from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
 from .blender_adapter import blender_settings, run_blender_operation
 from .print_checks import inspect_print
@@ -50,6 +50,7 @@ class Step(BaseModel):
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
     target_quads: Annotated[int, Field(ge=4, le=25_000)] | None = None
+    max_surface_deviation: Annotated[float, Field(gt=0, le=100_000)] | None = None
     remesher: Literal["autoremesher", "instant_meshes", "blender"] = "autoremesher"
     engine_operation: Literal["decimate", "smooth", "transform", "uv_unwrap", "cleanup"] | None = None
     engine_settings: dict = Field(default_factory=dict)
@@ -76,6 +77,8 @@ class Step(BaseModel):
             raise ValueError("Target quad count requires remeshing")
         if self.operation not in ("quad_remesh", "blender_mesh") and self.remesher != "autoremesher":
             raise ValueError("Remesher selection requires quad remeshing")
+        if self.max_surface_deviation is not None and self.operation not in ("quad_remesh", "blender_mesh"):
+            raise ValueError("A sampled surface-deviation limit requires an external mesh operation")
         if self.operation == "blender_mesh":
             if self.engine_operation is None:
                 raise ValueError("Blender workflow steps require an operation")
@@ -280,14 +283,19 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                         topology = inspect_print(validation_stl, 1.0,
                                                  lambda _value: None, cancelled)
                         deviation = sampled_surface_deviation(source_path, validation_stl, cancelled)
-                        return {"valid": converted_obj["triangles"] > 0 and converted_obj["quad_faces"] > 0,
+                        quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
+                        return {"valid": converted_obj["triangles"] > 0 and converted_obj["quad_faces"] > 0 and quality_gate["passed"],
+                                **({"error": "Remesh output could not be verified within the requested sampled deviation limit"}
+                                   if not quality_gate["passed"] and quality_gate["status"] == "unverified" else
+                                   {"error": "Remesh output exceeds the requested sampled deviation limit"}
+                                   if not quality_gate["passed"] else {}),
                                 "capability": "quad_remesh", "triangles": converted_obj["triangles"],
                                 "quad_faces": converted_obj["quad_faces"], "target_quads": step.target_quads,
                                 "quad_count_delta": converted_obj["quad_faces"] - step.target_quads,
                                 "closed_consistent_edges": topology["closed_consistent_edges"],
                                 "boundary_edges": topology["boundary_edges"],
                                 "nonmanifold_edges": topology["nonmanifold_edges"],
-                                "surface_deviation": deviation}
+                                "surface_deviation": deviation, "quality_gate": quality_gate}
 
                     def publish_remesh(path, _checksum, _metadata):
                         converted_obj = obj_to_stl(
@@ -343,7 +351,14 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                     uv_coordinates += 1
                         valid = converted["triangles"] > 0 and (
                             step.engine_operation != "uv_unwrap" or uv_coordinates > 0)
+                        deviation = (sampled_surface_deviation(source_path, validation_stl, cancelled)
+                                     if step.max_surface_deviation is not None else None)
+                        quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
                         return {"valid": valid,
+                                **({"error": "Blender output could not be verified within the requested sampled deviation limit"}
+                                   if not quality_gate["passed"] and quality_gate["status"] == "unverified" else
+                                   {"error": "Blender output exceeds the requested sampled deviation limit"}
+                                   if not quality_gate["passed"] else {}),
                                 "capability": step.engine_operation,
                                 "triangles": converted["triangles"],
                                 "source_triangles": source_conversion["triangles"],
@@ -355,6 +370,8 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                 "degenerate_triangles": topology["degenerate_triangles"],
                                 "manifold_valid": topology["manifold_valid"],
                                 "manifold_components": topology.get("manifold_components"),
+                                **({"surface_deviation": deviation, "quality_gate": quality_gate}
+                                   if deviation is not None else {}),
                                 "closed_consistent_edges": topology["closed_consistent_edges"],
                                 "boundary_edges": topology["boundary_edges"],
                                 "nonmanifold_edges": topology["nonmanifold_edges"]}

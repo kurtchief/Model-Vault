@@ -216,7 +216,9 @@ def test_quad_remesh_workflow_step_uses_optional_provider_and_retains_stl(tmp_pa
         output = scratch_root / "workflow-remesh.obj"
         output.write_bytes(output_obj)
         report = validate(output)
-        assert report["valid"] and report["quad_faces"] == 1
+        assert report["quad_faces"] == 1
+        if not report["valid"]:
+            raise ValueError(report["error"])
         published = publish(output, "synthetic", {"validation": report})
         output.unlink()
         progress(1)
@@ -228,13 +230,15 @@ def test_quad_remesh_workflow_step_uses_optional_provider_and_retains_stl(tmp_pa
         response = client.post("/v1/workflows/run", headers=AUTH, json={
             "sha256": source_hash,
             "steps": [{"id": "remesh", "operation": "quad_remesh",
-                       "target_quads": 4, "remesher": "autoremesher"}]})
+                       "target_quads": 4, "remesher": "autoremesher",
+                       "max_surface_deviation": 5}]})
         assert response.status_code == 201, response.text
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         step = job["result"]["steps"][0]["result"]
         assert step["format"] == "stl" and step["triangles"] == 2
         assert step["validation"]["surface_deviation"]["status"] == "sampled"
+        assert step["validation"]["quality_gate"]["status"] == "within_limit"
         assert len(client.get("/v1/artifacts/" + step["sha256"], headers=AUTH).content) > 84
 
 

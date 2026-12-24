@@ -1927,3 +1927,22 @@ these are package sizes, not installed-size measurements. CGAL documents
 triangle-focused isotropic remeshing and package-specific LGPL/GPL terms.
 OpenMesh 4+ uses BSD-3-Clause but remains a low-level mesh library, not a
 quad-remesh provider. No external software was installed or executed.
+
+## Stage B sampled-deviation workflow gate — 2026-12-24
+
+Quad-remesh and Blender workflow steps now accept an optional user-specified
+maximum sampled surface deviation. An over-limit sample or unavailable sample
+fails output publication; no default tolerance is claimed. The metric remains
+sampled, not a certified Hausdorff bound. The Automation Studio editor validates
+and exposes the field. Regression coverage includes passing, exceeding and
+unavailable gates plus a workflow synthetic remesh acceptance. Full Studio
+service tests passed 216/216 in 242.24 seconds; full Vitest passed 156/156 in
+12.90 seconds; the frontend production build passed in 15.22 seconds with the
+existing OCCT path/crypto externalization and chunk-size warnings. Blender and
+other optional mesh binaries were not executed. Outgoing inventory for this
+increment: `src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`studio-service/meshory/mesh_deviation.py`, `studio-service/meshory/mesh_engines.py`,
+`studio-service/meshory/workflows.py`, `studio-service/tests/test_mesh_deviation.py`,
+`studio-service/tests/test_service.py`, and the related public-safe progress,
+completion-register and engine-assessment documentation. No user models,
+production data, machine paths, credentials or generated artifacts are included.
