@@ -11,6 +11,8 @@ from .mesh_edit import normal
 
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 TOKEN = re.compile(NUMBER + r"|[A-Za-z]")
+TRANSFORM_FUNCTION = re.compile(r"([A-Za-z]+)\s*\(([^()]*)\)")
+TRANSFORM_SEPARATOR = re.compile(r"\s*(?:,\s*|\s+)\s*")
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -34,6 +36,78 @@ def number(token):
     if not math.isfinite(value) or abs(value) > 1_000_000:
         raise ValueError("SVG coordinate exceeds supported bounds")
     return value
+
+
+def _transform_arguments(text):
+    values, cursor = [], 0
+    for match in re.finditer(NUMBER, text):
+        separator = text[cursor:match.start()]
+        sign_separated = not separator and match.group()[0] in "+-"
+        if values and not (TRANSFORM_SEPARATOR.fullmatch(separator) or sign_separated):
+            raise ValueError("Invalid SVG transform argument separators")
+        if not values and separator.strip():
+            raise ValueError("Invalid SVG transform arguments")
+        values.append(number(match.group()))
+        cursor = match.end()
+    if not values or text[cursor:].strip():
+        raise ValueError("Invalid SVG transform arguments")
+    return values
+
+
+def _transform_points(points, text):
+    if not text:
+        return points
+    matrices, cursor = [], 0
+    for match in TRANSFORM_FUNCTION.finditer(text):
+        separator = text[cursor:match.start()]
+        if matrices and not TRANSFORM_SEPARATOR.fullmatch(separator):
+            raise ValueError("Invalid SVG transform list")
+        if not matrices and separator.strip():
+            raise ValueError("Invalid SVG transform list")
+        name, values = match.group(1), _transform_arguments(match.group(2))
+        if name == "matrix" and len(values) == 6:
+            matrix = values
+        elif name == "translate" and len(values) in (1, 2):
+            matrix = [1, 0, 0, 1, values[0], values[1] if len(values) == 2 else 0]
+        elif name == "scale" and len(values) in (1, 2):
+            matrix = [values[0], 0, 0, values[-1], 0, 0]
+        elif name == "rotate" and len(values) in (1, 3):
+            angle = math.radians(values[0])
+            cosine, sine = math.cos(angle), math.sin(angle)
+            cx, cy = values[1:] if len(values) == 3 else (0, 0)
+            matrix = [cosine, sine, -sine, cosine,
+                      cx - cosine*cx + sine*cy,
+                      cy - sine*cx - cosine*cy]
+        elif name in ("skewX", "skewY") and len(values) == 1:
+            angle = math.radians(values[0])
+            cosine = math.cos(angle)
+            if abs(cosine) < 1e-8:
+                raise ValueError("SVG skew angle is singular")
+            tangent = math.tan(angle)
+            matrix = [1, 0, tangent, 1, 0, 0] if name == "skewX" else [1, tangent, 0, 1, 0, 0]
+        else:
+            raise ValueError("Unsupported SVG transform function or argument count")
+        if any(not math.isfinite(value) or abs(value) > 1_000_000 for value in matrix):
+            raise ValueError("SVG transform exceeds supported bounds")
+        matrices.append(matrix)
+        cursor = match.end()
+        if len(matrices) > 32:
+            raise ValueError("SVG transform list exceeds 32 functions")
+    if not matrices or text[cursor:].strip():
+        raise ValueError("Invalid SVG transform list")
+
+    # SVG transform lists behave like nested coordinate-system transforms:
+    # each later matrix is post-multiplied, so the first listed transform is
+    # the outermost one. Compose once to avoid repeatedly rounding vertices.
+    combined = [1, 0, 0, 1, 0, 0]
+    for a, b, c, d, e, f in matrices:
+        p, q, r, s, t, u = combined
+        combined = [p*a + r*b, q*a + s*b,
+                    p*c + r*d, q*c + s*d,
+                    p*e + r*f + t, q*e + s*f + u]
+    a, b, c, d, e, f = combined
+    return [(number(str(a*x + c*y + e)),
+             number(str(b*x + d*y + f))) for x, y in points]
 
 
 def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
@@ -78,9 +152,9 @@ def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
     return points
 
 
-def _read_shape(shape):
-    if len(shape) or set(shape.attrib) - {"id","fill","points","d"} or shape.attrib.get("fill") == "none":
-        raise ValueError("SVG styles, transforms and nested shapes are unsupported")
+def _read_shape(shape, inherited_transform=""):
+    if len(shape) or set(shape.attrib) - {"id","fill","points","d","transform"} or shape.attrib.get("fill") == "none":
+        raise ValueError("SVG styles and nested shapes are unsupported")
     if shape.tag in ("polygon", NS+"polygon") and "points" in shape.attrib and "d" not in shape.attrib:
         values = [number(t) for t in tokens(shape.attrib["points"])]
         if len(values) % 2:
@@ -152,7 +226,9 @@ def _read_shape(shape):
         points.pop()
     if not 3 <= len(points) <= 256 or len(set(points)) != len(points):
         raise ValueError("SVG requires 3 to 256 distinct vertices")
-    return points
+    transform = " ".join(value for value in
+                         (inherited_transform, shape.attrib.get("transform", "")) if value)
+    return _transform_points(points, transform)
 
 
 def read_polygons(source):
@@ -166,9 +242,33 @@ def read_polygons(source):
         root = ET.fromstring(text)
     except (UnicodeError, ET.ParseError):
         raise ValueError("Invalid UTF-8 SVG") from None
-    if root.tag not in ("svg", NS+"svg") or set(root.attrib) - {"width","height","viewBox","version"} or not 1 <= len(root) <= 16:
-        raise ValueError("SVG must contain 1 to 16 untransformed polygons or paths")
-    polygons = [_read_shape(shape) for shape in root]
+    if (root.tag not in ("svg", NS+"svg") or
+            set(root.attrib) - {"width", "height", "viewBox", "version", "transform"}):
+        raise ValueError("SVG must contain supported elements and attributes")
+    polygons, nodes = [], 0
+
+    def visit(element, inherited_transform, depth):
+        nonlocal nodes
+        nodes += 1
+        if nodes > 64 or depth > 8:
+            raise ValueError("SVG group nesting exceeds supported limits")
+        own_transform = element.attrib.get("transform", "")
+        transform = " ".join(value for value in (inherited_transform, own_transform) if value)
+        if element.tag in ("g", NS+"g"):
+            if set(element.attrib) - {"id", "transform"} or not len(element):
+                raise ValueError("SVG groups must be non-empty and use supported attributes")
+            for child in element:
+                visit(child, transform, depth + 1)
+            return
+        polygons.append(_read_shape(element, inherited_transform))
+        if len(polygons) > 16:
+            raise ValueError("SVG must contain at most 16 polygons or paths")
+
+    root_transform = root.attrib.get("transform", "")
+    for child in root:
+        visit(child, root_transform, 0)
+    if not 1 <= len(polygons) <= 16:
+        raise ValueError("SVG must contain 1 to 16 polygons or paths")
     if sum(map(len, polygons)) > 512:
         raise ValueError("SVG exceeds the total vertex limit")
     return polygons

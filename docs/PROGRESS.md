@@ -4,8 +4,10 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest synchronized commit
-  `24c1bd2` (version `1.2.0`, Gridfinity body/gap dimensions fixed).
+- **Branch/commit:** `codex/meshory-development`; latest local commit
+  `5cac6b1` (version `1.2.0`, optional Gridfinity M3 bores). Latest remote
+  remains `24c1bd2`; there is 1 committed local change not synchronized, plus
+  dirty X11 socket-profile and E01 transform implementation/test/docs work.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,11 +18,19 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Branch and draft PR #1 are synchronized at `24c1bd2` via a
-  normal fast-forward. Windows validation #155 passed 153/153 and dependency
-  audit #150 passed for X11 body/gap invariance. The optional screw-bore
-  increment is local and awaits commit/CI. Never retry the old denied
-  create_blob action. T23 compaction validation #154 also passed 153/153.
+- **Remote/sync:** Draft PR #1 is at `24c1bd2`. Windows validation #155 passed
+  153/153 and dependency audit #150 passed for body/gap invariance. The local
+  M3/socket and E01 transform work is not in a new hosted run. Local service
+  suite: 94/94 passed on Python 3.12.16 using a short workspace-local pytest
+  base path; the normal sandbox temp prefix reproduced WinError 3 on two
+  unrelated provider tests because the longer paths exceed the Windows API
+  path boundary. Ruff is not installed in the venv, so lint/format checks were
+  not run. The supported elevated
+  publication request could not be reviewed because the Codex usage limit was
+  reached; this was a review-service limit, not a new safety denial, and the
+  command did not execute. Do not retry it in this window. T23 compaction
+  validation #154 passed 153/153. No previous create_blob denial is being
+  retried.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -35,9 +45,12 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** X11 optional M3 screw bores. Add disabled-by-default,
-  position-reported 3 mm × 6 mm bores and prove their synthetic output remains
-  closed/manifold; preserve the external physical-fit gate.
+- **Current task:** Advance shared E01 SVG parsing for X12/T27. Bounded root,
+  group and shape transforms now compose under matrix/translate/scale/rotate/
+  skew handling; root/group composition, transform-chain and nesting limits,
+  mirrored extrusion and end-to-end service regressions pass locally. Next
+  implement the next highest-priority bounded E01 requirement and keep broader
+  external slicer acceptance separately blocked.
 - **Implemented this increment:** T28 adds shared, bounded Aileron text-mask
   and heightfield-relief processing. A new font-to-3D workflow emits an STL
   with dimensions and CC0 font provenance; existing X03 nameplates and X04
@@ -46,9 +59,11 @@
   B6-T27 adds a durable SVG-first workflow
   source using the shared multi-contour/hole extrusion engine, supports
   downstream mesh analysis, validates file size and node order, preserves the
-  SVG source and records workflow provenance. The shared engine now flattens
-  quadratic/cubic curves with fixed bounded sampling and elliptical arcs; SVG transforms, broader
-  export and external slicer checks remain. B6-T26 adds a durable
+  SVG source and records workflow provenance. The shared engine flattens
+  quadratic/cubic curves with fixed bounded sampling and elliptical arcs and
+  now has bounded root/group/shape affine transforms; the full service suite
+  passes 94/94 locally. CSS/unit values, broader export and external slicer
+  checks remain. B6-T26 adds a durable
   workflow node that sizes
   a rectangular or circular base from a closed binary STL footprint and uses
   the shared manifold Boolean engine to attach it at minimum Z. It reports
@@ -57,8 +72,11 @@
 - **Latest X11 increment:** preserve the standard 42n−0.5 mm body size and
   nominal 0.5 mm inter-bin gap independently from the exposed foot-clearance
   parameter. Body, mating-foot and overall footprints are reported separately;
-  synthetic dimensional regressions passed Windows validation #155.
-- **Current implementation increment:** T23 adds opt-in lossless GLB JSON
+  synthetic dimensional regressions passed Windows validation #155. Optional
+  3 mm × 6 mm M3 bores and a 2×1 closed-manifold regression are in local commit
+  `5cac6b1`; socket-profile comparison and test are local, uncommitted and
+  unrun. Physical fit remains external.
+- **Latest implementation increment:** T23 adds opt-in lossless GLB JSON
   chunk compaction to the existing batch package tool. It retains parsed JSON
   values, preserves binary/other chunk payloads byte-for-byte, emits source and
   output hashes, and reports bytes saved per file and in aggregate. The
@@ -75,16 +93,21 @@
   reconciles source/output triangle totals in its deterministic manifest; the
   Processing Center shows the connectivity basis and source hash. Its updated
   synthetic regression passed in Windows validation #153.
-- **Latest actual validation:** Windows CI #154 passed (153/153 service tests,
-  frontend and backend jobs); dependency audit #149 passed. For T23,
+- **Latest actual validation:** Windows CI #155 passed (153/153 service tests,
+  frontend and backend jobs); dependency audit #150 passed. Windows #154
+  also passed the T23 compaction suite 153/153. Current socket/affine service
+  tests have not run because Python 3.12/uv are unavailable locally and
+  publication is blocked by the review usage limit. For T23,
   `npm test -- --run` passed 152/152, `npm run build`
   passed with existing OCCT externalization and bundle-size warnings, and
   `cargo fmt --all -- --check`, `npm run check:ipc`, and `npm run cargo:check`
   passed. `npm run cargo:test` passed 217 Rust tests and one MockRuntime test;
-  8 were ignored. The new Python service regression has not run locally. Cargo
+  8 were ignored. No Rust source changed in the X11 socket or SVG work. Cargo
   target measured 10.97 GiB before and after these checks (debug 8.12 GiB,
   release 2.85 GiB); above the 10 GiB target and below the 15 GiB review trigger,
-  so no cleanup ran. Prior full Vitest passed 152/152; `npm run build` and Python
+  so no cleanup ran. The visible C: volume had 25.70 GiB free at the latest
+  read-only check; no Cargo/rustc/Python/uv/npm/Node processes were active.
+  Prior full Vitest passed 152/152; `npm run build` and Python
   compileall passed. T28 tests verify Aileron/CC0 metadata,
   an 80×24×3 mm closed manifold text relief, and X04's shared-renderer 3MF
   output. Existing OCCT externalization and chunk-size warnings remain. The
@@ -93,10 +116,7 @@
   Frontend Vitest passed 152/152, the production frontend build passed, and
   `npm run cargo:check`, `npm run cargo:test`, Cargo formatting and IPC checks
   passed for T23 settings/wiring (217 Rust tests plus one MockRuntime test; 8
-  ignored). The current T23 increment changed the Tauri request struct; run a
-  fresh Cargo check/test and Windows service CI before closing this increment.
-  Python
-  3.12 and `uv` remain unavailable locally (only a Microsoft Store Python shim
+  ignored). Python 3.12 and `uv` remain unavailable locally (only a Microsoft Store Python shim
   is exposed), and no system-level installation was attempted.
   T27 regression verifies nested SVG holes, downstream analysis, source
   preservation, the 256 KiB limit and invalid node order. The prior T25 full
@@ -120,10 +140,11 @@
   files are duplicate/debug modelvault `.lib` and `.pdb` outputs. The
   `Invoke-CargoValidation.ps1 -Task test` pass kept protected Stage A artifacts
   untouched.
-- **Current task:** correct the obsolete SVG rejection test, then publish the
-  bounded arc and segmentation work for a clean Windows CI run. Then continue
-  semantic segmentation and another shared-engine consumer. Latest synced
-  commit is `3c390bb`.
+- **Next exact task:** execute the local synthetic E01 affine-transform test
+  on a supported Python 3.12/uv environment or hosted CI after permitted
+  synchronization; fix results, then continue with the next unstarted Stage B
+  template/engine. Local commit `5cac6b1`; remote `24c1bd2`; one committed
+  outgoing change plus dirty X11 socket/E01 work.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,

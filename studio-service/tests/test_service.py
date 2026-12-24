@@ -1207,7 +1207,9 @@ def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
 def test_svg_extrusion_rejects_unsafe_or_unsupported_shapes(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         for shape in ('<polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/>',
-                      '<path d="M0 0 H10 V10 H0 Z"/>'):
+                      '<path d="M0 0 H10 V10 H0 Z"/>',
+                      '<polygon transform="translate(10 5) scale(2)" points="0,0 10,0 10,10 0,10"/>',
+                      '<polygon transform="scale(-1 1)" points="0,0 10,0 10,10 0,10"/>'):
             source = ('<svg xmlns="http://www.w3.org/2000/svg">' + shape + '</svg>').encode()
             digest = upload(client, source)
             response = client.post("/v1/print/svg", headers=AUTH, json={"sha256":digest,"width_mm":20,"height_mm":3})
@@ -1219,11 +1221,51 @@ def test_svg_extrusion_rejects_unsafe_or_unsupported_shapes(tmp_path):
             assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
             assert report["dimensions_mm"] == pytest.approx([20,20,3])
         for source in (b'<!DOCTYPE svg><svg/>', b'<svg><path d="M0 0 C1 2 3 4 5 Z"/></svg>',
-                       b'<svg><polygon points="0,0 10,10 0,10 10,0"/></svg>',
-                       b'<svg><polygon transform="scale(2)" points="0,0 1,0 0,1"/></svg>'):
+                       b'<svg><polygon points="0,0 10,10 0,10 10,0"/></svg>'):
             digest = upload(client, source)
             response = client.post("/v1/print/svg", headers=AUTH, json={"sha256":digest,"width_mm":20,"height_mm":3})
             assert wait_for(client, response.json()["id"])["status"] == "failed"
+
+
+def test_svg_affine_transform_functions_follow_list_order_and_bounds(tmp_path):
+    from xml.etree import ElementTree as ET
+    from meshory.svg_extrude import _read_shape, read_polygons
+
+    shape = ET.fromstring('<polygon transform="translate(10 5) scale(2)" '
+                          'points="0,0 10,0 10,10 0,10"/>')
+    assert _read_shape(shape) == [(10, 5), (30, 5), (30, 25), (10, 25)]
+    nested = tmp_path / "nested.svg"
+    nested.write_text('<svg transform="translate(10 5)"><g transform="scale(2)">'
+                      '<polygon points="0,0 10,0 10,10 0,10"/></g></svg>')
+    assert read_polygons(nested) == [[(10, 5), (30, 5), (30, 25), (10, 25)]]
+    too_many_transforms = ET.fromstring(
+        '<polygon transform="' + ' '.join(['translate(1)'] * 33) + '" '
+        'points="0,0 1,0 1,1 0,1"/>')
+    with pytest.raises(ValueError):
+        _read_shape(too_many_transforms)
+    nested.write_text('<svg>' + '<g>' * 8 +
+                      '<polygon points="0,0 1,0 1,1 0,1"/>' + '</g>' * 8 + '</svg>')
+    assert len(read_polygons(nested)) == 1
+    nested.write_text('<svg>' + '<g>' * 9 +
+                      '<polygon points="0,0 1,0 1,1 0,1"/>' + '</g>' * 9 + '</svg>')
+    with pytest.raises(ValueError):
+        read_polygons(nested)
+    compact = ET.fromstring('<polygon transform="translate(10-5)" '
+                            'points="0,0 1,0 1,1 0,1"/>')
+    assert _read_shape(compact)[0] == (10, -5)
+    pivoted = ET.fromstring('<polygon transform="rotate(90 1 1)" '
+                            'points="0,0 2,0 2,2 0,2"/>')
+    assert all(point == pytest.approx(expected) for point, expected in zip(
+        _read_shape(pivoted), [(2, 0), (2, 2), (0, 2), (0, 0)]))
+    affine = ET.fromstring('<polygon transform="matrix(1 0.5 0 1 2 3)" '
+                           'points="0,0 2,0 2,2 0,2"/>')
+    assert _read_shape(affine) == [(2, 3), (4, 4), (4, 6), (2, 5)]
+    for transform in ("rotate(90 1)", "skewX(90)", "scale(2) garbage",
+                      "translate(1,,2)", "matrix(1 0 0 1 1000001 0)"):
+        unsafe = ET.fromstring(f'<polygon transform="{transform}" '
+                               'points="0,0 2,0 2,2 0,2"/>')
+        with pytest.raises(ValueError):
+            _read_shape(unsafe)
 
 
 def test_nameplate_template_embosses_closed_geometry(tmp_path):
@@ -1919,6 +1961,17 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
             "lower_chamfer": 0.8, "vertical_band": 1.8,
             "upper_chamfer": 2.15, "height": 4.75, "center_spacing": 42.0,
         }
+        socket = report["baseplate_socket_profile_mm"]
+        assert socket == {"mouth_width": 42.0, "upper_chamfer_height": 0.7,
+                          "middle_width": 37.7, "vertical_band_height": 1.8,
+                          "bottom_width": 36.3, "lower_chamfer_height": 2.15,
+                          "height": 4.65}
+        assert report["nominal_fit_clearance_mm_per_side"] == 0.25
+        assert [(socket_width - foot_width) / 2 for socket_width, foot_width in (
+            (socket["bottom_width"], report["foot_profile_mm"]["bottom_width"]),
+            (socket["middle_width"], report["foot_profile_mm"]["middle_width"]),
+            (socket["mouth_width"], report["foot_profile_mm"]["top_width"]))] == pytest.approx(
+                [0.35, 0.25, 0.25])
         assert report["stacking_lip"] is True
         assert report["stacking_lip_profile_mm"] == {
             "lower_chamfer": 0.7, "vertical_band": 1.8,

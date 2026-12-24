@@ -1488,5 +1488,35 @@ diameter, depth and bore count; a synthetic regression validates a 2×1 layout
 and closed manifold output. No external physical fastener acceptance is
 claimed. The 3 mm/6 mm values are an implementation convention, not a dimension
 shown on the work-in-progress community drawing. The service regression awaits
-Windows CI; local frontend checks will be run before commit. No private or user
-content is included.
+Windows CI; local frontend checks passed 152/152 with production build and
+IPC/CSP checks. No private or user content is included.
+
+## Stage B X11 baseplate socket dimensional report — 2026-12-24
+
+The X11 fit report now exposes the corresponding nominal baseplate socket
+profile (42 mm mouth, 37.7 mm middle, 36.3 mm bottom; 0.7, 1.8 and 2.15 mm
+bands; 4.65 mm depth) and the nominal 0.25 mm per-side foot clearance. A
+synthetic regression compares each foot/socket width pair and checks the
+expected 0.35/0.25/0.25 mm per-side gaps. This is an automated dimensional
+comparison only; there is no modeled baseplate, slicer acceptance or physical
+fit claim. The values were checked against the [Gridfinity community
+drawing](https://gridfinity.xyz/specification/) and [independent dimension
+summary](https://kapycad.com/en/academy/standards/gridfinity). This regression
+has not run because local Python 3.12/uv and permitted publication are
+unavailable in the current usage window. No private or user content is
+included.
+
+## Stage B E01 shape-level SVG affine transforms — 2026-12-24
+
+The shared contour engine parses `matrix`, `translate`, `scale`, `rotate` with
+optional center, `skewX` and `skewY` on the SVG root, nested groups and shapes.
+It composes coordinate transforms using the [W3C SVG transform-list
+semantics](https://www.w3.org/TR/SVG11/coords.html), caps the tree at 64 nodes
+and eight group levels, and bounds each composed transform chain at 32
+functions. CSS and unit-bearing values remain unsupported. X12 and T27 consume
+this parser. Synthetic tests cover list order, root/group composition, centered
+rotation, matrix coordinates, malformed arguments, singular skew and
+transformed STL output. The work is uncommitted and unexecuted because Python
+3.12/uv are unavailable; the Codex usage-limit approval error prevents
+publication in this window. No user assets or private system details are
+included.

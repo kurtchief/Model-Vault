@@ -20,6 +20,15 @@ FOOT_BOTTOM_MM = 35.6
 FOOT_HEIGHT_MM = 4.75
 BASE_HEIGHT_MM = 7.0
 NOMINAL_BIN_GAP_MM = 0.5
+BASEPLATE_SOCKET_HEIGHT_MM = 4.65
+
+
+def _baseplate_socket_profile_mm() -> dict[str, float]:
+    """Document the nominal socket envelope that the generated feet mate with."""
+    return {"mouth_width": 42.0, "upper_chamfer_height": 0.7,
+            "middle_width": 37.7, "vertical_band_height": 1.8,
+            "bottom_width": 36.3, "lower_chamfer_height": 2.15,
+            "height": BASEPLATE_SOCKET_HEIGHT_MM}
 
 
 def _footprint_dimension(cells: int) -> float:
@@ -337,6 +346,8 @@ def create_gridfinity(recipe: dict, destination: Path, progress, cancelled) -> d
                                 "lower_chamfer": 0.8, "vertical_band": 1.8,
                                 "upper_chamfer": 2.15, "height": FOOT_HEIGHT_MM,
                                 "center_spacing": PITCH_MM},
+            "baseplate_socket_profile_mm": _baseplate_socket_profile_mm(),
+            "nominal_fit_clearance_mm_per_side": 0.25,
             "stacking_lip": validated["include_stacking_lip"],
             "stacking_lip_profile_mm": {"lower_chamfer": 0.7,
                                         "vertical_band": 1.8,
