@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Latest code checkpoint:** `d1679eb`; cached remote is `9575deb`, with
-  46 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Latest code checkpoint:** `8eb523d`; cached remote is `9575deb`, with
+  47 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
@@ -23,15 +23,15 @@
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
 - **Latest validation:** full Studio service suite 229/229 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-full-x06-d1679eb`, 285.39 s); Vitest
-  156/156; frontend production build passed (12.34 s) with existing OCCT path/crypto externalization and
+  pytest -q --basetemp=.pytest-temp-full-x06-enclosure-20261224`, 292.66 s); Vitest
+  156/156; frontend production build passed (15.05 s) with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X06 STL and 3MF mounting-hole output is covered; parsed 3MF
-  geometry has consistent closed edges. X06 now supports four optional Boolean-cut corner mounting
-  holes; focused tests confirm the panel remains closed, hole-bearing volume is
-  lower, and the image source is unchanged. X10 now offers an optional
+- **Current task:** X06 can fuse an optional rear shell to its grayscale panel
+  and cut four optional mounting holes through the whole assembly. Full service
+  output includes closed 3MF edge checks; physical/light/electrical fit remain
+  open. X10 now offers an optional
   manifold-fused flange for its
   spacer/bushing, reports its fit envelope and bore, and rejects undersized
   flanges. X15 output cleanup removes partial STL files after cancellation or

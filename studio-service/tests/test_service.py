@@ -2296,7 +2296,7 @@ def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
                 "image_width_mm":107.368421053, "image_height_mm":53.052631579,
                 "perimeter_border_mm":6.315789474,
                 "minimum_thickness_mm":1.2, "maximum_thickness_mm":3,
-                "mounting_holes":0,
+                "mounting_holes":0, "enclosure_depth_mm":0,
             })
             assert fit["mount_hole_diameter_mm"] is None
         assert stl_hashes[0] == stl_hashes[1]
@@ -2341,7 +2341,8 @@ def test_lightbox_mounting_holes_are_cut_through_border(tmp_path):
     image.save(encoded, format="PNG")
     recipe = {"operation":"relief","template_id":"X06","width_mm":120,
               "base_mm":1.2,"relief_mm":1.8,"resolution":96,"border_mm":6,
-              "invert":True,"mounting_holes":True,"mount_hole_diameter_mm":2.4}
+              "invert":True,"mounting_holes":True,"mount_hole_diameter_mm":2.4,
+              "enclosure_depth_mm":15,"enclosure_wall_mm":2.4}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         source = upload(client, encoded.getvalue())
         response = client.post("/v1/images/process", headers=AUTH,
@@ -2351,10 +2352,14 @@ def test_lightbox_mounting_holes_are_cut_through_border(tmp_path):
         result = job["result"]
         assert result["fit_report"]["mounting_holes"] == 4
         assert result["fit_report"]["mount_hole_diameter_mm"] == 2.4
+        assert result["fit_report"]["enclosure_depth_mm"] == 15
+        assert result["fit_report"]["enclosure_wall_mm"] == 2.4
+        assert "rear enclosure is generic" in result["limitations"][0].lower()
         check = client.post("/v1/jobs", headers=AUTH, json={
             "operation":"inspect_print","sha256":result["sha256"]})
         report = wait_for(client, check.json()["id"])["result"]
         assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"][2] == pytest.approx(18)
         plain_response = client.post("/v1/images/process", headers=AUTH,
                                      json={"sha256":source,"recipe":{**recipe,"mounting_holes":False}})
         plain_job = wait_for(client, plain_response.json()["id"])

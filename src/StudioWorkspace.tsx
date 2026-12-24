@@ -113,6 +113,8 @@ export function StudioWorkspace(){
  const [lightboxBorderMm,setLightboxBorderMm]=useState(6);
  const [lightboxMountHoles,setLightboxMountHoles]=useState(false);
  const [lightboxHoleDiameter,setLightboxHoleDiameter]=useState(2.4);
+ const [lightboxEnclosureDepth,setLightboxEnclosureDepth]=useState(0);
+ const [lightboxEnclosureWall,setLightboxEnclosureWall]=useState(2.4);
  const [reliefPalette,setReliefPalette]=useState(['#282828','#e65b3d','#f4d35e','#f6f1e8']);
  const [reliefLayerCount,setReliefLayerCount]=useState(3);
  const [reliefBaseColor,setReliefBaseColor]=useState('#303030');
@@ -528,7 +530,8 @@ export function StudioWorkspace(){
   const printRelief=imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo';
   const recipe={operation:printRelief?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
    width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,border_mm:lightboxBorderMm,
-   ...(imageOperation==='lightbox'?{mounting_holes:lightboxMountHoles,mount_hole_diameter_mm:lightboxHoleDiameter}:{}),
+   ...(imageOperation==='lightbox'?{mounting_holes:lightboxMountHoles,mount_hole_diameter_mm:lightboxHoleDiameter,
+     enclosure_depth_mm:lightboxEnclosureDepth,enclosure_wall_mm:lightboxEnclosureWall}:{}),
    ...(imageOperation==='magnet'?{magnet_diameter_mm:magnetDiameter,magnet_depth_mm:magnetDepth,magnet_count:magnetCount,
      ...(magnetText.trim()?{overlay_text:magnetText}:{})}:{}),
    base_color:reliefBaseColor,palette:reliefPalette.slice(0,reliefLayerCount),
@@ -621,7 +624,9 @@ export function StudioWorkspace(){
     {([['Width (mm)',reliefWidth,setReliefWidth,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?20:1,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?200:imageOperation==='magnet'?150:imageOperation==='lightbox'?300:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?1:0.1,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?10:50],['Relief (mm)',reliefMm,setReliefMm,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?0.4:imageOperation==='lightbox'?0.2:0.1,imageOperation==='layered_relief'?20:imageOperation==='multicolor_logo'?3:imageOperation==='magnet'?5:imageOperation==='lightbox'?3:50],['Grid width',grid,setGrid,imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?32:2,imageOperation==='layered_relief'?64:96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     {imageOperation==='lightbox'&&<><label>Perimeter border (mm)<input type="number" min="3" max="20" step="any" value={lightboxBorderMm} onChange={e=>setLightboxBorderMm(Number(e.target.value))}/></label>
      <label><input type="checkbox" checked={lightboxMountHoles} onChange={e=>setLightboxMountHoles(e.target.checked)}/>Add four corner through-holes for mounting</label>
-     {lightboxMountHoles&&<label>Mounting-hole diameter (mm)<input type="number" min="2" max="4" step="any" value={lightboxHoleDiameter} onChange={e=>setLightboxHoleDiameter(Number(e.target.value))}/></label>}</>}
+     {lightboxMountHoles&&<label>Mounting-hole diameter (mm)<input type="number" min="2" max="4" step="any" value={lightboxHoleDiameter} onChange={e=>setLightboxHoleDiameter(Number(e.target.value))}/></label>}
+     <label>Rear enclosure depth (mm; 0 disables)<input type="number" min="0" max="80" step="any" value={lightboxEnclosureDepth} onChange={e=>setLightboxEnclosureDepth(Number(e.target.value))}/></label>
+     {lightboxEnclosureDepth>0&&<label>Enclosure wall (mm)<input type="number" min="1.2" max="5" step="any" value={lightboxEnclosureWall} onChange={e=>setLightboxEnclosureWall(Number(e.target.value))}/></label>}</>}
     {imageOperation==='magnet'&&<><label>Magnet insert diameter (mm)<input type="number" min="3" max="12" step="any" value={magnetDiameter} onChange={e=>setMagnetDiameter(Number(e.target.value))}/></label><label>Magnet pocket depth (mm)<input type="number" min="0.5" max="5" step="any" value={magnetDepth} onChange={e=>setMagnetDepth(Number(e.target.value))}/></label><label>Number of pockets<input type="number" min="1" max="4" step="1" value={magnetCount} onChange={e=>setMagnetCount(Number(e.target.value))}/></label><label>Optional raised photo text (24 grid cells or more)<input maxLength={24} value={magnetText} onChange={e=>setMagnetText(e.target.value)}/></label></>}
     {(imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
      <label>{imageOperation==='multicolor_logo'?'Logo palette colors':'Relief color layers'}<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
