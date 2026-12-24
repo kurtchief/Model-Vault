@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import queue as thread_queue
 import sqlite3
 import threading
@@ -30,6 +31,7 @@ from .segmentation import split_stl
 from .mesh_archive import compress_stl
 from .glb_batch import compress_glb_batch
 from .mesh_convert import obj_to_stl, stl_to_obj, stl_to_ply, ply_to_stl
+from .mesh_engines import MeshEngine, run_autoremesher
 
 
 class QueueCapacityError(RuntimeError):
@@ -68,7 +70,8 @@ class Queue:
 
     def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None,
                  artifact_quota_bytes: int | None = None, job_retention_days: int | None = None,
-                 max_job_history: int | None = None, cpu_workers: int | None = None):
+                 max_job_history: int | None = None, cpu_workers: int | None = None,
+                 mesh_engines: list[MeshEngine] | None = None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
@@ -101,6 +104,7 @@ class Queue:
         self.generator = generator
         self.background_remover = background_remover
         self.text_provider = text_provider
+        self.mesh_engines = mesh_engines or []
         self.stop_event = threading.Event()
         self.wake = threading.Event()
         self.lock = None
@@ -594,6 +598,7 @@ class Queue:
 
     def execute(self, job_id, request):
         temp = self.artifacts / (uuid.uuid4().hex + ".partial")
+        engine_input = self.artifacts / (uuid.uuid4().hex + ".obj")
         converted = self.artifacts / (uuid.uuid4().hex + ".partial")
         vector_temp = self.artifacts / (uuid.uuid4().hex + ".svg.partial")
         lease = None
@@ -638,6 +643,33 @@ class Queue:
                 result = self.generator.generate(
                     self.artifacts, request, progress, cancelled,
                     publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
+            elif request["operation"] == "quad_remesh":
+                engine = next((item for item in self.mesh_engines
+                               if item.id == "autoremesher" and item.available), None)
+                if engine is None:
+                    raise ValueError("Optional AutoRemesher engine is unavailable")
+                obj_to_stl(source, converted, lambda _p: None, cancelled)
+                converted.unlink(missing_ok=True)
+                shutil.copyfile(source, engine_input)
+
+                def validate_remesh(path):
+                    validation_stl = path.with_suffix(".validation.stl")
+                    converted_obj = obj_to_stl(path, validation_stl, lambda _p: None, cancelled)
+                    topology = inspect_print(validation_stl, 1.0, lambda _p: None, cancelled)
+                    return {"valid": converted_obj["triangles"] > 0,
+                            "capability": "quad_remesh", "triangles": converted_obj["triangles"],
+                            "closed_consistent_edges": topology["closed_consistent_edges"],
+                            "boundary_edges": topology["boundary_edges"],
+                            "nonmanifold_edges": topology["nonmanifold_edges"],
+                            "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"]}
+
+                def publish_remesh(path, _checksum, _metadata):
+                    shutil.copyfile(path, temp)
+                    return {"format": "obj", "target_quads": request["target_quads"]}
+
+                result = run_autoremesher(
+                    engine, engine_input, self.artifacts, request["target_quads"], 1800,
+                    progress, cancelled, validate_remesh, publish_remesh)
             elif request["operation"] == "text_to_image":
                 if self.text_provider is None:
                     raise ValueError("The configured text-to-image checkpoint is unavailable")
@@ -748,7 +780,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "quad_remesh"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -774,6 +806,7 @@ class Queue:
         finally:
             try:
                 temp.unlink(missing_ok=True)
+                engine_input.unlink(missing_ok=True)
                 converted.unlink(missing_ok=True)
                 vector_temp.unlink(missing_ok=True)
             except OSError:

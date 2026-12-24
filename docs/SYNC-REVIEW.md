@@ -1641,3 +1641,10 @@ authorized development branch. A following local-only AutoRemesher adapter
 increment adds a documented CLI argument builder with bounded parameters;
 its 17 focused synthetic tests pass. No executable, generated mesh, private
 configuration value or model-library data is part of this increment.
+
+The following uncommitted queue increment adds an optional OBJ quad-remesh
+request and AutoRemesher execution path, bounded input/output validation,
+topology reporting, and derived-artifact publication. Two focused API tests
+pass using an injected synthetic provider. The real external executable and
+geometric deviation acceptance remain unverified. This local diff contains no
+user models, executable binaries, credentials or private paths.

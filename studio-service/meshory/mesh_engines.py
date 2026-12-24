@@ -80,6 +80,21 @@ def autoremesher_arguments(input_path: Path, output_path: Path, report_path: Pat
             "--anisotropy", str(anisotropy)]
 
 
+def run_autoremesher(engine: MeshEngine, input_path: Path, scratch_root: Path,
+                     target_quads: int, timeout_seconds: int,
+                     progress: Callable[[float], None], cancelled: Callable[[], bool],
+                     validate_output: Callable[[Path], dict],
+                     publish_output: Callable[[Path, str, dict], dict]) -> dict:
+    """Execute the documented AutoRemesher OBJ CLI through the shared boundary."""
+    def build(source, output):
+        return autoremesher_arguments(source, output, output.with_suffix(".report.txt"),
+                                      target_quads)
+
+    return run_mesh_engine(engine, input_path, scratch_root, "remeshed.obj", build,
+                           timeout_seconds, 64 * 1024 * 1024, progress, cancelled,
+                           validate_output, publish_output)
+
+
 def _version(executable: Path, arguments: tuple[str, ...]) -> str | None:
     try:
         result = subprocess.run([str(executable), *arguments], cwd=executable.parent,

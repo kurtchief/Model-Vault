@@ -92,10 +92,17 @@ repository claim real external-engine execution.
 
 The AutoRemesher argument builder maps the documented input/output/report,
 target-quad, edge-scaling, sharp-edge, normal-smoothing, adaptivity and
-anisotropy flags and bounds their numeric settings. Unit tests verify the exact
-argument vector and reject invalid ranges. It is not yet connected to a user
-job endpoint; output geometry parsing, face-count/deviation checks and real
-executable acceptance remain outstanding.
+anisotropy flags and bounds their numeric settings. An opt-in durable job path
+now accepts OBJ input, validates the bounded source OBJ through the existing
+OBJ-to-STL parser, runs only when AutoRemesher is discovered, validates bounded
+OBJ output through the same parser and topology checker,
+and publishes an independent OBJ artifact with provenance. Synthetic queue
+tests cover schema bounds, source preservation and validation/publication
+plumbing. Geometric deviation and requested-versus-actual quad-count checks,
+real-engine execution and external acceptance remain outstanding. The current
+OBJ validator is limited to 50,000 triangles; the API target is capped at
+25,000 quads, and it reports closure/topology rather than requiring every
+retopology input to be closed.
 
 ## Sources
 

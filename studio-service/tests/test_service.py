@@ -6,6 +6,7 @@ import threading
 import time
 import io
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -61,6 +62,7 @@ def test_authentication_and_validation(tmp_path):
         health = client.get("/v1/health", headers=AUTH).json()
         assert health["worker_ready"] and not health["generation_available"]
         assert "raster_vectorize" in health["operations"]
+        assert "quad_remesh" in health["operations"]
         assert health["worker_capacity"] == {
             "cpu": {"limit": 1, "running": 0},
             "provider": {"limit": 1, "running": 0},
@@ -79,6 +81,54 @@ def test_authentication_and_validation(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH,
                            json={"operation": "analyze_stl", "sha256": digest,
                                  "compact_glb_json": True}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "quad_remesh", "sha256": digest}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "quad_remesh", "sha256": digest,
+                                 "target_quads": 3}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "quad_remesh", "sha256": digest,
+                                 "target_quads": 100, "scale": 2}).status_code == 422
+
+
+def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.queue as queue_module
+
+    engine = MeshEngine("autoremesher", "AutoRemesher", Path(sys.executable),
+                        "synthetic test", ("quad_remesh",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    source_obj = ("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\n"
+                  "f 1 3 2\nf 1 2 4\nf 2 3 4\nf 3 1 4\n").encode()
+
+    def synthetic_runner(_engine, input_path, scratch_root, target_quads,
+                         _timeout, progress, cancelled, validate_output, publish_output):
+        assert input_path.read_bytes() == source_obj
+        assert target_quads == 100
+        output = scratch_root / "synthetic-remesh.obj"
+        output.write_bytes(source_obj)
+        validation = validate_output(output)
+        assert validation["valid"] and validation["closed_consistent_edges"]
+        import hashlib
+        digest = hashlib.sha256(output.read_bytes()).hexdigest()
+        published = publish_output(output, digest, {"validation": validation})
+        output.unlink()
+        progress(1)
+        return {"sha256": digest, "validation": validation, **published}
+
+    monkeypatch.setattr(queue_module, "run_autoremesher", synthetic_runner)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source_obj)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "quad_remesh", "sha256": source_hash,
+                                     "target_quads": 100})
+        assert response.status_code == 201
+        result = wait_for(client, response.json()["id"])
+        assert result["status"] == "completed"
+        assert result["result"]["format"] == "obj"
+        assert result["result"]["validation"]["closed_consistent_edges"] is True
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
 
 
 def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):
