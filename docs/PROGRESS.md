@@ -18,27 +18,29 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** Studio service 217/217 (`pytest -q
-  --basetemp=.pytest-temp`, 240.73 s); focused WorkflowEditor tests 12/12;
-  full Vitest 156/156 (11.82 s); frontend production build passed (13.03 s)
+- **Latest validation:** Studio service 218/218 (`pytest -q
+  --basetemp=.pytest-temp`, 248.07 s); full Vitest 156/156 (11.85 s);
+  frontend production build passed (13.41 s)
   with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. No MSI/NSIS package was generated here.
 - **Current task:** the opt-in sampled deviation gate now covers quad remesh,
-  Blender mesh processing, and built-in triangle simplification. Template
+  Blender mesh processing, built-in simplification and each generated LOD
+  compared with its original input. Template
   cleanup output now feeds its final inspection. An explicitly requested
   limit fails closed when sampling is unavailable; measured deviation is
   sampled, not a certified Hausdorff or silhouette bound. The
   `transform_inspect` template optionally inserts Blender cleanup, UV unwrap
   validates and preserves OBJ UV records as a terminal artifact, and provider
   reports include source/output triangle counts and topology/bounds diagnostics.
-  No default quality threshold is set. Full service suite passes 217/217. The
+  No default quality threshold is set. Full service suite passes 218/218. The
   Automation Studio editor
   exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
-- **Next tasks:** add regression coverage for a real external engine when an
-  optional engine is available; continue B5 repair/decimation/retopology
-  quality validation, then advance the outstanding B0–B16/template register.
+- **Next tasks:** add a fail-closed workflow regression for an over-limit or
+  unavailable sample and verify no staged LOD artifact is published; continue
+  B5 repair/decimation/retopology quality validation, then advance the
+  outstanding B0–B16/template register.
 - **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
   in this environment; remote worker transport and GitHub HTTPS connectivity
   remain open. The last HTTPS attempt failed; do not retry without an actual

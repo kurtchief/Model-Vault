@@ -1976,3 +1976,20 @@ large-chunk warnings. No external engine or physical geometry acceptance is
 claimed. Outgoing files are `src/WorkflowEditor.tsx`,
 `src/WorkflowEditor.test.ts`, `studio-service/meshory/workflows.py`,
 `studio-service/tests/test_service.py`, and this register/review progress.
+
+## Stage B LOD deviation gate — 2026-12-24
+
+`generate_lods` can now take an optional sampled-deviation maximum. Each level
+is compared with the original input to that workflow step rather than with only
+the preceding LOD. The service stages the entire set and publishes only after
+all requested samples pass. The Automation Studio editor documents the source
+comparison and fail-closed behavior. A synthetic workflow test verifies both
+levels are checked against the same source path; full Studio tests passed
+218/218 in 248.07 seconds, full Vitest passed 156/156 in 11.85 seconds, and the
+frontend production build passed in 13.41 seconds with existing OCCT and chunk
+warnings. Synthetic coverage does not establish real-engine or slicer
+acceptance. Outgoing files: `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, plus the completion register, engine
+assessment and sync review documentation. No user model or host configuration
+is included.

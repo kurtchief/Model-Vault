@@ -761,6 +761,37 @@ def test_simplification_workflow_applies_requested_sampled_deviation_limit(tmp_p
         assert validation["surface_deviation"]["status"] == "sampled"
 
 
+def test_lod_workflow_checks_each_level_against_original_input(tmp_path, monkeypatch):
+    import meshory.workflows as workflows
+    deviation_sources = []
+
+    def simplify(_source, destination, _target, progress, _cancelled):
+        destination.write_bytes(stl())
+        progress(1)
+        return {"triangles": 1}
+
+    def deviation(source, _output, _cancelled):
+        deviation_sources.append(source)
+        return {"status": "sampled", "max_distance": 0.05}
+
+    monkeypatch.setattr(workflows, "simplify_stl", simplify)
+    monkeypatch.setattr(workflows, "sampled_surface_deviation", deviation)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl(3))
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": digest,
+            "steps": [{"id": "lods", "operation": "generate_lods",
+                       "lod_targets": [3, 2], "max_surface_deviation": 0.1}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        lod = job["result"]["steps"][0]["result"]["lods"][0]
+        assert lod["quality_gate"]["status"] == "within_limit"
+        assert lod["surface_deviation"]["status"] == "sampled"
+        assert len(deviation_sources) == 2
+        assert deviation_sources[0] == deviation_sources[1]
+
+
 def test_optional_generation_adapter_protocol(tmp_path, monkeypatch):
     import meshory.generation as generation
 

@@ -196,3 +196,7 @@ simplifier. It runs before artifact publication, reports the sampled distance,
 and preserves fail-closed behavior when sampling is unavailable. This supports
 B5 low-poly workflows without requiring an external mesh engine; it is not a
 certified Hausdorff or silhouette-error guarantee.
+
+The sampled deviation gate applies to each generated LOD when requested. Every
+LOD is checked against the original input to the LOD workflow step, and the
+entire output set remains staged until all quality checks pass.
