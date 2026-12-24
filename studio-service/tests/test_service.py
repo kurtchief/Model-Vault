@@ -545,6 +545,25 @@ def test_ascii_ply_triangle_conversion_is_deterministic_and_bounded(tmp_path):
         rich_job = wait_for(client, response.json()["id"])
         assert rich_job["status"] == "completed", rich_job["error"]
         assert rich_job["result"]["triangles"] == 1
+        quad = (b"ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\n"
+                b"property float y\nproperty float z\nelement face 1\n"
+                b"property list uchar int vertex_indices\nend_header\n"
+                b"0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n")
+        quad_digest = upload(client, quad)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":quad_digest})
+        quad_job = wait_for(client, response.json()["id"])
+        assert quad_job["status"] == "completed", quad_job["error"]
+        assert quad_job["result"]["triangles"] == 2
+        concave = (b"ply\nformat ascii 1.0\nelement vertex 5\nproperty float x\n"
+                   b"property float y\nproperty float z\nelement face 1\n"
+                   b"property list uchar int vertex_indices\nend_header\n"
+                   b"0 0 0\n2 0 0\n1 1 0\n2 2 0\n0 2 0\n5 0 1 2 3 4\n")
+        concave_digest = upload(client, concave)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":concave_digest})
+        concave_job = wait_for(client, response.json()["id"])
+        assert concave_job["status"] == "failed" and "convex" in concave_job["error"].lower()
         invalid = upload(client, source.rsplit(b"3 0 1 2", 1)[0] + b"3 0 1 8\n")
         response = client.post("/v1/jobs", headers=AUTH,
                                json={"operation":"ply_to_stl", "sha256":invalid})

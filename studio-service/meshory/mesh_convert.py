@@ -10,8 +10,10 @@ from .mesh_edit import MAX_EDIT_TRIANGLES, normal
 
 
 def _triangulate_convex_face(points):
-    """Fan-triangulate only bounded, planar, convex, simple OBJ polygons."""
+    """Fan-triangulate only bounded, planar, convex, simple mesh polygons."""
     if len(points) == 3:
+        if normal(points) == (0.0, 0.0, 0.0):
+            raise ValueError("Mesh face is degenerate")
         return [tuple(points)]
     normal_vector = [0.0, 0.0, 0.0]
     for current, following in zip(points, points[1:] + points[:1]):
@@ -619,12 +621,15 @@ def _ascii_ply_to_stl(source: Path, destination: Path, size: int,
                 values = [int(value) for value in raw.decode("ascii", "strict").split()]
             except (UnicodeDecodeError, ValueError):
                 raise ValueError("ASCII PLY face record is invalid") from None
-            if not values or values[0] != 3 or len(values) != 4:
-                raise ValueError("ASCII PLY faces must contain exactly three vertex indices")
+            if not values or not 3 <= values[0] <= 32 or len(values) != values[0] + 1:
+                raise ValueError("ASCII PLY faces must contain 3 to 32 vertex indices")
             indices = values[1:]
             if any(vertex < 0 or vertex >= len(vertices) for vertex in indices):
                 raise ValueError("ASCII PLY contains an invalid vertex index")
-            triangles.append(tuple(vertices[vertex] for vertex in indices))
+            face_triangles = _triangulate_convex_face([vertices[vertex] for vertex in indices])
+            if len(triangles) + len(face_triangles) > MAX_EDIT_TRIANGLES:
+                raise ValueError("ASCII PLY conversion exceeds 50,000 triangles")
+            triangles.extend(face_triangles)
 
         if stream.read(1):
             raise ValueError("ASCII PLY contains undeclared trailing data")
@@ -640,7 +645,10 @@ def _ascii_ply_to_stl(source: Path, destination: Path, size: int,
             for index, triangle in enumerate(triangles):
                 if index % 512 == 0 and cancelled():
                     raise Cancelled()
-                output.write(struct.pack("<12fH", *normal(triangle),
+                face_normal = normal(triangle)
+                if face_normal == (0.0, 0.0, 0.0):
+                    raise ValueError("ASCII PLY contains a degenerate triangle")
+                output.write(struct.pack("<12fH", *face_normal,
                                           *(coordinate for point in triangle for coordinate in point), 0))
     except BaseException:
         if created:

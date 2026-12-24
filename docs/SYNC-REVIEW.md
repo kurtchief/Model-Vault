@@ -1536,8 +1536,16 @@ stability, then writes deterministic binary STL while preserving the source
 artifact and reporting its SHA-256. Existing binary PLY conversion remains
 unchanged. Synthetic regressions check repeatable output, normal/RGB scalar
 fields and invalid-index rejection; the full service suite passes locally.
-List-valued vertex properties, polygon faces and other formats remain
-unsupported. No user data or private infrastructure information is included.
+List-valued vertex properties and non-convex polygon faces remain unsupported.
+No user data or private infrastructure information is included.
+
+### ASCII PLY convex polygons
+
+ASCII PLY faces may now contain 3–32 vertex indices. The converter reuses the
+bounded polygon validator and accepts only simple, planar, convex faces before
+fan triangulation. A synthetic quad produces two STL triangles; a concave
+polygon is rejected. The full 97-test service suite passed. No user data or
+private infrastructure information is included.
 
 ### Shared-index binary PLY support
 

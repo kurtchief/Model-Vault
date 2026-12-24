@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `adb11b5` (version `1.2.0`, bounded PLY scalar validation). Latest remote
-  remains `24c1bd2`; eight commits are not synchronized, plus current
-  uncommitted signed binary PLY index support.
+  `b668e09` (version `1.2.0`, signed indexed PLY face indices). Latest remote
+  remains `24c1bd2`; ten commits are not synchronized, plus current uncommitted
+  ASCII PLY convex-polygon triangulation.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -46,12 +46,12 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Continue bounded E07/T24 PLY conversion. Indexed binary
-  triangle faces now accept signed or unsigned 32-bit indices, with negative
-  and out-of-range references rejected; indexed binary/ASCII inputs validate
-  up to 13 additional typed scalar properties. Focused and full service tests
-  pass 97/97. Next address another finite conversion format or explicitly
-  record the remaining unsupported PLY layouts.
+- **Current task:** Complete and validate bounded E07/T24 ASCII PLY polygon
+  conversion using the shared convex-planar face validator. Triangle and quad
+  inputs pass; concave faces are rejected, and scalar-property and signed
+  binary-index behavior remain covered. The complete service suite passes
+  97/97 after this addition; unsupported face schemas stay explicitly
+  incomplete.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,
