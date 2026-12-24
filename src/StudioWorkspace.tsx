@@ -106,6 +106,9 @@ export function StudioWorkspace(){
  const [reliefWidth,setReliefWidth]=useState(100);
  const [baseMm,setBaseMm]=useState(2);
  const [reliefMm,setReliefMm]=useState(3);
+ const [magnetDiameter,setMagnetDiameter]=useState(6);
+ const [magnetDepth,setMagnetDepth]=useState(1.5);
+ const [magnetCount,setMagnetCount]=useState(2);
  const [lightboxBorderMm,setLightboxBorderMm]=useState(6);
  const [reliefPalette,setReliefPalette]=useState(['#282828','#e65b3d','#f4d35e','#f6f1e8']);
  const [reliefLayerCount,setReliefLayerCount]=useState(3);
@@ -484,7 +487,10 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  const validMagnet=imageOperation!=='magnet'||(Number.isFinite(reliefWidth)&&reliefWidth>=1&&reliefWidth<=150&&
-  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.1&&reliefMm<=5);
+  Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.1&&reliefMm<=5&&
+  Number.isFinite(magnetDiameter)&&magnetDiameter>=3&&magnetDiameter<=12&&Number.isFinite(magnetDepth)&&
+  magnetDepth>=0.5&&magnetDepth<baseMm&&Number.isInteger(magnetCount)&&magnetCount>=1&&magnetCount<=4&&
+  reliefWidth>=magnetCount*(magnetDiameter+4));
  const validLightbox=imageOperation!=='lightbox'||(Number.isFinite(reliefWidth)&&reliefWidth>=80&&reliefWidth<=300&&
   Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&Number.isFinite(reliefMm)&&reliefMm>=0.2&&reliefMm<=3&&
   Number.isFinite(lightboxBorderMm)&&lightboxBorderMm>=3&&lightboxBorderMm<=20&&reliefWidth>2*lightboxBorderMm+10&&Number.isInteger(grid)&&grid>=32&&grid<=96);
@@ -498,7 +504,7 @@ export function StudioWorkspace(){
   new Set([reliefBaseColor.toLowerCase(),...reliefPalette.slice(0,reliefLayerCount).map(v=>v.toLowerCase())]).size===reliefLayerCount+1);
  async function processImage(){
   if(!connected||!imagePath)return;
-  if(!validMagnet){setError('Custom magnet limits are 150 mm wide, a 1–10 mm base, and up to 5 mm relief.');return}
+  if(!validMagnet){setError('Custom magnets need a 150 mm maximum width, a 1–10 mm base, relief up to 5 mm, and insert pockets shallower than the base with room for each pocket.');return}
   if(!validLightbox){setError('Lightbox panels require an 80–300 mm width, 3–20 mm border, 1–10 mm base, and up to 3 mm relief.');return}
   if(!validLayeredRelief){setError('Layered relief requires a 20–200 mm width, 1–10 mm base, 0.4–20 mm relief, a 32–64 cell grid, and two to four distinct colors.');return}
   if(!validMulticolorLogo){setError('Multicolor logos require a 20–200 mm width, 1–10 mm base, 0.4–3 mm relief, a 32–96 cell grid, and two to four distinct palette colors.');return}
@@ -506,6 +512,7 @@ export function StudioWorkspace(){
   const printRelief=imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo';
   const recipe={operation:printRelief?'relief':imageOperation,width:imageWidth,scale_factor:upscaleFactor,brightness,contrast,saturation,key_color:keyColor,tolerance,
    width_mm:reliefWidth,base_mm:baseMm,relief_mm:reliefMm,resolution:grid,border_mm:lightboxBorderMm,
+   ...(imageOperation==='magnet'?{magnet_diameter_mm:magnetDiameter,magnet_depth_mm:magnetDepth,magnet_count:magnetCount}:{}),
    base_color:reliefBaseColor,palette:reliefPalette.slice(0,reliefLayerCount),
    invert:imageOperation==='lithophane'||imageOperation==='lightbox'||(imageOperation==='relief'&&invert),
    normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':imageOperation==='lightbox'?'X06':imageOperation==='layered_relief'?'X07':imageOperation==='multicolor_logo'?'X13':null};
@@ -592,9 +599,10 @@ export function StudioWorkspace(){
    {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
    {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
     <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
-   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed, flat-backed image relief up to 150 mm wide. Attach a separate adhesive magnetic sheet or glue-on magnet. No magnetic insert is included.':imageOperation==='lightbox'?'Creates a grayscale diffuser panel with a thick perimeter. The enclosure, light source, power supply, cable routing, and mounting hardware are separate. Verify the panel against your enclosure and light source.':imageOperation==='layered_relief'?'Brightness is quantized into discrete Z layers with real 3MF material assignments. Use a multicolor slicer, inspect the material transitions, and verify the result before printing.':imageOperation==='multicolor_logo'?'The raster image is reduced to a bounded grid and mapped to the nearest selected colors. The 3MF contains a base plaque and closed color shells. Verify color regions in a compatible multicolor slicer.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
+   {(imageOperation==='relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><p>{imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed image relief with configurable underside pockets for separate press-fit or adhesive magnets. Verify the insert fit and polarity/adhesive choice before printing; inserts are not included.':imageOperation==='lightbox'?'Creates a grayscale diffuser panel with a thick perimeter. The enclosure, light source, power supply, cable routing, and mounting hardware are separate. Verify the panel against your enclosure and light source.':imageOperation==='layered_relief'?'Brightness is quantized into discrete Z layers with real 3MF material assignments. Use a multicolor slicer, inspect the material transitions, and verify the result before printing.':imageOperation==='multicolor_logo'?'The raster image is reduced to a bounded grid and mapped to the nearest selected colors. The 3MF contains a base plaque and closed color shells. Verify color regions in a compatible multicolor slicer.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
     {([['Width (mm)',reliefWidth,setReliefWidth,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?20:1,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?200:imageOperation==='magnet'?150:imageOperation==='lightbox'?300:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?1:0.1,imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?10:50],['Relief (mm)',reliefMm,setReliefMm,imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?0.4:imageOperation==='lightbox'?0.2:0.1,imageOperation==='layered_relief'?20:imageOperation==='multicolor_logo'?3:imageOperation==='magnet'?5:imageOperation==='lightbox'?3:50],['Grid width',grid,setGrid,imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?32:2,imageOperation==='layered_relief'?64:96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     {imageOperation==='lightbox'&&<label>Perimeter border (mm)<input type="number" min="3" max="20" step="any" value={lightboxBorderMm} onChange={e=>setLightboxBorderMm(Number(e.target.value))}/></label>}
+    {imageOperation==='magnet'&&<><label>Magnet insert diameter (mm)<input type="number" min="3" max="12" step="any" value={magnetDiameter} onChange={e=>setMagnetDiameter(Number(e.target.value))}/></label><label>Magnet pocket depth (mm)<input type="number" min="0.5" max="5" step="any" value={magnetDepth} onChange={e=>setMagnetDepth(Number(e.target.value))}/></label><label>Number of pockets<input type="number" min="1" max="4" step="1" value={magnetCount} onChange={e=>setMagnetCount(Number(e.target.value))}/></label></>}
     {(imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
      <label>{imageOperation==='multicolor_logo'?'Logo palette colors':'Relief color layers'}<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
      {reliefPalette.slice(0,reliefLayerCount).map((color,index)=><label key={index}>{imageOperation==='multicolor_logo'?'Logo color':'Relief layer'} {index+1}<input type="color" value={color} onChange={e=>setReliefPalette(old=>old.map((value,i)=>i===index?e.target.value:value))}/></label>)}

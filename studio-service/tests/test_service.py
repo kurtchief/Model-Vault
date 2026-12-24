@@ -2163,6 +2163,9 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
             assert job["status"] == "completed", job["error"]
             assert job["result"]["template"] == "X01"
             assert job["result"]["format"] == output_format
+            assert job["result"]["magnet_pockets"]["count"] == 2
+            assert job["result"]["magnet_pockets"]["closed_manifold"] is True
+            assert job["result"]["magnet_pockets"]["diameter_mm"] == 6
             if output_format == "stl":
                 check = client.post("/v1/jobs", headers=AUTH,
                                     json={"operation":"inspect_print","sha256":job["result"]["sha256"]})
@@ -2176,6 +2179,8 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
             {**recipe, "width_mm":151},
             {**recipe, "base_mm":0.9},
             {**recipe, "relief_mm":5.1},
+            {**recipe, "magnet_depth_mm":2},
+            {**recipe, "magnet_count":4, "magnet_diameter_mm":12},
             {**recipe, "operation":"resize"},
         ):
             assert client.post("/v1/images/process", headers=AUTH,

@@ -8,12 +8,14 @@ from typing import Annotated, Literal
 
 from PIL import Image, ImageChops, ImageEnhance, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+import manifold3d
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
 from .textures import make_texture_package
 from .layered_relief import create_layered_relief
 from .multicolor_logo import create_multicolor_logo
+from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
 
 MAX_PIXELS = 4_194_304
 
@@ -40,6 +42,9 @@ class ImageRecipe(BaseModel):
     palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
         default_factory=lambda: ["#282828", "#E65B3D", "#F4D35E"]
     )
+    magnet_diameter_mm: Annotated[float, Field(ge=3, le=12)] = 6
+    magnet_depth_mm: Annotated[float, Field(ge=0.5, le=5)] = 1.5
+    magnet_count: Annotated[int, Field(ge=1, le=4)] = 2
 
     @model_validator(mode="after")
     def texture_size(self):
@@ -58,6 +63,15 @@ class ImageRecipe(BaseModel):
                 "Custom magnet requires a non-inverted relief up to 150 mm wide, "
                 "with a 1–10 mm base and no more than 5 mm relief"
             )
+        if self.template_id == "X01" and (
+            self.magnet_depth_mm >= self.base_mm
+            or self.width_mm < self.magnet_count * (self.magnet_diameter_mm + 4)
+        ):
+            raise ValueError("Magnet pockets need a thinner depth than the base and bounded spacing")
+        if self.template_id != "X01" and (
+            self.magnet_diameter_mm != 6 or self.magnet_depth_mm != 1.5 or self.magnet_count != 2
+        ):
+            raise ValueError("Magnet pocket settings are supported only by the custom magnet template")
         if self.template_id == "X06" and (
             self.operation != "relief"
             or not self.invert
@@ -235,6 +249,35 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         if recipe.get("template_id") == "X13":
             return create_multicolor_logo(image, destination, recipe, progress, cancelled)
         triangles = list(relief_triangles(image, recipe))
+        magnet_report = None
+        if recipe.get("template_id") == "X01":
+            if cancelled():
+                raise Cancelled()
+            body = from_triangles(triangles)
+            width = recipe["width_mm"]
+            depth = width * image.height / image.width
+            diameter = recipe["magnet_diameter_mm"]
+            count = recipe["magnet_count"]
+            margin = diameter / 2 + 2
+            positions = ([width / 2] if count == 1 else
+                         [margin + (width - 2 * margin) * index / (count - 1)
+                          for index in range(count)])
+            cutters = [manifold3d.Manifold.cylinder(
+                recipe["magnet_depth_mm"] + 0.02, diameter / 2, circular_segments=48
+            ).translate((x, depth / 2, -0.01)) for x in positions]
+            body = subtract_closed_meshes(body, cutters)
+            if cancelled():
+                raise Cancelled()
+            triangles = list(to_triangles(body))
+            magnet_report = {
+                "count": count,
+                "diameter_mm": diameter,
+                "depth_mm": recipe["magnet_depth_mm"],
+                "center_x_mm": positions,
+                "center_y_mm": depth / 2,
+                "closed_manifold": body.status() == manifold3d.Error.NoError,
+                "volume_mm3": float(body.volume()),
+            }
         with destination.open("xb") as output:
             output.write(b"Meshory image relief mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
             for i, points in enumerate(triangles):
@@ -246,7 +289,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         result = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.8+0.2*p), cancelled)
         if result["degenerate_triangles"]:
             raise ValueError("Relief dimensions exceed STL precision")
-        return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id")}
+        return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id"),
+                **({"magnet_pockets": magnet_report} if magnet_report else {})}
     if operation == "resize":
         height = max(2, round(recipe["width"] * image.height / image.width))
         if height > 2048 or recipe["width"] * height > MAX_PIXELS:

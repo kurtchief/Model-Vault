@@ -2003,3 +2003,21 @@ increment passed 2/2 focused workflow tests; the preceding complete integration
 run passed 218/218 service tests, 156/156 Vitest tests and the frontend build.
 No actual mesh engine ran. Outgoing files are limited to
 `studio-service/tests/test_service.py` and this sanitized sync record.
+
+## Stage B X01 custom magnet insert-pocket integration — 2026-12-24
+
+The shared bounded image-relief path now supports one to four backside magnet
+insert pockets cut by the existing manifold Boolean engine. Diameter is bounded
+to 3–12 mm; pocket depth is 0.5–5 mm and must remain shallower than the relief
+base; pocket spacing must fit the selected width. STL and 3MF outputs retain the
+closed geometry and report measured pocket count, dimensions, centers and
+volume. The Studio controls expose the same constraints. Text/logo composition
+and physical insert-fit acceptance remain incomplete. Full Studio tests passed
+219/219 in 389.33 seconds, full Vitest passed 156/156, and the production build
+passed in 25.69 seconds with the known OCCT and chunk warnings. No external
+engine was involved. Outgoing files: `studio-service/meshory/image_tools.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`, and
+`docs/PROGRESS.md`. The GitHub API read confirmed remote head `9575deb`; direct
+`git ls-remote` failed because `github.com` DNS did not resolve. No GitHub write
+was attempted. User-owned `artifacts/` was excluded.
