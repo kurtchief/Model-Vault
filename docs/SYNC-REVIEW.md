@@ -1890,3 +1890,10 @@ Blender process was run.
 
 Outgoing files: `src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
 `docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review.
+
+The Blender transform panel now exposes bounded translation, radian rotation
+and nonzero per-axis scale settings, with client-side shape/range validation.
+`npm.cmd exec vitest run src/WorkflowEditor.test.ts` passed 12/12 and
+`npm.cmd run build` passed with the existing externalization and chunk-size
+warnings. The test rejects zero scale before submission. This UI-only change
+does not establish real Blender execution.

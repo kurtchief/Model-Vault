@@ -43,6 +43,7 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"clean","operation":"blender_mesh","engine_operation":"cleanup","engine_settings":{"merge_distance":51}}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"clean","operation":"blender_mesh","engine_operation":"uv_unwrap","engine_settings":{"merge_distance":0.1}}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"clean","operation":"blender_mesh","engine_operation":"cleanup"}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"move","operation":"blender_mesh","engine_operation":"transform","engine_settings":{"translation":[0,0,0],"rotation_radians":[0,0,0],"scale":[1,0,1]}}]')).toThrow();
  });
  it('validates Boolean workflow inputs and exposes the result to later mesh steps',()=>{
   const steps=parseWorkflowSteps(JSON.stringify([

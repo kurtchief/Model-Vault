@@ -1,5 +1,37 @@
 # Development progress
 
+## Live checkpoint — 2026-12-24
+
+- **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
+  **Current committed HEAD:** `d186e18`; cached remote is `9575deb`, with
+  17 local commits ahead and zero remote-only commits. HTTPS access previously
+  failed; no retry or publication has been made since. Draft PR #1 remains the
+  last known PR. `artifacts/` is user-owned and excluded from all changes.
+- **Stage A:** original functional register 19/19 complete; provisional
+  baseline and production acceptance gates remain separately tracked.
+- **Stage B:** 0/17 milestones and 0/60 named tools fully accepted; templates:
+  76 not started, 12 partial, 4 automated-validation complete, 0 externally
+  accepted. Engines: 2 not started, 11 partial. No real AI inference or
+  optional mesh engine execution has been accepted.
+- **Latest validation:** Studio service 214/214 (`pytest -q
+  --basetemp=.pytest-temp`, 236.64 s); full Vitest 156/156 (11.41 s); frontend
+  production build passed with existing OCCT path/crypto externalization and
+  large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
+  in these increments. No MSI/NSIS package was generated here.
+- **Current task:** make optional Blender workflows usable from Automation
+  Studio. Provider-backed workflow steps and controls exist for cleanup,
+  decimation, smoothing, transforms and UV unwrap; current uncommitted UI
+  refinement adds editable translation, radian rotation and nonzero per-axis
+  scale controls. Focused WorkflowEditor tests pass 12/12 and the build passes.
+- **Next tasks:** complete and commit the Blender transform controls; integrate
+  the provider in a concrete template workflow; add operation-specific output
+  quality limits; continue B5 shared engines, then B0–B16/template work.
+- **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
+  in this environment; remote worker transport and GitHub HTTPS connectivity
+  remain open. No user action is required for the local work in progress.
+
+## Historical checkpoint detail (superseded by the live checkpoint above)
+
 ## Current status — 2026-12-24
 
 ### Live checkpoint
