@@ -48,7 +48,7 @@ Every row is an individually tracked implementation. **Workflow** describes the 
 | P28 | Printing — Anime Figure | Character description | STL, 3MF | text → anime figure → print prep | E0 | P | planned |
 | P29 | Printing — Cosplay Prop | Prop description/sketch | STL, 3MF | sketch/text → full-size prop → print prep | E0 | P | planned |
 | P30 | Printing — Character Planter & Vase | Character description | STL, 3MF | text → hollow planter/vase → wall check and print prep | E0 | P | planned |
-| P31 | Printing — Instant Cookie Cutter Maker | Shape/drawing | STL, 3MF | drawing → cutter geometry → print prep | local convex SVG outline and tapered wall | P | partial: closed STL/3MF from convex SVG; concave outlines and physical acceptance remain |
+| P31 | Printing — Instant Cookie Cutter Maker | Bounded SVG outlines | STL, 3MF | validate contours → offset and taper walls → export | shared SVG parser and Manifold cross-section offsets | P | automated validation complete: concave and nested contours generate closed cutter geometry; source preservation and topology rejection pass; slicer, dimensional tolerance and physical acceptance remain |
 | P32 | Printing — Kid's Drawing to Toy | Child's drawing | STL, 3MF | drawing → toy model → print prep | E0 | P | planned |
 | P33 | Printing — Halloween Costume Figurine | Person/pet photo | STL, 3MF | photo → seasonal figure → print prep | E0 | P | planned |
 | P34 | Printing — Pumpkin Portrait | Face photo | STL, 3MF | photo → carved pumpkin portrait → print prep | E0 | P | planned |

@@ -18,7 +18,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X06", "Lightbox diffuser panel", "lightbox", "Grayscale backlit image panel with a bounded thick perimeter. Enclosure and lighting hardware are separate.", ImageRecipe.model_json_schema()),
         ("X07", "Layered filament relief", "layered_relief", "Brightness-quantized relief with real 3MF material assignments on discrete height layers.", ImageRecipe.model_json_schema()),
         ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),
-        ("P31", "Instant cookie cutter maker", "svg", "Convex SVG outline with a tapered wall.", cutter_schema),
+        ("P31", "Instant cookie cutter maker", "svg", "Bounded concave or nested SVG contours with tapered cutter walls.", cutter_schema),
         ("X12", "Stencil", "stencil", "Up to 16 closed polygon/path contours extruded to STL or 3MF; nested contours become through-holes and nested islands follow even-odd fill.", svg_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
         ("X03", "Nameplate", "nameplate", "Embossed text using the bundled font.", Nameplate.model_json_schema()),

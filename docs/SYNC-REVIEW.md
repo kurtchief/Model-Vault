@@ -2204,3 +2204,17 @@ closed STL, 3MF, attachment clearance, and rejection of text/logo combinations
 or insufficient relief area. The Rust request validates the hash and clear
 area. No user image, private path, credential, or generated artifact is part of
 this source change.
+
+## Stage B P31 concave and nested SVG cutter contours — 2026-12-24
+
+P31 cookie cutters now use the bounded shared SVG parser with Manifold miter
+offsets for concave and nested contours. The output keeps tapered wall geometry;
+offsets that collapse or change contour vertex topology are rejected before
+writing. Synthetic API regressions verify a reopened concave STL has closed
+edges and positive volume, nested-contour 3MF has two-face edge incidence and
+positive signed volume, and original SVG bytes remain unchanged. Focused SVG
+and cutter tests passed 12/12; the final STL/3MF geometry tests passed 2/2.
+Only the cutter implementation, gallery description, tests, template catalog,
+completion register, and this review are included. No user designs, private
+paths, credentials, or generated artifacts are included. Slicer and physical
+cutter acceptance remain external.

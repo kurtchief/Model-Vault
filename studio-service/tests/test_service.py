@@ -2445,7 +2445,7 @@ def test_cancelled_lightbox_processing_leaves_no_partial_artifact(tmp_path, monk
         assert [path.name for path in artifact_files] == [source]
 
 
-def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_path):
+def test_cookie_cutter_has_closed_tapered_wall_and_accepts_concave_outline(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         square = upload(client, b'<svg><polygon points="0,0 10,0 10,10 0,10"/></svg>')
         recipe = {"sha256":square, "width_mm":30, "height_mm":15, "wall_mm":1.5, "tip_mm":0.5}
@@ -2461,7 +2461,50 @@ def test_cookie_cutter_has_closed_tapered_wall_and_rejects_concave_outline(tmp_p
         recipe["tip_mm"] = 0.5
         recipe["sha256"] = upload(client, b'<svg><polygon points="0,0 10,0 10,4 4,4 4,10 0,10"/></svg>')
         response = client.post("/v1/print/cookie-cutter", headers=AUTH, json=recipe)
-        assert wait_for(client, response.json()["id"])["status"] == "failed"
+        concave = wait_for(client, response.json()["id"])
+        assert concave["status"] == "completed", concave["error"]
+        assert concave["result"]["contours"] == 1
+        check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":concave["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+
+
+def test_cookie_cutter_supports_nested_contours_and_exports_3mf(tmp_path):
+    import io
+    from zipfile import ZipFile
+    from xml.etree import ElementTree as ET
+
+    source_svg = b'<svg><polygon points="0,0 20,0 20,20 0,20"/><polygon points="5,5 15,5 15,15 5,15"/></svg>'
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, source_svg)
+        response = client.post("/v1/print/cookie-cutter?format=3mf", headers=AUTH, json={
+            "sha256":source,"width_mm":40,"height_mm":12,"wall_mm":1.2,"tip_mm":0.4,
+        })
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["format"] == "3mf" and job["result"]["contours"] == 2
+        assert job["result"]["closed_manifold_output"]
+        data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(data)) as package:
+            assert "3D/3dmodel.model" in package.namelist()
+            model = ET.fromstring(package.read("3D/3dmodel.model"))
+        ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        vertices = [(float(node.attrib["x"]), float(node.attrib["y"]), float(node.attrib["z"]))
+                    for node in model.findall(".//m:vertex", ns)]
+        faces = [tuple(int(node.attrib[key]) for key in ("v1", "v2", "v3"))
+                 for node in model.findall(".//m:triangle", ns)]
+        edges = {}
+        volume = 0.0
+        for face in faces:
+            a, b, c = (vertices[index] for index in face)
+            for first, second in zip(face, face[1:] + face[:1]):
+                edge = tuple(sorted((first, second)))
+                edges[edge] = edges.get(edge, 0) + 1
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                       + a[1] * (b[2] * c[0] - b[0] * c[2])
+                       + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+        assert faces and all(count == 2 for count in edges.values()) and volume > 0
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_svg
 
 
 def test_single_material_3mf_exports_are_closed_and_reproducible(tmp_path):
