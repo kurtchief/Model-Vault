@@ -3,10 +3,11 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `abafcc7` (`feat(studio): compose logos into photo
-  magnets`). GitHub head last synchronized at `c77708b`; this increment is 1
-  local commit ahead. Draft PR #1 remains a draft. Actions for `c77708b` were
-  in progress at last check. `artifacts/` is user-owned and excluded.
+  latest local commit `b2aae416f389250a1dc72bb331a452679a3370f6`
+  (`feat(studio): add lightbox cable opening`); last verified GitHub head was
+  `00da0368857adc35f99422b514a09d4f415d798f`, so 1 commit is unpublished pending
+  a fresh remote check. `artifacts/` is user-owned and excluded. Draft PR #1
+  remains a draft.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
@@ -18,24 +19,29 @@
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** X01/X06 targeted service regressions passed 6/6; the
-  final content-addressed logo composition regression passed 1/1. Rust image
-  bridge tests passed 2/2, and `cargo fmt --check` passed. Vitest passed
-  156/156; the production frontend build passed in 12.91 s with existing OCCT
-  path/crypto externalization and large-chunk warnings. The previous complete
-  Studio service suite was 232/232 before the P31 and X01 increments; no full
-  service suite has run after those changes. Latest measured Cargo
-  generated-artifact usage is 7.48 GiB; no installer was built.
-- **Current task:** X01 now accepts a separate content-addressed PNG/JPEG logo,
-  verifies its hash, alpha-composites a bounded logo in the upper-left photo
-  area before relief conversion, and reports placement provenance. Tests verify
-  output differs from the uncomposited photo, closed geometry, positive volume,
-  unchanged photo/logo bytes, and rejection of missing/invalid or wrong-template
-  references. X01 moved to automated-validation complete, leaving 8 partial
-  templates. Physical insert fit and slicer acceptance remain external.
-- **Next tasks:** add an optional cable exit through the X06 rear enclosure,
-  validate its wall clearance and closed output, then address the next P1
-  partial template and remaining B5 output-validation gates.
+- **Latest validation:** X06 lightbox service tests passed 5/5, including the
+  bounded optional cable opening, closed-shell inspection, source preservation
+  and invalid-size rejection. Focused Rust image-recipe tests passed 2/2;
+  `cargo fmt --check` passed. Vitest passed 156/156 and the frontend production
+  build passed (18.28 s) with the existing OCCT path/crypto externalization and
+  large-chunk warnings. The prior complete Studio service suite was 232/232
+  before P31/X01/X06 changes; no full service suite has run after those
+  increments. Cargo `target` currently measures 11.18 GiB after this rebuild;
+  it is above the 10 GiB target and below the 15 GiB review trigger, so no
+  cleanup ran. No installer was built.
+- **Current task:** X06 now supports an optional rectangular cable opening
+  through the right wall of its generic rear shell. Width and height must be
+  paired and bounded; the worker checks enclosure depth and actual panel height
+  before Boolean subtraction. The result reports side and dimensions. Tests
+  confirm a volume change with the same envelope, closed geometry, source
+  preservation and rejection of invalid settings. X06 remains partial because
+  lighting/electrical design, strain relief and physical/slicer fit are not
+  implemented or accepted. Template classifications remain 76 not started,
+  8 partial, 8 automated-validation complete, 0 externally accepted.
+- **Next tasks:** complete the Blender/quad-remesh output-gate regression
+  coverage and identify an isolated Blender runtime; then choose the next P1
+  partial template that benefits from an existing shared engine. Preserve
+  actual-engine evidence separately from provider mocks.
   Check for an isolated Blender executable before requesting any external
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
