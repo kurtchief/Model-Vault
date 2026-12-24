@@ -4,10 +4,10 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest local commit
-  `5cac6b1` (version `1.2.0`, optional Gridfinity M3 bores). Latest remote
-  remains `24c1bd2`; there is 1 committed local change not synchronized, plus
-  dirty X11 socket-profile and E01 transform implementation/test/docs work.
+- **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
+  `36a61fe` (version `1.2.0`, bounded SVG transform composition and Gridfinity
+  fit evidence). Latest remote remains `24c1bd2`; two commits are not
+  synchronized, plus the current uncommitted bounded ASCII PLY-to-STL work.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -20,8 +20,9 @@
   Keep generated `artifacts/` untouched.
 - **Remote/sync:** Draft PR #1 is at `24c1bd2`. Windows validation #155 passed
   153/153 and dependency audit #150 passed for body/gap invariance. The local
-  M3/socket and E01 transform work is not in a new hosted run. Local service
-  suite: 94/94 passed on Python 3.12.16 using a short workspace-local pytest
+  M3/socket and E01 transform work is not in a new hosted run. The latest full
+  local service suite: 95/95 passed on Python 3.12.16 using a short
+  workspace-local pytest
   base path; the normal sandbox temp prefix reproduced WinError 3 on two
   unrelated provider tests because the longer paths exceed the Windows API
   path boundary. Ruff is not installed in the venv, so lint/format checks were
@@ -45,12 +46,16 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Advance shared E01 SVG parsing for X12/T27. Bounded root,
+- **Current task:** Continue E07/T24 format conversion after adding bounded
+  ASCII triangular PLY → STL with shared vertex indices, source checksums,
+  deterministic output and invalid-index rejection. Binary PLY behavior stays
+  unchanged. The service suite passes 95/95; next investigate a narrowly
+  supported OBJ → STL import or other documented P1 conversion gap, preserving
+  strict size and cancellation limits.
+  E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,
-  mirrored extrusion and end-to-end service regressions pass locally. Next
-  implement the next highest-priority bounded E01 requirement and keep broader
-  external slicer acceptance separately blocked.
+  mirrored extrusion and end-to-end service regressions pass locally.
 - **Implemented this increment:** T28 adds shared, bounded Aileron text-mask
   and heightfield-relief processing. A new font-to-3D workflow emits an STL
   with dimensions and CC0 font provenance; existing X03 nameplates and X04
@@ -62,7 +67,7 @@
   SVG source and records workflow provenance. The shared engine flattens
   quadratic/cubic curves with fixed bounded sampling and elliptical arcs and
   now has bounded root/group/shape affine transforms; the full service suite
-  passes 94/94 locally. CSS/unit values, broader export and external slicer
+  passes 95/95 locally. CSS/unit values, broader export and external slicer
   checks remain. B6-T26 adds a durable
   workflow node that sizes
   a rectangular or circular base from a closed binary STL footprint and uses

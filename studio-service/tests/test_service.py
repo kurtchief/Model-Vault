@@ -509,6 +509,36 @@ def test_binary_ply_round_trips_to_stl_and_rejects_invalid_face_indices(tmp_path
     assert not cancelled_output.exists()
 
 
+def test_ascii_ply_triangle_conversion_is_deterministic_and_bounded(tmp_path):
+    source = (b"ply\nformat ascii 1.0\ncomment synthetic test\n"
+              b"element vertex 3\nproperty float x\nproperty float y\nproperty float z\n"
+              b"element face 1\nproperty list uchar int vertex_indices\nend_header\n"
+              b"0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        output_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"ply_to_stl", "sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["format"] == "stl" and result["source_encoding"] == "ascii"
+            assert result["source_sha256"] == digest
+            assert result["vertices"] == 3 and result["triangles"] == 1
+            output_hashes.append(result["sha256"])
+            data = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+            assert struct.unpack_from("<I", data, 80)[0] == 1
+            assert struct.unpack_from("<9f", data, 96) == pytest.approx(
+                (0, 0, 0, 1, 0, 0, 0, 1, 0))
+        assert output_hashes[0] == output_hashes[1]
+        invalid = upload(client, source.rsplit(b"3 0 1 2", 1)[0] + b"3 0 1 8\n")
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":invalid})
+        failed = wait_for(client, response.json()["id"])
+        assert failed["status"] == "failed" and "index" in failed["error"].lower()
+
+
 def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp_path):
     import zipfile
 

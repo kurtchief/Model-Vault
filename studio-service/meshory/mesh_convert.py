@@ -122,12 +122,18 @@ def stl_to_ply(source: Path, destination: Path, progress, cancelled) -> dict:
 
 
 def ply_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
-    """Convert this service's bounded binary little-endian triangle PLY subset to STL."""
+    """Convert a bounded ASCII polygon subset or binary triangle PLY subset to STL."""
     size = source.stat().st_size
     if not 1 <= size <= 64 * 1024 * 1024:
         raise ValueError("PLY size is outside the supported range")
     if cancelled():
         raise Cancelled()
+
+    with source.open("rb") as probe:
+        probe.readline(256)
+        format_line = probe.readline(256).decode("ascii", "strict").rstrip("\r\n")
+    if format_line == "format ascii 1.0":
+        return _ascii_ply_to_stl(source, destination, size, progress, cancelled)
 
     digest = hashlib.sha256()
     header_raw = bytearray()
@@ -217,3 +223,137 @@ def ply_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
     return {"format": "stl", "triangles": face_count, "vertices": vertex_count,
             "input_bytes": size, "output_bytes": destination.stat().st_size,
             "source_sha256": digest.hexdigest()}
+
+
+def _ascii_ply_to_stl(source: Path, destination: Path, size: int,
+                      progress, cancelled) -> dict:
+    """Convert ASCII PLY with XYZ vertices and vertex-index triangle faces."""
+    digest = hashlib.sha256()
+    elements = []
+    header_bytes = 0
+    with source.open("rb") as stream:
+        while header_bytes <= 16 * 1024:
+            raw = stream.readline(257)
+            if not raw or not raw.endswith(b"\n") or len(raw) > 256:
+                raise ValueError("PLY header is truncated or exceeds its limit")
+            header_bytes += len(raw)
+            digest.update(raw)
+            try:
+                line = raw.decode("ascii", "strict").strip()
+            except UnicodeDecodeError:
+                raise ValueError("PLY header must contain ASCII declarations") from None
+            fields = line.split()
+            if not fields or fields[0] in ("comment", "obj_info"):
+                continue
+            if line == "end_header":
+                break
+            if line == "ply" or (fields[0] == "format" and fields == ["format", "ascii", "1.0"]):
+                continue
+            if fields[0] == "element" and len(fields) == 3:
+                try:
+                    count = int(fields[2])
+                except ValueError:
+                    raise ValueError("PLY element count is invalid") from None
+                if count < 0:
+                    raise ValueError("PLY element count is invalid")
+                elements.append({"name": fields[1], "count": count, "properties": []})
+            elif fields[0] == "property" and elements:
+                if len(fields) == 3 and fields[1] in {
+                        "char", "uchar", "short", "ushort", "int", "uint", "float", "double"}:
+                    elements[-1]["properties"].append(("scalar", fields[1], fields[2]))
+                elif (len(fields) == 5 and fields[1] == "list" and
+                      fields[2] in {"char", "uchar", "short", "ushort", "int", "uint"} and
+                      fields[3] in {"char", "uchar", "short", "ushort", "int", "uint"}):
+                    elements[-1]["properties"].append(("list", fields[2], fields[3], fields[4]))
+                else:
+                    raise ValueError("PLY property declaration is unsupported")
+            else:
+                raise ValueError("PLY header declaration is unsupported")
+        else:
+            raise ValueError("PLY header exceeds its limit")
+
+        if (len(elements) != 2 or elements[0]["name"] != "vertex" or
+                elements[1]["name"] != "face"):
+            raise ValueError("ASCII PLY must declare vertices followed by faces")
+        vertex_element, face_element = elements
+        vertex_properties = vertex_element["properties"]
+        if (not 0 < vertex_element["count"] <= MAX_EDIT_TRIANGLES * 3 or
+                not 0 < face_element["count"] <= MAX_EDIT_TRIANGLES or
+                any(prop[0] != "scalar" for prop in vertex_properties) or
+                len(vertex_properties) != 3 or
+                not {"x", "y", "z"}.issubset({prop[2] for prop in vertex_properties}) or
+                len(face_element["properties"]) != 1 or
+                face_element["properties"][0][0] != "list" or
+                face_element["properties"][0][3] not in {"vertex_indices", "vertex_index"}):
+            raise ValueError("ASCII PLY must contain bounded XYZ vertices and indexed faces")
+        coordinate_indices = tuple(next(index for index, prop in enumerate(vertex_properties)
+                                        if prop[2] == axis) for axis in ("x", "y", "z"))
+        vertices = []
+        for index in range(vertex_element["count"]):
+            if index % 1024 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.1 + 0.35 * index / vertex_element["count"])
+            raw = stream.readline(4097)
+            if not raw or len(raw) > 4096 or not raw.endswith(b"\n"):
+                raise ValueError("ASCII PLY vertex record is truncated or oversized")
+            digest.update(raw)
+            try:
+                values = raw.decode("ascii", "strict").split()
+                if len(values) != len(vertex_properties):
+                    raise ValueError
+                point = tuple(float(values[position]) for position in coordinate_indices)
+            except (UnicodeDecodeError, ValueError):
+                raise ValueError("ASCII PLY vertex record is invalid") from None
+            if not all(math.isfinite(value) and abs(value) <= 1e30 for value in point):
+                raise ValueError("PLY contains non-finite or excessive coordinates")
+            vertices.append(point)
+
+        triangles = []
+        for index in range(face_element["count"]):
+            if index % 512 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.45 + 0.5 * index / face_element["count"])
+            raw = stream.readline(4097)
+            if not raw or len(raw) > 4096 or not raw.endswith(b"\n"):
+                raise ValueError("ASCII PLY face record is truncated or oversized")
+            digest.update(raw)
+            try:
+                values = [int(value) for value in raw.decode("ascii", "strict").split()]
+            except (UnicodeDecodeError, ValueError):
+                raise ValueError("ASCII PLY face record is invalid") from None
+            if not values or values[0] != 3 or len(values) != 4:
+                raise ValueError("ASCII PLY faces must contain exactly three vertex indices")
+            indices = values[1:]
+            if any(vertex < 0 or vertex >= len(vertices) for vertex in indices):
+                raise ValueError("ASCII PLY contains an invalid vertex index")
+            triangles.append(tuple(vertices[vertex] for vertex in indices))
+
+        if stream.read(1):
+            raise ValueError("ASCII PLY contains undeclared trailing data")
+        if source.stat().st_size != size:
+            raise ValueError("PLY changed while it was being converted")
+
+    created = False
+    try:
+        with destination.open("xb") as output:
+            created = True
+            output.write(b"Meshory bounded ASCII PLY conversion".ljust(80, b"\0"))
+            output.write(struct.pack("<I", len(triangles)))
+            for index, triangle in enumerate(triangles):
+                if index % 512 == 0 and cancelled():
+                    raise Cancelled()
+                output.write(struct.pack("<12fH", *normal(triangle),
+                                          *(coordinate for point in triangle for coordinate in point), 0))
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
+    if cancelled():
+        destination.unlink(missing_ok=True)
+        raise Cancelled()
+    progress(1.0)
+    return {"format": "stl", "source_encoding": "ascii", "triangles": len(triangles),
+            "vertices": vertex_element["count"], "input_bytes": size,
+            "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}

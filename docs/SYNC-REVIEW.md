@@ -1506,6 +1506,19 @@ has not run because local Python 3.12/uv and permitted publication are
 unavailable in the current usage window. No private or user content is
 included.
 
+## Stage B T24 bounded ASCII PLY conversion — 2026-12-24
+
+The shared conversion service now accepts an additional strict ASCII PLY
+subset: XYZ-only scalar vertex records, followed by indexed triangle faces.
+It validates declared counts, finite bounded coordinates, row sizes, indices,
+declared end-of-file, cancellation and source stability, then writes
+deterministic binary STL while preserving the source artifact and reporting its
+SHA-256. Binary PLY conversion remains unchanged. A synthetic regression checks
+repeatable output and invalid-index rejection; the full 95-test service suite
+passes locally. Arbitrary PLY properties, polygon triangulation and other
+formats remain unsupported. No user data or private infrastructure information
+is included.
+
 ## Stage B E01 shape-level SVG affine transforms — 2026-12-24
 
 The shared contour engine parses `matrix`, `translate`, `scale`, `rotate` with
@@ -1516,7 +1529,7 @@ and eight group levels, and bounds each composed transform chain at 32
 functions. CSS and unit-bearing values remain unsupported. X12 and T27 consume
 this parser. Synthetic tests cover list order, root/group composition, centered
 rotation, matrix coordinates, malformed arguments, singular skew and
-transformed STL output. The work is uncommitted and unexecuted because Python
-3.12/uv are unavailable; the Codex usage-limit approval error prevents
-publication in this window. No user assets or private system details are
-included.
+transformed STL output. The implementation and tests were committed as
+`36a61fe`; the service suite passed 94/94 at that increment. The commit remains
+unpublished because the Codex usage-limit approval error blocked the prior
+publication request. No user assets or private system details are included.
