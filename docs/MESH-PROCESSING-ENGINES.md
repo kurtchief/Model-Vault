@@ -35,6 +35,15 @@ durable `blender_mesh` job operation when Blender is discovered. The local
 environment has no Blender executable, so no Blender operation or mesh
 acceptance is claimed.
 
+These Blender operations can also be represented as durable workflow steps.
+Each step validates operation-specific settings, uses the same isolated
+process runner and converts the checked OBJ result back to STL before later
+steps consume it. Queue quota reservation counts these outputs before
+execution. A synthetic cleanup-workflow test verifies routing, output
+validation, publication and source preservation; it does not verify Blender
+execution. Remote transport remains a B2 worker task rather than part of this
+local provider boundary.
+
 Before either external OBJ engine sees an input, the service validates its
 bounded geometry and strips `mtllib` statements from an isolated copy. It
 also strips such references from validated outputs before publication. This

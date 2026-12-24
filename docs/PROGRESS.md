@@ -49,18 +49,19 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 reusable Boolean processing. Union, difference and
-  intersection run in durable workflows and batch requests; sources and
-  existing destinations are preserved, serialized STL is reopened and
-  validated, and cancellation removes partial output. Focused Boolean and
-  workflow tests pass 17/17, including per-item batch partial success;
-  WorkflowEditor tests pass 11/11. The last full Studio service suite passed
-  212/212, Vitest 155/155 and frontend build passed before the final batch
-  regression was added. Rust library tests passed 217 with 8 ignored; Rust
-  sources have not changed since. Blender adapter cleanup has synthetic
-  coverage only, not real Blender execution. Next P1: wire the shared Boolean
-  capability into another compatible template flow and add template-level
-  acceptance evidence.
+- **Current task:** B5 reusable optional mesh providers. Blender cleanup,
+  decimation, smoothing, transforms and UV unwrap can now be workflow steps
+  beside QuadriFlow; service jobs reserve output quota for each such step,
+  validate outputs and keep inputs immutable. Full Studio service tests pass
+  **214/214 in 236.64s** with `pytest -q --basetemp=.pytest-temp`; the focused
+  Blender/QuadriFlow workflow selection passed 4/4. The earlier suite run
+  using sandbox-managed temp paths showed seven artifact-path failures; all
+  seven passed under the repository-local temp root, and the complete rerun
+  passed. Full Vitest 155/155, production build, and Rust 217 passed with 8
+  ignored are earlier results; this increment did not change frontend or Rust.
+  No external engine is installed or executed. Next P1: use the Blender
+  workflow capability from a real template workflow and define validated mesh
+  output limits; separately, remote worker transport remains B2 work.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service

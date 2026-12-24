@@ -1857,3 +1857,23 @@ The outgoing files for this follow-up are `studio-service/tests/test_service.py`
 `docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review. The last
 full-suite results above predate this final focused test change and are not
 represented as rerun for it.
+
+## Optional Blender workflow steps — 2026-12-24
+
+The durable workflow schema now accepts optional Blender cleanup, decimation,
+smoothing, transform and UV-unwrapping operations. It validates settings with
+the adapter's existing bounds, routes through the same isolated runner,
+converts validated output to STL for later workflow nodes, and reserves output
+quota before execution. The source remains unchanged. `pytest -q
+--basetemp=.pytest-temp` in `studio-service` passed **214/214 in 236.64
+seconds**. The focused Blender/QuadriFlow workflow selection passed 4/4.
+An initial full run using the sandbox's default Windows temp location had
+seven `FileNotFoundError` artifact-path failures; all seven passed when rerun
+under the repository-local pytest temp root, and the complete suite then
+passed. No Blender binary or user mesh is included. Remote worker transport
+and real Blender acceptance remain incomplete.
+
+Outgoing files: `studio-service/meshory/workflows.py`,
+`studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/AI-STUDIO-ARCHITECTURE.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review.

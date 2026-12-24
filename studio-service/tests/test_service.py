@@ -336,6 +336,46 @@ def test_quad_remesh_workflow_reports_unavailable_engine_without_mutating_source
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
 
 
+def test_blender_processing_workflow_routes_cleanup_through_shared_provider(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.workflows as workflow_module
+
+    engine = MeshEngine("blender", "Blender", Path(sys.executable), "synthetic", ("geometry_cleanup",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    output_obj = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+
+    def synthetic_blender(_engine, _input, scratch_root, operation, settings, _timeout,
+                          progress, _cancelled, validate, publish):
+        assert operation == "cleanup" and settings["merge_distance"] == 0.01
+        output = scratch_root / "blender-workflow-cleanup.obj"
+        output.write_bytes(output_obj)
+        report = validate(output)
+        assert report["capability"] == "cleanup"
+        published = publish(output, "synthetic", {"validation": report})
+        output.unlink()
+        progress(1)
+        return {"engine_id": "blender", "engine_version": "synthetic",
+                "validation": report, **published}
+
+    monkeypatch.setattr(workflow_module, "run_blender_operation", synthetic_blender)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = stl(2)
+        source_hash = upload(client, source)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": source_hash,
+            "steps": [{"id": "clean", "operation": "blender_mesh",
+                       "engine_operation": "cleanup",
+                       "engine_settings": {"merge_distance": 0.01}}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]["steps"][0]["result"]
+        assert result["validation"]["capability"] == "cleanup"
+        assert result["format"] == "stl"
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
+
+
 def test_quad_remesh_job_cancellation_leaves_source_and_no_output(tmp_path, monkeypatch):
     from meshory.mesh_engines import MeshEngine
     import meshory.api as api

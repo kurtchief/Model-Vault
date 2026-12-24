@@ -59,6 +59,11 @@ Optional mesh-engine discovery and an isolated subprocess boundary are being
 implemented for B5. See the [mesh processing engine evaluation](MESH-PROCESSING-ENGINES.md)
 for candidate quality, licensing and packaging tradeoffs. Synthetic provider
 tests verify only process plumbing; no external engine has run on this host.
+Blender's headless decimation, smoothing, transform, UV unwrap and geometry
+cleanup adapters can now be used as durable workflow steps, with bounded
+settings, validation before publication and output conversion for subsequent
+steps. This remains optional and local; remote worker transport and real
+Blender acceptance are not implemented.
 
 The sections below describe the target architecture. Baseline Model-Vault remains
 a local Tauri/React app with Rust commands and SQLite. It must remain useful when
