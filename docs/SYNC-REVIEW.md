@@ -1993,3 +1993,13 @@ acceptance. Outgoing files: `src/WorkflowEditor.tsx`,
 `studio-service/tests/test_service.py`, plus the completion register, engine
 assessment and sync review documentation. No user model or host configuration
 is included.
+
+## Stage B fail-closed LOD publication regression — 2026-12-24
+
+Added failure-injection coverage for a multi-level LOD set whose later sampled
+deviation exceeds the requested maximum. The test verifies that no earlier
+staged level is published and temporary outputs are removed. The test-only
+increment passed 2/2 focused workflow tests; the preceding complete integration
+run passed 218/218 service tests, 156/156 Vitest tests and the frontend build.
+No actual mesh engine ran. Outgoing files are limited to
+`studio-service/tests/test_service.py` and this sanitized sync record.

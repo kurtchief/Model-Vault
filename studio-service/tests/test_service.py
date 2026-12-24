@@ -792,6 +792,31 @@ def test_lod_workflow_checks_each_level_against_original_input(tmp_path, monkeyp
         assert deviation_sources[0] == deviation_sources[1]
 
 
+def test_lod_deviation_failure_publishes_no_staged_levels(tmp_path, monkeypatch):
+    import meshory.workflows as workflows
+    source = stl(3)
+    digest = hashlib.sha256(source).hexdigest()
+    (tmp_path / digest).write_bytes(source)
+    samples = iter((0.05, 0.2))
+
+    def simplify(_source, destination, _target, progress, _cancelled):
+        destination.write_bytes(stl())
+        progress(1)
+        return {"triangles": 1}
+
+    monkeypatch.setattr(workflows, "simplify_stl", simplify)
+    monkeypatch.setattr(workflows, "sampled_surface_deviation", lambda *_args: {
+        "status": "sampled", "max_distance": next(samples)})
+    published = []
+    with pytest.raises(ValueError, match="LOD output exceeds"):
+        run_workflow(tmp_path, {"sha256": digest, "steps": [{
+            "id": "lods", "operation": "generate_lods", "lod_targets": [2, 1],
+            "max_surface_deviation": 0.1}]}, lambda _value: None, lambda: False,
+            publish=lambda *args: published.append(args))
+    assert published == []
+    assert list(tmp_path.iterdir()) == [tmp_path / digest]
+
+
 def test_optional_generation_adapter_protocol(tmp_path, monkeypatch):
     import meshory.generation as generation
 
