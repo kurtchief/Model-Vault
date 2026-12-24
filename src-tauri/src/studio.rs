@@ -118,6 +118,7 @@ pub struct EditOptions {
 #[serde(deny_unknown_fields)]
 pub struct MeshEngineOptions {
     target_quads: Option<u32>,
+    max_surface_deviation: Option<f64>,
     remesher: Option<String>,
     engine_operation: Option<String>,
     engine_parameters: Option<Value>,
@@ -2229,6 +2230,9 @@ pub async fn studio_submit(
                     && o.remesher
                         .as_deref()
                         .is_some_and(|v| matches!(v, "autoremesher" | "instant_meshes"))
+                    && o.max_surface_deviation.is_none_or(|v| {
+                        v.is_finite() && (0.0..=1_000_000.0).contains(&v) && v > 0.0
+                    })
                     && o.engine_operation.is_none()
                     && o.engine_parameters.is_none()
             }))
@@ -2236,6 +2240,9 @@ pub async fn studio_submit(
             && !mesh_options.as_ref().is_some_and(|o| {
                 o.target_quads.is_none()
                     && o.remesher.is_none()
+                    && o.max_surface_deviation.is_none_or(|v| {
+                        v.is_finite() && (0.0..=1_000_000.0).contains(&v) && v > 0.0
+                    })
                     && o.engine_operation.as_deref().is_some_and(|v| {
                         matches!(
                             v,
@@ -2308,6 +2315,7 @@ pub async fn studio_submit(
                 "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
                 "compact_glb_json":edit_options.and_then(|e|e.compact_glb_json).unwrap_or(false),
                 "target_quads":mesh_options.as_ref().and_then(|o|o.target_quads),
+                "max_surface_deviation":mesh_options.as_ref().and_then(|o|o.max_surface_deviation),
                 "remesher":mesh_options.as_ref().and_then(|o|o.remesher.clone()).unwrap_or_else(||"autoremesher".into()),
                 "engine_operation":mesh_options.as_ref().and_then(|o|o.engine_operation.clone()),
                 "engine_parameters":mesh_options.as_ref().and_then(|o|o.engine_parameters.clone()).unwrap_or_else(||json!({})),
@@ -2383,6 +2391,21 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mesh_engine_options_accept_optional_surface_deviation_gate() {
+        let options: MeshEngineOptions = serde_json::from_value(json!({
+            "target_quads":100, "max_surface_deviation":0.25,
+            "remesher":"blender"
+        }))
+        .unwrap();
+        assert_eq!(options.max_surface_deviation, Some(0.25));
+        let legacy: MeshEngineOptions = serde_json::from_value(json!({
+            "target_quads":100, "remesher":"blender"
+        }))
+        .unwrap();
+        assert_eq!(legacy.max_surface_deviation, None);
+    }
 
     #[test]
     fn print_bridge_accepts_coaster_and_recessed_keychain_recipes() {

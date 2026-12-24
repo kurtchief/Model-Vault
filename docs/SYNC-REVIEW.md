@@ -2267,3 +2267,29 @@ or slicer acceptance remain open. The outgoing files are the bounded image
 recipe, Rust request validation, Studio controls, synthetic geometry tests and
 sanitized catalog/register/progress documentation. No user images, credentials,
 private paths, artifacts or proprietary model data are included.
+
+## Stage B direct mesh source conversion and output gates — 2026-12-24
+
+Direct external mesh jobs now convert their catalog STL input to bounded OBJ
+before calling AutoRemesher, Instant Meshes or Blender. The prior direct queue
+path copied input bytes to an OBJ-named file and did not match the desktop
+STL contract. Direct quad-remesh and Blender requests can also set an optional
+maximum sampled surface deviation. The service rejects over-limit or
+unmeasurable output in the provider validation callback, before publication;
+with no limit, existing workflows retain diagnostic reporting behavior. The
+Tauri bridge and UI carry the optional limit and report its gate status.
+Synthetic direct-job regressions cover both provider families and both failure
+states; the external executables remain mocked and are not claimed as engine
+acceptance. `python -m pytest -q tests/test_service.py -k "quad_remesh_job_validates or direct_mesh_quality_gate or quad_remesh_job_cancellation or blender_mesh_job_routes or instant_meshes_selection or authentication_and_validation"` passed 9/9. The broad service run in the
+sandbox-managed temp root had 232 passes and 7 unrelated artifact-upload
+failures where `.partial` source files disappeared at `os.replace`; all seven
+failed cases passed again with a workspace-local pytest temp root using
+`python -m pytest -q --basetemp .pytest-b5-diagnostic` and the seven named
+failed cases. `cargo test --manifest-path src-tauri/Cargo.toml --lib
+mesh_engine_options_accept_optional_surface_deviation_gate` passed 1/1;
+`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. `npm.cmd
+test -- --run` passed 156/156; `npm.cmd run build` passed with existing OCCT
+externalization and large-chunk warnings. The
+outgoing files are the queue/API, typed Tauri options, Studio UI, synthetic
+tests and sanitized B5/register/progress documentation. No user model data,
+credentials, private paths, or generated artifacts are included.

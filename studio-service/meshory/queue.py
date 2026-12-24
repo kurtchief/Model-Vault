@@ -33,7 +33,7 @@ from .glb_batch import compress_glb_batch
 from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
                            stl_to_obj, stl_to_ply, ply_to_stl)
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
-from .mesh_deviation import sampled_surface_deviation
+from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
 from .blender_adapter import run_blender_operation
 
 
@@ -663,8 +663,7 @@ class Queue:
                 if engine is None:
                     engine_name = "AutoRemesher" if engine_id == "autoremesher" else "Instant Meshes"
                     raise ValueError(f"Optional {engine_name} engine is unavailable")
-                obj_to_stl(source, converted, lambda _p: None, cancelled)
-                copy_obj_without_material_libraries(source, engine_input, cancelled)
+                stl_to_obj(source, engine_input, lambda _p: None, cancelled)
 
                 def validate_remesh(path):
                     safe_output = path.with_name(path.name + ".safe")
@@ -674,8 +673,15 @@ class Queue:
                     converted_obj = obj_to_stl(path, validation_stl, lambda _p: None, cancelled)
                     topology = inspect_print(validation_stl, 1.0, lambda _p: None, cancelled)
                     actual_quads = converted_obj["quad_faces"]
-                    deviation = sampled_surface_deviation(converted, validation_stl, cancelled)
-                    return {"valid": converted_obj["triangles"] > 0 and actual_quads > 0,
+                    deviation = sampled_surface_deviation(source, validation_stl, cancelled)
+                    quality_gate = evaluate_deviation_limit(
+                        deviation, request.get("max_surface_deviation"))
+                    valid = converted_obj["triangles"] > 0 and actual_quads > 0 and quality_gate["passed"]
+                    return {"valid": valid,
+                            **({"error": "Quad-remesh output could not be verified within the requested sampled deviation limit"}
+                               if not quality_gate["passed"] and quality_gate["status"] == "unverified" else
+                               {"error": "Quad-remesh output exceeds the requested sampled deviation limit"}
+                               if not quality_gate["passed"] else {}),
                             "capability": "quad_remesh", "triangles": converted_obj["triangles"],
                             "quad_faces": actual_quads,
                             "target_quads": request["target_quads"],
@@ -684,7 +690,7 @@ class Queue:
                             "boundary_edges": topology["boundary_edges"],
                             "nonmanifold_edges": topology["nonmanifold_edges"],
                             "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"],
-                            "surface_deviation": deviation}
+                            "surface_deviation": deviation, "quality_gate": quality_gate}
 
                 def publish_remesh(path, _checksum, _metadata):
                     shutil.copyfile(path, temp)
@@ -699,8 +705,7 @@ class Queue:
                                if item.id == "blender" and item.available), None)
                 if engine is None:
                     raise ValueError("Optional Blender engine is unavailable")
-                source_conversion = obj_to_stl(source, converted, lambda _p: None, cancelled)
-                copy_obj_without_material_libraries(source, engine_input, cancelled)
+                source_conversion = stl_to_obj(source, engine_input, lambda _p: None, cancelled)
 
                 def validate_blender_output(path):
                     safe_output = path.with_name(path.name + ".safe")
@@ -713,8 +718,17 @@ class Queue:
                     quad_required = request["engine_operation"] == "quad_remesh"
                     valid = converted_obj["triangles"] > 0 and (
                         not quad_required or converted_obj["quad_faces"] > 0)
-                    deviation = sampled_surface_deviation(converted, validation_stl, cancelled) if quad_required else None
-                    return {"valid": valid, "capability": request["engine_operation"],
+                    deviation = (sampled_surface_deviation(source, validation_stl, cancelled)
+                                 if request.get("max_surface_deviation") is not None else None)
+                    quality_gate = evaluate_deviation_limit(
+                        deviation, request.get("max_surface_deviation"))
+                    valid = valid and quality_gate["passed"]
+                    return {"valid": valid,
+                            **({"error": "Blender output could not be verified within the requested sampled deviation limit"}
+                               if not quality_gate["passed"] and quality_gate["status"] == "unverified" else
+                               {"error": "Blender output exceeds the requested sampled deviation limit"}
+                               if not quality_gate["passed"] else {}),
+                            "capability": request["engine_operation"],
                             "triangles": converted_obj["triangles"],
                             "source_triangles": source_conversion["triangles"],
                             "triangle_delta": converted_obj["triangles"] - source_conversion["triangles"],
@@ -727,7 +741,8 @@ class Queue:
                             "boundary_edges": topology["boundary_edges"],
                             "nonmanifold_edges": topology["nonmanifold_edges"],
                             "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"],
-                            **({"surface_deviation": deviation} if deviation is not None else {})}
+                            **({"surface_deviation": deviation, "quality_gate": quality_gate}
+                               if deviation is not None else {})}
 
                 def publish_blender_output(path, _checksum, _metadata):
                     shutil.copyfile(path, temp)

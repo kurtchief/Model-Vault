@@ -42,6 +42,7 @@ class JobRequest(BaseModel):
     cell_size: Annotated[float, Field(ge=0, le=1_000_000)] = 0
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
     target_quads: Annotated[int, Field(ge=4, le=25_000)] | None = None
+    max_surface_deviation: Annotated[float, Field(gt=0, le=1_000_000)] | None = None
     remesher: Literal["autoremesher", "instant_meshes"] = "autoremesher"
     engine_operation: Literal["quad_remesh", "decimate", "smooth", "transform", "uv_unwrap", "cleanup"] | None = None
     engine_parameters: dict = Field(default_factory=dict)
@@ -67,6 +68,8 @@ class JobRequest(BaseModel):
             raise ValueError("Target quad count requires a quad-remesh operation")
         if self.operation != "quad_remesh" and self.remesher != "autoremesher":
             raise ValueError("Remesher selection requires a quad-remesh operation")
+        if self.max_surface_deviation is not None and self.operation not in ("quad_remesh", "blender_mesh"):
+            raise ValueError("Sampled deviation limit requires an external mesh operation")
         if self.operation == "blender_mesh":
             if self.engine_operation is None:
                 raise ValueError("A Blender mesh operation is required")

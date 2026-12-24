@@ -3,11 +3,10 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `b2aae416f389250a1dc72bb331a452679a3370f6`
-  (`feat(studio): add lightbox cable opening`); last verified GitHub head was
-  `00da0368857adc35f99422b514a09d4f415d798f`, so 1 commit is unpublished pending
-  a fresh remote check. `artifacts/` is user-owned and excluded. Draft PR #1
-  remains a draft.
+  latest committed local and remote head `c59a543118309dc13b0e0545b299f216b892d7a4`
+  (`docs: checkpoint X06 cable opening`); 0 committed changes are unpublished.
+  The next B5 direct-job increment is being implemented locally. `artifacts/`
+  is user-owned and excluded. Draft PR #1 is current and remains a draft.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
@@ -19,37 +18,37 @@
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** X06 lightbox service tests passed 5/5, including the
-  bounded optional cable opening, closed-shell inspection, source preservation
-  and invalid-size rejection. Focused Rust image-recipe tests passed 2/2;
-  `cargo fmt --check` passed. Vitest passed 156/156 and the frontend production
-  build passed (18.28 s) with the existing OCCT path/crypto externalization and
-  large-chunk warnings. The prior complete Studio service suite was 232/232
-  before P31/X01/X06 changes; no full service suite has run after those
-  increments. Cargo `target` currently measures 11.18 GiB after this rebuild;
-  it is above the 10 GiB target and below the 15 GiB review trigger, so no
-  cleanup ran. No installer was built.
-- **Current task:** X06 now supports an optional rectangular cable opening
-  through the right wall of its generic rear shell. Width and height must be
-  paired and bounded; the worker checks enclosure depth and actual panel height
-  before Boolean subtraction. The result reports side and dimensions. Tests
-  confirm a volume change with the same envelope, closed geometry, source
-  preservation and rejection of invalid settings. X06 remains partial because
-  lighting/electrical design, strain relief and physical/slicer fit are not
-  implemented or accepted. Template classifications remain 76 not started,
-  8 partial, 8 automated-validation complete, 0 externally accepted.
-- **Next tasks:** complete the Blender/quad-remesh output-gate regression
-  coverage and identify an isolated Blender runtime; then choose the next P1
-  partial template that benefits from an existing shared engine. Preserve
-  actual-engine evidence separately from provider mocks.
+- **Latest validation:** the B5 direct mesh-provider/gate selection passed 9/9;
+  the Rust mesh-option bridge test passed 1/1; `cargo fmt --check` passed.
+  Vitest passed 156/156 and the frontend production build passed (13.60 s)
+  with existing OCCT path/crypto externalization and large-chunk warnings. A
+  broad Studio service run using sandbox-managed temp storage had 232 passed
+  and 7 artifact-upload failures when `.partial` files disappeared at atomic
+  replace; all seven failed cases passed when rerun with workspace-local pytest
+  temp storage. The cargo target was last measured at 11.18 GiB after the prior
+  rebuild; it is above the 10 GiB target and below the 15 GiB review trigger,
+  so no cleanup ran. No installer was built.
+- **Current task:** B5 direct mesh jobs now convert STL input into bounded OBJ
+  before optional provider execution and expose an optional maximum sampled
+  surface-deviation limit. Direct quad-remesh and Blender operations reject
+  over-limit and unmeasurable outputs before publication. The source remains
+  immutable. This closes a direct-job gap; provider tests remain synthetic and
+  no real Blender/QuadriFlow run has been accepted. Template classifications
+  are unchanged: 76 not started, 8 partial, 8 automated-validation complete,
+  0 externally accepted.
+- **Next tasks:** inspect the latest GitHub Actions for this increment, then
+  continue the next P1 shared-engine/template integration. Keep Blender
+  discovery and real-engine acceptance separate; do not spend another cycle
+  on unchanged audits.
   Check for an isolated Blender executable before requesting any external
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
   state. Recovery ref: `refs/codex/recovery-stageb-x01-logo-HEAD` at `abafcc7`.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
-  executed here; remote-worker transport remains unvalidated. The direct shell
-  DNS probe is access-restricted, while the approved GitHub connector and
-  reviewed Git push worked. No user action is required for the next local work.
+  executed here; remote-worker transport remains unvalidated. GitHub connector
+  and normal reviewed push succeeded at `c59a543`; no user action is required
+  for the next local work. Use a workspace-local pytest temp directory because
+  the sandbox-managed temp root reproducibly loses upload `.partial` files.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 
