@@ -46,6 +46,7 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"move","operation":"blender_mesh","engine_operation":"transform","engine_settings":{"translation":[0,0,0],"rotation_radians":[0,0,0],"scale":[1,0,1]}}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"uv","operation":"blender_mesh","engine_operation":"uv_unwrap","engine_settings":{"island_margin":0.02}},{"id":"check","operation":"analyze_stl","input":"uv"}]')).toThrow();
   expect(parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":100,"max_surface_deviation":0.25}]')[0].max_surface_deviation).toBe(0.25);
+  expect(parseWorkflowSteps('[{"id":"lowpoly","operation":"simplify_stl","target_triangles":100,"max_surface_deviation":0.5}]')[0].max_surface_deviation).toBe(0.5);
   expect(()=>parseWorkflowSteps('[{"id":"check","operation":"analyze_stl","max_surface_deviation":1}]')).toThrow();
  });
  it('validates Boolean workflow inputs and exposes the result to later mesh steps',()=>{

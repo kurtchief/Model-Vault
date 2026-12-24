@@ -190,3 +190,9 @@ when the sample exceeds the requested value or cannot be computed. The report
 is not a certified Hausdorff bound and does not establish physical suitability.
 Synthetic tests cover pass, exceed and unavailable cases; no real external
 engine was available for acceptance.
+
+The opt-in sampled-deviation gate also applies to the built-in triangle
+simplifier. It runs before artifact publication, reports the sampled distance,
+and preserves fail-closed behavior when sampling is unavailable. This supports
+B5 low-poly workflows without requiring an external mesh engine; it is not a
+certified Hausdorff or silhouette-error guarantee.

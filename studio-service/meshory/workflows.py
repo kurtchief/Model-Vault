@@ -77,8 +77,8 @@ class Step(BaseModel):
             raise ValueError("Target quad count requires remeshing")
         if self.operation not in ("quad_remesh", "blender_mesh") and self.remesher != "autoremesher":
             raise ValueError("Remesher selection requires quad remeshing")
-        if self.max_surface_deviation is not None and self.operation not in ("quad_remesh", "blender_mesh"):
-            raise ValueError("A sampled surface-deviation limit requires an external mesh operation")
+        if self.max_surface_deviation is not None and self.operation not in ("simplify_stl", "quad_remesh", "blender_mesh"):
+            raise ValueError("A sampled surface-deviation limit requires a mesh simplification or external mesh operation")
         if self.operation == "blender_mesh":
             if self.engine_operation is None:
                 raise ValueError("Blender workflow steps require an operation")
@@ -253,8 +253,19 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                     for level_temp, _, _ in staged:
                         level_temp.unlink(missing_ok=True)
             elif step.operation == "simplify_stl":
-                result = simplify_stl(root / meshes[step.input], temporary,
+                source_path = root / meshes[step.input]
+                result = simplify_stl(source_path, temporary,
                                       step.target_triangles, step_progress, cancelled)
+                if step.max_surface_deviation is not None:
+                    deviation = sampled_surface_deviation(source_path, temporary, cancelled)
+                    quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
+                    if not quality_gate["passed"]:
+                        message = ("Simplified output could not be verified within the requested sampled deviation limit"
+                                   if quality_gate["status"] == "unverified" else
+                                   "Simplified output exceeds the requested sampled deviation limit")
+                        raise ValueError(message)
+                    result["surface_deviation"] = deviation
+                    result["quality_gate"] = quality_gate
             elif step.operation == "repair_stl":
                 intermediate = root / (uuid.uuid4().hex + ".partial")
                 try:

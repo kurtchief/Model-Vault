@@ -1960,3 +1960,19 @@ engine execution and geometry acceptance remain open. Outgoing increment is
 limited to `studio-service/meshory/workflows.py`,
 `studio-service/tests/test_service.py`, and the Stage B completion and sync
 review documents; it contains no user model data or host-specific paths.
+
+## Stage B simplification quality gate — 2026-12-24
+
+The built-in `simplify_stl` workflow step now supports the same opt-in maximum
+sampled surface-deviation limit as external remesh and Blender operations.
+The service computes the bounded bidirectional sample before publishing the
+artifact and fails closed if the requested limit is exceeded or cannot be
+verified. Automation Studio validates and exposes the optional setting.
+Regression coverage verifies the accepted path; shared unit coverage checks
+pass, exceed and unavailable results. Full Studio service tests passed 217/217
+in 240.73 seconds; the focused WorkflowEditor tests passed 12/12; the frontend
+production build passed with the existing OCCT path/crypto externalization and
+large-chunk warnings. No external engine or physical geometry acceptance is
+claimed. Outgoing files are `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, and this register/review progress.

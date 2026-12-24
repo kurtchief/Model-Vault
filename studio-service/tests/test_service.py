@@ -746,6 +746,21 @@ def test_versioned_templates_and_typed_workflows(tmp_path):
         assert wait_for(client, custom_id)["result"]["bounds_max"] == [3, 3, 0]
 
 
+def test_simplification_workflow_applies_requested_sampled_deviation_limit(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, stl(2))
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": digest,
+            "steps": [{"id": "simplified", "operation": "simplify_stl",
+                       "target_triangles": 1, "max_surface_deviation": 0.1}]})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        validation = job["result"]["steps"][0]["result"]
+        assert validation["quality_gate"]["status"] == "within_limit"
+        assert validation["surface_deviation"]["status"] == "sampled"
+
+
 def test_optional_generation_adapter_protocol(tmp_path, monkeypatch):
     import meshory.generation as generation
 

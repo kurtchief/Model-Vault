@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `0a05ed2`; cached remote is `9575deb`, with
-  26 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `d862ae2`; cached remote is `9575deb`, with
+  28 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
@@ -13,26 +13,27 @@
   76 not started, 12 partial, 4 automated-validation complete, 0 externally
   accepted. Engines: 2 not started, 11 partial. No real AI inference or
   optional mesh engine execution has been accepted.
-- **Latest validation:** Studio service 216/216 (`pytest -q
-  --basetemp=.pytest-temp`, 242.24 s); full Vitest 156/156 (12.90 s); frontend
+- **Latest validation:** Studio service 217/217 (`pytest -q
+  --basetemp=.pytest-temp`, 240.73 s); focused WorkflowEditor tests 12/12;
+  full Vitest 156/156 (12.90 s); frontend
   production build passed with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. No MSI/NSIS package was generated here.
-- **Current task:** sampled deviation gate is implemented in durable quad
-  remesh and Blender mesh workflow nodes. An explicitly requested limit fails
-  closed when sampling is unavailable; reported deviation is sampled and is
-  not a certified Hausdorff bound. The
+- **Current task:** the opt-in sampled deviation gate now covers quad remesh,
+  Blender mesh processing, and built-in triangle simplification. Template
+  cleanup output now feeds its final inspection. An explicitly requested
+  limit fails closed when sampling is unavailable; measured deviation is
+  sampled, not a certified Hausdorff or silhouette bound. The
   `transform_inspect` template optionally inserts Blender cleanup, UV unwrap
   validates and preserves OBJ UV records as a terminal artifact, and provider
   reports include source/output triangle counts and topology/bounds diagnostics.
-  No accepted quality threshold is set. Full service suite passes 215/215. The
+  No default quality threshold is set. Full service suite passes 217/217. The
   Automation Studio editor
   exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
-- **Next tasks:** integrate optional sampled tolerance into representative
-  template flows where meaningful; add a bounded Blender cleanup regression
-  template acceptance; continue B5 shared engines,
-  then B0–B16/template work.
+- **Next tasks:** add regression coverage for a real external engine when an
+  optional engine is available; continue B5 repair/decimation/retopology
+  quality validation, then advance the outstanding B0–B16/template register.
 - **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
   in this environment; remote worker transport and GitHub HTTPS connectivity
   remain open. The last HTTPS attempt failed; do not retry without an actual
