@@ -62,6 +62,7 @@ export function StudioWorkspace(){
  const [batch,setBatch]=useState(false);
  const [batchModels,setBatchModels]=useState<string[]>([]);
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
+ const svgWorkflow=custom&&(()=>{try{return parseWorkflowSteps(steps)[0]?.operation==='svg_extrude'}catch{return false}})();
  const [imagePath,setImagePath]=useState('');
  const [maskPath,setMaskPath]=useState('');
  const [editPrompt,setEditPrompt]=useState('');
@@ -145,6 +146,7 @@ export function StudioWorkspace(){
  const [signTextColor,setSignTextColor]=useState('#f3c969');
  const [plateRecessed,setPlateRecessed]=useState(false);
  const [svgPath,setSvgPath]=useState('');
+ const [workflowSvgPath,setWorkflowSvgPath]=useState('');
  const [rasterPath,setRasterPath]=useState('');
  const [rasterThreshold,setRasterThreshold]=useState(128);
  const [rasterMinArea,setRasterMinArea]=useState(4);
@@ -279,6 +281,16 @@ export function StudioWorkspace(){
    await invoke('studio_submit',{token,assetId:Number(selected),operation:transform?'transform_stl':'analyze_stl',
     scale:custom||!transform?1:scale,translation:custom||!transform?[0,0,0]:translation,
     templateId:custom?null:templateId,steps:custom?customSteps:null});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function runSvgWorkflow(){
+  if(!connected||!workflowSvgPath)return;
+  let parsed;
+  try{parsed=parseWorkflowSteps(steps);if(parsed[0]?.operation!=='svg_extrude')throw Error('SVG extrusion must be the first workflow step')}catch(e){setError('Invalid SVG workflow: '+String(e));return}
+  if(!confirm('Send a copy of this SVG to the local Studio service and run the workflow?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_submit_svg_workflow',{token,svgPath:workflowSvgPath,steps:parsed});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -674,7 +686,7 @@ export function StudioWorkspace(){
    <label>Millimeters per model unit<input type="number" min="0.000001" max="1000000" step="any" value={printUnits} onChange={e=>setPrintUnits(Number(e.target.value))}/></label>
    <button disabled={!connected||!selected||busy||!validStudioTransform(printUnits,[0,0,0])} onClick={()=>void inspectPrint()}>Check print topology</button>
   </section><Printing/></>}
-  {section==='Automation Studio'&&<><h3>Workflow templates</h3><p>Versioned recipes for the currently available binary STL operations.</p>
+  {section==='Automation Studio'&&<><h3>Workflow templates</h3><p>Versioned recipes for bounded mesh operations, including SVG-first extrusion workflows.</p>
    {!connected&&<p>Connect to load available templates.</p>}
    <label>Search templates<input value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label>
    <div className="view-angles">{templates.filter(t=>t.name.toLowerCase().includes(templateQuery.toLowerCase())).map(t=><span key={t.id}>
@@ -688,8 +700,10 @@ export function StudioWorkspace(){
     {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
    </>}
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
-   {custom&&<label><input type="checkbox" checked={batch} onChange={e=>{setBatch(e.target.checked);setBatchModels([])}}/> Batch up to 32 models</label>}
-   {custom&&batch?<><fieldset><legend>Source models</legend>{models.map(m=><label key={m.id}><input type="checkbox" checked={batchModels.includes(String(m.id))}
+   {custom&&!svgWorkflow&&<label><input type="checkbox" checked={batch} onChange={e=>{setBatch(e.target.checked);setBatchModels([])}}/> Batch up to 32 models</label>}
+   {custom&&svgWorkflow?<><label>SVG source file</label><button onClick={()=>void open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]}).then(v=>{if(typeof v==='string')setWorkflowSvgPath(v)}).catch(e=>setError(String(e)))}>Choose workflow SVG</button><p>{workflowSvgPath?workflowSvgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
+    <button disabled={!connected||!workflowSvgPath||busy} onClick={()=>void runSvgWorkflow()}>Run SVG workflow</button></>:
+   custom&&batch?<><fieldset><legend>Source models</legend>{models.map(m=><label key={m.id}><input type="checkbox" checked={batchModels.includes(String(m.id))}
     disabled={batchModels.length>=32&&!batchModels.includes(String(m.id))} onChange={e=>setBatchModels(old=>e.target.checked?[...old,String(m.id)]:old.filter(id=>id!==String(m.id)))}/> {m.name}</label>)}</fieldset>
     <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
    <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
@@ -709,7 +723,7 @@ export function StudioWorkspace(){
      <button className="secondary" onClick={()=>{try{setRecipeJson(JSON.stringify(currentRecipe(),null,2));setError('')}catch(e){setError(String(e))}}}>Prepare JSON export</button>
      <button className="secondary" onClick={importRecipe}>Load JSON into editor</button>
     </section>}
-    {custom&&!batch&&<section className="panel"><h3>Recurring workflow</h3>
+    {custom&&!batch&&!svgWorkflow&&<section className="panel"><h3>Recurring workflow</h3>
      <p>Runs while the Studio service is active. Missed intervals are combined and overlapping runs are skipped.</p>
      <label>Interval (seconds)<input type="number" min="60" max="86400" step="1" value={intervalSeconds} onChange={e=>setIntervalSeconds(Number(e.target.value))}/></label>
      <button disabled={!connected||!selected||busy||!Number.isInteger(intervalSeconds)||intervalSeconds<60||intervalSeconds>86400} onClick={()=>void scheduleWorkflow()}>Create schedule</button>

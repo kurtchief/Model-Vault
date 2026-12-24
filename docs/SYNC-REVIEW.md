@@ -1,5 +1,32 @@
 # GitHub synchronization review
 
+## Stage B B6-T27 SVG-first workflow increment — 2026-12-23
+
+This increment connects the existing bounded SVG parser and Boolean extrusion
+engine to reusable mesh workflows. A first-node SVG workflow can be selected
+and submitted in Automation Studio, followed by supported mesh analysis. Native
+submission limits inputs to regular `.svg` files no larger than 256 KiB; the
+service independently enforces the same size limit. The workflow retains the
+source, stages and checksums its output, and rejects invalid operation order.
+T27 remains partial because curved paths, broader export workflows and external
+slicer acceptance are not implemented. Outgoing files are `AGENTS.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/PROGRESS.md`, `src-tauri/src/lib.rs`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/WorkflowEditor.tsx`,
+`src/WorkflowEditor.test.ts`, `studio-service/meshory/api.py`,
+`studio-service/meshory/queue.py`, `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, and this review.
+
+Tests use generated synthetic SVG and mesh data only. No model-library files,
+production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. User-owned generated artifacts,
+installers and recovery refs are excluded. Full Studio service tests passed
+146/146 with a workspace-local temporary base; full Vitest passed 152/152;
+the production frontend build and Python compileall passed. Cargo check and
+format checks passed. Existing OCCT externalization and large-chunk warnings
+remain. The exact prior create_blob denial was not retried; publication, if
+permitted, will use the regular reviewed fast-forward workflow.
+
 ## Stage B B6-T26 printable Boolean base workflow increment — 2026-12-23
 
 This increment adds a workflow step that attaches a rectangular or circular

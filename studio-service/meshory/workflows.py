@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .mesh import Cancelled, process_stl
 from .mesh_base import add_base_stl
 from .mesh_edit import edit_stl, simplify_stl
+from .svg_extrude import extrude_svg
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
@@ -34,7 +35,7 @@ class Condition(BaseModel):
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: StepId
-    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base"]
+    operation: Literal["analyze_stl", "transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude"]
     input: str = "$source"
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -43,6 +44,9 @@ class Step(BaseModel):
     base_shape: Literal["rectangular", "circular"] | None = None
     base_margin: Annotated[float, Field(ge=0, le=100)] | None = None
     base_thickness: Annotated[float, Field(gt=0, le=50)] | None = None
+    width_mm: Annotated[float, Field(ge=1, le=500)] | None = None
+    height_mm: Annotated[float, Field(ge=0.1, le=100)] | None = None
+    bridge_mm: Annotated[float, Field(ge=0, le=10)] | None = None
     condition: Condition | None = None
 
     @model_validator(mode="after")
@@ -51,7 +55,7 @@ class Step(BaseModel):
             raise ValueError("Translation exceeds supported bounds")
         if self.operation == "analyze_stl" and (self.scale != 1 or any(self.translation)):
             raise ValueError("Analysis does not accept transforms")
-        if self.operation in ("simplify_stl", "generate_lods", "repair_stl", "add_base") and (self.scale != 1 or any(self.translation)):
+        if self.operation in ("simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude") and (self.scale != 1 or any(self.translation)):
             raise ValueError("Mesh processing does not accept transforms")
         if (self.operation == "simplify_stl") != (self.target_triangles is not None):
             raise ValueError("Target triangle count requires simplification")
@@ -63,6 +67,12 @@ class Step(BaseModel):
         if ((self.operation == "add_base" and not all(value is not None for value in base_values))
                 or (self.operation != "add_base" and any(value is not None for value in base_values))):
             raise ValueError("A base shape, margin and thickness are required only for add_base")
+        svg_values = (self.width_mm, self.height_mm, self.bridge_mm)
+        if ((self.operation == "svg_extrude" and not all(value is not None for value in svg_values))
+                or (self.operation != "svg_extrude" and any(value is not None for value in svg_values))):
+            raise ValueError("SVG extrusion dimensions are required only for svg_extrude")
+        if self.operation == "svg_extrude" and self.condition is not None:
+            raise ValueError("SVG source extrusion cannot be conditional")
         return self
 
 
@@ -78,10 +88,12 @@ class Workflow(BaseModel):
         for step in self.steps:
             if step.id in ids or step.input not in meshes:
                 raise ValueError("Steps require unique IDs and an earlier mesh input")
+            if step.operation == "svg_extrude" and (ids or step.input != "$source"):
+                raise ValueError("SVG extrusion must be the first step and use the source SVG")
             if step.condition and step.condition.step not in analyses:
                 raise ValueError("Conditions require an earlier analysis step")
             ids.add(step.id)
-            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude"):
                 meshes.add(step.id)
             else:
                 analyses.add(step.id)
@@ -126,13 +138,13 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             raise Cancelled()
         if step.condition and not step.condition.matches(measurements):
             skipped = {"skipped": True}
-            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base"):
+            if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude"):
                 meshes[step.id] = meshes[step.input]
                 skipped.update({"sha256": meshes[step.input], "format": "stl"})
             results.append({"id": step.id, "operation": step.operation, "result": skipped})
             progress((index + 1) / count)
             continue
-        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl", "repair_stl", "add_base") else None
+        temporary = root / (uuid.uuid4().hex + ".partial") if step.operation in ("transform_stl", "simplify_stl", "repair_stl", "add_base", "svg_extrude") else None
         try:
             step_progress = lambda value: progress((index + value) / count)
             if step.operation == "generate_lods":
@@ -195,6 +207,9 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             elif step.operation == "add_base":
                 result = add_base_stl(root / meshes[step.input], temporary, step.base_shape,
                                       step.base_margin, step.base_thickness, step_progress, cancelled)
+            elif step.operation == "svg_extrude":
+                result = extrude_svg(root / workflow.sha256, temporary, step.width_mm,
+                                     step.height_mm, step_progress, cancelled, step.bridge_mm)
             else:
                 result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
                                      step_progress, cancelled)

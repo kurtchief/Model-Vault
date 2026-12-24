@@ -593,6 +593,7 @@ pub fn run() {
             studio::studio_export,
             studio::studio_lineage,
             studio::studio_submit,
+            studio::studio_submit_svg_workflow,
             monitor::folder_monitoring,
             monitor::set_folder_monitoring,
             background::startup_settings,

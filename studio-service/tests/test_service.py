@@ -1078,6 +1078,34 @@ def test_workflow_adds_dimensioned_manifold_print_base(tmp_path):
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == original
 
 
+def test_svg_extrusion_is_a_bounded_workflow_source_and_preserves_input(tmp_path):
+    svg_data = (b'<svg><polygon points="0,0 10,0 10,10 0,10"/>'
+                b'<polygon points="2,2 8,2 8,8 2,8"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, svg_data)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":source,"steps":[
+            {"id":"extrude","operation":"svg_extrude","width_mm":20,"height_mm":3,"bridge_mm":0},
+            {"id":"inspect","operation":"analyze_stl","input":"extrude"}]})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        extruded = job["result"]["steps"][0]["result"]
+        assert extruded["format"] == "stl" and extruded["units"] == "mm"
+        assert extruded["contours"] == 2 and extruded["holes"] == 1
+        inspected = job["result"]["steps"][1]["result"]
+        assert inspected["triangles"] > 0 and inspected["degenerate_triangles"] == 0
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == svg_data
+
+        oversized = b"<svg/>" + b" " * (256 * 1024)
+        oversized_hash = upload(client, oversized)
+        rejected = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":oversized_hash,"steps":[
+            {"id":"extrude","operation":"svg_extrude","width_mm":20,"height_mm":3,"bridge_mm":0}]})
+        assert rejected.status_code == 413
+        assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":source,"steps":[
+            {"id":"move","operation":"transform_stl"},
+            {"id":"extrude","operation":"svg_extrude","width_mm":20,"height_mm":3,"bridge_mm":0}]}).status_code == 422
+
+
 def test_texture_package_has_seamless_maps_and_manifest(tmp_path):
     import io
     import json

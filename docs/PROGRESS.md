@@ -5,7 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `cd60f47` (version `1.2.0`). T26 adds bounded dimensioned base attachment.
+  `2e37b88` (version `1.2.0`); the tested T27 increment is being committed.
+  T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
+  Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
   conservative binary STL repair through durable workflows. T21 adds bounded
   sequential LOD-set generation.
@@ -14,7 +16,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 confirm `cd60f47`; no local
+- **Remote/sync:** GitHub branch and draft PR #1 last confirmed `cd60f47`; the
+  T27 source increment has not yet been published.
+  No local
   commits are ahead. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
@@ -24,23 +28,31 @@
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 47 not started and 13 partial. Template
+  accepted; tool classifications are now 46 not started and 14 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
   partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T21,
   T24, T25, T26, T48 and T49 are partial; template classifications are unchanged. Aggregate
-  register counts: 127 not started, 38 partial, 4 automated-validation complete.
+  register counts: 126 not started, 39 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Implemented this increment:** B6-T26 adds a durable workflow node that sizes
+- **Implemented this increment:** B6-T27 adds a durable SVG-first workflow
+  source using the shared multi-contour/hole extrusion engine, supports
+  downstream mesh analysis, validates file size and node order, preserves the
+  SVG source and records workflow provenance. T27 remains partial: curves,
+  broader export and external slicer checks remain. B6-T26 adds a durable workflow node that sizes
   a rectangular or circular base from a closed binary STL footprint and uses
   the shared manifold Boolean engine to attach it at minimum Z. It reports
   dimensions and volume; source files remain unchanged. T26 remains partial
   because circular-base and external fit/slicer acceptance remain.
-- **Latest actual validation:** full Studio service suite passed 84/84 using a
-  workspace-local pytest temp base. T26 regression verifies the Boolean base
+- **Latest actual validation:** full Studio service suite passed 146/146 using a
+  workspace-local pytest temp base. T27 regression covers a nested-hole SVG,
+  downstream analysis, source preservation, the 256 KiB limit and invalid node
+  order. Full Vitest passed 152/152; `npm run build` passed with the existing
+  OCCT externalization and chunk-size warnings. Python compileall passed;
+  `cargo check --locked --offline` and `cargo fmt -- --check` passed. T26 regression verifies the Boolean base
   footprint, source-coordinate-unit reporting, manifold output and source
   preservation. Focused WorkflowEditor Vitest passed 8/8. `npm run build` passed
   (existing OCCT externalization and large-chunk warnings). Python compileall
@@ -62,8 +74,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** begin the next unblocked P1 mesh/printing or shared-engine
-  requirement. T20, T21, T25 and T26 are committed, published and documented in
+- **Current task:** commit the tested T27 increment; next continue an unblocked
+  reusable mesh/printing requirement while retaining the X11 physical-fit gate.
+  T20, T21, T25 and T26 are committed, published and documented in
   draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure

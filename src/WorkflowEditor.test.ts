@@ -44,6 +44,14 @@ describe('mesh workflow editing',()=>{
   expect(addWorkflowStep(steps,'add_base').at(-1)?.base_thickness).toBe(2);
   expect(()=>parseWorkflowSteps('[{"id":"base","operation":"add_base","base_shape":"rectangular","base_margin":-1,"base_thickness":2}]')).toThrow();
  });
+ it('validates bounded SVG extrusion as the first source-producing node',()=>{
+  const steps=parseWorkflowSteps('[{"id":"extrude","operation":"svg_extrude","width_mm":120,"height_mm":3,"bridge_mm":1},{"id":"check","operation":"analyze_stl","input":"extrude"}]');
+  expect(steps[0].width_mm).toBe(120);
+  expect(steps[1].input).toBe('extrude');
+  expect(addWorkflowStep([], 'svg_extrude')[0].height_mm).toBe(3);
+  expect(()=>parseWorkflowSteps('[{"id":"extrude","operation":"svg_extrude","width_mm":501,"height_mm":3,"bridge_mm":0}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"move","operation":"transform_stl"},{"id":"extrude","operation":"svg_extrude","width_mm":120,"height_mm":3,"bridge_mm":0}]')).toThrow();
+ });
  it('branches from transforms and reconnects removed nodes to their input',()=>{
   const initial=parseWorkflowSteps('[{"id":"move","operation":"transform_stl"},{"id":"check","operation":"analyze_stl","input":"move"}]');
   const added=addWorkflowStep(initial,'transform_stl');

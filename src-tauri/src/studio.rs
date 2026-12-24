@@ -1243,6 +1243,78 @@ pub async fn studio_extrude_svg(
 }
 
 #[tauri::command]
+pub async fn studio_submit_svg_workflow(
+    token: String,
+    svg_path: String,
+    steps: Value,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !steps
+        .as_array()
+        .is_some_and(|items| (1..=16).contains(&items.len()))
+        || steps.to_string().len() > 32768
+        || steps
+            .as_array()
+            .and_then(|items| items.first())
+            .and_then(|item| item.get("operation"))
+            .and_then(Value::as_str)
+            != Some("svg_extrude")
+    {
+        return Err("Invalid SVG workflow".into());
+    }
+    let stored_steps = steps.clone();
+    let path = Path::new(&svg_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 256 * 1024
+        || !path
+            .extension()
+            .is_some_and(|value| value.eq_ignore_ascii_case("svg"))
+    {
+        return Err("Choose an SVG up to 256 KiB".into());
+    }
+    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let mut bytes = Vec::new();
+        fs::File::open(svg_path)
+            .map_err(db_err)?
+            .take(256 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(db_err)?;
+        if bytes.len() > 256 * 1024 {
+            return Err("SVG exceeds 256 KiB".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        let result = response_json(
+            client
+                .post(format!("{BASE}/workflows/run"))
+                .bearer_auth(token)
+                .json(&json!({"sha256":hash,"steps":steps}))
+                .send()
+                .map_err(send_error)?,
+        )?;
+        Ok::<_, String>((result, hash))
+    })
+    .await
+    .map_err(db_err)??;
+    let job_id = result["id"]
+        .as_str()
+        .filter(|id| valid_id(id))
+        .ok_or("Invalid Studio job response")?;
+    db.0.lock().map_err(db_err)?.execute(
+        "INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,NULL,?2,'workflow',?3)",
+        params![job_id,hash,json!({"steps":stored_steps,"source":"svg"}).to_string()]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
 pub async fn studio_raster_vectorize(
     token: String,
     image_path: String,
