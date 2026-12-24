@@ -5,10 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published commit
-  `2b4e4c0` (version `1.2.0`, full B5 regression checkpoint). Remote PR head
-  matches. The current local follow-up adds cooperative cancellation while
-  parsing and building the sampled-deviation BVH, and avoids applying hidden
-  Blender-only UI parameters to other providers.
+  `9575deb` (version `1.2.0`, cancellable remesh diagnostics). Remote PR head
+  matches. The current local follow-up displays detected engine version and
+  capability metadata in Model Workshop without executable paths.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -21,9 +20,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd`, `7702acb`, `191955f`, `7b54fda` and `2b4e4c0` are published to
+- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd`, `7702acb`, `191955f`, `7b54fda`, `2b4e4c0` and `9575deb` are published to
   `codex/meshory-development`; draft PR #1 includes the provider and UI update.
-  No push-triggered Actions run was returned for `2b4e4c0`. Latest full Studio
+  No push-triggered Actions run was returned for `9575deb`. Latest full Studio
   service tests passed **200/200** in 226.45 seconds and full Vitest passed
   **153/153** in 12.06 seconds. Frontend build passed with existing OCCT
   externalization and chunk-size warnings. Ruff is not installed in the venv,
@@ -54,9 +53,9 @@
   focused Rust tests and `cargo check --lib` passed for the Tauri command
   boundary. No external engine has run. Next: test sampled deviation across
   varied geometry and define justified tolerance policy; real-engine acceptance
-  remains unavailable. Current follow-up adds cancellation checks during
-  bounded deviation input parsing and BVH construction; focused queue and
-  diagnostic tests passed 7/7, and the latest UI build plus focused tests passed.
+  remains unavailable. Current UI follow-up exposes safe engine version and
+  capability details without executable paths; latest build and focused UI
+  tests passed 4/4.
   The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.

@@ -1730,3 +1730,9 @@ selected engine, so stale hidden values do not block AutoRemesher or Instant
 Meshes submissions. The focused deviation/queue suite passed 7/7; frontend
 build and Studio UI tests passed 4/4. `studio-service/.pytest-service40-deviation-cancel`
 is temporary test output and excluded from source publication.
+
+Current local follow-up displays the selected worker's safe engine name,
+version and declared capabilities in Model Workshop. It omits executable
+paths. The production frontend build passed and the focused Studio test file
+passed 4/4 after the change. Outgoing file: `src/StudioWorkspace.tsx` plus this
+progress/sync record; generated user-owned `artifacts/` remains excluded.
