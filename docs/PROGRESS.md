@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `e5568f4` (version `1.2.0`, ASCII PLY convex-polygon conversion). Latest
-  remote remains `24c1bd2`; eleven commits are not synchronized, plus current
-  uncommitted indexed binary PLY polygon support.
+  `75a3ee1` (version `1.2.0`, validated indexed binary PLY polygons). Latest
+  remote remains `24c1bd2`; twelve commits are not synchronized. Current
+  increment fixes and tests cleanup of partially written segmentation ZIPs.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -46,14 +46,15 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** T24 indexed binary PLY conversion now also accepts bounded
-  3–32 vertex simple, planar, convex faces and fan-triangulates them through
-  the shared validator. Signed-index quad conversion and concave-face rejection
-  are covered; unsupported PLY schemas remain incomplete. The full service
-  suite passed **97/97** on Python 3.12.16 in 178.03 seconds using the short
-  workspace-local pytest base path. Next, continue the highest-priority
-  unblocked Stage B implementation after reviewing the finite register; do not
-  reopen completed Stage A scope.
+- **Current task:** T22 packaging creates a ZIP directly at its temporary
+  destination; cancellation after one part can leave an unusable partial file.
+  Exception cleanup is now implemented and its cancellation-during-packaging
+  regression passed **1/1**. T24's
+  bounded indexed binary PLY polygon support is committed at `75a3ee1`; the
+  full service suite passed **97/97** on Python 3.12.16 in 178.03 seconds.
+  Next: inspect B5 remaining operations and implement the next concrete
+  unblocked P1 gap; keep semantic segmentation and external format acceptance
+  clearly incomplete.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,

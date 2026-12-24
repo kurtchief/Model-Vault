@@ -62,27 +62,34 @@ def split_stl(source, destination, progress, cancelled):
     if len(parts) > 128:
         raise ValueError("Segmentation produced more than 128 parts")
     manifest = []
-    with ZipFile(destination,"x",compression=ZIP_DEFLATED) as package:
-        for index,part in enumerate(parts):
-            if cancelled():
-                raise Cancelled()
-            name = f"part-{index+1:03d}.stl"
-            data = b"Meshory segment".ljust(80,b"\0") + struct.pack("<I",len(part)) + b"".join(records[i] for i in part)
-            info = ZipInfo(name,(2000,1,1,0,0,0))
+    created = False
+    try:
+        with ZipFile(destination,"x",compression=ZIP_DEFLATED) as package:
+            created = True
+            for index,part in enumerate(parts):
+                if cancelled():
+                    raise Cancelled()
+                name = f"part-{index+1:03d}.stl"
+                data = b"Meshory segment".ljust(80,b"\0") + struct.pack("<I",len(part)) + b"".join(records[i] for i in part)
+                info = ZipInfo(name,(2000,1,1,0,0,0))
+                info.compress_type = ZIP_DEFLATED
+                package.writestr(info,data)
+                bounds = [[min(points[i][j][axis] for i in part for j in range(3)),
+                           max(points[i][j][axis] for i in part for j in range(3))] for axis in range(3)]
+                manifest.append({"file":name,"triangles":len(part),"sha256":hashlib.sha256(data).hexdigest(),"bounds":bounds})
+                progress(0.65+0.34*(index+1)/len(parts))
+            info = ZipInfo("manifest.json",(2000,1,1,0,0,0))
             info.compress_type = ZIP_DEFLATED
-            package.writestr(info,data)
-            bounds = [[min(points[i][j][axis] for i in part for j in range(3)),
-                       max(points[i][j][axis] for i in part for j in range(3))] for axis in range(3)]
-            manifest.append({"file":name,"triangles":len(part),"sha256":hashlib.sha256(data).hexdigest(),"bounds":bounds})
-            progress(0.65+0.34*(index+1)/len(parts))
-        info = ZipInfo("manifest.json",(2000,1,1,0,0,0))
-        info.compress_type = ZIP_DEFLATED
-        package.writestr(info,json.dumps({"version":1,"connectivity":"shared_exact_edge",
-                                         "source_sha256":source_digest.hexdigest(),
-                                         "source_triangles":count,
-                                         "output_triangles":sum(part["triangles"] for part in manifest),
-                                         "parts":manifest},
-                                         sort_keys=True,separators=(",",":")))
+            package.writestr(info,json.dumps({"version":1,"connectivity":"shared_exact_edge",
+                                             "source_sha256":source_digest.hexdigest(),
+                                             "source_triangles":count,
+                                             "output_triangles":sum(part["triangles"] for part in manifest),
+                                             "parts":manifest},
+                                             sort_keys=True,separators=(",",":")))
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
     progress(1)
     return {"format":"zip","parts":len(parts),"triangles":count,
             "source_sha256":source_digest.hexdigest()}

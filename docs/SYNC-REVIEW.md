@@ -1584,3 +1584,12 @@ transformed STL output. The implementation and tests were committed as
 `36a61fe`; the service suite passed 94/94 at that increment. The commit remains
 unpublished because the Codex usage-limit approval error blocked the prior
 publication request. No user assets or private system details are included.
+
+## Stage B T22 segmentation cancellation cleanup — 2026-12-24
+
+The binary STL segmentation writer now removes its own incomplete ZIP if
+cancellation or another exception occurs after packaging begins. The
+regression cancels after the first part is written and confirms that no
+destination remains; the focused service test passed 1/1 in 4.23 seconds.
+The change is a local synthetic-fixture test and contains no model-library or
+private infrastructure data.

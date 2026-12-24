@@ -2551,6 +2551,17 @@ def test_segmentation_exports_edge_connected_parts(tmp_path):
     source.write_bytes(data)
     with pytest.raises(Cancelled):
         split_stl(source, tmp_path / "partial.zip", lambda _:None, lambda:True)
+    calls = 0
+
+    def cancel_while_writing():
+        nonlocal calls
+        calls += 1
+        return calls >= 3
+
+    interrupted = tmp_path / "interrupted.zip"
+    with pytest.raises(Cancelled):
+        split_stl(source, interrupted, lambda _:None, cancel_while_writing)
+    assert not interrupted.exists()
 
 
 def test_invalid_input_and_retry_are_durable(tmp_path):
