@@ -2134,7 +2134,8 @@ test verifies the closed output, lower volume than the matching hole-free
 panel, fit metadata, unchanged uploaded image bytes, and parses the 3MF to
 check that every indexed edge is shared by two faces. Focused lightbox
 service coverage passed 2/2; the frontend suite passed 156/156 and its build
-passed in 12.34 seconds. The X06 enclosure, electrical components and physical
+passed in 12.34 seconds. The full Studio service suite subsequently passed
+229/229 in 285.39 seconds. The X06 enclosure, electrical components and physical
 mount compatibility remain unimplemented or externally unaccepted. Outgoing
 files are the image processor, X06 UI, service tests, E06/X06 register and
 catalog records, progress, and this sanitized review. No personal data,
