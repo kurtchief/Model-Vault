@@ -2554,17 +2554,36 @@ def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
             {"shape":"coaster", "diameter":70, "height":4, "rim_height":1,
              "rim_width":2.5, "text":"A7", "text_height":0.8},
         ]
+        for base in recipes:
+            for style in ("raised", "recessed"):
+                recipe = {**base, "text_style":style}
+                response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+                job = wait_for(client, response.json()["id"])
+                assert job["status"] == "completed", job["error"]
+                overlay = job["result"]["text_overlay"]
+                assert overlay["text"] == "A7"
+                if style == "raised":
+                    assert overlay["manifold_union"] is True
+                    assert overlay["raised_height_mm"] == recipe["text_height"]
+                else:
+                    assert overlay["manifold_difference"] is True
+                    assert overlay["cut_depth_mm"] == recipe["text_height"]
+                check = client.post("/v1/jobs", headers=AUTH, json={
+                    "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"]
+                assert report["signed_volume_mm3"] > 0
+                package = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+                package_job = wait_for(client, package.json()["id"])
+                assert package_job["status"] == "completed", package_job["error"]
+                assert package_job["result"]["format"] == "3mf"
+                assert client.get("/v1/artifacts/" + package_job["result"]["sha256"],
+                                  headers=AUTH).content.startswith(b"PK")
         for recipe in recipes:
-            response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
-            job = wait_for(client, response.json()["id"])
-            assert job["status"] == "completed", job["error"]
-            assert job["result"]["text_overlay"]["text"] == "A7"
-            assert job["result"]["text_overlay"]["manifold_union"] is True
-            check = client.post("/v1/jobs", headers=AUTH, json={
-                "operation":"inspect_print", "sha256":job["result"]["sha256"]})
-            report = wait_for(client, check.json()["id"])["result"]
-            assert report["closed_consistent_edges"]
-            assert report["signed_volume_mm3"] > 0
+            without_text = {key:value for key,value in recipe.items()
+                            if key not in {"text", "text_height"}}
+            assert client.post("/v1/print/primitives", headers=AUTH,
+                               json={**without_text, "text_style":"recessed"}).status_code == 422
 
 
 def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):

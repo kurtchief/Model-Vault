@@ -2162,3 +2162,13 @@ procedure for Blender 5.2.5 LTS Portable and a headless version check. It does
 not download software, modify the host, or hard-code a local executable path.
 The version and package size are linked to the official Blender archive index.
 This documentation makes no claim of Blender output acceptance.
+
+## Stage B X02/X05 recessed text — 2026-12-24
+
+Keychains and coasters now reuse the shared bounded font mask for either raised
+lettering (Manifold union) or recessed lettering (Manifold difference). Synthetic
+tests exercise both styles on both templates, inspect the closed STL topology,
+and verify corresponding 3MF artifacts. The outgoing files are the primitive
+schema/geometry, Studio controls, service regression and template/progress
+records. No user models, credentials, private paths, or generated artifacts are
+included. Physical strength, cup fit, and slicer acceptance remain open.
