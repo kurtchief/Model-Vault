@@ -342,7 +342,7 @@ export function StudioWorkspace(){
  async function runMeshEngine(){
   if(!connected||!selected||!selectedIsStl||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher))return;
   if((remesher!=='blender'||blenderOperation==='quad_remesh')&&(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25_000))return;
-  if(blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))return;
+  if(remesher==='blender'&&blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))return;
   if(!confirm('Send a copy of this model to the selected optional mesh engine? The source remains unchanged.'))return;
   setBusy(true);setError('');try{
    const engineParameters=blenderEngineParameters(blenderOperation,{targetFaces:targetQuads,ratio:decimateRatio,
@@ -636,7 +636,7 @@ export function StudioWorkspace(){
      {remesher==='blender'&&blenderOperation==='smooth'&&<><label>Iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label><label>Factor<input type="number" min="-1" max="1" step="0.05" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label></>}
      {remesher==='blender'&&blenderOperation==='transform'&&<p>Uses the scale and translation values above with zero rotation.</p>}
      {remesher==='blender'&&blenderOperation==='uv_unwrap'&&<p>Creates a smart UV layout using a fixed 0.02 island margin.</p>}
-     <button disabled={!connected||!selected||!selectedIsStl||busy||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher)||((remesher!=='blender'||blenderOperation==='quad_remesh')&&(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25000))||(blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))||(blenderOperation==='smooth'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||strength < -1||strength>1))} onClick={()=>void runMeshEngine()}>Run optional mesh operation</button>
+     <button disabled={!connected||!selected||!selectedIsStl||busy||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher)||((remesher!=='blender'||blenderOperation==='quad_remesh')&&(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25000))||(remesher==='blender'&&blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))||(remesher==='blender'&&blenderOperation==='smooth'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||strength < -1||strength>1))} onClick={()=>void runMeshEngine()}>Run optional mesh operation</button>
     </section>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>

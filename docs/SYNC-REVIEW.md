@@ -1717,3 +1717,16 @@ passed 200/200 in 226.45 seconds; the complete frontend suite passed 153/153
 in 12.06 seconds; production frontend build passed with existing OCCT
 externalization and chunk-size warnings. `artifacts/` remains untracked and
 excluded from outgoing files.
+
+The latest local follow-up adds cancellation checks while parsing bounded STL
+deviation inputs and constructing the BVH, so a cancelled remesh does not stay
+busy through diagnostic preparation. The seven focused deviation/queue tests
+passed after this change. Outgoing inventory is the deviation module, its
+service integration/regression tests, Processing Center reporting and progress
+documentation already listed above. No secrets or user data are involved.
+
+This cancellation follow-up also conditions Blender-only controls on the
+selected engine, so stale hidden values do not block AutoRemesher or Instant
+Meshes submissions. The focused deviation/queue suite passed 7/7; frontend
+build and Studio UI tests passed 4/4. `studio-service/.pytest-service40-deviation-cancel`
+is temporary test output and excluded from source publication.

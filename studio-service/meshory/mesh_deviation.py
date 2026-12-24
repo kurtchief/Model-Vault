@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from .mesh import Cancelled
+
 MAX_DEVIATION_TRIANGLES = 50_000
 SAMPLE_TRIANGLES = 128
 
@@ -21,7 +23,7 @@ class _Node:
     triangles: tuple[tuple[tuple[float, float, float], ...], ...] = ()
 
 
-def _read_triangles(path: Path) -> list[tuple[tuple[float, float, float], ...]] | None:
+def _read_triangles(path: Path, cancelled: Callable[[], bool]) -> list[tuple[tuple[float, float, float], ...]] | None:
     size = path.stat().st_size
     if size < 84:
         raise ValueError("Deviation input is not a binary STL")
@@ -33,7 +35,9 @@ def _read_triangles(path: Path) -> list[tuple[tuple[float, float, float], ...]] 
         if count > MAX_DEVIATION_TRIANGLES:
             return None
         triangles = []
-        for _ in range(count):
+        for index in range(count):
+            if index % 1024 == 0 and cancelled():
+                raise Cancelled()
             record = stream.read(50)
             if len(record) != 50:
                 raise ValueError("Deviation input is truncated")
@@ -50,14 +54,17 @@ def _bounds(triangles):
             tuple(max(point[axis] for tri in triangles for point in tri) for axis in range(3)))
 
 
-def _build(triangles):
+def _build(triangles, cancelled):
+    if cancelled():
+        raise Cancelled()
     low, high = _bounds(triangles)
     if len(triangles) <= 8:
         return _Node(low, high, triangles=tuple(triangles))
     axis = max(range(3), key=lambda value: high[value] - low[value])
     ordered = sorted(triangles, key=lambda tri: sum(point[axis] for point in tri) / 3)
     middle = len(ordered) // 2
-    return _Node(low, high, _build(ordered[:middle]), _build(ordered[middle:]))
+    return _Node(low, high, _build(ordered[:middle], cancelled),
+                 _build(ordered[middle:], cancelled))
 
 
 def _box_distance_sq(point, low, high):
@@ -143,20 +150,21 @@ def _samples(triangles):
 def sampled_surface_deviation(source: Path, output: Path,
                               cancelled: Callable[[], bool] = lambda: False) -> dict:
     """Return sampled bidirectional point-to-surface max/RMS diagnostics, or a skip reason."""
-    source_triangles = _read_triangles(source)
-    output_triangles = _read_triangles(output)
+    if cancelled():
+        raise Cancelled()
+    source_triangles = _read_triangles(source, cancelled)
+    output_triangles = _read_triangles(output, cancelled)
     if source_triangles is None or output_triangles is None:
         return {"status": "not_computed", "reason": "triangle_limit",
                 "max_distance": None, "rms_distance": None}
     if not source_triangles or not output_triangles:
         return {"status": "not_computed", "reason": "empty_mesh",
                 "max_distance": None, "rms_distance": None}
-    output_tree, source_tree = _build(output_triangles), _build(source_triangles)
+    output_tree, source_tree = _build(output_triangles, cancelled), _build(source_triangles, cancelled)
     source_samples, output_samples = _samples(source_triangles), _samples(output_triangles)
     squared = []
     for sample_index, point in enumerate(source_samples + output_samples):
         if sample_index % 32 == 0 and cancelled():
-            from .mesh import Cancelled
             raise Cancelled()
         tree = output_tree if sample_index < len(source_samples) else source_tree
         squared.append(_nearest_sq(point, tree))
