@@ -5,8 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest implementation
-  commit `217b856` (version `1.2.0`, X11 footprint progress refresh); T28 is
-  implemented and locally validated but not yet committed.
+  commit `b67555c` (version `1.2.0`, reusable T28 font-to-3D workflow).
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -17,8 +16,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 are synchronized at
-  `217b856`; T28 is in progress locally. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 were last confirmed at
+  `217b856`; the public-safe T28 commit is awaiting the next reviewed push.
+  Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
   `c42b5ee`; Windows validation #147 and Dependency audit #142 are in progress
@@ -83,7 +83,7 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** commit T28; next investigate the planned GLB compression
+- **Current task:** publish T28; next investigate the planned GLB compression
   capability T23 while keeping the separate semantic-segmentation gap in T22
   visible. T20, T21, T25, T26 and T27 are
   committed; T27 and X11 are synchronized and documented in
