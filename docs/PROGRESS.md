@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Latest code checkpoint:** `8eb523d`; cached remote is `9575deb`, with
-  47 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Latest code checkpoint before this increment:** `680bc83`; cached remote is `9575deb`, with
+  48 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
@@ -22,13 +22,15 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** full Studio service suite 229/229 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-full-x06-enclosure-20261224`, 292.66 s); Vitest
-  156/156; frontend production build passed (15.05 s) with existing OCCT path/crypto externalization and
+- **Latest validation:** full Studio service suite 230/230 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp-full-x09-inscription-20261224`, 293.85 s); Vitest
+  156/156; frontend production build passed (15.03 s) with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X06 can fuse an optional rear shell to its grayscale panel
+- **Current task:** X09 now offers a bounded raised inscription plaque built
+  from the shared Aileron mask and Manifold Boolean engine; recessed engraving
+  remains open. X06 can fuse an optional rear shell to its grayscale panel
   and cut four optional mounting holes through the whole assembly. Full service
   output includes closed 3MF edge checks; physical/light/electrical fit remain
   open. X10 now offers an optional

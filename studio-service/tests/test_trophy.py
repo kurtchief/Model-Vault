@@ -129,3 +129,15 @@ def test_trophy_optional_handles_are_fused_closed_and_reported(tmp_path):
     assert result["degenerate_triangles"] == 0
     assert result["triangles"] == assert_closed_stl(destination.read_bytes())
     assert result["bounds_max"][0] > recipe()["cup_diameter"] / 2 + 10
+
+
+def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
+    destination = tmp_path / "inscribed.stl"
+    result = create_trophy({**recipe(), "inscription":"MVP 2026"}, destination,
+                           lambda _: None, lambda: False)
+    assert result["fit_report"]["raised_inscription"] is True
+    assert result["fit_report"]["inscription_text"] == "MVP 2026"
+    assert result["fit_report"]["inscription_font"] == "Aileron Regular (Pillow bundled subset)"
+    assert result["fit_report"]["engraving"] is False
+    assert result["degenerate_triangles"] == 0
+    assert result["triangles"] == assert_closed_stl(destination.read_bytes())

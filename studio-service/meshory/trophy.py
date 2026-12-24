@@ -24,6 +24,8 @@ class Trophy(BaseModel):
     handles: bool = False
     handle_projection: Annotated[float, Field(ge=8, le=24)] = 14
     handle_tube_diameter: Annotated[float, Field(ge=3, le=6)] = 4
+    inscription: Annotated[str, Field(max_length=16, pattern=r"^[A-Za-z0-9 ._-]*$")] = ""
+    inscription_height: Annotated[float, Field(ge=0.4, le=1.0)] = 0.6
 
     @model_validator(mode="after")
     def validate_trophy(self):
@@ -33,6 +35,10 @@ class Trophy(BaseModel):
             raise ValueError("Trophy cup height must allow a printable floor and bowl wall")
         if self.base_height + self.stem_height + self.cup_height > 120:
             raise ValueError("Trophy height exceeds the supported 120 mm limit")
+        if self.inscription and self.base_diameter < 44:
+            raise ValueError("Trophy base needs at least 44 mm diameter for its inscription plaque")
+        if self.inscription and not any(character.isalnum() for character in self.inscription):
+            raise ValueError("Trophy inscription must include a letter or digit")
         return self
 
 
@@ -75,6 +81,15 @@ def _ring(radius, height, segments):
          radius * math.sin(math.tau * index / segments), height)
         for index in range(segments)
     ]
+
+
+def _box_triangles(x0, x1, y0, y1, z0, z1):
+    vertices = ((x0,y0,z0),(x1,y0,z0),(x1,y1,z0),(x0,y1,z0),
+                (x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1))
+    faces = ((0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),
+             (1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,0,4),(3,4,7))
+    for face in faces:
+        yield tuple(vertices[index] for index in face)
 
 
 def trophy_triangles(recipe: dict, cancelled=lambda: False):
@@ -152,12 +167,30 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
         with destination.open("xb") as output:
             created = True
             triangles = trophy_triangles(recipe, cancelled)
-            if recipe.get("handles"):
+            text_report = None
+            if recipe.get("handles") or recipe.get("inscription"):
                 from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
-                base = from_triangles(triangles)
-                left = from_triangles(_handle_triangles(recipe, -1, cancelled))
-                right = from_triangles(_handle_triangles(recipe, 1, cancelled))
-                solid = union_closed_meshes((base, left, right))
+                solid = from_triangles(triangles)
+                if recipe.get("inscription"):
+                    plaque_width = recipe["base_diameter"] * 0.4
+                    plaque_depth = recipe["base_diameter"] * 0.12
+                    center_x = -recipe["base_diameter"] * 0.29
+                    plaque = _box_triangles(center_x - plaque_width / 2,
+                                            center_x + plaque_width / 2,
+                                            -plaque_depth / 2, plaque_depth / 2,
+                                            recipe["base_height"], recipe["base_height"] + 1.2)
+                    solid = union_closed_meshes((solid, from_triangles(plaque)))
+                    from .text_overlay import add_text_overlay
+                    engraved, text_report = add_text_overlay(
+                        to_triangles(solid), recipe["inscription"], plaque_width - 2,
+                        plaque_depth - 1, recipe["base_height"] + 1.2,
+                        recipe.get("inscription_height", 0.6), center_x, 0,
+                        cancelled, lambda value: progress(0.2 + value * 0.2))
+                    solid = from_triangles(engraved)
+                if recipe.get("handles"):
+                    left = from_triangles(_handle_triangles(recipe, -1, cancelled))
+                    right = from_triangles(_handle_triangles(recipe, 1, cancelled))
+                    solid = union_closed_meshes((solid, left, right))
                 count = solid.num_tri()
                 if count > 100_000:
                     raise ValueError("Trophy handle result exceeds the triangle limit")
@@ -191,6 +224,9 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
             "handles": bool(recipe.get("handles")),
             "handle_projection_mm": recipe.get("handle_projection", 14) if recipe.get("handles") else None,
             "handle_tube_diameter_mm": recipe.get("handle_tube_diameter", 4) if recipe.get("handles") else None,
+            "raised_inscription": bool(recipe.get("inscription")),
+            "inscription_text": recipe.get("inscription") or None,
+            "inscription_font": text_report["font"] if text_report else None,
             "engraving": False,
         },
     }

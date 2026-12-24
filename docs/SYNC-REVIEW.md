@@ -2139,3 +2139,15 @@ cable access, and physical enclosure fit remain unimplemented or unaccepted. Out
 files are the image processor, X06 UI, service tests, E06/X06 register and
 catalog records, progress, and this sanitized review. No personal data,
 credentials or model-library content is included.
+
+## X09 raised inscription plaque — 2026-12-24
+
+X09 now accepts a bounded ASCII inscription and raises bundled Aileron text on
+a small plaque fused to the trophy base through Manifold. The STL regression
+checks text/font provenance, closed edges and zero degenerate facets. This
+feature is not recessed engraving; structural and physical acceptance also
+remain open. The full Studio suite passed 230/230 in 293.85 seconds, Vitest
+passed 156/156, and the frontend build passed in 15.03 seconds. Outgoing code is
+limited to the trophy schema/mesh, existing Studio editor, gallery and focused
+test, with sanitized catalog/register/progress entries. It contains no user
+data, private paths, credentials or proprietary model assets.
