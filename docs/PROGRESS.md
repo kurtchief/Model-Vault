@@ -3,7 +3,7 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `ef1b050`. Cached remote remains `9575deb`: 55 local
+  latest local commit `3d4ebe1`. Cached remote remains `9575deb`: 57 local
   commits ahead and zero cached remote-only commits. GitHub HTTPS previously
   failed DNS resolution; no retry or write occurred. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from changes.
@@ -11,34 +11,34 @@
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
 - **Stage B:** no milestone is fully accepted yet (0/17). The 92 template
-  classifications are mutually exclusive: 76 not started, 12 partial, 4 with
+  classifications are mutually exclusive: 76 not started, 11 partial, 5 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
   automated validation; 0 externally accepted. Functional estimate remains
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** Studio service full suite 230/230 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-full-x02-x05-engraving-verified-20261224`,
-  338.55 s); focused X02/X05 raised/recessed STL and 3MF regression 1/1; Vitest
-  156/156; frontend production build passed in 15.86 s with existing OCCT
+- **Latest validation:** Studio service full suite 231/231 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp-full-x05-art-relief-final-20261224`,
+  326.34 s); focused X02/X05 lettering and artwork regressions passed; Vitest
+  156/156; frontend production build passed in 20.17 s with existing OCCT
   path/crypto externalization and large-chunk warnings. Rust full suite passed
   218 tests with 8 ignored, plus 1 event-bus integration test; `cargo fmt
   --check` passed. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no installer packaging was run in this increment.
-- **Current task:** X02 keychains and X05 coasters now offer raised or recessed
-  Aileron inscriptions through the shared font-mask/Manifold union and
-  subtraction engine. Synthetic tests check closed STL topology, positive
-  volume, depth reporting, generated 3MF artifacts, and rejection of style
-  without text. Both templates remain partial because logo/art workflows and
-  external strength/cup-fit/slicer acceptance remain. X09 also supports raised
-  or recessed plaque inscription with handles, tested through STL and API 3MF.
-  The native Rust bridge now accepts X05 coaster and recessed X02/X05 recipes,
-  validates bounds and disallows a lettering style without text.
-- **Next tasks:** integrate bounded source-image relief into the X05 coaster
-  through content-addressed input and the existing local image pipeline; then
-  add a reusable SVG or raster capability to the next eligible template batch.
-  Continue B5 repair and Boolean-output validation.
+- **Current task:** X05 now offers content-addressed PNG/JPEG grayscale relief,
+  bounded to the rim opening and fused into the coaster. Synthetic tests verify
+  unchanged source bytes, fit report, closed STL, 3MF, and missing-source
+  rejection. X02/X05 support raised or recessed Aileron text through shared
+  font-mask/Manifold union and subtraction. X05 is the fifth template with
+  automated validation; 11 templates remain partial. Physical cup-fit and
+  representative slicer acceptance remain external. X09 also has tested
+  raised/recessed plaque inscription and fused handles. The native Rust bridge
+  validates image hashes and lettering settings for X05.
+- **Next tasks:** extract the X05 image relief composition into a shared bounded
+  image-to-mesh overlay engine and connect it to X02 keychain logo artwork;
+  then group the next template batch around reusable SVG/raster and mesh
+  capabilities. Continue B5 repair and Boolean-output validation.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport and GitHub HTTPS remain unavailable.
   Do not retry HTTPS until connectivity changes. No user action is required for
