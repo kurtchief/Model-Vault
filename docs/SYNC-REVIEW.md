@@ -2218,3 +2218,16 @@ Only the cutter implementation, gallery description, tests, template catalog,
 completion register, and this review are included. No user designs, private
 paths, credentials, or generated artifacts are included. Slicer and physical
 cutter acceptance remain external.
+
+## Stage B typed image-template bridge controls — 2026-12-24
+
+The Tauri Rust `ImageRecipe` used `deny_unknown_fields` but did not model the
+X01 magnet pocket/text settings or the X06 mounting-hole/rear-enclosure
+settings already submitted by the Studio UI. The typed bridge now accepts
+those bounded fields, supplies backward-compatible defaults, and validates
+the template-specific constraints before posting to the service. Focused Rust
+tests deserialize the representative UI payloads, check defaults, and reject
+an enclosure that cannot contain its wall. This validates the native request
+boundary only; the existing service tests cover generated geometry. Outgoing
+files are the Rust bridge, its unit tests, and this review. No user data,
+private paths, credentials, or generated artifacts are included.

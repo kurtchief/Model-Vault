@@ -151,10 +151,26 @@ pub struct ImageRecipe {
     template_id: Option<String>,
     #[serde(default = "default_border_mm")]
     border_mm: f64,
+    #[serde(default)]
+    mounting_holes: bool,
+    #[serde(default = "default_mount_hole_diameter_mm")]
+    mount_hole_diameter_mm: f64,
+    #[serde(default)]
+    enclosure_depth_mm: f64,
+    #[serde(default = "default_enclosure_wall_mm")]
+    enclosure_wall_mm: f64,
     #[serde(default = "default_image_base_color")]
     base_color: String,
     #[serde(default = "default_image_palette")]
     palette: Vec<String>,
+    #[serde(default = "default_magnet_diameter_mm")]
+    magnet_diameter_mm: f64,
+    #[serde(default = "default_magnet_depth_mm")]
+    magnet_depth_mm: f64,
+    #[serde(default = "default_magnet_count")]
+    magnet_count: u8,
+    #[serde(default)]
+    overlay_text: Option<String>,
 }
 
 fn default_scale_factor() -> u8 {
@@ -163,6 +179,26 @@ fn default_scale_factor() -> u8 {
 
 fn default_border_mm() -> f64 {
     6.0
+}
+
+fn default_mount_hole_diameter_mm() -> f64 {
+    2.4
+}
+
+fn default_enclosure_wall_mm() -> f64 {
+    2.4
+}
+
+fn default_magnet_diameter_mm() -> f64 {
+    6.0
+}
+
+fn default_magnet_depth_mm() -> f64 {
+    1.5
+}
+
+fn default_magnet_count() -> u8 {
+    2
 }
 
 fn default_image_base_color() -> String {
@@ -202,6 +238,21 @@ impl ImageRecipe {
                     && self.width_mm <= 150.0
                     && range(self.base_mm, 1.0, 10.0)
                     && self.relief_mm <= 5.0
+                    && range(self.magnet_diameter_mm, 3.0, 12.0)
+                    && range(self.magnet_depth_mm, 0.5, 5.0)
+                    && self.magnet_depth_mm < self.base_mm
+                    && (1..=4).contains(&self.magnet_count)
+                    && self.width_mm
+                        >= f64::from(self.magnet_count) * (self.magnet_diameter_mm + 4.0)
+                    && self.overlay_text.as_ref().is_none_or(|text| {
+                        !text.is_empty()
+                            && text.len() <= 24
+                            && text.bytes().any(|byte| byte.is_ascii_alphanumeric())
+                            && text
+                                .bytes()
+                                .all(|byte| byte.is_ascii_alphanumeric() || b" ._-".contains(&byte))
+                            && self.resolution >= 24
+                    })
             }
             Some("X06") => {
                 self.operation == "relief"
@@ -212,6 +263,13 @@ impl ImageRecipe {
                     && range(self.border_mm, 3.0, 20.0)
                     && self.width_mm > 2.0 * self.border_mm + 10.0
                     && self.resolution >= 32
+                    && (!self.mounting_holes
+                        || (range(self.mount_hole_diameter_mm, 2.0, 4.0)
+                            && self.border_mm >= self.mount_hole_diameter_mm + 1.0))
+                    && range(self.enclosure_depth_mm, 0.0, 80.0)
+                    && range(self.enclosure_wall_mm, 1.2, 5.0)
+                    && (self.enclosure_depth_mm == 0.0
+                        || self.enclosure_depth_mm >= self.enclosure_wall_mm + 3.0)
             }
             Some("X07") => {
                 self.operation == "relief"
@@ -248,6 +306,22 @@ impl ImageRecipe {
             && range(self.normal_strength, 0.1, 5.0)
             && template_valid
             && range(self.border_mm, 3.0, 20.0)
+            && range(self.mount_hole_diameter_mm, 2.0, 4.0)
+            && range(self.enclosure_depth_mm, 0.0, 80.0)
+            && range(self.enclosure_wall_mm, 1.2, 5.0)
+            && range(self.magnet_diameter_mm, 3.0, 12.0)
+            && range(self.magnet_depth_mm, 0.5, 5.0)
+            && (1..=4).contains(&self.magnet_count)
+            && (self.template_id.as_deref() == Some("X06")
+                || (!self.mounting_holes
+                    && self.mount_hole_diameter_mm == 2.4
+                    && self.enclosure_depth_mm == 0.0
+                    && self.enclosure_wall_mm == 2.4))
+            && (self.template_id.as_deref() == Some("X01")
+                || (self.magnet_diameter_mm == 6.0
+                    && self.magnet_depth_mm == 1.5
+                    && self.magnet_count == 2
+                    && self.overlay_text.is_none()))
             && [self.brightness, self.contrast, self.saturation]
                 .iter()
                 .all(|v| range(*v, 0.1, 3.0))
@@ -2470,6 +2544,43 @@ mod tests {
         assert!(recipe.valid());
         assert_eq!(recipe.border_mm, 6.0);
         assert_eq!(recipe.palette.len(), 3);
+        assert_eq!(recipe.magnet_diameter_mm, 6.0);
+        assert_eq!(recipe.magnet_depth_mm, 1.5);
+        assert_eq!(recipe.magnet_count, 2);
+        assert!(!recipe.mounting_holes);
+        assert_eq!(recipe.enclosure_depth_mm, 0.0);
+    }
+
+    #[test]
+    fn image_recipe_accepts_x01_and_x06_controls_sent_by_the_ui() {
+        let x01: ImageRecipe = serde_json::from_value(json!({
+            "operation":"relief", "width":512, "scale_factor":2,
+            "brightness":1.0, "contrast":1.0, "saturation":1.0,
+            "key_color":"#00FF00", "tolerance":30,
+            "width_mm":60.0, "base_mm":2.0, "relief_mm":1.5,
+            "resolution":96, "invert":false, "normal_strength":1.0,
+            "template_id":"X01", "border_mm":6.0,
+            "magnet_diameter_mm":6.0, "magnet_depth_mm":1.5,
+            "magnet_count":2, "overlay_text":"Sample Name"
+        }))
+        .unwrap();
+        assert!(x01.valid());
+
+        let x06: ImageRecipe = serde_json::from_value(json!({
+            "operation":"relief", "width":512, "scale_factor":2,
+            "brightness":1.0, "contrast":1.0, "saturation":1.0,
+            "key_color":"#00FF00", "tolerance":30,
+            "width_mm":120.0, "base_mm":1.2, "relief_mm":1.8,
+            "resolution":96, "invert":true, "normal_strength":1.0,
+            "template_id":"X06", "border_mm":6.0,
+            "mounting_holes":true, "mount_hole_diameter_mm":2.4,
+            "enclosure_depth_mm":15.0, "enclosure_wall_mm":2.4
+        }))
+        .unwrap();
+        assert!(x06.valid());
+        let mut invalid = x06;
+        invalid.enclosure_depth_mm = 3.0;
+        assert!(!invalid.valid());
     }
 
     #[test]
