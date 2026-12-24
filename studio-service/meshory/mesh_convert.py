@@ -443,12 +443,13 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
     coordinate_indices = tuple(names.index(axis) for axis in ("x", "y", "z"))
     face_index_format = "I" if face_element["properties"][0][2] == "uint" else "i"
     stride = struct.calcsize("<" + formats)
+    vertex_bytes = vertex_count * stride
+    body_bytes = size - header_bytes
     if (not 3 <= vertex_count <= MAX_EDIT_TRIANGLES * 3 or
             not 0 < face_count <= MAX_EDIT_TRIANGLES or
-            size - header_bytes != vertex_count * stride + face_count * 13):
+            not face_count * 13 <= body_bytes - vertex_bytes <= face_count * 129):
         raise ValueError("Indexed PLY counts or body size are outside supported bounds")
     digest = hashlib.sha256(header_raw)
-    created = False
     with source.open("rb") as stream:
         stream.seek(header_bytes)
         vertices = []
@@ -468,40 +469,59 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
                     raise ValueError("Indexed PLY contains non-finite or excessive properties")
             point = tuple(values[position] for position in coordinate_indices)
             vertices.append(point)
-        try:
-            with destination.open("xb") as output:
-                created = True
-                output.write(b"Meshory indexed binary PLY conversion".ljust(80, b"\0"))
-                output.write(struct.pack("<I", face_count))
-                for index in range(face_count):
-                    if index % 512 == 0:
-                        if cancelled():
-                            raise Cancelled()
-                        progress(0.45 + 0.54 * index / face_count)
-                    raw = stream.read(13)
-                    if len(raw) != 13:
-                        raise ValueError("Indexed PLY face data is truncated")
-                    digest.update(raw)
-                    record = struct.unpack("<B" + face_index_format * 3, raw)
-                    if record[0] != 3 or any(vertex < 0 or vertex >= vertex_count
-                                             for vertex in record[1:]):
-                        raise ValueError("Indexed PLY contains an invalid face index")
-                    triangle = [vertices[vertex] for vertex in record[1:]]
-                    face_normal = normal(triangle)
-                    if face_normal == (0.0, 0.0, 0.0):
-                        raise ValueError("Indexed PLY contains a degenerate triangle")
-                    output.write(struct.pack("<12fH", *face_normal,
-                                              *(coordinate for point in triangle for coordinate in point), 0))
-        except BaseException:
-            if created:
-                destination.unlink(missing_ok=True)
-            raise
+        triangles = []
+        for index in range(face_count):
+            if index % 512 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.45 + 0.25 * index / face_count)
+            count_raw = stream.read(1)
+            if len(count_raw) != 1:
+                raise ValueError("Indexed PLY face data is truncated")
+            digest.update(count_raw)
+            vertex_indices = count_raw[0]
+            if not 3 <= vertex_indices <= 32:
+                raise ValueError("Indexed PLY faces must contain 3 to 32 vertex indices")
+            raw = stream.read(vertex_indices * 4)
+            if len(raw) != vertex_indices * 4:
+                raise ValueError("Indexed PLY face data is truncated")
+            digest.update(raw)
+            indices = struct.unpack("<" + face_index_format * vertex_indices, raw)
+            if any(vertex < 0 or vertex >= vertex_count for vertex in indices):
+                raise ValueError("Indexed PLY contains an invalid face index")
+            face_triangles = _triangulate_convex_face([vertices[vertex] for vertex in indices])
+            if len(triangles) + len(face_triangles) > MAX_EDIT_TRIANGLES:
+                raise ValueError("Indexed PLY conversion exceeds 50,000 triangles")
+            triangles.extend(face_triangles)
+        if stream.read(1) or source.stat().st_size != size:
+            raise ValueError("Indexed PLY body size changed during conversion")
+
+    created = False
+    try:
+        with destination.open("xb") as output:
+            created = True
+            output.write(b"Meshory indexed binary PLY conversion".ljust(80, b"\0"))
+            output.write(struct.pack("<I", len(triangles)))
+            for index, triangle in enumerate(triangles):
+                if index % 512 == 0:
+                    if cancelled():
+                        raise Cancelled()
+                    progress(0.7 + 0.29 * index / len(triangles))
+                face_normal = normal(triangle)
+                if face_normal == (0.0, 0.0, 0.0):
+                    raise ValueError("Indexed PLY contains a degenerate triangle")
+                output.write(struct.pack("<12fH", *face_normal,
+                                          *(coordinate for point in triangle for coordinate in point), 0))
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
     if cancelled():
         destination.unlink(missing_ok=True)
         raise Cancelled()
     progress(1.0)
     return {"format": "stl", "source_encoding": "binary_indexed_ply",
-            "triangles": face_count, "vertices": vertex_count, "input_bytes": size,
+            "triangles": len(triangles), "vertices": vertex_count, "input_bytes": size,
             "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}
 
 

@@ -1559,6 +1559,17 @@ remain unsupported. Its face indices now support signed or unsigned 32-bit
 integer types, rejecting negative signed values. This local increment contains
 no user data or private system details.
 
+### Indexed binary PLY convex polygons
+
+Indexed binary PLY faces now support 3–32 indices for signed or unsigned
+32-bit integer schemas. Only simple, planar, convex polygons are
+fan-triangulated; malformed, concave, self-intersecting and out-of-range faces
+are rejected. A synthetic signed-index quad produces two triangles and a
+concave fixture fails safely. The full service suite passed 97/97 in 178.03
+seconds on Python 3.12.16 with the short workspace-local pytest base path.
+The bounded face count and output triangle count remain capped at 50,000; no
+private paths, credentials, model data or user data are included.
+
 ## Stage B E01 shape-level SVG affine transforms — 2026-12-24
 
 The shared contour engine parses `matrix`, `translate`, `scale`, `rotate` with

@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `b668e09` (version `1.2.0`, signed indexed PLY face indices). Latest remote
-  remains `24c1bd2`; ten commits are not synchronized, plus current uncommitted
-  ASCII PLY convex-polygon triangulation.
+  `e5568f4` (version `1.2.0`, ASCII PLY convex-polygon conversion). Latest
+  remote remains `24c1bd2`; eleven commits are not synchronized, plus current
+  uncommitted indexed binary PLY polygon support.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -46,12 +46,14 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Complete and validate bounded E07/T24 ASCII PLY polygon
-  conversion using the shared convex-planar face validator. Triangle and quad
-  inputs pass; concave faces are rejected, and scalar-property and signed
-  binary-index behavior remain covered. The complete service suite passes
-  97/97 after this addition; unsupported face schemas stay explicitly
-  incomplete.
+- **Current task:** T24 indexed binary PLY conversion now also accepts bounded
+  3–32 vertex simple, planar, convex faces and fan-triangulates them through
+  the shared validator. Signed-index quad conversion and concave-face rejection
+  are covered; unsupported PLY schemas remain incomplete. The full service
+  suite passed **97/97** on Python 3.12.16 in 178.03 seconds using the short
+  workspace-local pytest base path. Next, continue the highest-priority
+  unblocked Stage B implementation after reviewing the finite register; do not
+  reopen completed Stage A scope.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,

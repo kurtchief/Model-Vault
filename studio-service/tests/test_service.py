@@ -607,6 +607,30 @@ def test_binary_indexed_ply_conversion_preserves_shared_vertex_faces(tmp_path):
         rich_job = wait_for(client, response.json()["id"])
         assert rich_job["status"] == "completed", rich_job["error"]
         assert rich_job["result"]["vertices"] == 4 and rich_job["result"]["triangles"] == 2
+        quad_header = (b"ply\nformat binary_little_endian 1.0\nelement vertex 4\n"
+                       b"property float x\nproperty float y\nproperty float z\n"
+                       b"element face 1\nproperty list uchar int vertex_indices\nend_header\n")
+        quad_vertices = b"".join(struct.pack("<3f", *point) for point in
+                                  ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)))
+        quad_data = quad_header + quad_vertices + struct.pack("<Biiii", 4, 0, 1, 2, 3)
+        quad_digest = upload(client, quad_data)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":quad_digest})
+        quad_job = wait_for(client, response.json()["id"])
+        assert quad_job["status"] == "completed", quad_job["error"]
+        assert quad_job["result"]["triangles"] == 2
+        concave_header = (b"ply\nformat binary_little_endian 1.0\nelement vertex 5\n"
+                          b"property float x\nproperty float y\nproperty float z\n"
+                          b"element face 1\nproperty list uchar uint vertex_indices\nend_header\n")
+        concave_vertices = b"".join(struct.pack("<3f", *point) for point in
+                                     ((0, 0, 0), (2, 0, 0), (1, 1, 0), (2, 2, 0), (0, 2, 0)))
+        concave_data = concave_header + concave_vertices + struct.pack(
+            "<BIIIII", 5, 0, 1, 2, 3, 4)
+        concave_digest = upload(client, concave_data)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":concave_digest})
+        concave_job = wait_for(client, response.json()["id"])
+        assert concave_job["status"] == "failed" and "convex" in concave_job["error"].lower()
         invalid = header + vertices + struct.pack("<BIII", 3, 0, 1, 9) + struct.pack("<BIII", 3, 0, 2, 3)
         bad_digest = upload(client, invalid)
         response = client.post("/v1/jobs", headers=AUTH,
