@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD before this increment:** `5b03a4c`; cached remote is `9575deb`, with
-  39 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Latest code commit:** `88220ce`; cached remote is `9575deb`, with
+  40 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
