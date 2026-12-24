@@ -28,7 +28,9 @@
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X09 now offers optional bounded fused side handles, backed by
+- **Current task:** X15 output cleanup now removes partial STL files after
+  cancellation or post-write validation failure; the two focused X15 service
+  tests pass. X09 also offers optional bounded fused side handles, backed by
   the existing Manifold engine. A closed-mesh test checks the union and output
   envelope; the editor exposes the handle dimensions. Engraving remains missing.
   Blender remains absent from PATH and checked standard locations; portable

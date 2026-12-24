@@ -2098,3 +2098,15 @@ Outgoing source is limited to `studio-service/meshory/trophy.py`,
 `studio-service/meshory/print_gallery.py`, `studio-service/tests/test_trophy.py`
 and `src/StudioWorkspace.tsx`, with public-safe template and progress records.
 No private paths, credentials, model assets, or host settings are present.
+
+## X15 interrupted-output cleanup — 2026-12-24
+
+Decorative insert STL creation now removes the output if cancellation or
+post-write STL precision validation fails. A focused synthetic cancellation
+test confirms no partial destination remains; both X15 service tests passed
+with repository-local pytest temporary storage. This is failure-recovery
+coverage, not physical insert-fit acceptance. Outgoing files are
+`studio-service/meshory/decorative_insert.py`,
+`studio-service/tests/test_service.py`, and sanitized catalog/register/progress
+entries. No user files, production data, credentials or host paths are
+included.

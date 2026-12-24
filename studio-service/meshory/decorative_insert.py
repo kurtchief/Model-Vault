@@ -46,16 +46,23 @@ def create_insert(recipe, destination, progress, cancelled):
     image.putdata(values)
     triangles = list(relief_triangles(image, {"resolution":size,"max_rows":size,"width_mm":width,
         "depth_mm":depth,"base_mm":recipe["base"],"relief_mm":recipe["relief"],"invert":False}))
-    with destination.open("xb") as output:
-        output.write(b"Meshory decorative insert mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
-        for i, points in enumerate(triangles):
-            if i % 1024 == 0:
-                if cancelled():
-                    raise Cancelled()
-                progress(0.8*i/len(triangles))
-            output.write(struct.pack("<12fH", *normal(points), *(v for p in points for v in p), 0))
-    result = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.8+0.2*p), cancelled)
-    if result["degenerate_triangles"]:
-        raise ValueError("Insert dimensions exceed STL precision")
+    created = False
+    try:
+        with destination.open("xb") as output:
+            created = True
+            output.write(b"Meshory decorative insert mm".ljust(80,b"\0") + struct.pack("<I",len(triangles)))
+            for i, points in enumerate(triangles):
+                if i % 1024 == 0:
+                    if cancelled():
+                        raise Cancelled()
+                    progress(0.8*i/len(triangles))
+                output.write(struct.pack("<12fH", *normal(points), *(v for p in points for v in p), 0))
+        result = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.8+0.2*p), cancelled)
+        if result["degenerate_triangles"]:
+            raise ValueError("Insert dimensions exceed STL precision")
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
     return {**result,"format":"stl","units":"mm","template":"X15",
             "fit_report":{"width_mm":width,"depth_mm":depth,"clearance_per_side_mm":recipe["clearance"]}}

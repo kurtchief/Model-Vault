@@ -2585,6 +2585,23 @@ def test_decorative_insert_respects_opening_and_pattern(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_decorative_insert_cancellation_removes_partial_output(tmp_path):
+    from meshory.decorative_insert import create_insert
+    destination = tmp_path / "cancelled-insert.stl"
+    calls = 0
+
+    def cancel_during_write():
+        nonlocal calls
+        calls += 1
+        return calls > 64
+
+    recipe = {"opening_width":40,"opening_depth":30,"clearance":0.3,
+              "base":2,"relief":1,"pattern":"diamond","repeats":4}
+    with pytest.raises(Cancelled):
+        create_insert(recipe, destination, lambda _: None, cancel_during_write)
+    assert not destination.exists()
+
+
 def test_schedules_validate_pause_and_delete(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, stl())
