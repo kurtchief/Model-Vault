@@ -313,6 +313,12 @@ def ply_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
             header_bytes += len(line)
             if lines[-1] == "end_header":
                 break
+        if (header_bytes <= 16 * 1024 and len(lines) == 9 and
+                lines[0:2] == ["ply", "format binary_little_endian 1.0"] and
+                lines[3:6] == ["property float x", "property float y", "property float z"] and
+                lines[7:9] == ["property list uchar uint vertex_indices", "end_header"]):
+            return _binary_indexed_ply_to_stl(source, destination, size, header_raw,
+                                               header_bytes, lines, progress, cancelled)
         if header_bytes > 16 * 1024 or len(lines) != 12:
             raise ValueError("PLY schema is unsupported")
         if lines[0:2] != ["ply", "format binary_little_endian 1.0"]:
@@ -384,6 +390,73 @@ def ply_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
     return {"format": "stl", "triangles": face_count, "vertices": vertex_count,
             "input_bytes": size, "output_bytes": destination.stat().st_size,
             "source_sha256": digest.hexdigest()}
+
+
+def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
+                               header_raw: bytes, header_bytes: int,
+                               lines: list[str], progress, cancelled) -> dict:
+    """Convert binary little-endian XYZ vertices with indexed triangle faces."""
+    try:
+        vertex_count = int(lines[2].split()[2])
+        face_count = int(lines[6].split()[2])
+    except (IndexError, ValueError):
+        raise ValueError("PLY element counts are invalid") from None
+    if (not 3 <= vertex_count <= MAX_EDIT_TRIANGLES * 3 or
+            not 0 < face_count <= MAX_EDIT_TRIANGLES or
+            size - header_bytes != vertex_count * 12 + face_count * 13):
+        raise ValueError("Indexed PLY counts or body size are outside supported bounds")
+    digest = hashlib.sha256(header_raw)
+    created = False
+    with source.open("rb") as stream:
+        stream.seek(header_bytes)
+        vertices = []
+        for index in range(vertex_count):
+            if index % 1024 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(0.1 + 0.35 * index / vertex_count)
+            raw = stream.read(12)
+            if len(raw) != 12:
+                raise ValueError("Indexed PLY vertex data is truncated")
+            digest.update(raw)
+            point = struct.unpack("<3f", raw)
+            if not all(math.isfinite(value) and abs(value) <= 1e30 for value in point):
+                raise ValueError("Indexed PLY contains non-finite or excessive coordinates")
+            vertices.append(point)
+        try:
+            with destination.open("xb") as output:
+                created = True
+                output.write(b"Meshory indexed binary PLY conversion".ljust(80, b"\0"))
+                output.write(struct.pack("<I", face_count))
+                for index in range(face_count):
+                    if index % 512 == 0:
+                        if cancelled():
+                            raise Cancelled()
+                        progress(0.45 + 0.54 * index / face_count)
+                    raw = stream.read(13)
+                    if len(raw) != 13:
+                        raise ValueError("Indexed PLY face data is truncated")
+                    digest.update(raw)
+                    record = struct.unpack("<BIII", raw)
+                    if record[0] != 3 or any(vertex >= vertex_count for vertex in record[1:]):
+                        raise ValueError("Indexed PLY contains an invalid face index")
+                    triangle = [vertices[vertex] for vertex in record[1:]]
+                    face_normal = normal(triangle)
+                    if face_normal == (0.0, 0.0, 0.0):
+                        raise ValueError("Indexed PLY contains a degenerate triangle")
+                    output.write(struct.pack("<12fH", *face_normal,
+                                              *(coordinate for point in triangle for coordinate in point), 0))
+        except BaseException:
+            if created:
+                destination.unlink(missing_ok=True)
+            raise
+    if cancelled():
+        destination.unlink(missing_ok=True)
+        raise Cancelled()
+    progress(1.0)
+    return {"format": "stl", "source_encoding": "binary_indexed_ply",
+            "triangles": face_count, "vertices": vertex_count, "input_bytes": size,
+            "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}
 
 
 def _ascii_ply_to_stl(source: Path, destination: Path, size: int,

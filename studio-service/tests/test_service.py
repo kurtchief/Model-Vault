@@ -539,6 +539,33 @@ def test_ascii_ply_triangle_conversion_is_deterministic_and_bounded(tmp_path):
         assert failed["status"] == "failed" and "index" in failed["error"].lower()
 
 
+def test_binary_indexed_ply_conversion_preserves_shared_vertex_faces(tmp_path):
+    header = (b"ply\nformat binary_little_endian 1.0\nelement vertex 4\n"
+              b"property float x\nproperty float y\nproperty float z\n"
+              b"element face 2\nproperty list uchar uint vertex_indices\nend_header\n")
+    vertices = b"".join(struct.pack("<3f", *point) for point in
+                       ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)))
+    faces = struct.pack("<BIII", 3, 0, 1, 2) + struct.pack("<BIII", 3, 0, 2, 3)
+    source = header + vertices + faces
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":digest})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["source_encoding"] == "binary_indexed_ply"
+        assert job["result"]["source_sha256"] == digest
+        assert job["result"]["vertices"] == 4 and job["result"]["triangles"] == 2
+        output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        assert struct.unpack_from("<I", output, 80)[0] == 2
+        invalid = header + vertices + struct.pack("<BIII", 3, 0, 1, 9) + struct.pack("<BIII", 3, 0, 2, 3)
+        bad_digest = upload(client, invalid)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":bad_digest})
+        failed = wait_for(client, response.json()["id"])
+        assert failed["status"] == "failed" and "index" in failed["error"].lower()
+
+
 def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tmp_path):
     source = (b"# synthetic OBJ\no square\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
               b"f -4 -3 -2 -1\n")

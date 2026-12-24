@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `352f22f` (version `1.2.0`, bounded OBJ-to-STL). Latest remote remains
-  `24c1bd2`; four commits are not synchronized, plus current uncommitted OBJ
-  convex-polygon extension and documentation.
+  `f4b47cc` (version `1.2.0`, validated convex OBJ polygon import). Latest
+  remote remains `24c1bd2`; five commits are not synchronized, plus current
+  uncommitted shared-index binary PLY support and documentation.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -21,7 +21,7 @@
 - **Remote/sync:** Draft PR #1 is at `24c1bd2`. Windows validation #155 passed
   153/153 and dependency audit #150 passed for body/gap invariance. The local
   M3/socket, E01 and T24 format work is not in a new hosted run. The latest full
-  local service suite: 96/96 passed on Python 3.12.16 using a short
+  local service suite: 97/97 passed on Python 3.12.16 using a short
   workspace-local pytest
   base path; the normal sandbox temp prefix reproduced WinError 3 on two
   unrelated provider tests because the longer paths exceed the Windows API
@@ -46,12 +46,12 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Complete and validate bounded OBJ → STL convex polygon
-  support. The importer now checks planarity, convexity, self-intersection,
-  degenerate fan triangles, face and file limits, relative vertex indices,
-  source checksum and cancellation cleanup. A deterministic synthetic quad
-  regression and the full 96-test service suite pass. Next extend standard
-  mesh-format coverage only within explicit schema and size bounds.
+- **Current task:** Finish and validate indexed binary PLY → STL support in
+  E07/T24. It reuses the existing queue operation, preserves shared vertex
+  indices and source checksums, and bounds counts, body size and cancellation.
+  Focused PLY tests and the full 97-test service suite pass. Continue T24 with
+  the next bounded interchange schema, keeping unsupported properties and
+  external DCC compatibility distinctly tracked.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,

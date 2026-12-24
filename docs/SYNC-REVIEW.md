@@ -1533,11 +1533,21 @@ subset: XYZ-only scalar vertex records, followed by indexed triangle faces.
 It validates declared counts, finite bounded coordinates, row sizes, indices,
 declared end-of-file, cancellation and source stability, then writes
 deterministic binary STL while preserving the source artifact and reporting its
-SHA-256. Binary PLY conversion remains unchanged. A synthetic regression checks
-repeatable output and invalid-index rejection; the full 95-test service suite
-passes locally. Arbitrary PLY properties, polygon triangulation and other
-formats remain unsupported. No user data or private infrastructure information
-is included.
+SHA-256. Existing binary PLY conversion remains unchanged. A synthetic
+regression checks repeatable output and invalid-index rejection; the full
+service suite passes locally. Arbitrary PLY properties, polygon triangulation
+and other formats remain unsupported. No user data or private infrastructure
+information is included.
+
+### Shared-index binary PLY support
+
+The existing `ply_to_stl` operation also accepts a bounded little-endian PLY
+schema with shared XYZ float vertices and indexed triangle faces. It checks
+declared body size, finite coordinate bounds, triangle indices, degeneracy,
+cancellation and source checksum. Synthetic output and invalid-index cases
+pass; the full 97-test service suite passes. Other binary PLY property layouts
+remain unsupported. This local increment contains no user data or private
+system details.
 
 ## Stage B E01 shape-level SVG affine transforms — 2026-12-24
 
