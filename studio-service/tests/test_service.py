@@ -162,6 +162,12 @@ def test_quad_remesh_job_fails_cleanly_when_optional_engine_is_unavailable(tmp_p
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "failed"
         assert job["error"] == "Optional AutoRemesher engine is unavailable"
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "quad_remesh", "sha256": source_hash,
+                                     "target_quads": 100, "remesher": "instant_meshes"})
+        instant_job = wait_for(client, response.json()["id"])
+        assert instant_job["status"] == "failed"
+        assert instant_job["error"] == "Optional Instant Meshes engine is unavailable"
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
 
 
@@ -248,6 +254,45 @@ def test_blender_mesh_job_routes_to_shared_provider_and_publishes_obj(tmp_path, 
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
         derived = client.get("/v1/artifacts/" + result["result"]["sha256"], headers=AUTH).content
         assert b"mtllib" not in derived
+
+
+def test_instant_meshes_selection_routes_to_its_provider(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.queue as queue_module
+
+    engine = MeshEngine("instant_meshes", "Instant Meshes", Path(sys.executable),
+                        "synthetic test", ("quad_remesh",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                  "f 1 2 3 4\n").encode()
+    observed = []
+
+    def synthetic_runner(received_engine, input_path, _scratch, target, _timeout,
+                         progress, _cancelled, validate, publish):
+        assert input_path.read_bytes() == source_obj
+        assert received_engine.id == "instant_meshes" and target == 200
+        output = input_path
+        validation = validate(output)
+        assert validation["valid"] and validation["quad_faces"] == 1
+        import hashlib
+        checksum = hashlib.sha256(output.read_bytes()).hexdigest()
+        result = publish(output, checksum, {"validation": validation})
+        observed.append(received_engine.id)
+        progress(1)
+        return {"sha256": checksum, "validation": validation, **result}
+
+    monkeypatch.setattr(queue_module, "run_instant_meshes", synthetic_runner)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source_obj)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "quad_remesh", "sha256": source_hash,
+                                     "target_quads": 200, "remesher": "instant_meshes"})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed"
+        assert observed == ["instant_meshes"]
+        assert job["result"]["validation"]["quad_faces"] == 1
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
 
 
 def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):

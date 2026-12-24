@@ -9,6 +9,7 @@ import pytest
 from meshory.mesh import Cancelled
 from meshory.mesh_engines import (MeshEngine, _windows_blender_candidates,
                                   autoremesher_arguments, discover_mesh_engines,
+                                  instant_meshes_arguments,
                                   run_mesh_engine)
 
 
@@ -38,6 +39,23 @@ def test_autoremesher_arguments_reject_out_of_bounds_options(tmp_path, kwargs):
     with pytest.raises(ValueError):
         autoremesher_arguments(tmp_path / "a.obj", tmp_path / "b.obj",
                                tmp_path / "report.txt", **kwargs)
+
+
+def test_instant_meshes_arguments_follow_deterministic_batch_cli(tmp_path):
+    source, output = tmp_path / "input.obj", tmp_path / "output.obj"
+    assert instant_meshes_arguments(source, output, 8000, 45, 3) == [
+        "--output", str(output), "--faces", "8000", "--deterministic",
+        "--crease", "45", "--smooth", "3", str(source)]
+
+
+@pytest.mark.parametrize("target,crease,smooth", [
+    (3, 90, 2), (25_001, 90, 2), (100, -1, 2), (100, 181, 2),
+    (100, 90, -1), (100, 90, 11), (100, 90, True),
+])
+def test_instant_meshes_arguments_reject_out_of_bounds_settings(tmp_path, target, crease, smooth):
+    with pytest.raises(ValueError):
+        instant_meshes_arguments(tmp_path / "input.obj", tmp_path / "output.obj",
+                                 target, crease, smooth)
 
 
 def test_engine_discovery_uses_config_and_path_without_exposing_executable(tmp_path):

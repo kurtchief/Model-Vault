@@ -32,7 +32,7 @@ from .mesh_archive import compress_stl
 from .glb_batch import compress_glb_batch
 from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
                            stl_to_obj, stl_to_ply, ply_to_stl)
-from .mesh_engines import MeshEngine, run_autoremesher
+from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
 from .blender_adapter import run_blender_operation
 
 
@@ -656,10 +656,12 @@ class Queue:
                     self.artifacts, request, progress, cancelled,
                     publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
             elif request["operation"] == "quad_remesh":
+                engine_id = request.get("remesher", "autoremesher")
                 engine = next((item for item in self.mesh_engines
-                               if item.id == "autoremesher" and item.available), None)
+                               if item.id == engine_id and item.available), None)
                 if engine is None:
-                    raise ValueError("Optional AutoRemesher engine is unavailable")
+                    engine_name = "AutoRemesher" if engine_id == "autoremesher" else "Instant Meshes"
+                    raise ValueError(f"Optional {engine_name} engine is unavailable")
                 obj_to_stl(source, converted, lambda _p: None, cancelled)
                 converted.unlink(missing_ok=True)
                 copy_obj_without_material_libraries(source, engine_input, cancelled)
@@ -686,10 +688,10 @@ class Queue:
                     shutil.copyfile(path, temp)
                     return {"format": "obj", "target_quads": request["target_quads"]}
 
-                result = run_autoremesher(
-                    engine, engine_input, self.artifacts, request["target_quads"],
-                    self.mesh_engine_timeout_seconds,
-                    progress, cancelled, validate_remesh, publish_remesh)
+                runner = run_autoremesher if engine_id == "autoremesher" else run_instant_meshes
+                result = runner(engine, engine_input, self.artifacts, request["target_quads"],
+                                self.mesh_engine_timeout_seconds, progress, cancelled,
+                                validate_remesh, publish_remesh)
             elif request["operation"] == "blender_mesh":
                 engine = next((item for item in self.mesh_engines
                                if item.id == "blender" and item.available), None)

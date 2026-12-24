@@ -95,6 +95,38 @@ def run_autoremesher(engine: MeshEngine, input_path: Path, scratch_root: Path,
                            validate_output, publish_output)
 
 
+def instant_meshes_arguments(input_path: Path, output_path: Path, target_faces: int,
+                             crease_degrees: float = 90.0, smooth_iterations: int = 2) -> list[str]:
+    """Build Instant Meshes' documented deterministic batch command."""
+    if not 4 <= target_faces <= 25_000:
+        raise ValueError("Target face count is outside supported bounds")
+    if not 0 <= crease_degrees <= 180:
+        raise ValueError("Crease angle is outside supported bounds")
+    if not isinstance(smooth_iterations, int) or isinstance(smooth_iterations, bool) or not 0 <= smooth_iterations <= 10:
+        raise ValueError("Smoothing iterations are outside supported bounds")
+    if "\0" in str(input_path) or "\0" in str(output_path) or input_path == output_path:
+        raise ValueError("Instant Meshes paths must be distinct and valid")
+    return ["--output", str(output_path), "--faces", str(target_faces),
+            "--deterministic", "--crease", str(crease_degrees),
+            "--smooth", str(smooth_iterations), str(input_path)]
+
+
+def run_instant_meshes(engine: MeshEngine, input_path: Path, scratch_root: Path,
+                       target_faces: int, timeout_seconds: int,
+                       progress: Callable[[float], None], cancelled: Callable[[], bool],
+                       validate_output: Callable[[Path], dict],
+                       publish_output: Callable[[Path, str, dict], dict],
+                       crease_degrees: float = 90.0, smooth_iterations: int = 2) -> dict:
+    """Run Instant Meshes deterministic OBJ batch mode through shared isolation."""
+    def build(source, output):
+        return instant_meshes_arguments(source, output, target_faces,
+                                        crease_degrees, smooth_iterations)
+
+    return run_mesh_engine(engine, input_path, scratch_root, "remeshed.obj", build,
+                           timeout_seconds, 64 * 1024 * 1024, progress, cancelled,
+                           validate_output, publish_output)
+
+
 def _version(executable: Path, arguments: tuple[str, ...]) -> str | None:
     try:
         result = subprocess.run([str(executable), *arguments], cwd=executable.parent,

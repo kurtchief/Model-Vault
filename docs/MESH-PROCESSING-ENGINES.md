@@ -16,10 +16,11 @@ features do not depend on them. No engine was installed or run on this host.
 | Open3D | Strong triangle mesh, point-cloud, registration, cleanup and decimation utilities; it does not provide the quad remeshing target by itself. | Windows/Linux wheels and C++ binaries; Python/C++ headless and remote service use are practical. CPU package exists; GPU support depends on build and operation. | MIT. | Prebuilt packages are larger than a small Python module and package size varies by platform. Good future validation/point-cloud adapter, not the B5 quad provider. |
 | Trimesh and existing Manifold3D | Trimesh is a maintained pure-Python triangle mesh library; Manifold3D already supplies validated Boolean operations. Neither is an automatic quad-remeshing engine. | Trimesh works on Windows/Linux and is headless. Manifold3D is already integrated in the service. | Trimesh is MIT; Manifold3D is pinned in the service with its existing license record. | Low integration cost for triangle validation and conversion; useful shared building blocks, not a T19 replacement. |
 
-The first adapter target is **AutoRemesher** because it has a documented
-headless CLI and direct quad controls under a permissive top-level license.
-Blender is the broader second provider for UV and general mesh workflows.
-Instant Meshes remains a benchmark/fallback candidate. No engine is bundled
+AutoRemesher has the first CLI adapter because it has direct target-quad
+controls under a permissive top-level license. Blender is the broader provider
+for UV and general mesh workflows. Instant Meshes now has a deterministic
+batch CLI adapter with target faces, crease and smoothing settings; its
+distinct field-aligned behavior remains a benchmark candidate. No engine is bundled
 until third-party notices, binary provenance, package size and security checks
 are resolved.
 

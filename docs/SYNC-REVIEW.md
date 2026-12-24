@@ -1662,3 +1662,9 @@ or credentials are included in this diff.
 Both external OBJ paths validate and strip material-library references from
 isolated inputs and outputs before processing or publication. MTL files and
 textures are not followed or included in the published geometry artifact.
+
+The current uncommitted Instant Meshes increment adds documented deterministic
+batch arguments and an explicit provider selector for the existing quad-remesh
+job. Its candidate-specific synthetic validation is included in the 38/38
+filtered provider/API run. No executable was found or run, and the change
+contains no binaries or private data.

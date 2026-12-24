@@ -5,10 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `71a7088` (version `1.2.0`, remesh cancellation/availability coverage).
-  Local and GitHub heads matched at `71a7088` after push. The current local
-  increment adds reusable Blender headless OBJ jobs and configurable engine
-  timeout.
+  `a3695d7` (version `1.2.0`, optional Blender mesh processing jobs). Local
+  and GitHub heads matched at `a3695d7` after push. The current local
+  increment adds selectable Instant Meshes quad remeshing.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -21,12 +20,12 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Commits `a926e6f`, `26702dd`, `09e1421`, `58173ed` and
-  `71a7088` are pushed; draft PR #1 includes the AutoRemesher increments.
-  GitHub Actions reports no push-triggered run for `71a7088`. Windows validation
+- **Remote/sync:** Commits `a926e6f`, `26702dd`, `09e1421`, `58173ed`,
+  `71a7088` and `a3695d7` are pushed; draft PR #1 includes the mesh provider
+  increments. GitHub Actions reports no push-triggered run for `a3695d7`.
+  Windows validation
   #155 passed 153/153 and dependency audit #150 passed for
-  body/gap invariance. No hosted run for `f43b806` had reported at the last
-  check. The latest full
+  body/gap invariance. The latest full
   local service and engine suite before the newest focused cases: 114/114
   passed on Python 3.12.16 using a short workspace-local pytest
   base path; the normal sandbox temp prefix reproduced WinError 3 on two
@@ -52,17 +51,12 @@
 - **Current task:** Optional B5 mesh-engine infrastructure. The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.
-  Synthetic tests verify discovery, public capability reporting, source
-  preservation, validation-before-publish, cancellation, timeout and scratch
-  cleanup; they do not prove a real external engine ran. Discovery/runner tests
-  passed **9/9**. AutoRemesher CLI argument validation passes in a combined
-  **17/17** focused provider suite. The latest filtered provider/API regression
-  run passed **22/22** with an injected synthetic provider, including durable
-  cancellation and unavailable-engine paths. Blender adapter and timeout
-  settings tests pass **28/28** in the latest filtered suite. No external
-  engine has run. Blender adapter, AutoRemesher queue, timeout and API tests
-  pass **29/29** in the latest filtered suite. Current task: add geometric
-  deviation reporting for retopology. The parsed actual quad count and
+  The filtered service/provider suite passes **38/38**, covering provider
+  discovery, AutoRemesher and Instant Meshes queue selection, Blender adapter/job settings,
+  Instant Meshes argument selection, timeout settings, cancellation,
+  unavailable engines and OBJ validation. These tests do not prove real engine
+  execution. No external engine has run. Current task: add geometric deviation
+  reporting for retopology. The parsed actual quad count and
   requested-count delta appear in job validation. Next: integrate the Blender
   job controls into the Studio interface and reuse the operations in templates.
   The last full service/engine suite passed 114/114; the latest SVG-focused
