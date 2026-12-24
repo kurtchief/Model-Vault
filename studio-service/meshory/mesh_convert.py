@@ -71,6 +71,101 @@ def stl_to_obj(source: Path, destination: Path, progress, cancelled) -> dict:
             "source_sha256": digest.hexdigest()}
 
 
+def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
+    """Convert a bounded OBJ subset with triangular faces to deterministic STL."""
+    size = source.stat().st_size
+    if not 1 <= size <= 64 * 1024 * 1024:
+        raise ValueError("OBJ size is outside the supported range")
+    if cancelled():
+        raise Cancelled()
+    digest = hashlib.sha256()
+    vertices, triangles = [], []
+    with source.open("rb") as stream:
+        line_number = 0
+        while True:
+            raw = stream.readline(4097)
+            if not raw:
+                break
+            line_number += 1
+            if len(raw) > 4096 or not raw.endswith(b"\n"):
+                raise ValueError("OBJ line is truncated or exceeds its limit")
+            digest.update(raw)
+            if line_number % 1024 == 0:
+                if cancelled():
+                    raise Cancelled()
+                progress(min(0.75, line_number * 4096 / size * 0.75))
+            try:
+                fields = raw.decode("utf-8", "strict").split("#", 1)[0].split()
+            except UnicodeDecodeError:
+                raise ValueError("OBJ must contain UTF-8 text") from None
+            if not fields:
+                continue
+            if fields[0] == "v":
+                if len(fields) != 4 or len(vertices) >= MAX_EDIT_TRIANGLES * 3:
+                    raise ValueError("OBJ supports at most 150,000 three-coordinate vertices")
+                try:
+                    point = tuple(float(value) for value in fields[1:])
+                except ValueError:
+                    raise ValueError("OBJ vertex coordinates are invalid") from None
+                if not all(math.isfinite(value) and abs(value) <= 1e30 for value in point):
+                    raise ValueError("OBJ contains non-finite or excessive coordinates")
+                vertices.append(point)
+            elif fields[0] == "f":
+                if len(fields) != 4 or len(triangles) >= MAX_EDIT_TRIANGLES:
+                    raise ValueError("OBJ supports at most 50,000 triangular faces")
+                indices = []
+                try:
+                    for reference in fields[1:]:
+                        parts = reference.split("/")
+                        if (not 1 <= len(parts) <= 3 or not parts[0] or
+                                (len(parts) == 2 and not parts[1]) or
+                                (len(parts) == 3 and not (parts[1] or parts[2])) or
+                                any(part and int(part) == 0 for part in parts)):
+                            raise ValueError
+                        index = int(parts[0])
+                        resolved = index - 1 if index > 0 else len(vertices) + index
+                        if not 0 <= resolved < len(vertices):
+                            raise ValueError
+                        indices.append(resolved)
+                except ValueError:
+                    raise ValueError("OBJ contains an invalid face vertex reference") from None
+                triangles.append(tuple(vertices[index] for index in indices))
+            elif fields[0] not in {"vt", "vn", "o", "g", "s", "usemtl", "mtllib"}:
+                raise ValueError("OBJ statement is unsupported")
+        if not vertices or not triangles:
+            raise ValueError("OBJ must contain vertices and triangular faces")
+        if source.stat().st_size != size:
+            raise ValueError("OBJ changed while it was being converted")
+
+    created = False
+    try:
+        with destination.open("xb") as output:
+            created = True
+            output.write(b"Meshory bounded OBJ conversion".ljust(80, b"\0"))
+            output.write(struct.pack("<I", len(triangles)))
+            for index, triangle in enumerate(triangles):
+                if index % 512 == 0:
+                    if cancelled():
+                        raise Cancelled()
+                    progress(0.75 + 0.24 * index / len(triangles))
+                face_normal = normal(triangle)
+                if face_normal == (0.0, 0.0, 0.0):
+                    raise ValueError("OBJ contains a degenerate triangle")
+                output.write(struct.pack("<12fH", *face_normal,
+                                          *(coordinate for point in triangle for coordinate in point), 0))
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
+    if cancelled():
+        destination.unlink(missing_ok=True)
+        raise Cancelled()
+    progress(1.0)
+    return {"format": "stl", "source_encoding": "obj", "triangles": len(triangles),
+            "vertices": len(vertices), "input_bytes": size,
+            "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}
+
+
 def stl_to_ply(source: Path, destination: Path, progress, cancelled) -> dict:
     """Convert bounded binary STL to deterministic little-endian binary PLY."""
     checked = process_stl(source, None, 1, (0, 0, 0),

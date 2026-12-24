@@ -1506,6 +1506,18 @@ has not run because local Python 3.12/uv and permitted publication are
 unavailable in the current usage window. No private or user content is
 included.
 
+## Stage B T24 bounded OBJ import — 2026-12-24
+
+The service now has an `obj_to_stl` queue operation for UTF-8 OBJ files with
+bounded XYZ vertices and triangular faces. It supports positive and relative
+vertex indices, hashes the source, writes deterministic STL, rejects malformed
+or degenerate faces, and removes partial output after cancellation. A synthetic
+workflow regression covers deterministic output, relative indices, malformed
+indices, non-triangle rejection and cancellation cleanup. The focused test
+passed; the full suite passed 96/96 immediately before the cancellation-only
+test addition. This source increment remains local. No proprietary assets,
+credentials or private infrastructure data are included.
+
 ## Stage B T24 bounded ASCII PLY conversion — 2026-12-24
 
 The shared conversion service now accepts an additional strict ASCII PLY

@@ -539,6 +539,40 @@ def test_ascii_ply_triangle_conversion_is_deterministic_and_bounded(tmp_path):
         assert failed["status"] == "failed" and "index" in failed["error"].lower()
 
 
+def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tmp_path):
+    source = b"# synthetic OBJ\no triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n"
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        assert "obj_to_stl" in client.get("/v1/health", headers=AUTH).json()["operations"]
+        output_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"obj_to_stl", "sha256":digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            assert job["result"]["source_sha256"] == digest
+            assert job["result"]["triangles"] == 1
+            output_hashes.append(job["result"]["sha256"])
+            data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+            assert struct.unpack_from("<I", data, 80)[0] == 1
+        assert output_hashes[0] == output_hashes[1]
+        for malformed in (b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 2 3\n",
+                          b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 4\n",
+                          b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 1\n"):
+            bad_digest = upload(client, malformed)
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"obj_to_stl", "sha256":bad_digest})
+            failed = wait_for(client, response.json()["id"])
+            assert failed["status"] == "failed"
+    from meshory.mesh_convert import obj_to_stl
+    source_path = tmp_path / "cancelled-source.obj"
+    source_path.write_bytes(source)
+    cancelled_output = tmp_path / "cancelled-output.stl"
+    with pytest.raises(Cancelled):
+        obj_to_stl(source_path, cancelled_output, lambda _: None, lambda: True)
+    assert not cancelled_output.exists()
+
+
 def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp_path):
     import zipfile
 
