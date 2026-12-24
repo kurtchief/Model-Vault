@@ -469,6 +469,8 @@ def create_app(root: Path | None = None, token: str | None = None,
     @app.post("/v1/images/process", status_code=201)
     def process_image(body: ImageRequest, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         require_artifact(body.sha256)
+        if body.recipe.logo_sha256 is not None:
+            require_artifact(body.recipe.logo_sha256)
         if body.recipe.operation == "remove_background" and background_remover is None:
             raise HTTPException(503, "Background removal provider is unavailable")
         if body.recipe.template_id == "X07" and output_format != "3mf":

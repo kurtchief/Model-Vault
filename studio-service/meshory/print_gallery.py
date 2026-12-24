@@ -14,7 +14,7 @@ from .print_primitives import TextMesh
 def print_gallery(cutter_schema, svg_schema):
     presets = [
         ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
-        ("X01", "Custom photo magnet", "magnet", "Flat-backed image relief for a separately attached adhesive magnet.", ImageRecipe.model_json_schema()),
+        ("X01", "Custom photo magnet", "magnet", "Photo relief with optional composited PNG/JPEG logo or raised text and separately attached magnet inserts.", ImageRecipe.model_json_schema()),
         ("X06", "Lightbox diffuser panel", "lightbox", "Grayscale backlit image panel with a bounded thick perimeter. Enclosure and lighting hardware are separate.", ImageRecipe.model_json_schema()),
         ("X07", "Layered filament relief", "layered_relief", "Brightness-quantized relief with real 3MF material assignments on discrete height layers.", ImageRecipe.model_json_schema()),
         ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),

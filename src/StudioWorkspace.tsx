@@ -89,6 +89,7 @@ export function StudioWorkspace(){
  const [steps,setSteps]=useState('[\n  {"id":"scale", "operation":"transform_stl", "scale":2},\n  {"id":"inspect", "operation":"analyze_stl", "input":"scale"}\n]');
  const svgWorkflow=custom&&(()=>{try{return parseWorkflowSteps(steps)[0]?.operation==='svg_extrude'}catch{return false}})();
  const [imagePath,setImagePath]=useState('');
+ const [logoPath,setLogoPath]=useState('');
  const [maskPath,setMaskPath]=useState('');
  const [editPrompt,setEditPrompt]=useState('');
  const [editNegative,setEditNegative]=useState('');
@@ -549,7 +550,7 @@ export function StudioWorkspace(){
    invert:imageOperation==='lithophane'||imageOperation==='lightbox'||(imageOperation==='relief'&&invert),
    normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':imageOperation==='lightbox'?'X06':imageOperation==='layered_relief'?'X07':imageOperation==='multicolor_logo'?'X13':null};
   setBusy(true);setError('');try{
-   await invoke('studio_process_image',{token,imagePath,recipe,outputFormat:imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?'3mf':printRelief?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
+   await invoke('studio_process_image',{token,imagePath,logoPath:imageOperation==='magnet'?logoPath:null,recipe,outputFormat:imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?'3mf':printRelief?printFormat:'stl'});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function inpaint(){
@@ -574,6 +575,9 @@ export function StudioWorkspace(){
  }
  function chooseImage(){
   void open({multiple:false,filters:[{name:'Images',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setImagePath(v)}).catch(e=>setError(String(e)));
+ }
+ function chooseLogo(){
+  void open({multiple:false,filters:[{name:'Logo artwork',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setLogoPath(v)}).catch(e=>setError(String(e)));
  }
 
  return <section className="panel"><h2>Meshory Studio</h2>
@@ -638,7 +642,7 @@ export function StudioWorkspace(){
      {lightboxMountHoles&&<label>Mounting-hole diameter (mm)<input type="number" min="2" max="4" step="any" value={lightboxHoleDiameter} onChange={e=>setLightboxHoleDiameter(Number(e.target.value))}/></label>}
      <label>Rear enclosure depth (mm; 0 disables)<input type="number" min="0" max="80" step="any" value={lightboxEnclosureDepth} onChange={e=>setLightboxEnclosureDepth(Number(e.target.value))}/></label>
      {lightboxEnclosureDepth>0&&<label>Enclosure wall (mm)<input type="number" min="1.2" max="5" step="any" value={lightboxEnclosureWall} onChange={e=>setLightboxEnclosureWall(Number(e.target.value))}/></label>}</>}
-    {imageOperation==='magnet'&&<><label>Magnet insert diameter (mm)<input type="number" min="3" max="12" step="any" value={magnetDiameter} onChange={e=>setMagnetDiameter(Number(e.target.value))}/></label><label>Magnet pocket depth (mm)<input type="number" min="0.5" max="5" step="any" value={magnetDepth} onChange={e=>setMagnetDepth(Number(e.target.value))}/></label><label>Number of pockets<input type="number" min="1" max="4" step="1" value={magnetCount} onChange={e=>setMagnetCount(Number(e.target.value))}/></label><label>Optional raised photo text (24 grid cells or more)<input maxLength={24} value={magnetText} onChange={e=>setMagnetText(e.target.value)}/></label></>}
+    {imageOperation==='magnet'&&<><label>Magnet insert diameter (mm)<input type="number" min="3" max="12" step="any" value={magnetDiameter} onChange={e=>setMagnetDiameter(Number(e.target.value))}/></label><label>Magnet pocket depth (mm)<input type="number" min="0.5" max="5" step="any" value={magnetDepth} onChange={e=>setMagnetDepth(Number(e.target.value))}/></label><label>Number of pockets<input type="number" min="1" max="4" step="1" value={magnetCount} onChange={e=>setMagnetCount(Number(e.target.value))}/></label><label>Optional raised photo text (24 grid cells or more)<input maxLength={24} value={magnetText} onChange={e=>setMagnetText(e.target.value)}/></label><button className="secondary" onClick={chooseLogo}>Choose optional logo image</button><p>{logoPath?logoPath.split(/[\\/]/).pop():'No logo selected'}</p><p>Logo alpha is composited in the upper-left photo area before relief conversion.</p></>}
     {(imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
      <label>{imageOperation==='multicolor_logo'?'Logo palette colors':'Relief color layers'}<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
      {reliefPalette.slice(0,reliefLayerCount).map((color,index)=><label key={index}>{imageOperation==='multicolor_logo'?'Logo color':'Relief layer'} {index+1}<input type="color" value={color} onChange={e=>setReliefPalette(old=>old.map((value,i)=>i===index?e.target.value:value))}/></label>)}

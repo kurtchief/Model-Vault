@@ -826,7 +826,10 @@ class Queue:
                         raise ValueError("Background removal provider is unavailable")
                     result = self.background_remover.remove(source, temp, progress, cancelled)
                 else:
-                    result = process_image(source, temp, request["recipe"], progress, cancelled)
+                    logo_hash = request["recipe"].get("logo_sha256")
+                    logo_source = self.artifact_store.root / logo_hash if logo_hash else None
+                    result = process_image(source, temp, request["recipe"], progress, cancelled,
+                                           logo_source=logo_source)
             elif request["operation"] == "svg_extrude":
                 result = extrude_svg(source, temp, request["width_mm"], request["height_mm"],
                                      progress, cancelled, request.get("bridge_mm", 0))

@@ -2254,6 +2254,57 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
                                json={"sha256":source,"recipe":invalid}).status_code == 422
 
 
+def test_custom_magnet_composites_content_addressed_logo_over_photo(tmp_path):
+    import io
+    from PIL import Image, ImageDraw
+
+    photo = Image.new("RGB", (48, 32), (25, 70, 115))
+    photo_bytes = io.BytesIO()
+    photo.save(photo_bytes, format="PNG")
+    logo = Image.new("RGBA", (16, 12), (0, 0, 0, 0))
+    ImageDraw.Draw(logo).polygon([(1, 10), (8, 1), (15, 10)], fill=(245, 210, 45, 255))
+    logo_bytes = io.BytesIO()
+    logo.save(logo_bytes, format="PNG")
+    photo_data, logo_data = photo_bytes.getvalue(), logo_bytes.getvalue()
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        photo_hash, logo_hash = upload(client, photo_data), upload(client, logo_data)
+        recipe = {"operation":"relief", "template_id":"X01", "width_mm":60,
+                  "base_mm":2, "relief_mm":1.5, "resolution":32, "invert":False}
+        base_response = client.post("/v1/images/process", headers=AUTH,
+                                    json={"sha256":photo_hash,"recipe":recipe})
+        base = wait_for(client, base_response.json()["id"])
+        assert base["status"] == "completed", base["error"]
+        logo_recipe = {**recipe, "logo_sha256":logo_hash}
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":photo_hash,"recipe":logo_recipe})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["sha256"] != base["result"]["sha256"]
+        assert job["result"]["logo_overlay"] == {
+            "image_sha256":logo_hash, "position":"top_left", "x_pixels":3,
+            "y_pixels":2, "width_pixels":12, "height_pixels":9,
+            "max_photo_fraction":0.3, "alpha_composited":True,
+        }
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert client.get("/v1/artifacts/" + photo_hash, headers=AUTH).content == photo_data
+        assert client.get("/v1/artifacts/" + logo_hash, headers=AUTH).content == logo_data
+        assert client.post("/v1/images/process", headers=AUTH, json={
+            "sha256":photo_hash,"recipe":{**recipe,"logo_sha256":"f" * 64}
+        }).status_code == 404
+        assert client.post("/v1/images/process", headers=AUTH, json={
+            "sha256":photo_hash,"recipe":{**recipe,"logo_sha256":"not-a-digest"}
+        }).status_code == 422
+        assert client.post("/v1/images/process", headers=AUTH, json={
+            "sha256":photo_hash,"recipe":{"operation":"relief","template_id":"X06",
+                "invert":True,"logo_sha256":logo_hash}
+        }).status_code == 422
+
+
 def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
     import io
     from xml.etree import ElementTree as ET

@@ -2231,3 +2231,21 @@ an enclosure that cannot contain its wall. This validates the native request
 boundary only; the existing service tests cover generated geometry. Outgoing
 files are the Rust bridge, its unit tests, and this review. No user data,
 private paths, credentials, or generated artifacts are included.
+
+## Stage B X01 composited logo relief — 2026-12-24
+
+X01 photo magnets can now accept a separate content-addressed PNG/JPEG logo.
+The Tauri bridge uploads and hashes the file, the service verifies the hash,
+and the bounded alpha overlay is composed in the photo's upper-left region
+before relief generation. Results include placement and provenance without a
+local source path. A synthetic service regression compares the output against
+an uncomposited photo, inspects the closed mesh and positive volume, verifies
+both original image bytes remain unchanged, and rejects missing or invalid logo
+references and use on non-X01 templates. Focused magnet/lightbox regressions
+passed 6/6; the final logo regression passed 1/1. The Rust image bridge tests
+passed 2/2, Vitest 156/156, and the production frontend build passed with
+existing OCCT externalization and chunk-size warnings. Outgoing files are the
+X01 UI, typed Rust bridge, image schema/API/queue, image tests and sanitized
+catalog/register/progress records. No user image, private path, credential or
+generated artifact is included. Physical insert fit and slicer acceptance
+remain external.

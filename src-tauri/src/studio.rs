@@ -171,6 +171,8 @@ pub struct ImageRecipe {
     magnet_count: u8,
     #[serde(default)]
     overlay_text: Option<String>,
+    #[serde(default)]
+    logo_sha256: Option<String>,
 }
 
 fn default_scale_factor() -> u8 {
@@ -244,6 +246,7 @@ impl ImageRecipe {
                     && (1..=4).contains(&self.magnet_count)
                     && self.width_mm
                         >= f64::from(self.magnet_count) * (self.magnet_diameter_mm + 4.0)
+                    && self.logo_sha256.as_deref().is_none_or(valid_digest)
                     && self.overlay_text.as_ref().is_none_or(|text| {
                         !text.is_empty()
                             && text.len() <= 24
@@ -321,7 +324,8 @@ impl ImageRecipe {
                 || (self.magnet_diameter_mm == 6.0
                     && self.magnet_depth_mm == 1.5
                     && self.magnet_count == 2
-                    && self.overlay_text.is_none()))
+                    && self.overlay_text.is_none()
+                    && self.logo_sha256.is_none()))
             && [self.brightness, self.contrast, self.saturation]
                 .iter()
                 .all(|v| range(*v, 0.1, 3.0))
@@ -1901,6 +1905,7 @@ pub async fn studio_inpaint(
 pub async fn studio_process_image(
     token: String,
     image_path: String,
+    logo_path: Option<String>,
     recipe: ImageRecipe,
     output_format: Option<String>,
     db: State<'_, Database>,
@@ -1915,6 +1920,9 @@ pub async fn studio_process_image(
     if !recipe.valid() {
         return Err("Invalid image processing settings".into());
     }
+    if logo_path.is_some() && recipe.template_id.as_deref() != Some("X01") {
+        return Err("Logo image composition is supported only by X01".into());
+    }
     let path = Path::new(&image_path);
     let metadata = super::file_safety::regular(path)?;
     if metadata.len() > 64 * 1024 * 1024
@@ -1926,13 +1934,26 @@ pub async fn studio_process_image(
     {
         return Err("Choose a PNG or JPEG image up to 64 MiB".into());
     }
+    if let Some(logo_path) = &logo_path {
+        let path = Path::new(logo_path);
+        let metadata = super::file_safety::regular(path)?;
+        if metadata.len() > 64 * 1024 * 1024
+            || !path.extension().is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("png")
+                    || extension.eq_ignore_ascii_case("jpg")
+                    || extension.eq_ignore_ascii_case("jpeg")
+            })
+        {
+            return Err("Choose a PNG or JPEG logo up to 64 MiB".into());
+        }
+    }
     let operation = if recipe.operation == "relief" {
         "image_relief"
     } else {
         "image_edit"
     };
-    let parameters = json!({"recipe":recipe,"format":format}).to_string();
-    let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
+    let (result, hash, recipe) = tauri::async_runtime::spawn_blocking(move || {
+        let mut recipe = recipe;
         let client = client(&token)?;
         let mut bytes = Vec::new();
         fs::File::open(image_path)
@@ -1954,6 +1975,30 @@ pub async fn studio_process_image(
                 .send()
                 .map_err(send_error)?,
         )?;
+        if let Some(logo_path) = logo_path {
+            let mut logo_bytes = Vec::new();
+            fs::File::open(logo_path)
+                .map_err(db_err)?
+                .take(64 * 1024 * 1024 + 1)
+                .read_to_end(&mut logo_bytes)
+                .map_err(db_err)?;
+            if logo_bytes.len() > 64 * 1024 * 1024
+                || !(logo_bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+                    || logo_bytes.starts_with(&[0xff, 0xd8, 0xff]))
+            {
+                return Err("Invalid PNG or JPEG logo".into());
+            }
+            let logo_hash = format!("{:x}", Sha256::digest(&logo_bytes));
+            response_json(
+                client
+                    .put(format!("{BASE}/artifacts/{logo_hash}"))
+                    .bearer_auth(&token)
+                    .body(logo_bytes)
+                    .send()
+                    .map_err(send_error)?,
+            )?;
+            recipe.logo_sha256 = Some(logo_hash);
+        }
         let result = response_json(
             client
                 .post(format!("{BASE}/images/process?format={format}"))
@@ -1962,7 +2007,7 @@ pub async fn studio_process_image(
                 .send()
                 .map_err(send_error)?,
         )?;
-        Ok::<_, String>((result, hash))
+        Ok::<_, String>((result, hash, recipe))
     })
     .await
     .map_err(db_err)??;
@@ -1970,6 +2015,7 @@ pub async fn studio_process_image(
         .as_str()
         .filter(|id| valid_id(id))
         .ok_or("Invalid Studio job response")?;
+    let parameters = json!({"recipe":recipe,"format":format}).to_string();
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
         params![job_id,hash,operation,parameters]).map_err(db_err)?;
@@ -2565,6 +2611,11 @@ mod tests {
         }))
         .unwrap();
         assert!(x01.valid());
+        let mut logo_recipe = x01.clone();
+        logo_recipe.logo_sha256 = Some("a".repeat(64));
+        assert!(logo_recipe.valid());
+        logo_recipe.logo_sha256 = Some("invalid".into());
+        assert!(!logo_recipe.valid());
 
         let x06: ImageRecipe = serde_json::from_value(json!({
             "operation":"relief", "width":512, "scale_factor":2,

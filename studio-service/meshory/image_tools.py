@@ -4,6 +4,7 @@ import struct
 import warnings
 import re
 import math
+import hashlib
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -52,6 +53,7 @@ class ImageRecipe(BaseModel):
     magnet_depth_mm: Annotated[float, Field(ge=0.5, le=5)] = 1.5
     magnet_count: Annotated[int, Field(ge=1, le=4)] = 2
     overlay_text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    logo_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
 
     @model_validator(mode="after")
     def texture_size(self):
@@ -82,6 +84,8 @@ class ImageRecipe(BaseModel):
         if self.overlay_text is not None and (self.template_id != "X01" or self.resolution < 24
                                                or not any(c.isalnum() for c in self.overlay_text)):
             raise ValueError("Magnet text requires X01, 24 or more grid cells and supported letters or digits")
+        if self.logo_sha256 is not None and (self.template_id != "X01" or self.operation != "relief"):
+            raise ValueError("Logo composition is supported only for X01 photo relief")
         if self.template_id == "X06" and (
             self.operation != "relief"
             or not self.invert
@@ -310,11 +314,41 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
     }
 
 
-def process_image(source: Path, destination: Path, recipe: dict, progress, cancelled):
+def process_image(source: Path, destination: Path, recipe: dict, progress, cancelled,
+                  logo_source: Path | None = None):
     image = read_image(source)
     if cancelled():
         raise Cancelled()
     operation = recipe["operation"]
+    logo_report = None
+    logo_hash = recipe.get("logo_sha256")
+    if logo_hash is not None:
+        if recipe.get("template_id") != "X01" or logo_source is None:
+            raise ValueError("X01 logo artifact is unavailable")
+        if logo_source.stat().st_size > 64 * 1024 * 1024:
+            raise ValueError("X01 logo exceeds the image size limit")
+        digest = hashlib.sha256()
+        with logo_source.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                if cancelled():
+                    raise Cancelled()
+                digest.update(chunk)
+        if digest.hexdigest() != logo_hash:
+            raise ValueError("X01 logo content hash does not match its artifact id")
+        logo = read_image(logo_source)
+        if logo.getchannel("A").getbbox() is None:
+            raise ValueError("X01 logo has no visible pixels")
+        max_width, max_height = max(2, image.width * 3 // 10), max(2, image.height * 3 // 10)
+        scale = min(max_width / logo.width, max_height / logo.height)
+        logo_size = (max(2, round(logo.width * scale)), max(2, round(logo.height * scale)))
+        logo = logo.resize(logo_size, Image.Resampling.LANCZOS)
+        image = image.convert("RGBA")
+        position = (max(1, image.width // 16), max(1, image.height // 16))
+        image.alpha_composite(logo, dest=position)
+        logo_report = {"image_sha256": logo_hash, "position": "top_left",
+                       "x_pixels": position[0], "y_pixels": position[1],
+                       "width_pixels": logo.width, "height_pixels": logo.height,
+                       "max_photo_fraction": 0.3, "alpha_composited": True}
     if operation == "texture":
         return make_texture_package(image, destination, recipe["width"], recipe["normal_strength"], progress, cancelled)
     if operation == "relief":
@@ -389,6 +423,7 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
             raise ValueError("Relief dimensions exceed STL precision")
         return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id"),
                 **({"magnet_pockets": magnet_report} if magnet_report else {}),
+                **({"logo_overlay": logo_report} if logo_report else {}),
                 **({"text_overlay": text_report} if text_report else {})}
     if operation == "resize":
         height = max(2, round(recipe["width"] * image.height / image.width))
