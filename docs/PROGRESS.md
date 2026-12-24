@@ -3,47 +3,43 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `002d1da` (`fix(studio): accept image template controls`).
-  GitHub head last synchronized at `43bf3a7`; one reviewed commit is local and
-  not yet published. Draft PR #1 remains a draft. Actions for `763fbec` were
-  queued at last check. `artifacts/` is user-owned and excluded from changes.
+  latest local commit `abafcc7` (`feat(studio): compose logos into photo
+  magnets`). GitHub head last synchronized at `c77708b`; this increment is 1
+  local commit ahead. Draft PR #1 remains a draft. Actions for `c77708b` were
+  in progress at last check. `artifacts/` is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
 - **Stage B:** no milestone is fully accepted yet (0/17). The 92 template
-  classifications are mutually exclusive: 76 not started, 9 partial, 7 with
+  classifications are mutually exclusive: 76 not started, 8 partial, 8 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
   automated validation; 0 externally accepted. Functional estimate remains
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** Rust X01/X06 typed image-recipe bridge tests passed
-  2/2 with `cargo test --manifest-path src-tauri/Cargo.toml --lib image_recipe_`;
-  `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. P31 focused
-  cutter/SVG selection passed 12/12 and final concave STL/nested-contour 3MF
-  geometry checks passed 2/2. The previous complete Studio service suite was
-  232/232 before the P31 increment. Vitest
-  156/156; frontend production build passed with existing OCCT path/crypto
-  externalization and chunk-size warnings. Rust full suite passed 218 tests
-  with 8 ignored, plus 1 event-bus integration test; `cargo fmt --check` passed.
-  Latest measured Cargo generated-artifact usage is 7.48 GiB; no installer was
-  built in this increment.
-- **Current task:** fixed the Tauri Rust image request bridge, which rejected
-  existing X01 magnet-pocket/text fields and X06 mounting-hole/enclosure fields
-  sent by the UI due to `deny_unknown_fields`. The bridge now accepts and
-  bounds these settings with compatible defaults; representative typed payloads
-  and invalid enclosure sizing pass/fail as expected. This did not change
-  template completion classifications. P31 remains automated-validation
-  complete; physical cutter tolerance, slicer and print acceptance remain open.
-- **Next tasks:** add content-addressed X01 logo composition over its photo
-  relief through the shared image pipeline, then continue the other P1 partial
-  templates and B5 output gates.
+- **Latest validation:** X01/X06 targeted service regressions passed 6/6; the
+  final content-addressed logo composition regression passed 1/1. Rust image
+  bridge tests passed 2/2, and `cargo fmt --check` passed. Vitest passed
+  156/156; the production frontend build passed in 12.91 s with existing OCCT
+  path/crypto externalization and large-chunk warnings. The previous complete
+  Studio service suite was 232/232 before the P31 and X01 increments; no full
+  service suite has run after those changes. Latest measured Cargo
+  generated-artifact usage is 7.48 GiB; no installer was built.
+- **Current task:** X01 now accepts a separate content-addressed PNG/JPEG logo,
+  verifies its hash, alpha-composites a bounded logo in the upper-left photo
+  area before relief conversion, and reports placement provenance. Tests verify
+  output differs from the uncomposited photo, closed geometry, positive volume,
+  unchanged photo/logo bytes, and rejection of missing/invalid or wrong-template
+  references. X01 moved to automated-validation complete, leaving 8 partial
+  templates. Physical insert fit and slicer acceptance remain external.
+- **Next tasks:** add an optional cable exit through the X06 rear enclosure,
+  validate its wall clearance and closed output, then address the next P1
+  partial template and remaining B5 output-validation gates.
   Check for an isolated Blender executable before requesting any external
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
-  state. Recovery ref: `refs/codex/recovery-stageb-image-controls-HEAD` at
-  `002d1da`.
+  state. Recovery ref: `refs/codex/recovery-stageb-x01-logo-HEAD` at `abafcc7`.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport remains unvalidated. The direct shell
   DNS probe is access-restricted, while the approved GitHub connector and
