@@ -4,10 +4,11 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest published commit
-  `9575deb` (version `1.2.0`, cancellable remesh diagnostics). Remote PR head
-  matches. The current local follow-up displays detected engine version and
-  capability metadata in Model Workshop without executable paths.
+- **Branch/commit:** `codex/meshory-development`; latest local commit
+  `6bd5bd9` (version `1.2.0`, mesh engine capability display). Local has one
+  unpublished commit; last verified remote/PR head is `9575deb`. Git HTTPS
+  connectivity failed during fetch/push, so publication is pending. The
+  outgoing increment includes public-safe app/docs only.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -20,9 +21,11 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** `254d969`, `9f0e2e6`, `168b2dd`, `7702acb`, `191955f`, `7b54fda`, `2b4e4c0` and `9575deb` are published to
+- **Remote/sync:** Commits through `9575deb` are published to
   `codex/meshory-development`; draft PR #1 includes the provider and UI update.
-  No push-triggered Actions run was returned for `9575deb`. Latest full Studio
+  No push-triggered Actions run was returned for `9575deb`. The attempted
+  `6bd5bd9` fetch/push failed to connect to GitHub on port 443; no publication
+  was confirmed. Latest full Studio
   service tests passed **200/200** in 226.45 seconds and full Vitest passed
   **153/153** in 12.06 seconds. Frontend build passed with existing OCCT
   externalization and chunk-size warnings. Ruff is not installed in the venv,
@@ -55,7 +58,8 @@
   varied geometry and define justified tolerance policy; real-engine acceptance
   remains unavailable. Current UI follow-up exposes safe engine version and
   capability details without executable paths; latest build and focused UI
-  tests passed 4/4.
+  tests passed 4/4. Next P1: expose the shared remesh providers inside durable
+  workflow/template execution when the service integration can be tested.
   The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.

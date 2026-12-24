@@ -1736,3 +1736,10 @@ version and declared capabilities in Model Workshop. It omits executable
 paths. The production frontend build passed and the focused Studio test file
 passed 4/4 after the change. Outgoing file: `src/StudioWorkspace.tsx` plus this
 progress/sync record; generated user-owned `artifacts/` remains excluded.
+
+Publication status update: local commit `6bd5bd9` adds that capability display.
+The outgoing source is `src/StudioWorkspace.tsx` and public-safe progress/sync
+records. A normal fetch/push attempt failed with GitHub HTTPS connection
+unavailable; the subsequent connected PR read still reported remote head
+`9575deb`. The local commit is preserved and must be published when normal Git
+connectivity returns. No alternate publication mechanism was used.
