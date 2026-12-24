@@ -1,5 +1,18 @@
 # GitHub synchronization review
 
+## Stage B T22 segmentation manifest lineage
+
+Edge-connected STL segmentation now includes the exact source SHA-256 and
+source/output triangle totals in the deterministic ZIP manifest and job result.
+The Processing Center reports that the segmentation is based on exact shared
+edges and shows the source hash. A synthetic service regression checks the
+source checksum, triangle reconciliation, per-part checksums/bounds and
+triangle-record preservation. Semantic segmentation and other mesh formats
+remain incomplete. This uncommitted increment includes the service, UI, test,
+and T22 progress/requirement files only; no user models, private paths,
+credentials or generated artifacts are included. The Python regression awaits
+Windows CI because Python 3.12 and uv are unavailable locally.
+
 ## Stage B E01 curved SVG path support — 2026-12-24
 
 The shared SVG parser now accepts absolute quadratic and cubic path segments

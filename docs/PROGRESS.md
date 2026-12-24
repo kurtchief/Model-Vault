@@ -65,6 +65,10 @@
   quadratic/cubic contours into eight segments per curve, capped at 256
   vertices per contour. X12 and T27 consume the same engine. Synthetic
   manifold and overflow regressions are added and await Windows service CI.
+- **T22 follow-on:** connected-part export now records source SHA-256 and
+  reconciles source/output triangle totals in its deterministic manifest; the
+  Processing Center shows the connectivity basis and source hash. Its updated
+  synthetic regression awaits Windows service CI.
 - **Latest actual validation:** Windows CI passed the 149/149 Studio suite at
   `6bf727a`; full Vitest passed 152/152; `npm run build` and Python
   compileall passed. T28 tests verify Aileron/CC0 metadata,
@@ -100,8 +104,8 @@
   files are duplicate/debug modelvault `.lib` and `.pdb` outputs. The
   `Invoke-CargoValidation.ps1 -Task test` pass kept protected Stage A artifacts
   untouched.
-- **Current task:** finish documenting and publish shared SVG curve support for
-  Windows CI validation, then continue T22 semantic segmentation and the next
+- **Current task:** validate and publish shared SVG curve support and T22
+  segmentation lineage. Then continue semantic segmentation and the next
   shared-engine consumer. Latest synchronized commit is `6bf727a`.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure

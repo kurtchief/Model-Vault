@@ -12,8 +12,10 @@ from .mesh_edit import MAX_EDIT_TRIANGLES, normal
 
 def split_stl(source, destination, progress, cancelled):
     records, points = [], []
+    source_digest = hashlib.sha256()
     with source.open("rb") as stream:
         header = stream.read(84)
+        source_digest.update(header)
         if len(header) != 84:
             raise ValueError("Expected a binary STL")
         count = struct.unpack_from("<I",header,80)[0]
@@ -25,6 +27,7 @@ def split_stl(source, destination, progress, cancelled):
                     raise Cancelled()
                 progress(0.25*i/count)
             raw = stream.read(50)
+            source_digest.update(raw)
             record = struct.unpack("<12fH",raw)
             if not all(math.isfinite(v) for v in record[:12]):
                 raise ValueError("STL contains non-finite coordinates")
@@ -74,7 +77,12 @@ def split_stl(source, destination, progress, cancelled):
             progress(0.65+0.34*(index+1)/len(parts))
         info = ZipInfo("manifest.json",(2000,1,1,0,0,0))
         info.compress_type = ZIP_DEFLATED
-        package.writestr(info,json.dumps({"version":1,"connectivity":"shared_exact_edge","parts":manifest},
+        package.writestr(info,json.dumps({"version":1,"connectivity":"shared_exact_edge",
+                                         "source_sha256":source_digest.hexdigest(),
+                                         "source_triangles":count,
+                                         "output_triangles":sum(part["triangles"] for part in manifest),
+                                         "parts":manifest},
                                          sort_keys=True,separators=(",",":")))
     progress(1)
-    return {"format":"zip","parts":len(parts),"triangles":count}
+    return {"format":"zip","parts":len(parts),"triangles":count,
+            "source_sha256":source_digest.hexdigest()}

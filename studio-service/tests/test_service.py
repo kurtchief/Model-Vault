@@ -2196,6 +2196,10 @@ def test_segmentation_exports_edge_connected_parts(tmp_path):
         package = client.get("/v1/artifacts/" + hashes[0], headers=AUTH).content
         with ZipFile(io.BytesIO(package)) as archive:
             manifest = json.loads(archive.read("manifest.json"))
+            assert manifest["connectivity"] == "shared_exact_edge"
+            assert manifest["source_sha256"] == digest
+            assert manifest["source_triangles"] == manifest["output_triangles"] == 3
+            assert job["result"]["source_sha256"] == digest
             assert [p["triangles"] for p in manifest["parts"]] == [2,1]
             assert archive.read("part-001.stl")[84:] == b"".join(records[:2])
             assert archive.read("part-002.stl")[84:] == records[2]
