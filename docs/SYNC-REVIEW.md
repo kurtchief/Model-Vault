@@ -1,5 +1,24 @@
 # GitHub synchronization review
 
+## Stage B X11 bounded 3×3 Gridfinity increment — 2026-12-24
+
+Gridfinity generation now accepts bounded footprints from 1×1 through 3×3
+cells. The 3×3 synthetic API run reports a 125.5 mm square footprint at the
+nominal 0.25 mm per-side clearance, reports 36 magnet-pocket centers, stays
+under the output triangle limit and passes closed-manifold inspection. Existing
+baseplate, slicer and physical fit acceptance remains open. Outgoing files are
+`studio-service/meshory/gridfinity.py`, `studio-service/tests/test_service.py`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/PROGRESS.md`, and this review.
+
+Tests use synthetic dimensions and generated meshes only. No model-library
+files, production catalog, credentials, private infrastructure or unrelated
+environment information were accessed. User-owned generated artifacts,
+installers and recovery refs are excluded. Focused service tests passed 2/2,
+covering 3×3 generation and invalid dimensions. The full service suite passed
+146/146 before this isolated X11 change; no claim is made that the full suite
+was rerun after it. The exact prior create_blob denial was not retried.
+
 ## Stage B B6-T27 SVG-first workflow increment — 2026-12-23
 
 This increment connects the existing bounded SVG parser and Boolean extrusion

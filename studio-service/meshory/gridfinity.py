@@ -39,8 +39,8 @@ class GridfinityBin(BaseModel):
     def validate_layout(self):
         if self.compartments_x > self.cells_x or self.compartments_y > self.cells_y:
             raise ValueError("Compartment counts cannot exceed grid cell counts")
-        if self.cells_x * self.cells_y > 4:
-            raise ValueError("A bin may cover at most four grid cells")
+        if self.cells_x * self.cells_y > 9:
+            raise ValueError("A bin may cover at most nine grid cells")
         width = self.cells_x * PITCH_MM - 2 * self.xy_clearance_mm
         depth = self.cells_y * PITCH_MM - 2 * self.xy_clearance_mm
         if width <= (self.compartments_x + 1) * self.wall_mm:

@@ -1831,12 +1831,37 @@ def test_gridfinity_template_rejects_invalid_compartment_counts(tmp_path):
         for body in (
             {"shape": "gridfinity", "cells_x": 1, "cells_y": 1,
              "compartments_x": 2},
-            {"shape": "gridfinity", "cells_x": 3, "cells_y": 2},
+            {"shape": "gridfinity", "cells_x": 4, "cells_y": 1},
             {"shape": "gridfinity", "xy_clearance_mm": 0.05},
             {"shape": "gridfinity", "xy_clearance_mm": 0.75},
         ):
             response = client.post("/v1/print/primitives", headers=AUTH, json=body)
             assert response.status_code == 422
+
+
+def test_gridfinity_supports_bounded_three_by_three_footprint(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives", headers=AUTH, json={
+            "shape":"gridfinity", "cells_x":3, "cells_y":3,
+            "height_units":2, "compartments_x":3, "compartments_y":3,
+            "wall_mm":1.2, "floor_mm":0.8,
+        })
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        report = job["result"]["fit_report"]
+        assert report["cells"] == [3,3]
+        assert report["footprint_mm"] == [125.5,125.5]
+        assert report["compartments"] == [3,3]
+        assert len(report["magnet_recesses"]["centers_mm"]) == 36
+        assert job["result"]["bounds_max"][0] - job["result"]["bounds_min"][0] == pytest.approx(125.5)
+        assert job["result"]["bounds_max"][1] - job["result"]["bounds_min"][1] == pytest.approx(125.5)
+        assert job["result"]["triangles"] < 100_000
+        topology = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        checked = wait_for(client, topology.json()["id"])
+        assert checked["result"]["manifold_valid"] is True
+        assert checked["result"]["closed_consistent_edges"] is True
 
 
 def test_gridfinity_foot_profile_is_closed_and_has_documented_dimensions():

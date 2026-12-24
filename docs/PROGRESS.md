@@ -1,11 +1,11 @@
 # Development progress
 
-## Current status — 2026-12-23
+## Current status — 2026-12-24
 
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `2e37b88` (version `1.2.0`); the tested T27 increment is being committed.
+  `1f84de0` (version `1.2.0`); the tested X11 footprint increment is being committed.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,14 +16,13 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 last confirmed `cd60f47`; the
-  T27 source increment has not yet been published.
+- **Remote/sync:** GitHub branch and draft PR #1 are synchronized at `1f84de0`.
   No local
   commits are ahead. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
   `c42b5ee`; Windows validation #139 and Dependency audit #134 ran for
-  `4738a39`; GitHub has not returned Actions runs for `cd60f47` yet.
+  `4738a39`; GitHub has not returned Actions runs for `1f84de0` yet.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -42,18 +41,24 @@
   source using the shared multi-contour/hole extrusion engine, supports
   downstream mesh analysis, validates file size and node order, preserves the
   SVG source and records workflow provenance. T27 remains partial: curves,
-  broader export and external slicer checks remain. B6-T26 adds a durable workflow node that sizes
+  broader export and external slicer checks remain. B6-T26 adds a durable
+  workflow node that sizes
   a rectangular or circular base from a closed binary STL footprint and uses
   the shared manifold Boolean engine to attach it at minimum Z. It reports
   dimensions and volume; source files remain unchanged. T26 remains partial
   because circular-base and external fit/slicer acceptance remain.
+- **Implemented next:** X11 Gridfinity now accepts bounded 1×1 through 3×3
+  footprints. A synthetic 3×3/3×3-compartment job generated a 125.5 mm square
+  STL and passed closed-manifold inspection; X11 is still partial pending
+  baseplate, slicer and physical fit checks.
 - **Latest actual validation:** full Studio service suite passed 146/146 using a
   workspace-local pytest temp base. T27 regression covers a nested-hole SVG,
   downstream analysis, source preservation, the 256 KiB limit and invalid node
   order. Full Vitest passed 152/152; `npm run build` passed with the existing
   OCCT externalization and chunk-size warnings. Python compileall passed;
-  `cargo check --locked --offline` and `cargo fmt -- --check` passed. T26 regression verifies the Boolean base
-  footprint, source-coordinate-unit reporting, manifold output and source
+  `cargo check --locked --offline` and `cargo fmt -- --check` passed. Focused
+  Gridfinity 3×3 and invalid-dimension tests passed 2/2 after the X11 change.
+  T26 regression verifies the Boolean base footprint, source-coordinate-unit reporting, manifold output and source
   preservation. Focused WorkflowEditor Vitest passed 8/8. `npm run build` passed
   (existing OCCT externalization and large-chunk warnings). Python compileall
   passed. The prior T25 full suite passed 83/83, verifying correction of an
@@ -74,9 +79,9 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** commit the tested T27 increment; next continue an unblocked
-  reusable mesh/printing requirement while retaining the X11 physical-fit gate.
-  T20, T21, T25 and T26 are committed, published and documented in
+- **Current task:** commit the tested X11 3×3 footprint increment; next begin
+  the next unblocked P1 processing capability. T20, T21, T25, T26 and T27 are
+  committed; T27 is synchronized and documented in
   draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
