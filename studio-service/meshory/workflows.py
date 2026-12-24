@@ -378,11 +378,12 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                     raise ValueError("Blender OBJ output contains an oversized line")
                                 if line.startswith(b"vt "):
                                     uv_coordinates += 1
-                        valid = converted["triangles"] > 0 and (
-                            step.engine_operation != "uv_unwrap" or uv_coordinates > 0)
                         deviation = (sampled_surface_deviation(source_path, validation_stl, cancelled)
                                      if step.max_surface_deviation is not None else None)
                         quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
+                        valid = converted["triangles"] > 0 and (
+                            step.engine_operation != "uv_unwrap" or uv_coordinates > 0
+                        ) and quality_gate["passed"]
                         return {"valid": valid,
                                 **({"error": "Blender output could not be verified within the requested sampled deviation limit"}
                                    if not quality_gate["passed"] and quality_gate["status"] == "unverified" else

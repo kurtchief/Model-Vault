@@ -242,6 +242,61 @@ def test_quad_remesh_workflow_step_uses_optional_provider_and_retains_stl(tmp_pa
         assert len(client.get("/v1/artifacts/" + step["sha256"], headers=AUTH).content) > 84
 
 
+@pytest.mark.parametrize("provider", ["quad_remesh", "blender_mesh"])
+@pytest.mark.parametrize("sample,gate_status,expected_error", [
+    ({"status": "sampled", "max_distance": 1.0}, "exceeds_limit",
+     "exceeds the requested sampled deviation limit"),
+    ({"status": "not_computed"}, "unverified",
+     "could not be verified within the requested sampled deviation limit"),
+])
+def test_external_mesh_deviation_failure_publishes_no_output(
+        tmp_path, monkeypatch, provider, sample, gate_status, expected_error):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.workflows as workflow_module
+
+    engine_id = "blender" if provider == "blender_mesh" else "autoremesher"
+    engine = MeshEngine(engine_id, engine_id, Path(sys.executable), None, ("quad_remesh",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    monkeypatch.setattr(workflow_module, "sampled_surface_deviation", lambda *_args: sample)
+    output_obj = b"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n"
+    publications = []
+
+    def reject_output(_engine, _input, scratch_root, *args):
+        validate = args[-2]
+        publish = args[-1]
+        output = scratch_root / "synthetic-remesh.obj"
+        output.write_bytes(output_obj)
+        report = validate(output)
+        assert report["quality_gate"]["status"] == gate_status
+        assert report["valid"] is False
+        assert report["error"]
+        if report["valid"]:
+            publications.append(publish(output, "synthetic", {"validation": report}))
+        output.unlink(missing_ok=True)
+        raise ValueError(report["error"])
+
+    if provider == "blender_mesh":
+        monkeypatch.setattr(workflow_module, "run_blender_operation", reject_output)
+    else:
+        monkeypatch.setattr(workflow_module, "run_autoremesher", reject_output)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, stl(2))
+        step = ({"id": "mesh", "operation": "blender_mesh", "engine_operation": "cleanup",
+                 "engine_settings": {"merge_distance": 0.01}, "max_surface_deviation": 0.1}
+                if provider == "blender_mesh" else
+                {"id": "mesh", "operation": "quad_remesh", "remesher": "autoremesher",
+                 "target_quads": 4, "max_surface_deviation": 0.1})
+        response = client.post("/v1/workflows/run", headers=AUTH,
+                               json={"sha256": source_hash, "steps": [step]})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed"
+        assert expected_error in job["error"]
+        assert publications == []
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == stl(2)
+
+
 def test_boolean_workflow_combines_two_prior_mesh_outputs_and_keeps_source(tmp_path):
     source = closed_tetrahedron_stl()
     with TestClient(create_app(tmp_path, TOKEN)) as client:

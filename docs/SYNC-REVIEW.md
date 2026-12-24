@@ -2038,3 +2038,18 @@ the two focused keychain/coaster tests passed 2/2. External strength, fit and
 slicer acceptance remain distinct and unclaimed. Outgoing files include the
 shared engine, primitive schema/integration, UI, service tests and the two
 public-safe template registers. No user data or credentials are included.
+
+## B5 external mesh quality-gate correction — 2026-12-24
+
+Synthetic workflow regressions exercise both quad-remesh and Blender paths for
+exceeded and unavailable sampled-deviation results. They exposed a Blender
+validator omission: Blender output validity did not include the sampled quality
+gate. The validator now rejects invalid, over-limit or unverified output before
+publication. Four regression cases verify both providers fail and publish no
+artifact. Full Studio service tests pass 224/224 in 265.16 seconds. The tests
+use synthetic runner doubles; neither Blender nor another remesher executed.
+The frontend suites/build were unchanged since their previous pass: Vitest
+156/156 and production build passed, with existing warnings. Outgoing files are
+`studio-service/meshory/workflows.py`, `studio-service/tests/test_service.py`
+and `docs/STAGE-B-COMPLETION.md`. No credentials, models or host paths are
+included.

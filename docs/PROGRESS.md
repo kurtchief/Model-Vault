@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `421808f`; cached remote is `9575deb`, with
-  33 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Current committed HEAD:** `ea81ea7`; cached remote is `9575deb`, with
+  35 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
@@ -20,16 +20,18 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** Studio service 219/219 (`pytest -q
-  --basetemp=.pytest-temp`, 389.33 s); full Vitest 156/156; frontend
-  production build passed (25.69 s)
+- **Latest validation:** Studio service 224/224 (`pytest -q
+  --basetemp=.pytest-temp`, 265.16 s); full Vitest 156/156; frontend
+  production build passed (21.10 s)
   with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
-  in these increments. No MSI/NSIS package was generated here.
-- **Current task:** X01 Custom Magnet now supports one to four bounded backside
-  insert pockets using the shared Manifold Boolean engine, with measured
-  parameters and safe dimension checks. Text/logo composition and physical
-  fit acceptance remain. The opt-in sampled deviation gate covers quad remesh,
+  in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
+  no Rust build was run here and MSI/NSIS packaging was not attempted.
+- **Current task:** synthetic publication regressions caught and fixed a
+  Blender sampled-deviation validity omission. X01 now has bounded magnet
+  pockets. A reusable bundled-font relief plus Manifold union engine gives X02
+  and X05 optional raised text; logo/photo integration remains. The opt-in
+  sampled deviation gate covers quad remesh,
   Blender mesh processing, built-in simplification and each generated LOD
   compared with its original input. Template
   cleanup output now feeds its final inspection. An explicitly requested
@@ -38,14 +40,13 @@
   `transform_inspect` template optionally inserts Blender cleanup, UV unwrap
   validates and preserves OBJ UV records as a terminal artifact, and provider
   reports include source/output triangle counts and topology/bounds diagnostics.
-  No default quality threshold is set. Full service suite passes 219/219. The
+  No default quality threshold is set. Full service suite passes 224/224. The
   Automation Studio editor
   exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
-- **Next tasks:** add failed-publication regression coverage for quad-remesh
-  and Blender provider output gates; integrate shared text geometry into X01,
-  X02 and X05 where mesh/base construction allows; continue B5 repair,
-  Boolean and decimation/retopology requirements.
+- **Next tasks:** integrate the shared text engine into X01 where layout allows;
+  continue the remaining partial-template batch; implement B5 repair and
+  Boolean acceptance gates and remaining functional requirements.
 - **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
   in this environment; remote worker transport and GitHub HTTPS connectivity
   remain open. The last HTTPS attempt failed; do not retry without an actual
