@@ -22,16 +22,18 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** focused X09 STL/API/3MF trophy tests 4/4; full Studio service suite 230/230 (`.venv\Scripts\python.exe -m
-  pytest -q --basetemp=.pytest-temp-full-x09-inscription-20261224`, 293.85 s); Vitest
-  156/156; frontend production build passed (15.03 s) with existing OCCT path/crypto externalization and
+- **Latest validation:** focused X09 recessed-inscription STL/API/3MF trophy
+  tests 4/4; full Studio service suite 230/230 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp-full-x09-recessed-20261224`, 312.27 s);
+  Vitest 156/156; frontend production build passed (16.65 s) with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** X09 API integration now covers the combined raised plaque
-  and optional handles through 3MF output. X09 offers a bounded inscription plaque built
-  from the shared Aileron mask and Manifold Boolean engine; recessed engraving
-  remains open. X06 can fuse an optional rear shell to its grayscale panel
+- **Current task:** X09 now supports either raised or genuinely recessed
+  inscription in a fused front plaque. Recessing uses the shared Aileron text
+  mask and Manifold subtraction; synthetic STL and API 3MF tests verify closed
+  geometry, fit reporting, and composition with optional handles. Physical
+  strength and slicer acceptance remain open. X06 can fuse an optional rear shell to its grayscale panel
   and cut four optional mounting holes through the whole assembly. Full service
   output includes closed 3MF edge checks; physical/light/electrical fit remain
   open. X10 now offers an optional
@@ -41,7 +43,7 @@
   post-write validation failure. Full service, frontend and build gates pass.
   X09 also offers optional bounded fused side handles, backed by
   the existing Manifold engine. A closed-mesh test checks the union and output
-  envelope; the editor exposes the handle dimensions. Engraving remains missing.
+  envelope; the editor exposes the handle dimensions.
   Blender remains absent from PATH and checked standard locations; portable
   Windows setup is documented, but no external engine was run.
   Synthetic publication regressions caught and fixed a
@@ -62,9 +64,9 @@
   Automation Studio editor
   exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
-- **Next tasks:** integrate the shared text engine into X01 where layout allows;
-  continue the remaining partial-template batch; implement B5 repair and
-  Boolean acceptance gates and remaining functional requirements.
+- **Next tasks:** integrate shared SVG/raster/font geometry into another
+  partially implemented template; continue grouping remaining templates by
+  reusable geometry capability; advance B5 repair and Boolean validation.
 - **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
   in this environment; remote worker transport and GitHub HTTPS connectivity
   remain open. The last HTTPS attempt failed; do not retry without an actual

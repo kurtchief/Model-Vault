@@ -25,6 +25,7 @@ class Trophy(BaseModel):
     handle_projection: Annotated[float, Field(ge=8, le=24)] = 14
     handle_tube_diameter: Annotated[float, Field(ge=3, le=6)] = 4
     inscription: Annotated[str, Field(max_length=16, pattern=r"^[A-Za-z0-9 ._-]*$")] = ""
+    inscription_style: Literal["raised", "recessed"] = "raised"
     inscription_height: Annotated[float, Field(ge=0.4, le=1.0)] = 0.6
 
     @model_validator(mode="after")
@@ -180,13 +181,15 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
                                             -plaque_depth / 2, plaque_depth / 2,
                                             recipe["base_height"], recipe["base_height"] + 1.2)
                     solid = union_closed_meshes((solid, from_triangles(plaque)))
-                    from .text_overlay import add_text_overlay
-                    engraved, text_report = add_text_overlay(
+                    from .text_overlay import add_text_overlay, subtract_text_cut
+                    text_operation = (subtract_text_cut if recipe.get("inscription_style", "raised") == "recessed"
+                                      else add_text_overlay)
+                    lettered, text_report = text_operation(
                         to_triangles(solid), recipe["inscription"], plaque_width - 2,
                         plaque_depth - 1, recipe["base_height"] + 1.2,
                         recipe.get("inscription_height", 0.6), center_x, 0,
                         cancelled, lambda value: progress(0.2 + value * 0.2))
-                    solid = from_triangles(engraved)
+                    solid = from_triangles(lettered)
                 if recipe.get("handles"):
                     left = from_triangles(_handle_triangles(recipe, -1, cancelled))
                     right = from_triangles(_handle_triangles(recipe, 1, cancelled))
@@ -224,9 +227,12 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
             "handles": bool(recipe.get("handles")),
             "handle_projection_mm": recipe.get("handle_projection", 14) if recipe.get("handles") else None,
             "handle_tube_diameter_mm": recipe.get("handle_tube_diameter", 4) if recipe.get("handles") else None,
-            "raised_inscription": bool(recipe.get("inscription")),
+            "inscription_style": recipe.get("inscription_style", "raised") if recipe.get("inscription") else None,
+            "raised_inscription": bool(recipe.get("inscription")) and recipe.get("inscription_style", "raised") == "raised",
             "inscription_text": recipe.get("inscription") or None,
             "inscription_font": text_report["font"] if text_report else None,
-            "engraving": False,
+            "inscription_depth_mm": text_report.get("cut_depth_mm") if text_report else None,
+            "inscription_solid_volume_mm3": text_report.get("volume_mm3") if text_report else None,
+            "engraving": bool(recipe.get("inscription")) and recipe.get("inscription_style", "raised") == "recessed",
         },
     }

@@ -142,9 +142,20 @@ def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
     assert result["degenerate_triangles"] == 0
     assert result["triangles"] == assert_closed_stl(destination.read_bytes())
 
+    recessed = tmp_path / "recessed.stl"
+    cut_result = create_trophy({**recipe(), "inscription":"MVP 2026",
+                                "inscription_style":"recessed"}, recessed,
+                               lambda _: None, lambda: False)
+    assert cut_result["fit_report"]["raised_inscription"] is False
+    assert cut_result["fit_report"]["engraving"] is True
+    assert cut_result["fit_report"]["inscription_depth_mm"] == 0.6
+    assert cut_result["degenerate_triangles"] == 0
+    assert cut_result["triangles"] == assert_closed_stl(recessed.read_bytes())
+
     with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH,
-                               json={**recipe(), "handles":True, "inscription":"MVP 2026"})
+                               json={**recipe(), "handles":True, "inscription":"MVP 2026",
+                                     "inscription_style":"recessed"})
         assert response.status_code == 201
         job = client.get("/v1/jobs/" + response.json()["id"], headers=AUTH).json()
         for _ in range(500):
@@ -153,7 +164,8 @@ def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
             time.sleep(0.02)
             job = client.get("/v1/jobs/" + response.json()["id"], headers=AUTH).json()
         assert job["status"] == "completed", job.get("error")
-        assert job["result"]["fit_report"]["raised_inscription"] is True
+        assert job["result"]["fit_report"]["raised_inscription"] is False
+        assert job["result"]["fit_report"]["engraving"] is True
         assert job["result"]["fit_report"]["handles"] is True
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
     with ZipFile(io.BytesIO(package)) as archive:

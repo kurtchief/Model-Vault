@@ -150,6 +150,7 @@ export function StudioWorkspace(){
  const [trophyHandleProjection,setTrophyHandleProjection]=useState(14);
  const [trophyHandleTube,setTrophyHandleTube]=useState(4);
  const [trophyInscription,setTrophyInscription]=useState('');
+ const [trophyInscriptionStyle,setTrophyInscriptionStyle]=useState<'raised'|'recessed'>('raised');
  const [trophyInscriptionHeight,setTrophyInscriptionHeight]=useState(0.6);
  const [gridCellsX,setGridCellsX]=useState(1);
  const [gridCellsY,setGridCellsY]=useState(1);
@@ -401,7 +402,7 @@ export function StudioWorkspace(){
      include_screw_holes:gridScrewHoles}:
     shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
      handle_tube_diameter:trophyHandleTube,inscription:trophyInscription,
-     inscription_height:trophyInscriptionHeight}:
+     inscription_style:trophyInscriptionStyle,inscription_height:trophyInscriptionHeight}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge,
      ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight}:{})}:
     shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
@@ -755,9 +756,10 @@ export function StudioWorkspace(){
      <label><input type="checkbox" checked={trophyHandles} onChange={e=>setTrophyHandles(e.target.checked)}/>Add fused side handles</label>
      {trophyHandles&&<><label>Handle projection (mm)<input type="number" min={8} max={24} step="any" value={trophyHandleProjection} onChange={e=>setTrophyHandleProjection(Number(e.target.value))}/></label>
       <label>Handle tube diameter (mm)<input type="number" min={3} max={6} step="any" value={trophyHandleTube} onChange={e=>setTrophyHandleTube(Number(e.target.value))}/></label></>}
-     <p>Raised text sits on a small front plaque. Recessed engraving is not provided.</p>
+     <p>Lettering is cut into or raised above the small front plaque.</p>
      <label>Optional plaque inscription<input maxLength={16} value={trophyInscription} onChange={e=>setTrophyInscription(e.target.value)}/></label>
-     {trophyInscription&&<label>Raised text height (mm)<input type="number" min="0.4" max="1" step="any" value={trophyInscriptionHeight} onChange={e=>setTrophyInscriptionHeight(Number(e.target.value))}/></label>}
+     {trophyInscription&&<><label>Lettering style<select value={trophyInscriptionStyle} onChange={e=>setTrophyInscriptionStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
+      <label>{trophyInscriptionStyle==='recessed'?'Engraving depth':'Raised text height'} (mm)<input type="number" min="0.4" max="1" step="any" value={trophyInscriptionHeight} onChange={e=>setTrophyInscriptionHeight(Number(e.target.value))}/></label></>}
     </>}
     {(shape==='plate'||shape==='disc')&&<label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>}
     {(shape==='plate'||shape==='disc')&&layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>

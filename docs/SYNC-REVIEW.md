@@ -2140,16 +2140,16 @@ files are the image processor, X06 UI, service tests, E06/X06 register and
 catalog records, progress, and this sanitized review. No personal data,
 credentials or model-library content is included.
 
-## X09 raised inscription plaque — 2026-12-24
+## X09 raised and recessed inscription plaque — 2026-12-24
 
-X09 now accepts a bounded ASCII inscription and raises bundled Aileron text on
-a small plaque fused to the trophy base through Manifold. The STL regression
-checks text/font provenance, closed edges and zero degenerate facets; a FastAPI
-integration job combines the plaque and optional handles and completes 3MF
-output. This
-feature is not recessed engraving; structural and physical acceptance also
-remain open. The full Studio suite passed 230/230 in 293.85 seconds, Vitest
-passed 156/156, and the frontend build passed in 15.03 seconds. Outgoing code is
+X09 accepts a bounded ASCII inscription and supports bundled Aileron text
+raised on or recessed into a small plaque fused to the trophy base through
+Manifold. The STL regression checks text/font provenance, closed edges and zero
+degenerate facets; a FastAPI integration job combines recessed text with
+optional handles and completes 3MF output. Structural and physical acceptance
+remain open. The last full Studio suite passed 230/230 before this increment;
+focused trophy tests pass 4/4. Frontend validation for the style control is
+pending. Outgoing code is
 limited to the trophy schema/mesh, existing Studio editor, gallery and focused
 test, with sanitized catalog/register/progress entries. It contains no user
 data, private paths, credentials or proprietary model assets.
