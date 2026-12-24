@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `d4ab764`; cached remote is `9575deb`, with
-  37 local commits ahead and zero remote-only commits. A read-only GitHub API
+  **Current committed HEAD before this increment:** `5b03a4c`; cached remote is `9575deb`, with
+  39 local commits ahead and zero remote-only commits. A read-only GitHub API
   check confirmed the remote is still `9575deb`; `git ls-remote` failed because
   `github.com` did not resolve here. No write was tried. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
@@ -22,14 +22,18 @@
 - **Overall estimate:** about 44% implementation, based on Stage A's complete
   original functional register and Stage B's partial reusable infrastructure
   and template implementation; acceptance and release readiness are lower.
-- **Latest validation:** Studio service 224/224 (`pytest -q
-  --basetemp=.pytest-temp`, 300.08 s); focused X01/X02/X05 tests 2/2; full
-  Vitest 156/156; frontend production build passed (19.02 s)
-  with existing OCCT path/crypto externalization and
+- **Latest validation:** Studio service 225/225 (`.venv\Scripts\python.exe -m
+  pytest -q --basetemp=.pytest-temp`, 305.83 s); focused Vitest 4/4;
+  frontend production build passed (16.07 s) with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. Last recorded Cargo generated-artifact use is 7.48 GiB;
   no Rust build was run here and MSI/NSIS packaging was not attempted.
-- **Current task:** synthetic publication regressions caught and fixed a
+- **Current task:** X09 now offers optional bounded fused side handles, backed by
+  the existing Manifold engine. A closed-mesh test checks the union and output
+  envelope; the editor exposes the handle dimensions. Engraving remains missing.
+  Blender remains absent from PATH and checked standard locations; portable
+  Windows setup is documented, but no external engine was run.
+  Synthetic publication regressions caught and fixed a
   Blender sampled-deviation validity omission. A reusable font-mask engine
   serves X01 photo text, Manifold-fused X02/X05 text, and existing X03 geometry.
   X01 also has bounded

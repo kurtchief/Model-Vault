@@ -118,3 +118,14 @@ def test_trophy_rejects_unprintable_proportions_and_cleans_cancellation(tmp_path
         create_trophy(Trophy.model_validate(recipe()).model_dump(mode="json"), cancelled,
                       lambda _: None, lambda: True)
     assert not cancelled.exists()
+
+
+def test_trophy_optional_handles_are_fused_closed_and_reported(tmp_path):
+    destination = tmp_path / "handled.stl"
+    result = create_trophy({**recipe(), "handles": True}, destination,
+                           lambda _: None, lambda: False)
+    assert result["fit_report"]["handles"] is True
+    assert result["fit_report"]["handle_projection_mm"] == 14
+    assert result["degenerate_triangles"] == 0
+    assert result["triangles"] == assert_closed_stl(destination.read_bytes())
+    assert result["bounds_max"][0] > recipe()["cup_diameter"] / 2 + 10

@@ -8,7 +8,7 @@ features do not depend on them. No engine was installed or run on this host.
 
 | Engine | Geometry and quad remeshing | Platforms and execution | License and distribution | Resource, operations and integration assessment |
 |---|---|---|---|---|
-| Blender + QuadriFlow | Blender's QuadriFlow operator creates quad topology with curvature-aware edge loops and relatively few poles. It is higher quality for final topology than the simple triangle decimators already in the service, but can be slow, changes topology and drops original mesh data layers. Reproducibility must be checked across Blender versions/seeds. | Windows and Linux; `--background --python script.py` supports headless jobs and remote shell workers. The operator is CPU geometry work; GPU is not required for this remesh path. | Blender is GPL-2.0-or-later. It can be an independently installed executable invoked as a process, but bundling it or distributing scripts/add-ons requires a separate license review. | Blender 5.3.0 is the current download listing; official archives list 366 MB Windows installer, 406 MB portable ZIP and 388 MB Linux package. These are download sizes; installed size is not measured. Broadest reuse: QuadriFlow, decimation, Boolean, smoothing, transforms, UVs, cleanup and file conversion. Process cancellation/timeout can be enforced by the worker, but detailed operator progress, memory limits and child-process cleanup need adapter/OS support. Medium integration complexity. |
+| Blender + QuadriFlow | Blender's QuadriFlow operator creates quad topology with curvature-aware edge loops and relatively few poles. It is higher quality for final topology than the simple triangle decimators already in the service, but can be slow, changes topology and drops original mesh data layers. Reproducibility must be checked across Blender versions/seeds. | Windows and Linux; `--background --python script.py` supports headless jobs and remote shell workers. The operator is CPU geometry work; GPU is not required for this remesh path. | Blender is GPL-2.0-or-later. It can be an independently installed executable invoked as a process, but bundling it or distributing scripts/add-ons requires a separate license review. | Blender 5.2.5 LTS is currently listed as the latest LTS release; official download page also offers portable Windows ZIP packages. Broadest reuse: QuadriFlow, decimation, Boolean, smoothing, transforms, UVs, cleanup and file conversion. Process cancellation/timeout can be enforced by the worker, but detailed operator progress, memory limits and child-process cleanup need adapter/OS support. Medium integration complexity. |
 | AutoRemesher | Direct quad remeshing with target quad count, edge scaling, sharp-edge, smooth-normal, adaptivity and anisotropy controls. Release notes report improved quad extraction, reporting, progress and resampling safety. It is the strongest focused headless candidate for T19. Output quality and failure cases still need our fixtures and DCC acceptance. | Windows ZIP, Linux AppImage and macOS DMG are documented. The project documents CLI input/output/report flags and a headless progress percentage. CPU/TBB based; no GPU requirement is documented. | Application repository states MIT. Its acknowledgements and bundled third-party components require a separate redistribution notice/license audit before bundling. | Release asset sizes are not stated in the README; measure before packaging. The released CLI avoids an in-process native binding and can run on a local or remote service worker. Low-to-medium integration cost; cancellation, output validation, timeout and quotas are provided by our process wrapper. Latest release visible in the reviewed release list is 1.2.0. |
 | Instant Meshes | Field-aligned remeshing produces coherent quad-dominant topology and supports target faces/vertices, edge scale, crease, smoothing and deterministic mode. Quality is useful for organic retopology; compare hard edges, thin parts, open boundaries and volume drift against QuadriFlow/AutoRemesher. | Windows and Linux binaries are linked by the project. Source supports batch input/output and threaded processing. A Linux GUI dependency (`zenity`) is documented; batch behavior should be verified separately. CPU/multithreaded; GPU is not required by the CLI path. | BSD-style license; binary redistribution must include notices. The source license also contains enhancement terms. | The project README asks users to place a datasets folder beside the executable; binary and dataset size should be measured. The repository has no current release cadence established in its README, so maintenance/security risk is higher than Blender or AutoRemesher. Medium integration complexity. |
 | OpenMesh | Maintained half-edge mesh data structures and low-level operations, but not a turnkey automatic quad-remesh engine. It could support future native topology algorithms, but would duplicate substantial work without itself satisfying T19. | C++ library, suitable for Windows/Linux native builds; no standard headless executable or remote protocol. | OpenMesh 4+ uses BSD-3-Clause; older 3.3 and earlier versions used LGPL-3 with an exception. Pin and review the exact version. | Small relative to a full DCC, but requires native bindings and maintenance. CPU library. No out-of-process cancellation or progress without an adapter. A recent library release does not make it a quad-remeshing provider. Not selected as the primary engine. |
@@ -108,17 +108,33 @@ the same queue/provider boundaries as standalone jobs.
 
 ## Optional installation and configuration
 
-No system-wide install is required. Download an official portable package,
-extract it under a user-approved tool directory, then set the executable path
-for the service process. Example PowerShell settings (replace paths with the
-actual extracted locations):
+Host discovery on 2026-12-24 found no Blender executable on `PATH` or in the
+standard Windows user/system locations checked by the adapter. Blender was not
+installed or downloaded in this session, so no real Blender output gate has
+been exercised. Blender's official Windows Portable ZIP is available from its
+download page; the current LTS line is 5.2. The ZIP route needs no administrator
+rights when extracted to a user-writable directory. To install without changing
+system configuration, download the **Windows Portable (.zip)** package from
+[Blender's official download page](https://www.blender.org/download/), extract
+it to a user-selected tools directory, and identify the contained
+`blender.exe`. Then use these exact commands, replacing only the selected
+directory with the extraction location:
 
 ```powershell
-$env:MESHORY_BLENDER_PATH = 'D:\Tools\Blender\blender.exe'
+$env:MESHORY_BLENDER_PATH = Join-Path $env:USERPROFILE 'Tools\Blender\blender.exe'
+$env:MESHORY_BLENDER_PATH
+& $env:MESHORY_BLENDER_PATH --background --factory-startup --python-expr "import bpy; print('MESHORY_BLENDER_VERSION', bpy.app.version_string)" --quit
 $env:MESHORY_AUTOREMESHER_PATH = 'D:\Tools\AutoRemesher\autoremesher.exe'
 $env:MESHORY_INSTANT_MESHES_PATH = 'D:\Tools\Instant Meshes\Instant Meshes.exe'
 $env:MESHORY_ENGINE_TIMEOUT_SECONDS = '1800'
 ```
+
+Set `MESHORY_BLENDER_PATH` in the service launch environment (or the
+user-scoped environment for future launches) and restart the service. Do not
+put this path in a checked-in config or API request. For a remote Linux worker,
+install Blender using its official portable archive in that worker's isolated
+tools directory and set the same variable there. No Blender download,
+system-wide install, or remote-worker change was performed here.
 
 Blender may also be discovered from conventional Windows install directories
 and all engines from `PATH`. AutoRemesher and Instant Meshes have no assumed

@@ -21,6 +21,9 @@ class Trophy(BaseModel):
     cup_diameter: Annotated[float, Field(ge=24, le=100)] = 38
     cup_height: Annotated[float, Field(ge=12, le=60)] = 28
     wall_thickness: Annotated[float, Field(ge=1, le=4)] = 1.6
+    handles: bool = False
+    handle_projection: Annotated[float, Field(ge=8, le=24)] = 14
+    handle_tube_diameter: Annotated[float, Field(ge=3, le=6)] = 4
 
     @model_validator(mode="after")
     def validate_trophy(self):
@@ -95,6 +98,52 @@ def trophy_triangles(recipe: dict, cancelled=lambda: False):
                 yield first[index], second[next_index], second[index]
 
 
+def _handle_triangles(recipe, side, cancelled):
+    """Closed swept half-ellipse handle; its capped roots overlap the cup wall."""
+    cup_bottom = recipe["base_height"] + recipe["stem_height"]
+    center_z = cup_bottom + recipe["cup_height"] * 0.58
+    vertical_radius = min(recipe["cup_height"] * 0.32, 12.0)
+    outer_radius = recipe["cup_diameter"] / 2
+    tube = recipe.get("handle_tube_diameter", 4) / 2
+    projection = recipe.get("handle_projection", 14)
+    path_count, ring_count = 32, 12
+    rings = []
+    for index in range(path_count + 1):
+        if index % 8 == 0 and cancelled():
+            raise Cancelled()
+        angle = -math.pi / 2 + math.pi * index / path_count
+        # Both endpoints start one tube radius inside the cup surface.
+        center_x = side * (outer_radius - tube + projection * math.cos(angle))
+        center_y = 0.0
+        center_z_at = center_z + vertical_radius * math.sin(angle)
+        tangent_x = -side * projection * math.sin(angle)
+        tangent_z = vertical_radius * math.cos(angle)
+        length = math.hypot(tangent_x, tangent_z)
+        nx, nz = tangent_z / length, -tangent_x / length
+        ring = []
+        for radial in range(ring_count):
+            around = math.tau * radial / ring_count
+            ring.append((center_x + tube * math.cos(around) * nx,
+                         center_y + tube * math.sin(around),
+                         center_z_at + tube * math.cos(around) * nz))
+        rings.append(ring)
+    for path in range(path_count):
+        for radial in range(ring_count):
+            nxt = (radial + 1) % ring_count
+            yield rings[path][radial], rings[path][nxt], rings[path + 1][nxt]
+            yield rings[path][radial], rings[path + 1][nxt], rings[path + 1][radial]
+    # Close each root with a fan; the cap is consumed by the cup union.
+    for endpoint in (0, path_count):
+        center = tuple(sum(point[axis] for point in rings[endpoint]) / ring_count
+                       for axis in range(3))
+        for radial in range(ring_count):
+            nxt = (radial + 1) % ring_count
+            if endpoint == 0:
+                yield center, rings[endpoint][nxt], rings[endpoint][radial]
+            else:
+                yield center, rings[endpoint][radial], rings[endpoint][nxt]
+
+
 def create_trophy(recipe: dict, destination: Path, progress, cancelled):
     profile = _profile(recipe)
     count = _triangle_count(profile, 96)
@@ -102,8 +151,19 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
     try:
         with destination.open("xb") as output:
             created = True
+            triangles = trophy_triangles(recipe, cancelled)
+            if recipe.get("handles"):
+                from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
+                base = from_triangles(triangles)
+                left = from_triangles(_handle_triangles(recipe, -1, cancelled))
+                right = from_triangles(_handle_triangles(recipe, 1, cancelled))
+                solid = union_closed_meshes((base, left, right))
+                count = solid.num_tri()
+                if count > 100_000:
+                    raise ValueError("Trophy handle result exceeds the triangle limit")
+                triangles = to_triangles(solid)
             output.write(b"Meshory trophy cup mm".ljust(80, b"\0") + struct.pack("<I", count))
-            for index, points in enumerate(trophy_triangles(recipe, cancelled)):
+            for index, points in enumerate(triangles):
                 if index % 64 == 0:
                     if cancelled():
                         raise Cancelled()
@@ -128,7 +188,9 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
             "cup_opening_diameter_mm": recipe["cup_diameter"] - 2 * recipe["wall_thickness"],
             "cup_wall_mm": recipe["wall_thickness"],
             "overall_height_mm": recipe["base_height"] + recipe["stem_height"] + recipe["cup_height"],
-            "handles": False,
+            "handles": bool(recipe.get("handles")),
+            "handle_projection_mm": recipe.get("handle_projection", 14) if recipe.get("handles") else None,
+            "handle_tube_diameter_mm": recipe.get("handle_tube_diameter", 4) if recipe.get("handles") else None,
             "engraving": False,
         },
     }

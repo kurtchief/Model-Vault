@@ -141,7 +141,10 @@ export function StudioWorkspace(){
  const [decimateRatio,setDecimateRatio]=useState(0.5);
  const [compressionLevel,setCompressionLevel]=useState(6);
  const [compactGlbJson,setCompactGlbJson]=useState(false);
- const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'|'trophy'>('plate');
+ const [trophyHandles,setTrophyHandles]=useState(false);
+ const [trophyHandleProjection,setTrophyHandleProjection]=useState(14);
+ const [trophyHandleTube,setTrophyHandleTube]=useState(4);
  const [gridCellsX,setGridCellsX]=useState(1);
  const [gridCellsY,setGridCellsY]=useState(1);
  const [gridHeightUnits,setGridHeightUnits]=useState(3);
@@ -387,6 +390,8 @@ export function StudioWorkspace(){
      xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
      include_screw_holes:gridScrewHoles}:
+    shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
+     handle_tube_diameter:trophyHandleTube}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge,
      ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight}:{})}:
     shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
@@ -452,6 +457,7 @@ export function StudioWorkspace(){
    case 'gridfinity':setShape('gridfinity');setPrintFormat('3mf');setGridCellsX(1);setGridCellsY(1);
     setGridHeightUnits(3);setGridClearance(0.25);setGridStackingLip(true);break;
    case 'phone_stand':setShape('phone_stand');setWidth(60);setDepth(80);setHeight(55);break;
+   case 'trophy':setShape('trophy');setPrintFormat('3mf');setTrophyHandles(true);break;
    case 'decorative_insert':setShape('decorative_insert');setWidth(40);setDepth(30);break;
    default:return;
   }
@@ -680,7 +686,7 @@ export function StudioWorkspace(){
   </section><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed print shape in millimeters. The coaster preset includes an optional raised rim.</p>
     <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'||next==='text_3d'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="text_3d">Font to 3D · T28</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option></select></label>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="text_3d">Font to 3D · T28</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option><option value="trophy">Trophy · X09</option></select></label>
     {shape==='gridfinity'?<><p>Gridfinity keeps the nominal 42 mm pitch and 0.5 mm inter-bin body gap. Foot clearance tunes the mating feet; the body footprint stays fixed. Physical baseplate fit is not verified.</p>
      <label>Grid cells wide<input type="number" min="1" max="3" step="1" value={gridCellsX} onChange={e=>setGridCellsX(Number(e.target.value))}/></label>
      <label>Grid cells deep<input type="number" min="1" max="3" step="1" value={gridCellsY} onChange={e=>setGridCellsY(Number(e.target.value))}/></label>
@@ -726,6 +732,11 @@ export function StudioWorkspace(){
      <label>Lettering color<input type="color" value={signTextColor} onChange={e=>setSignTextColor(e.target.value)}/></label></>}
     {shape==='phone_stand'&&<><p>Set the slot to the device thickness including its case. Check fit and stability before printing.</p>
      {([['Slot width (mm)',slot,setSlot,0.1,500],['Base thickness (mm)',standBase,setStandBase,0.1,100],['Wall thickness (mm)',wall,setWall,0.1,100],['Lip height (mm)',lip,setLip,0.1,100],['Back tilt (degrees)',tilt,setTilt,0,30]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    </>}
+    {shape==='trophy'&&<><p>Optional handles are fused into the cup body with the local manifold engine. Inspect wall transitions and handle strength before physical use.</p>
+     <label><input type="checkbox" checked={trophyHandles} onChange={e=>setTrophyHandles(e.target.checked)}/>Add fused side handles</label>
+     {trophyHandles&&<><label>Handle projection (mm)<input type="number" min={8} max={24} step="any" value={trophyHandleProjection} onChange={e=>setTrophyHandleProjection(Number(e.target.value))}/></label>
+      <label>Handle tube diameter (mm)<input type="number" min={3} max={6} step="any" value={trophyHandleTube} onChange={e=>setTrophyHandleTube(Number(e.target.value))}/></label></>}
     </>}
     {(shape==='plate'||shape==='disc')&&<label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>}
     {(shape==='plate'||shape==='disc')&&layered&&<><label>Base color<input type="color" value={baseColor} onChange={e=>setBaseColor(e.target.value)}/></label>

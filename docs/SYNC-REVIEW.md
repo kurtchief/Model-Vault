@@ -2083,3 +2083,18 @@ physical insert fit, logo-art, slicer or print acceptance. Outgoing files:
 `studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`, and the
 sanitized X01 template register/catalog/progress entries. No proprietary model
 assets or host paths are included.
+
+## X09 fused trophy handles — 2026-12-24
+
+The X09 editor and recipe now support optional paired swept handles with
+bounded projection and tube diameter. Closed handle meshes are fused to the
+existing cup through the already-pinned Apache-2.0 Manifold backend. The
+focused service regression checks a closed, nondegenerate STL and the expanded
+handle envelope; frontend TypeScript/Vitest and production build passed. The
+full Studio suite passed 225/225 in 305.83 seconds using repository-local test
+temporary storage. This does not establish
+physical strength, slicer compatibility, engraving, or print acceptance.
+Outgoing source is limited to `studio-service/meshory/trophy.py`,
+`studio-service/meshory/print_gallery.py`, `studio-service/tests/test_trophy.py`
+and `src/StudioWorkspace.tsx`, with public-safe template and progress records.
+No private paths, credentials, model assets, or host settings are present.
