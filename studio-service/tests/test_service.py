@@ -529,6 +529,10 @@ def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp
             assert job["result"]["input_files"] == 3
             assert job["result"]["successful_files"] == 2
             assert job["result"]["failed_files"] == 1
+            assert job["result"]["archive_ratio"] == round(
+                job["result"]["archive_bytes"] / job["result"]["input_bytes"], 6)
+            assert job["result"]["archive_bytes_saved"] == (
+                job["result"]["input_bytes"] - job["result"]["archive_bytes"])
             results.append(job["result"])
         assert results[0]["sha256"] == results[1]["sha256"]
         compressed = client.get("/v1/artifacts/" + results[0]["sha256"], headers=AUTH).content
@@ -540,6 +544,11 @@ def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp
         assert manifest["successful_files"] == 2 and manifest["failed_files"] == 1
         assert [entry["status"] for entry in manifest["files"]] == [
             "compressed", "failed", "compressed"]
+        for entry in (manifest["files"][0], manifest["files"][2]):
+            assert entry["archive_member_bytes_saved"] == (
+                entry["input_bytes"] - entry["archive_member_bytes"])
+            assert entry["archive_member_ratio"] == round(
+                entry["archive_member_bytes"] / entry["input_bytes"], 6)
         assert manifest["files"][1]["input_bytes"] == len(inputs["models/bad.glb"])
         assert manifest["files"][1]["source_sha256"] == hashlib.sha256(
             inputs["models/bad.glb"]).hexdigest()

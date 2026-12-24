@@ -4,8 +4,8 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest implementation
-  commit `b67555c` (version `1.2.0`, reusable T28 font-to-3D workflow).
+- **Branch/commit:** `codex/meshory-development`; latest synchronized commit
+  `c27f444` (version `1.2.0`, reusable T28 font-to-3D workflow).
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,24 +16,22 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 were last confirmed at
-  `217b856`; the public-safe T28 commit is awaiting the next reviewed push.
+- **Remote/sync:** GitHub branch and draft PR #1 are synchronized at
+  `c27f444`; T28 was reviewed public-safe and pushed as a normal fast-forward.
   Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
-  Windows validation and Dependency audit passed for
-  `c42b5ee`; Windows validation #147 and Dependency audit #142 are in progress
-  for the current branch head.
+  Windows validation #148 and Dependency audit #143 passed for `c27f444`.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes and 0/60 named tool capabilities fully
-  accepted; tool classifications are now 45 not started and 15 partial. Template
+  accepted; tool classifications are now 44 not started and 16 partial. Template
   classifications: 76 not started, 12 partial, 0 functionally
   complete, 4 automated-validation complete, 0 externally accepted. Reference
   split 75/1/1; additional split 1/11/3. Shared engines: 2 not started, 10
   partial; 3 AI providers registered, 0 real-inference accepted. B5-T20, T21,
   T24, T25, T26, T48 and T49 are partial; template classifications are unchanged. Aggregate
-  register counts: 125 not started, 40 partial, 4 automated-validation complete.
+  register counts: 124 not started, 41 partial, 4 automated-validation complete.
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
@@ -56,6 +54,10 @@
   footprints. A synthetic 3×3/3×3-compartment job generated a 125.5 mm square
   STL and passed closed-manifold inspection; X11 is still partial pending
   baseplate, slicer and physical fit checks.
+- **Current implementation increment:** T23's existing lossless GLB/ZIP batch
+  job now reports per-member DEFLATE sizes and ratios plus aggregate archive
+  bytes saved and size ratio; UI wording explicitly describes archive
+  packaging. GLB geometry optimization and target settings remain missing.
 - **Latest actual validation:** full Studio service suite passed 149/149 using
   a workspace-local pytest temp base; full Vitest passed 152/152; `npm run
   build` and Python compileall passed. T28 tests verify Aileron/CC0 metadata,
@@ -63,6 +65,11 @@
   output. Existing OCCT externalization and chunk-size warnings remain. The
   latest locked offline Cargo check and format check passed at T27; T28 changed
   no Rust files. X11 focused 3×3 and invalid-dimension tests passed 2/2.
+  Frontend Vitest passed 152/152 and the production frontend build passed after
+  the current T23 UI/type edit. The focused
+  T23 Python test is not yet executable: this environment has neither `uv`
+  nor Python 3.12 accessible (only the Microsoft Store Python shim); no
+  system-level installation was attempted.
   T27 regression verifies nested SVG holes, downstream analysis, source
   preservation, the 256 KiB limit and invalid node order. The prior T25 full
   suite passed 83/83, verifying correction of an
@@ -83,11 +90,10 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** publish T28; next investigate the planned GLB compression
-  capability T23 while keeping the separate semantic-segmentation gap in T22
-  visible. T20, T21, T25, T26 and T27 are
-  committed; T27 and X11 are synchronized and documented in
-  draft PR #1.
+- **Current task:** commit and publish the public-safe T23 reporting increment
+  so Windows CI can execute its Python regression; local Python 3.12/uv is not
+  available. Then continue T22 semantic segmentation or another unblocked
+  shared engine. Latest remote is `c27f444`; T23 changes are still local.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,

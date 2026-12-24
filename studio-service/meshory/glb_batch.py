@@ -157,8 +157,13 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                             if cancelled():
                                 raise Cancelled()
                             member.write(data[offset:offset + CHUNK_SIZE])
+                    compressed_bytes = output.getinfo(name).compress_size
                     record.update({"status": "compressed", "source_sha256": digest,
-                                   "output_bytes": len(data), "meshes": mesh_count})
+                                   "output_bytes": len(data),
+                                   "archive_member_bytes": compressed_bytes,
+                                   "archive_member_bytes_saved": len(data) - compressed_bytes,
+                                   "archive_member_ratio": round(compressed_bytes / len(data), 6),
+                                   "meshes": mesh_count})
                     success_count += 1
             manifest_items.append(record)
             progress(0.9 * (index + 1) / len(entries))
@@ -172,7 +177,12 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
     if cancelled():
         raise Cancelled()
     progress(1.0)
+    input_bytes = total_declared or source_bytes
+    archive_bytes = destination.stat().st_size
     return {"format": "zip", "input_files": len(entries), "successful_files": success_count,
-            "failed_files": len(entries) - success_count, "input_bytes": total_declared or source_bytes,
-            "archive_bytes": destination.stat().st_size, "source_sha256": source_digest.hexdigest(),
+            "failed_files": len(entries) - success_count, "input_bytes": input_bytes,
+            "archive_bytes": archive_bytes,
+            "archive_bytes_saved": input_bytes - archive_bytes,
+            "archive_ratio": round(archive_bytes / input_bytes, 6),
+            "source_sha256": source_digest.hexdigest(),
             "lossless": True, "files": manifest_items}

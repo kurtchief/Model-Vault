@@ -1,5 +1,26 @@
 # GitHub synchronization review
 
+## Stage B T23 lossless GLB package metrics — 2026-12-24
+
+The existing bounded GLB/ZIP job now reports actual per-member archive byte
+counts and ratios as well as aggregate input bytes, ZIP output bytes, savings
+(which can be negative), and archive ratio. Processing Center wording now
+states that this is lossless ZIP packaging. It does not claim mesh geometry
+optimization. The regression covers deterministic packaging, exact reopened
+GLB members, unchanged source, partial failures, and the new byte metrics.
+Outgoing source files are `studio-service/meshory/glb_batch.py`,
+`studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, with
+status updates in `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review. No user
+models, production catalog, credentials, personal data, private paths,
+infrastructure details, or generated artifacts are included.
+
+Vitest passed 152/152 after the UI edit. The focused service test has not yet
+run: Python 3.12 and `uv` are not available in this Windows execution
+environment. The prior full service result was 149/149 before this change.
+Run `uv run --frozen pytest -q tests/test_service.py -k glb_batch_compression`
+from `studio-service` once the supported Python environment is available.
+
 ## Stage B T28 shared font-to-geometry increment — 2026-12-24
 
 Adds a shared bounded text mask and printable heightfield-relief engine. T28
