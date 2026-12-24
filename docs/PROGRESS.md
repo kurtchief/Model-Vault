@@ -4,8 +4,8 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest published checkpoint
-  `1f84de0` (version `1.2.0`); the tested X11 footprint increment is being committed.
+- **Branch/commit:** `codex/meshory-development`; latest implementation
+  commit `05b7e4a` (version `1.2.0`, X11 footprint increment).
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,9 +16,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 are synchronized at `1f84de0`.
-  No local
-  commits are ahead. Earlier pushes used the normal reviewed
+- **Remote/sync:** GitHub branch and draft PR #1 were last confirmed at
+  `1f84de0`; the X11 commit and this checkpoint update are awaiting the next
+  reviewed push. Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
   Windows validation and Dependency audit passed for
   `c42b5ee`; Windows validation #139 and Dependency audit #134 ran for
@@ -79,8 +79,8 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** commit the tested X11 3×3 footprint increment; next begin
-  the next unblocked P1 processing capability. T20, T21, T25, T26 and T27 are
+- **Current task:** publish the tested X11 3×3 footprint increment, then begin
+  the shared font-to-geometry workflow (T28). T20, T21, T25, T26 and T27 are
   committed; T27 is synchronized and documented in
   draft PR #1.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
