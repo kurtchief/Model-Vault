@@ -238,6 +238,39 @@ def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
             "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}
 
 
+def copy_obj_without_material_libraries(source: Path, destination: Path, cancelled) -> dict:
+    """Copy validated-bounds OBJ geometry while stripping external MTL references."""
+    size = source.stat().st_size
+    if not 1 <= size <= 64 * 1024 * 1024:
+        raise ValueError("OBJ size is outside the supported range")
+    digest = hashlib.sha256()
+    created = False
+    try:
+        with source.open("rb") as input_stream, destination.open("xb") as output_stream:
+            created = True
+            for raw in iter(input_stream.readline, b""):
+                if cancelled():
+                    raise Cancelled()
+                if len(raw) > 4096 or not raw.endswith(b"\n"):
+                    raise ValueError("OBJ line is truncated or exceeds its limit")
+                try:
+                    statement = raw.decode("utf-8", "strict").split("#", 1)[0].split()
+                except UnicodeDecodeError:
+                    raise ValueError("OBJ must contain UTF-8 text") from None
+                if statement and statement[0] == "mtllib":
+                    continue
+                output_stream.write(raw)
+                digest.update(raw)
+        if source.stat().st_size != size:
+            raise ValueError("OBJ changed while preparing its isolated engine copy")
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
+    return {"bytes": destination.stat().st_size, "sha256": digest.hexdigest(),
+            "stripped_material_library_references": True}
+
+
 def stl_to_ply(source: Path, destination: Path, progress, cancelled) -> dict:
     """Convert bounded binary STL to deterministic little-endian binary PLY."""
     checked = process_stl(source, None, 1, (0, 0, 0),

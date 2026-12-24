@@ -20,6 +20,15 @@ def test_cpu_worker_limit_is_configurable_but_bounded(tmp_path, monkeypatch):
         Queue(tmp_path / "five")
 
 
+def test_mesh_engine_timeout_is_configurable_and_bounded(tmp_path, monkeypatch):
+    monkeypatch.setenv("MESHORY_ENGINE_TIMEOUT_SECONDS", "42")
+    assert Queue(tmp_path / "configured").mesh_engine_timeout_seconds == 42
+
+    monkeypatch.setenv("MESHORY_ENGINE_TIMEOUT_SECONDS", "3601")
+    with pytest.raises(ValueError, match="between 1 and 3600"):
+        Queue(tmp_path / "too-long")
+
+
 def test_generation_and_background_removal_use_serial_provider_lane(tmp_path):
     class SyntheticGenerator:
         devices = [{"id": "cpu", "kind": "cpu"}, {"id": "cuda:0", "kind": "cuda"},

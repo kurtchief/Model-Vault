@@ -23,6 +23,24 @@ Instant Meshes remains a benchmark/fallback candidate. No engine is bundled
 until third-party notices, binary provenance, package size and security checks
 are resolved.
 
+The Blender adapter now generates a deterministic, whitelisted headless Python
+job for OBJ QuadriFlow, decimation, smoothing, transforms and smart UV unwrap.
+It uses Blender 4+ OBJ import/export operators and the documented QuadriFlow
+target_faces operator. Values are validated before serialization; the common
+runner still supplies timeouts, cooperative process cancellation, scratch
+isolation and output validation. Provider tests compile the generated script
+and check arguments only. The adapter is available through the authenticated
+durable `blender_mesh` job operation when Blender is discovered. The local
+environment has no Blender executable, so no Blender operation or mesh
+acceptance is claimed.
+
+Before either external OBJ engine sees an input, the service validates its
+bounded geometry and strips `mtllib` statements from an isolated copy. It
+also strips such references from validated outputs before publication. This
+prevents worker processing or later consumers from following paths embedded in
+untrusted OBJ files; material sidecars are not preserved by these geometry-only
+operations.
+
 ## Provider architecture
 
 `studio-service/meshory/mesh_engines.py` declares engine identity and capability
@@ -44,6 +62,9 @@ transport/authentication remains B2's responsibility. The first version
 reports phase progress only, not fabricated percentages.
 
 Current process limits are 256 MiB input, 256 MiB output and one hour per job.
+The durable queue uses a configurable MESHORY_ENGINE_TIMEOUT_SECONDS
+(default 1800, allowed range 1–3600); the AutoRemesher and Blender OBJ
+adapters cap output at 64 MiB.
 Memory/CPU quotas and Windows process-tree job objects are not yet enforced by
 this wrapper. Until those OS-level controls and an untrusted-file sandbox are
 implemented, adapters must remain restricted to trusted local inputs or an
@@ -62,6 +83,7 @@ actual extracted locations):
 $env:MESHORY_BLENDER_PATH = 'D:\Tools\Blender\blender.exe'
 $env:MESHORY_AUTOREMESHER_PATH = 'D:\Tools\AutoRemesher\autoremesher.exe'
 $env:MESHORY_INSTANT_MESHES_PATH = 'D:\Tools\Instant Meshes\Instant Meshes.exe'
+$env:MESHORY_ENGINE_TIMEOUT_SECONDS = '1800'
 ```
 
 Blender may also be discovered from conventional Windows install directories
@@ -113,6 +135,8 @@ retopology input to be closed.
 - [Blender supported systems and portable installs](https://www.blender.org/download/requirements/)
 - [Blender license](https://www.blender.org/about/license/)
 - [Blender QuadriFlow documentation](https://docs.blender.org/manual/en/4.2/modeling/meshes/retopology.html)
+- [Blender current Python object operators](https://docs.blender.org/api/current/bpy.ops.object.html)
+- [Blender current OBJ import/export operators](https://docs.blender.org/api/current/bpy.ops.wm.html)
 - [AutoRemesher CLI, build and license documentation](https://github.com/huxingyi/autoremesher)
 - [AutoRemesher releases](https://github.com/huxingyi/autoremesher/releases)
 - [Instant Meshes source, binaries and CLI implementation](https://github.com/wjakob/instant-meshes)

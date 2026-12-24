@@ -63,6 +63,7 @@ def test_authentication_and_validation(tmp_path):
         assert health["worker_ready"] and not health["generation_available"]
         assert "raster_vectorize" in health["operations"]
         assert "quad_remesh" in health["operations"]
+        assert "blender_mesh" in health["operations"]
         assert health["worker_capacity"] == {
             "cpu": {"limit": 1, "running": 0},
             "provider": {"limit": 1, "running": 0},
@@ -89,6 +90,15 @@ def test_authentication_and_validation(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH,
                            json={"operation": "quad_remesh", "sha256": digest,
                                  "target_quads": 100, "scale": 2}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "blender_mesh", "sha256": digest,
+                                 "engine_operation": "decimate",
+                                 "engine_parameters": {"ratio": 0}}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "blender_mesh", "sha256": digest,
+                                 "engine_operation": "decimate",
+                                 "engine_parameters": {"ratio": 0.5},
+                                 "scale": 2}).status_code == 422
 
 
 def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeypatch):
@@ -99,14 +109,15 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
     engine = MeshEngine("autoremesher", "AutoRemesher", Path(sys.executable),
                         "synthetic test", ("quad_remesh",))
     monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
-    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+    source_obj = ("mtllib external.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
                   "v 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\n"
                   "f 1 4 3 2\nf 5 6 7 8\nf 1 2 6 5\n"
                   "f 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n").encode()
+    engine_obj = source_obj.replace(b"mtllib external.mtl\n", b"")
 
     def synthetic_runner(_engine, input_path, scratch_root, target_quads,
                          _timeout, progress, cancelled, validate_output, publish_output):
-        assert input_path.read_bytes() == source_obj
+        assert input_path.read_bytes() == engine_obj
         assert target_quads == 100
         output = scratch_root / "synthetic-remesh.obj"
         output.write_bytes(source_obj)
@@ -133,13 +144,15 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
         assert result["result"]["validation"]["closed_consistent_edges"] is True
         assert result["result"]["validation"]["quad_faces"] == 6
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
+        derived = client.get("/v1/artifacts/" + result["result"]["sha256"], headers=AUTH).content
+        assert b"mtllib" not in derived
 
 
 def test_quad_remesh_job_fails_cleanly_when_optional_engine_is_unavailable(tmp_path, monkeypatch):
     import meshory.api as api
 
     monkeypatch.setattr(api, "discover_mesh_engines", lambda: [])
-    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+    source_obj = ("mtllib external.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
                   "f 1 2 3 4\n").encode()
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         source_hash = upload(client, source_obj)
@@ -161,7 +174,7 @@ def test_quad_remesh_job_cancellation_leaves_source_and_no_output(tmp_path, monk
                         "synthetic test", ("quad_remesh",))
     monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
     started = threading.Event()
-    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+    source_obj = ("mtllib external.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
                   "f 1 2 3 4\n").encode()
 
     def cancellable_runner(_engine, _input_path, _scratch_root, _target_quads,
@@ -190,6 +203,51 @@ def test_quad_remesh_job_cancellation_leaves_source_and_no_output(tmp_path, monk
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
         assert not any(path.suffix == ".obj" and path.name != source_hash
                        for path in (tmp_path / "artifacts").iterdir())
+
+
+def test_blender_mesh_job_routes_to_shared_provider_and_publishes_obj(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.queue as queue_module
+
+    engine = MeshEngine("blender", "Blender", Path(sys.executable),
+                        "synthetic test", ("decimate", "quad_remesh"))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    source_obj = ("mtllib external.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                  "f 1 2 3 4\n").encode()
+    engine_obj = source_obj.replace(b"mtllib external.mtl\n", b"")
+    observed = {}
+
+    def synthetic_runner(_engine, input_path, scratch_root, operation, parameters,
+                         _timeout, progress, _cancelled, validate_output, publish_output):
+        assert input_path.read_bytes() == engine_obj
+        observed.update(operation=operation, parameters=parameters)
+        output = scratch_root / "synthetic-blender.obj"
+        output.write_bytes(source_obj)
+        validation = validate_output(output)
+        assert validation["valid"]
+        import hashlib
+        digest = hashlib.sha256(output.read_bytes()).hexdigest()
+        published = publish_output(output, digest, {"validation": validation})
+        output.unlink()
+        progress(1)
+        return {"sha256": digest, "validation": validation, **published}
+
+    monkeypatch.setattr(queue_module, "run_blender_operation", synthetic_runner)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source_obj)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "blender_mesh", "sha256": source_hash,
+                                     "engine_operation": "decimate",
+                                     "engine_parameters": {"ratio": 0.5}})
+        assert response.status_code == 201
+        result = wait_for(client, response.json()["id"])
+        assert result["status"] == "completed"
+        assert observed == {"operation": "decimate", "parameters": {"ratio": 0.5}}
+        assert result["result"]["engine_operation"] == "decimate"
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
+        derived = client.get("/v1/artifacts/" + result["result"]["sha256"], headers=AUTH).content
+        assert b"mtllib" not in derived
 
 
 def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):

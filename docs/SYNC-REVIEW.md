@@ -1650,3 +1650,15 @@ conversion and API regression set passes 22/22 with synthetic output, including
 job cancellation cleanup and unavailable-engine behavior. The real
 external executable and geometric deviation acceptance remain unverified. No
 user models, executable binaries, credentials or private paths were included.
+
+The current local Blender increment adds a headless, whitelisted OBJ script
+adapter for QuadriFlow, decimation, smoothing, transforms and UV unwrap and
+exposes it through an optional durable service job. The job reuses configured
+engine discovery, validation, timeout, cancellation, provenance and cleanup.
+Its latest filtered synthetic provider/API suite passed 29/29. Blender itself
+is not installed here and has not run. No engine binaries, local paths, models
+or credentials are included in this diff.
+
+Both external OBJ paths validate and strip material-library references from
+isolated inputs and outputs before processing or publication. MTL files and
+textures are not followed or included in the published geometry artifact.

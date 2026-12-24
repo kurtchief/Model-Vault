@@ -30,8 +30,10 @@ from .raster_vector import raster_to_svg
 from .segmentation import split_stl
 from .mesh_archive import compress_stl
 from .glb_batch import compress_glb_batch
-from .mesh_convert import obj_to_stl, stl_to_obj, stl_to_ply, ply_to_stl
+from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
+                           stl_to_obj, stl_to_ply, ply_to_stl)
 from .mesh_engines import MeshEngine, run_autoremesher
+from .blender_adapter import run_blender_operation
 
 
 class QueueCapacityError(RuntimeError):
@@ -71,7 +73,8 @@ class Queue:
     def __init__(self, root: Path, generator=None, background_remover=None, text_provider=None,
                  artifact_quota_bytes: int | None = None, job_retention_days: int | None = None,
                  max_job_history: int | None = None, cpu_workers: int | None = None,
-                 mesh_engines: list[MeshEngine] | None = None):
+                 mesh_engines: list[MeshEngine] | None = None,
+                 mesh_engine_timeout_seconds: int | None = None):
         self.root = root
         self.artifacts = root / "artifacts"
         self.artifacts.mkdir(parents=True, exist_ok=True)
@@ -105,6 +108,15 @@ class Queue:
         self.background_remover = background_remover
         self.text_provider = text_provider
         self.mesh_engines = mesh_engines or []
+        if mesh_engine_timeout_seconds is None:
+            configured_timeout = os.environ.get("MESHORY_ENGINE_TIMEOUT_SECONDS", "1800")
+            try:
+                mesh_engine_timeout_seconds = int(configured_timeout)
+            except ValueError:
+                raise ValueError("MESHORY_ENGINE_TIMEOUT_SECONDS must be an integer") from None
+        if not 1 <= mesh_engine_timeout_seconds <= 3600:
+            raise ValueError("MESHORY_ENGINE_TIMEOUT_SECONDS must be between 1 and 3600")
+        self.mesh_engine_timeout_seconds = mesh_engine_timeout_seconds
         self.stop_event = threading.Event()
         self.wake = threading.Event()
         self.lock = None
@@ -650,9 +662,12 @@ class Queue:
                     raise ValueError("Optional AutoRemesher engine is unavailable")
                 obj_to_stl(source, converted, lambda _p: None, cancelled)
                 converted.unlink(missing_ok=True)
-                shutil.copyfile(source, engine_input)
+                copy_obj_without_material_libraries(source, engine_input, cancelled)
 
                 def validate_remesh(path):
+                    safe_output = path.with_name(path.name + ".safe")
+                    copy_obj_without_material_libraries(path, safe_output, cancelled)
+                    os.replace(safe_output, path)
                     validation_stl = path.with_suffix(".validation.stl")
                     converted_obj = obj_to_stl(path, validation_stl, lambda _p: None, cancelled)
                     topology = inspect_print(validation_stl, 1.0, lambda _p: None, cancelled)
@@ -672,8 +687,45 @@ class Queue:
                     return {"format": "obj", "target_quads": request["target_quads"]}
 
                 result = run_autoremesher(
-                    engine, engine_input, self.artifacts, request["target_quads"], 1800,
+                    engine, engine_input, self.artifacts, request["target_quads"],
+                    self.mesh_engine_timeout_seconds,
                     progress, cancelled, validate_remesh, publish_remesh)
+            elif request["operation"] == "blender_mesh":
+                engine = next((item for item in self.mesh_engines
+                               if item.id == "blender" and item.available), None)
+                if engine is None:
+                    raise ValueError("Optional Blender engine is unavailable")
+                obj_to_stl(source, converted, lambda _p: None, cancelled)
+                converted.unlink(missing_ok=True)
+                copy_obj_without_material_libraries(source, engine_input, cancelled)
+
+                def validate_blender_output(path):
+                    safe_output = path.with_name(path.name + ".safe")
+                    copy_obj_without_material_libraries(path, safe_output, cancelled)
+                    os.replace(safe_output, path)
+                    validation_stl = path.with_suffix(".validation.stl")
+                    converted_obj = obj_to_stl(path, validation_stl,
+                                               lambda _p: None, cancelled)
+                    topology = inspect_print(validation_stl, 1.0, lambda _p: None, cancelled)
+                    quad_required = request["engine_operation"] == "quad_remesh"
+                    valid = converted_obj["triangles"] > 0 and (
+                        not quad_required or converted_obj["quad_faces"] > 0)
+                    return {"valid": valid, "capability": request["engine_operation"],
+                            "triangles": converted_obj["triangles"],
+                            "quad_faces": converted_obj["quad_faces"],
+                            "closed_consistent_edges": topology["closed_consistent_edges"],
+                            "boundary_edges": topology["boundary_edges"],
+                            "nonmanifold_edges": topology["nonmanifold_edges"],
+                            "bounds_min": topology["bounds_min"], "bounds_max": topology["bounds_max"]}
+
+                def publish_blender_output(path, _checksum, _metadata):
+                    shutil.copyfile(path, temp)
+                    return {"format": "obj", "engine_operation": request["engine_operation"]}
+
+                result = run_blender_operation(
+                    engine, engine_input, self.artifacts, request["engine_operation"],
+                    request["engine_parameters"], self.mesh_engine_timeout_seconds,
+                    progress, cancelled, validate_blender_output, publish_blender_output)
             elif request["operation"] == "text_to_image":
                 if self.text_provider is None:
                     raise ValueError("The configured text-to-image checkpoint is unavailable")
@@ -784,7 +836,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "quad_remesh"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "quad_remesh", "blender_mesh"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
