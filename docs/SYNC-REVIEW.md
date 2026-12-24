@@ -1678,3 +1678,16 @@ user model data or executable binaries are included. Validation: frontend build,
 Vitest 152/152, IPC checks, focused service tests 35/35, focused Rust tests 7/7,
 `cargo check --lib`, and `cargo fmt --check` passed. The local preview worker
 has no external mesh engine installed; no real remeshing was performed.
+
+The current working increment expands Model Workshop's Blender selector to
+QuadriFlow, decimation, smoothing, transforms and UV unwrap with per-operation
+parameters validated by the service. Worker health tests assert that optional
+engine status is exposed without executable paths. Outgoing inventory for this
+increment: `src/StudioWorkspace.tsx`, `studio-service/tests/test_service.py`,
+`docs/PROGRESS.md`, and `docs/STAGE-B-COMPLETION.md`. No user assets,
+credentials, private infrastructure addresses or binaries are included. The
+frontend build and Vitest (152/152) passed; IPC checks passed; focused service
+tests passed 31/31 on the serial rerun. One concurrent run hit a Windows
+temporary-directory cleanup lock in the existing timeout test; its isolated
+rerun and serial focused rerun both passed. External engine execution is still
+unavailable and not claimed.

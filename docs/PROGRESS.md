@@ -4,10 +4,10 @@
 
 ### Live checkpoint
 
-- **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `9f0e2e6` (version `1.2.0`, Instant Meshes status checkpoint). The current
-  uncommitted increment wires detected AutoRemesher, Instant Meshes and Blender
-  QuadriFlow selection into Model Workshop.
+- **Branch/commit:** `codex/meshory-development`; latest published commit
+  `168b2dd` (version `1.2.0`, optional mesh-engine controls). Remote PR head
+  matches. The current uncommitted follow-up exposes Blender decimation,
+  smoothing, transform and UV operations in Model Workshop.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -20,10 +20,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Commits through `a3695d7` were previously pushed; local
-  `254d969` adds the deterministic Instant Meshes CLI adapter and selection
-  tests. Draft PR #1 was last updated before this commit. Verify remote and
-  workflow status after the reviewed push.
+- **Remote/sync:** `254d969`, `9f0e2e6` and `168b2dd` are published to
+  `codex/meshory-development`; draft PR #1 includes the provider and UI update.
+  No push-triggered Actions run was returned for `168b2dd`.
   Windows validation
   #155 passed 153/153 and dependency audit #150 passed for
   body/gap invariance. The latest full
@@ -49,13 +48,15 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** B5 mesh-engine UI integration. Model Workshop now exposes
-  discovered AutoRemesher, Instant Meshes and Blender QuadriFlow selection and
-  bounded face-count controls. This increment passes frontend build, all 152
-  Vitest tests, IPC checks, 35 focused service tests, Rust formatting, 7
-  focused Rust Studio tests and `cargo check --lib`. No external engine has
-  run. Remaining work includes richer Blender operation controls, geometric
-  deviation reporting and real-engine acceptance. The engine
+- **Current task:** B5 mesh-engine UI integration. Model Workshop exposes
+  detected AutoRemesher, Instant Meshes and Blender and is gaining operation-
+  specific Blender controls. Latest UI build and Vitest passed (152/152); IPC
+  checks pass. The focused service run passed 31/31 when run serially; one
+  earlier concurrent run hit Windows temp-directory cleanup contention in the
+  existing timeout regression, and that case passed alone. Rust format, 7
+  focused Rust tests and `cargo check --lib` passed for the Tauri command
+  boundary. No external engine has run. Next: geometric deviation reporting,
+  real-engine acceptance when available, and template integrations. The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.
   The filtered service/provider suite passes **38/38**, covering provider

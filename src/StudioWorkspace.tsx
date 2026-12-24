@@ -106,6 +106,8 @@ export function StudioWorkspace(){
  const [targetTriangles,setTargetTriangles]=useState(1000);
  const [targetQuads,setTargetQuads]=useState(1000);
  const [remesher,setRemesher]=useState<'autoremesher'|'instant_meshes'|'blender'>('autoremesher');
+ const [blenderOperation,setBlenderOperation]=useState<'quad_remesh'|'decimate'|'smooth'|'transform'|'uv_unwrap'>('quad_remesh');
+ const [decimateRatio,setDecimateRatio]=useState(0.5);
  const [compressionLevel,setCompressionLevel]=useState(6);
  const [compactGlbJson,setCompactGlbJson]=useState(false);
  const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'>('plate');
@@ -318,11 +320,16 @@ export function StudioWorkspace(){
  }
  async function runMeshEngine(){
   if(!connected||!selected||!selectedIsStl||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher))return;
-  if(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25_000)return;
+  if((remesher!=='blender'||blenderOperation==='quad_remesh')&&(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25_000))return;
+  if(blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))return;
   if(!confirm('Send a copy of this model to the selected optional mesh engine? The source remains unchanged.'))return;
   setBusy(true);setError('');try{
+   const engineParameters=blenderOperation==='quad_remesh'?{target_faces:targetQuads}:
+    blenderOperation==='decimate'?{ratio:decimateRatio}:
+    blenderOperation==='smooth'?{factor:strength,iterations}:
+    blenderOperation==='transform'?{translation,rotation_radians:[0,0,0],scale:[scale,scale,scale]}:{island_margin:0.02};
    await invoke('studio_submit',{token,assetId:Number(selected),operation:remesher==='blender'?'blender_mesh':'quad_remesh',scale:1,translation:[0,0,0],
-    meshOptions:remesher==='blender'?{engine_operation:'quad_remesh',engine_parameters:{target_faces:targetQuads}}:{remesher,target_quads:targetQuads}});
+    meshOptions:remesher==='blender'?{engine_operation:blenderOperation,engine_parameters:engineParameters}:{remesher,target_quads:targetQuads}});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -604,9 +611,13 @@ export function StudioWorkspace(){
     <section className="panel"><h4>Optional external mesh processing</h4>
      <p>Optional engines run through the local Studio worker. Model-Vault library features do not depend on them. Review topology and dimensions before use.</p>
      <label>Engine<select value={remesher} onChange={e=>setRemesher(e.target.value as typeof remesher)}>{(['autoremesher','instant_meshes','blender'] as const).map(id=><option key={id} value={id} disabled={!health?.mesh_engines?.some(engine=>engine.id===id&&engine.status==='available')}>{id} · {health?.mesh_engines?.some(engine=>engine.id===id&&engine.status==='available')?'available':'not detected'}</option>)}</select></label>
-     {remesher==='blender'&&<p>Blender QuadriFlow uses deterministic headless remeshing. Other Blender operations remain available through the service API but are not yet exposed here.</p>}
-     <label>Target quad faces<input type="number" min="4" max="25000" step="1" value={targetQuads} onChange={e=>setTargetQuads(Number(e.target.value))}/></label>
-     <button disabled={!connected||!selected||!selectedIsStl||busy||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher)||!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25000} onClick={()=>void runMeshEngine()}>Run optional mesh engine</button>
+     {remesher==='blender'&&<label>Blender operation<select value={blenderOperation} onChange={e=>setBlenderOperation(e.target.value as typeof blenderOperation)}><option value="quad_remesh">QuadriFlow remesh</option><option value="decimate">Decimate</option><option value="smooth">Smooth</option><option value="transform">Transform</option><option value="uv_unwrap">UV unwrap</option></select></label>}
+     {(remesher!=='blender'||blenderOperation==='quad_remesh')&&<label>Target quad faces<input type="number" min="4" max="25000" step="1" value={targetQuads} onChange={e=>setTargetQuads(Number(e.target.value))}/></label>}
+     {remesher==='blender'&&blenderOperation==='decimate'&&<label>Retained ratio<input type="number" min="0.01" max="1" step="0.01" value={decimateRatio} onChange={e=>setDecimateRatio(Number(e.target.value))}/></label>}
+     {remesher==='blender'&&blenderOperation==='smooth'&&<><label>Iterations<input type="number" min="1" max="10" value={iterations} onChange={e=>setIterations(Number(e.target.value))}/></label><label>Factor<input type="number" min="-1" max="1" step="0.05" value={strength} onChange={e=>setStrength(Number(e.target.value))}/></label></>}
+     {remesher==='blender'&&blenderOperation==='transform'&&<p>Uses the scale and translation values above with zero rotation.</p>}
+     {remesher==='blender'&&blenderOperation==='uv_unwrap'&&<p>Creates a smart UV layout using a fixed 0.02 island margin.</p>}
+     <button disabled={!connected||!selected||!selectedIsStl||busy||!health?.mesh_engines?.some(e=>e.status==='available'&&e.id===remesher)||((remesher!=='blender'||blenderOperation==='quad_remesh')&&(!Number.isInteger(targetQuads)||targetQuads<4||targetQuads>25000))||(blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))||(blenderOperation==='smooth'&&(!Number.isInteger(iterations)||iterations<1||iterations>10||strength < -1||strength>1))} onClick={()=>void runMeshEngine()}>Run optional mesh operation</button>
     </section>
     <p>Separate parts by shared mesh edges and save the STL files with a manifest.</p>
     <button disabled={!connected||!selected||!selectedIsStl||busy} onClick={()=>void editMesh('split_stl')}>Segment connected parts</button>

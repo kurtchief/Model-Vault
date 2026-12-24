@@ -64,6 +64,10 @@ def test_authentication_and_validation(tmp_path):
         assert "raster_vectorize" in health["operations"]
         assert "quad_remesh" in health["operations"]
         assert "blender_mesh" in health["operations"]
+        assert {engine["id"] for engine in health["mesh_engines"]} >= {
+            "autoremesher", "instant_meshes", "blender"}
+        assert all(engine["status"] in ("available", "disabled")
+                   and "executable" not in engine for engine in health["mesh_engines"])
         assert health["worker_capacity"] == {
             "cpu": {"limit": 1, "running": 0},
             "provider": {"limit": 1, "running": 0},
