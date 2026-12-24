@@ -22,6 +22,27 @@ MAX_ENGINE_TIMEOUT_SECONDS = 3600
 _VERSION = re.compile(r"(?:Blender|AutoRemesher|Instant Meshes)[^\r\n]{0,80}", re.IGNORECASE)
 
 
+class _EngineTemporaryDirectory:
+    """Retry transient Windows handle release after an engine tree is stopped."""
+
+    def __init__(self, parent: Path):
+        self._temporary = tempfile.TemporaryDirectory(prefix="meshory-engine-", dir=parent)
+
+    def __enter__(self):
+        return self._temporary.name
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        for attempt in range(20):
+            try:
+                self._temporary.cleanup()
+                return False
+            except PermissionError as error:
+                if (os.name != "nt" or getattr(error, "winerror", None) != 32
+                        or attempt == 19):
+                    raise
+                time.sleep(0.05)
+
+
 @dataclass(frozen=True)
 class MeshEngine:
     """A discovered optional executable and its declared capabilities."""
@@ -255,7 +276,7 @@ def run_mesh_engine(engine: MeshEngine, input_path: Path, scratch_root: Path,
 
     scratch_root.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="meshory-engine-", dir=scratch_root) as temporary:
+    with _EngineTemporaryDirectory(scratch_root) as temporary:
         work = Path(temporary)
         isolated_input = work / ("input" + input_path.suffix.lower())
         output_path = work / output_name

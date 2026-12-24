@@ -2053,3 +2053,15 @@ The frontend suites/build were unchanged since their previous pass: Vitest
 `studio-service/meshory/workflows.py`, `studio-service/tests/test_service.py`
 and `docs/STAGE-B-COMPLETION.md`. No credentials, models or host paths are
 included.
+
+## Windows engine cancellation cleanup race — 2026-12-24
+
+The complete service suite exposed a Windows file-handle race in external
+process cancellation: `taskkill /T /F` had returned and the parent process was
+waited, but a child briefly retained the isolated scratch directory. The
+provider boundary now retries only Windows sharing-violation cleanup for up to
+one second; unrelated cleanup errors still surface. The existing cancellation
+and timeout regression passed eight consecutive focused runs and the full
+Studio service suite then passed 224/224 in 300.08 seconds. This tests synthetic
+process cancellation, not a real mesh engine. No frontend or Rust changes are
+part of this fix.
