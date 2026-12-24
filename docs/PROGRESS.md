@@ -3,10 +3,11 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `2bc66cb` before the current uncommitted increment.
-  Cached remote remains `9575deb`: 58 local commits ahead and zero cached
-  remote-only commits. GitHub HTTPS previously
-  failed DNS resolution; no retry or write occurred. Draft PR #1 remains the
+  latest local commit `021b4ec` (`feat(studio): add keychain logo relief
+  overlay`). Cached remote remains `9575deb`: 59 local commits ahead and zero cached
+  remote-only commits. A non-mutating DNS check was blocked by the execution
+  environment (`Resolve-DnsName`: Access is denied); no fetch or write occurred.
+  Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from changes.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -40,7 +41,8 @@
   Check for an isolated Blender executable before requesting any external
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
-  state.
+  state. Recovery ref: `refs/codex/recovery-stageb-x02-keychain-HEAD` at
+  `021b4ec`.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport and GitHub HTTPS remain unavailable.
   Do not retry HTTPS until connectivity changes. No user action is required for
