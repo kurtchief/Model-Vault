@@ -43,6 +43,10 @@ execution. A synthetic cleanup-workflow test verifies routing, output
 validation, publication and source preservation; it does not verify Blender
 execution. Remote transport remains a B2 worker task rather than part of this
 local provider boundary.
+The existing `transform_inspect` service template can opt into Blender cleanup
+with a bounded merge distance. If Blender is not configured, the job fails
+with an explicit optional-engine-unavailable result while leaving the source
+artifact intact; cleanup is never silently substituted by another operation.
 
 Before either external OBJ engine sees an input, the service validates its
 bounded geometry and strips `mtllib` statements from an isolated copy. It

@@ -1897,3 +1897,10 @@ and nonzero per-axis scale settings, with client-side shape/range validation.
 `npm.cmd run build` passed with the existing externalization and chunk-size
 warnings. The test rejects zero scale before submission. This UI-only change
 does not establish real Blender execution.
+
+The versioned `transform_inspect` template now optionally inserts the shared
+Blender cleanup node with a bounded merge distance. A service regression checks
+step construction, unavailable-engine reporting, source preservation and
+parameter rejection. The focused service test passed 1/1; the full service
+suite result of 214/214 predates this template wrapper update. No real Blender
+execution is claimed.

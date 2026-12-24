@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `d186e18`; cached remote is `9575deb`, with
-  17 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `3413d5e`; cached remote is `9575deb`, with
+  18 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
@@ -18,14 +18,15 @@
   production build passed with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. No MSI/NSIS package was generated here.
-- **Current task:** make optional Blender workflows usable from Automation
-  Studio. Provider-backed workflow steps and controls exist for cleanup,
-  decimation, smoothing, transforms and UV unwrap; current uncommitted UI
-  refinement adds editable translation, radian rotation and nonzero per-axis
-  scale controls. Focused WorkflowEditor tests pass 12/12 and the build passes.
-- **Next tasks:** complete and commit the Blender transform controls; integrate
-  the provider in a concrete template workflow; add operation-specific output
-  quality limits; continue B5 shared engines, then B0–B16/template work.
+- **Current task:** improve validated mesh quality reporting for optional
+  providers. The `transform_inspect` template now optionally inserts Blender
+  cleanup; the focused service test passes 1/1. The full service suite last
+  passed 214/214 before this template wrapper change. The Automation Studio
+  editor exposes cleanup, decimation, smoothing, transform and UV operations;
+  focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
+- **Next tasks:** add representative template acceptance for Blender cleanup;
+  define output quality limits; continue B5 shared engines,
+  then B0–B16/template work.
 - **Blockers:** Blender/Instant Meshes/AutoRemesher real execution is unavailable
   in this environment; remote worker transport and GitHub HTTPS connectivity
   remain open. No user action is required for the local work in progress.

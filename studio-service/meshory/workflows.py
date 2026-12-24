@@ -139,6 +139,14 @@ class TemplateParameters(BaseModel):
     sha256: Sha256
     scale: Annotated[float, Field(gt=0, le=1_000_000)] = 1.0
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    blender_cleanup: bool = False
+    merge_distance: Annotated[float, Field(ge=0, le=50)] = 0.01
+
+    @model_validator(mode="after")
+    def validate_cleanup_template(self):
+        if not self.blender_cleanup and self.merge_distance != 0.01:
+            raise ValueError("Merge distance requires Blender cleanup")
+        return self
 
 
 TEMPLATES = {
@@ -155,6 +163,13 @@ def template_workflow(name: str, parameters: TemplateParameters) -> Workflow:
                           translation=parameters.translation))
     elif parameters.scale != 1 or any(parameters.translation):
         raise ValueError("Inspection does not accept transform parameters")
+    if parameters.blender_cleanup:
+        if name != "transform_inspect":
+            raise ValueError("Blender cleanup is supported only by transform_inspect")
+        steps.append(Step(id="cleanup", operation="blender_mesh",
+                          input="transform" if steps else "$source",
+                          engine_operation="cleanup",
+                          engine_settings={"merge_distance": parameters.merge_distance}))
     if name in ("inspect_stl", "transform_inspect"):
         steps.append(Step(id="inspect", operation="analyze_stl", input="transform" if steps else "$source"))
     return Workflow(sha256=parameters.sha256, steps=steps)
