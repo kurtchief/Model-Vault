@@ -389,6 +389,15 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                    "flange_diameter_mm":recipe.get("flange_diameter", 0) or None,
                    "flange_height_mm":recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0,
                    "overall_height_mm":recipe["height"] + (recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0)}}
+    elif recipe["shape"] == "phone_stand" and recipe.get("device_width") is not None:
+        details = {"template":"X14", "fit_report":{
+            "device_width_mm":recipe["device_width"],
+            "device_thickness_mm":recipe["device_thickness"],
+            "stand_width_mm":recipe["width"], "slot_width_mm":recipe["slot"],
+            "fit_clearance_per_side_mm":recipe["fit_clearance"],
+            "width_clearance_per_side_mm":(recipe["width"]-recipe["device_width"])/2,
+            "slot_clearance_per_side_mm":(recipe["slot"]-recipe["device_thickness"])/2,
+            "fit_check":"dimension_only"}}
     if text_report:
         details["text_overlay"] = text_report
     return {**result, "format": "stl", "units": "mm", **details}

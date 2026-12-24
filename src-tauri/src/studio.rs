@@ -406,6 +406,12 @@ pub enum PrintRecipe {
         wall: f64,
         lip: f64,
         tilt: f64,
+        #[serde(default)]
+        device_width: Option<f64>,
+        #[serde(default)]
+        device_thickness: Option<f64>,
+        #[serde(default = "default_phone_fit_clearance")]
+        fit_clearance: f64,
     },
     Nameplate {
         text: String,
@@ -463,6 +469,10 @@ fn default_art_relief() -> f64 {
     1.0
 }
 
+fn default_phone_fit_clearance() -> f64 {
+    0.4
+}
+
 fn valid_print_text(text: &Option<String>, height: f64, style: &str) -> bool {
     match text {
         None => height == 0.8 && style == "raised",
@@ -483,6 +493,7 @@ impl PrintRecipe {
     fn valid(self) -> bool {
         let dimension = |v: f64| v.is_finite() && v > 0.0 && v <= 500.0;
         let height = |v: f64| v.is_finite() && v > 0.0 && v <= 100.0;
+        let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
         let layers = |m: Option<LayerMaterials>, h: f64| {
             m.is_none_or(|m| {
                 let color = |c: &str| {
@@ -551,6 +562,9 @@ impl PrintRecipe {
                 wall,
                 lip,
                 tilt,
+                device_width,
+                device_thickness,
+                fit_clearance,
             } => {
                 dimension(width)
                     && dimension(depth)
@@ -563,6 +577,17 @@ impl PrintRecipe {
                     && lip < h
                     && tilt.is_finite()
                     && (0.0..=30.0).contains(&tilt)
+                    && match (device_width, device_thickness) {
+                        (None, None) => range(fit_clearance, 0.0, 2.0),
+                        (Some(device_width), Some(device_thickness)) => {
+                            dimension(device_width)
+                                && range(device_thickness, f64::MIN_POSITIVE, 40.0)
+                                && range(fit_clearance, 0.0, 2.0)
+                                && device_width + 2.0 * fit_clearance <= width
+                                && device_thickness + 2.0 * fit_clearance <= slot
+                        }
+                        _ => false,
+                    }
                     && wall * 2.0 + slot + (h - base) * tilt.to_radians().tan() < depth
             }
             Self::Nameplate {
@@ -2458,6 +2483,30 @@ mod tests {
         }))
         .unwrap();
         assert!(!invalid_logo_fit.valid());
+    }
+
+    #[test]
+    fn phone_stand_fit_fields_are_optional_and_bounded() {
+        let recipe: PrintRecipe = serde_json::from_value(json!({
+            "shape":"phone_stand", "width":80, "depth":110, "height":45,
+            "slot":14, "base":4, "wall":4, "lip":10, "tilt":12,
+            "device_width":74, "device_thickness":12, "fit_clearance":0.5
+        }))
+        .unwrap();
+        assert!(recipe.clone().valid());
+        let old: PrintRecipe = serde_json::from_value(json!({
+            "shape":"phone_stand", "width":60, "depth":120, "height":55,
+            "slot":12, "base":4, "wall":4, "lip":10, "tilt":15
+        }))
+        .unwrap();
+        assert!(old.valid());
+        let too_wide: PrintRecipe = serde_json::from_value(json!({
+            "shape":"phone_stand", "width":80, "depth":110, "height":45,
+            "slot":14, "base":4, "wall":4, "lip":10, "tilt":12,
+            "device_width":80, "device_thickness":12
+        }))
+        .unwrap();
+        assert!(!too_wide.valid());
     }
 
     #[test]

@@ -28,14 +28,14 @@
   temp storage. The cargo target was last measured at 11.18 GiB after the prior
   rebuild; it is above the 10 GiB target and below the 15 GiB review trigger,
   so no cleanup ran. No installer was built.
-- **Current task:** B5 direct mesh jobs now convert STL input into bounded OBJ
-  before optional provider execution and expose an optional maximum sampled
-  surface-deviation limit. Direct quad-remesh and Blender operations reject
-  over-limit and unmeasurable outputs before publication. The source remains
-  immutable. This closes a direct-job gap; provider tests remain synthetic and
-  no real Blender/QuadriFlow run has been accepted. Template classifications
-  are unchanged: 76 not started, 8 partial, 8 automated-validation complete,
-  0 externally accepted.
+- **Current task:** X14 phone stand now accepts optional device width and
+  thickness, validates per-side clearance against stand width and slot, and
+  returns a dimension-only fit report. Focused service tests passed 2/2 and
+  Rust bridge validation passed 1/1; no physical stability claim is made.
+  X14 remains partial. The next P1 work is an applicable shared SVG or mesh
+  capability integration; font choices remain blocked on adding licensed,
+  portable font assets. Template classifications remain 76 not started,
+  8 partial, 8 automated-validation complete, 0 externally accepted.
 - **Next tasks:** inspect the latest GitHub Actions for this increment, then
   continue the next P1 shared-engine/template integration. Keep Blender
   discovery and real-engine acceptance separate; do not spend another cycle

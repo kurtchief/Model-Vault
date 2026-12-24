@@ -1835,6 +1835,25 @@ def test_phone_stand_profile_is_closed_and_validates_fit(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
 
+def test_phone_stand_reports_declared_device_fit_and_rejects_mismatch(tmp_path):
+    recipe = {"shape":"phone_stand", "width":80, "depth":110, "height":45,
+              "slot":14, "base":4, "wall":4, "lip":10, "tilt":12,
+              "device_width":74, "device_thickness":12, "fit_clearance":0.5}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        fit = job["result"]["fit_report"]
+        assert fit["fit_check"] == "dimension_only"
+        assert fit["width_clearance_per_side_mm"] == pytest.approx(3)
+        assert fit["slot_clearance_per_side_mm"] == pytest.approx(1)
+
+        for patch in ({"device_width":80}, {"device_thickness":14}, {"device_width":None}):
+            bad = {**recipe, **patch}
+            assert client.post("/v1/print/primitives", headers=AUTH, json=bad).status_code == 422
+
+
 def test_batch_is_validated_before_enqueue_and_retains_group_on_retry(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         first = upload(client, stl())

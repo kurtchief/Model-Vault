@@ -17,6 +17,9 @@ class PhoneStand(BaseModel):
     wall: Annotated[float, Field(gt=0, le=100)]
     lip: Annotated[float, Field(gt=0, le=100)]
     tilt: Annotated[float, Field(ge=0, le=30)]
+    device_width: Annotated[float, Field(gt=0, le=500)] | None = None
+    device_thickness: Annotated[float, Field(gt=0, le=40)] | None = None
+    fit_clearance: Annotated[float, Field(ge=0, le=2)] = 0.4
 
     @model_validator(mode="after")
     def fit(self):
@@ -25,6 +28,13 @@ class PhoneStand(BaseModel):
         back = self.wall + self.slot + (self.height-self.base)*math.tan(math.radians(self.tilt))
         if back + self.wall >= self.depth:
             raise ValueError("Stand depth is too short for the slot and back support")
+        if (self.device_width is None) != (self.device_thickness is None):
+            raise ValueError("Device width and thickness must be provided together")
+        if self.device_width is not None:
+            if self.device_width + 2 * self.fit_clearance > self.width:
+                raise ValueError("Device width plus fit clearance exceeds the stand width")
+            if self.device_thickness + 2 * self.fit_clearance > self.slot:
+                raise ValueError("Device thickness plus fit clearance exceeds the stand slot")
         return self
 
 
