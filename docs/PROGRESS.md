@@ -3,12 +3,10 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local commit `9fe8c1e` (`feat(studio): support concave cookie cutter
-  outlines`). GitHub branch and draft PR #1 were synchronized at `d16b3ff`;
-  this P31 increment is 1 local commit ahead. The connected GitHub read
-  interface confirmed exact head equality after the preceding 60-commit push;
-  Actions for `d16b3ff` were still running at last check. `artifacts/` is
-  user-owned and excluded from changes.
+  latest local and GitHub commit `763fbec` (`docs(studio): record P31 contour
+  checkpoint`); local and remote heads match with 0 unpublished commits.
+  Draft PR #1 is updated and remains a draft. GitHub Actions for `763fbec` are
+  queued. `artifacts/` is user-owned and excluded from changes.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
@@ -41,7 +39,7 @@
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
   state. Recovery ref: `refs/codex/recovery-stageb-p31-contours-HEAD` at
-  `9fe8c1e`.
+  `763fbec`.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport remains unvalidated. The direct shell
   DNS probe is access-restricted, while the approved GitHub connector and
