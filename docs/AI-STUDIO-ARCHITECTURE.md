@@ -25,9 +25,10 @@ The same bounded Boolean wrapper is used by X12's SVG extrusion engine. It
 turns nested closed contours into through-holes and restores depth-two islands
 using even-odd containment. Users can request 0.6–10 mm bridges from nested
 islands to enclosing stencil material; the result reports connected component
-count. SVG quadratic and cubic paths flatten to eight segments per curve, with
-a 256-vertex per-contour ceiling; transforms and elliptical arcs remain
-unsupported. Imported meshes must already be closed
+count. SVG quadratic and cubic paths flatten to eight segments per curve,
+while elliptical arcs use at most 22.5-degree subdivisions; all contours have
+a 256-vertex ceiling. SVG transforms remain unsupported. Imported meshes must
+already be closed
 and oriented for this kernel; broader untrusted-mesh repair remains a separate
 B5 task.
 

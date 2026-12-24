@@ -8,28 +8,30 @@ The Processing Center reports that the segmentation is based on exact shared
 edges and shows the source hash. A synthetic service regression checks the
 source checksum, triangle reconciliation, per-part checksums/bounds and
 triangle-record preservation. Semantic segmentation and other mesh formats
-remain incomplete. This uncommitted increment includes the service, UI, test,
-and T22 progress/requirement files only; no user models, private paths,
-credentials or generated artifacts are included. The Python regression awaits
-Windows CI because Python 3.12 and uv are unavailable locally.
+remain incomplete. Commit 3c390bb contains the service, UI, test and T22
+progress/requirement updates; no user models, private paths, credentials or
+generated artifacts were included. Windows validation #152 reached 150 passing
+service tests and then hit the stale curve-rejection assertion documented
+below; a fresh run is required to verify the source-hash test.
 
 ## Stage B E01 curved SVG path support — 2026-12-24
 
-The shared SVG parser now accepts absolute quadratic and cubic path segments
-and deterministically flattens each curve into eight line segments before the
-existing contour validation and manifold extrusion. Each contour remains
-bounded to 256 flattened vertices; transforms and elliptical arcs remain
-unsupported. X12 Stencil and T27 SVG workflows inherit this shared capability.
-New synthetic service regressions check a closed manifold curved extrusion and
-reject a path that exceeds the vertex ceiling. Outgoing files are
+The shared SVG parser accepts absolute quadratic and cubic path segments and
+elliptical arcs. Bézier curves flatten to eight line segments; arcs use at
+most 22.5-degree angular segments. Contours remain bounded to 256 flattened
+vertices; transforms remain unsupported. X12 Stencil and T27 SVG workflows
+inherit this shared capability. Synthetic service regressions check closed
+manifold curved extrusions, invalid arc flags and vertex-limit rejection. Outgoing files are
 studio-service/meshory/svg_extrude.py, studio-service/tests/test_service.py,
 and the related T27/E01/X12 requirement and completion evidence in the shared
 architecture, template, and progress documents. No user models, credentials,
 private paths, or generated artifacts are included.
 
-The new Python regressions await Windows CI because Python 3.12 and uv are
-unavailable locally. The T23 metrics change previously passed the full Windows
-Studio suite 149/149; that result does not cover these new SVG cases.
+Windows validations #151 and #152 both found the same obsolete negative test
+that still rejected a valid cubic path; 150 other service tests passed in each
+run. The local correction changes that fixture to an incomplete curve command.
+Python 3.12 and uv remain unavailable locally, so corrected curve/arc cases
+and vertex-limit behavior await Windows CI.
 
 ## Stage B T23 configurable compression level — 2026-12-24
 

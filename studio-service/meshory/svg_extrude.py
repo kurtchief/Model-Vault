@@ -36,6 +36,48 @@ def number(token):
     return value
 
 
+def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
+    rx, ry = abs(rx), abs(ry)
+    if rx == 0 or ry == 0:
+        return [end]
+    if start == end:
+        return []
+    phi = math.radians(rotation % 360)
+    cos_phi, sin_phi = math.cos(phi), math.sin(phi)
+    dx, dy = (start[0] - end[0]) / 2, (start[1] - end[1]) / 2
+    x_prime = cos_phi * dx + sin_phi * dy
+    y_prime = -sin_phi * dx + cos_phi * dy
+    radii_scale = x_prime*x_prime/(rx*rx) + y_prime*y_prime/(ry*ry)
+    if radii_scale > 1:
+        factor = math.sqrt(radii_scale)
+        rx, ry = rx*factor, ry*factor
+    numerator = max(0.0, rx*rx*ry*ry - rx*rx*y_prime*y_prime - ry*ry*x_prime*x_prime)
+    denominator = rx*rx*y_prime*y_prime + ry*ry*x_prime*x_prime
+    coefficient = (-1 if large_arc == sweep else 1) * math.sqrt(numerator / denominator)
+    cx_prime = coefficient * rx * y_prime / ry
+    cy_prime = coefficient * -ry * x_prime / rx
+    cx = cos_phi*cx_prime - sin_phi*cy_prime + (start[0] + end[0])/2
+    cy = sin_phi*cx_prime + cos_phi*cy_prime + (start[1] + end[1])/2
+    ux, uy = (x_prime-cx_prime)/rx, (y_prime-cy_prime)/ry
+    vx, vy = (-x_prime-cx_prime)/rx, (-y_prime-cy_prime)/ry
+    theta = math.atan2(uy, ux)
+    delta = math.atan2(ux*vy-uy*vx, ux*vx+uy*vy)
+    if sweep and delta < 0:
+        delta += 2*math.pi
+    elif not sweep and delta > 0:
+        delta -= 2*math.pi
+    segments = max(1, min(32, math.ceil(abs(delta)/(math.pi/8))))
+    points = []
+    for step in range(1, segments):
+        angle = theta + delta*step/segments
+        x = rx*math.cos(angle)
+        y = ry*math.sin(angle)
+        points.append((cos_phi*x - sin_phi*y + cx,
+                       sin_phi*x + cos_phi*y + cy))
+    points.append(end)
+    return points
+
+
 def _read_shape(shape):
     if len(shape) or set(shape.attrib) - {"id","fill","points","d"} or shape.attrib.get("fill") == "none":
         raise ValueError("SVG styles, transforms and nested shapes are unsupported")
@@ -57,7 +99,7 @@ def _read_shape(shape):
                     if i != len(values) or not points:
                         raise ValueError("Only one closed SVG path is supported")
                     break
-                if command not in ("M","L","H","V","Q","C") or (command == "M" and points):
+                if command not in ("M","L","H","V","Q","C","A") or (command == "M" and points):
                     raise ValueError("Only bounded absolute SVG path commands are supported")
             if command in ("M","L") and i+1 < len(values):
                 points.append((number(values[i]),number(values[i+1])))
@@ -89,6 +131,15 @@ def _read_shape(shape):
                                    + 3*u*t*t*control_b[0] + t**3*end[0],
                                    u**3*start[1] + 3*u*u*t*control_a[1]
                                    + 3*u*t*t*control_b[1] + t**3*end[1]))
+            elif command == "A" and points and i + 6 < len(values):
+                rx, ry, rotation = (number(values[i+j]) for j in range(3))
+                large_value, sweep_value = number(values[i+3]), number(values[i+4])
+                if large_value not in (0, 1) or sweep_value not in (0, 1):
+                    raise ValueError("SVG arc flags must be zero or one")
+                end = (number(values[i+5]), number(values[i+6]))
+                i += 7
+                points.extend(_flatten_arc(points[-1], rx, ry, rotation,
+                                           bool(large_value), bool(sweep_value), end))
             else:
                 raise ValueError("Invalid SVG path command")
             if len(points) > 256:

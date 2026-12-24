@@ -1169,7 +1169,7 @@ def test_svg_extrusion_rejects_unsafe_or_unsupported_shapes(tmp_path):
             report = wait_for(client, check.json()["id"])["result"]
             assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
             assert report["dimensions_mm"] == pytest.approx([20,20,3])
-        for source in (b'<!DOCTYPE svg><svg/>', b'<svg><path d="M0 0 C1 2 3 4 5 6 Z"/></svg>',
+        for source in (b'<!DOCTYPE svg><svg/>', b'<svg><path d="M0 0 C1 2 3 4 5 Z"/></svg>',
                        b'<svg><polygon points="0,0 10,10 0,10 10,0"/></svg>',
                        b'<svg><polygon transform="scale(2)" points="0,0 1,0 0,1"/></svg>'):
             digest = upload(client, source)
@@ -1811,6 +1811,26 @@ def test_svg_curve_flattening_rejects_contours_over_vertex_limit(tmp_path):
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "failed"
         assert "256 flattened vertices" in job["error"]
+
+
+def test_svg_extrusion_flattens_elliptical_arcs_and_validates_flags(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        svg = upload(client, b'<svg><path d="M 0 10 A 10 10 0 0 1 20 10 '
+                     b'L 20 20 L 0 20 Z"/></svg>')
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":svg,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+        assert job["result"]["solid_volume_mm3"] > 0
+
+        invalid = upload(client, b'<svg><path d="M 0 0 A 5 5 0 2 1 10 0 L 0 10 Z"/></svg>')
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":invalid,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed"
+        assert "arc flags" in job["error"]
 
 
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):

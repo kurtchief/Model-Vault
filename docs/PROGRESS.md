@@ -17,12 +17,13 @@
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
 - **Remote/sync:** GitHub branch and draft PR #1 are synchronized at
-  `6bf727a`; reviewed public-safe T28 and T23 increments are synchronized.
+  `3c390bb`; reviewed public-safe T28, T23, E01 and T22 increments are synced.
   Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
-  Windows validation #150 and Dependency audit #145 passed for `6bf727a`;
-  Windows CI reported 149/149 service tests, and frontend, Rust and IPC/CAD
-  jobs passed. Shared SVG curves are newer local work.
+  Windows validations #151 and #152 failed on the same obsolete negative test
+  that expected cubic paths to be rejected; 150 service tests passed in each.
+  The stale fixture is corrected locally. Dependency audits #146 and #147
+  passed. Current arc support awaits its own clean validation run.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -46,7 +47,7 @@
   source using the shared multi-contour/hole extrusion engine, supports
   downstream mesh analysis, validates file size and node order, preserves the
   SVG source and records workflow provenance. The shared engine now flattens
-  quadratic/cubic curves with fixed bounded sampling; transforms, arcs, broader
+  quadratic/cubic curves with fixed bounded sampling and elliptical arcs; SVG transforms, broader
   export and external slicer checks remain. B6-T26 adds a durable
   workflow node that sizes
   a rectangular or circular base from a closed binary STL footprint and uses
@@ -62,15 +63,18 @@
   and aggregate bytes saved/ratio; UI wording explicitly describes ZIP
   packaging. GLB geometry optimization remains missing.
 - **Next implementation in progress:** shared SVG parsing now flattens
-  quadratic/cubic contours into eight segments per curve, capped at 256
+  quadratic/cubic contours into eight segments per curve and elliptical arcs
+  into bounded angular segments, capped at 256
   vertices per contour. X12 and T27 consume the same engine. Synthetic
-  manifold and overflow regressions are added and await Windows service CI.
+  manifold, invalid-flag and overflow regressions are added and await Windows
+  service CI.
 - **T22 follow-on:** connected-part export now records source SHA-256 and
   reconciles source/output triangle totals in its deterministic manifest; the
   Processing Center shows the connectivity basis and source hash. Its updated
   synthetic regression awaits Windows service CI.
-- **Latest actual validation:** Windows CI passed the 149/149 Studio suite at
-  `6bf727a`; full Vitest passed 152/152; `npm run build` and Python
+- **Latest actual validation:** Windows CI passed 149/149 at `6bf727a`; later
+  runs #151 and #152 each had 150 passing service tests and the single stale
+  expectation failure noted above. Full Vitest passed 152/152; `npm run build` and Python
   compileall passed. T28 tests verify Aileron/CC0 metadata,
   an 80×24×3 mm closed manifold text relief, and X04's shared-renderer 3MF
   output. Existing OCCT externalization and chunk-size warnings remain. The
@@ -79,7 +83,8 @@
   Frontend Vitest passed 152/152, the production frontend build passed, and
   `npm run cargo:check`, `npm run cargo:test`, Cargo formatting and IPC checks
   passed for T23 settings/wiring (217 Rust tests plus one MockRuntime test; 8
-  ignored). New SVG curve regressions are unrun and await Windows CI; Python
+  ignored). New SVG arc tests and the corrected curve regression await Windows
+  CI; Python
   3.12 and `uv` remain unavailable locally (only a Microsoft Store Python shim
   is exposed), and no system-level installation was attempted.
   T27 regression verifies nested SVG holes, downstream analysis, source
@@ -104,9 +109,10 @@
   files are duplicate/debug modelvault `.lib` and `.pdb` outputs. The
   `Invoke-CargoValidation.ps1 -Task test` pass kept protected Stage A artifacts
   untouched.
-- **Current task:** validate and publish shared SVG curve support and T22
-  segmentation lineage. Then continue semantic segmentation and the next
-  shared-engine consumer. Latest synchronized commit is `6bf727a`.
+- **Current task:** correct the obsolete SVG rejection test, then publish the
+  bounded arc and segmentation work for a clean Windows CI run. Then continue
+  semantic segmentation and another shared-engine consumer. Latest synced
+  commit is `3c390bb`.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,
