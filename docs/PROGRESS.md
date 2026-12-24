@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `48051a3`; cached remote is `9575deb`, with
-  20 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `695e766`; cached remote is `9575deb`, with
+  21 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
