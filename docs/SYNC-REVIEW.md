@@ -2172,3 +2172,13 @@ and verify corresponding 3MF artifacts. The outgoing files are the primitive
 schema/geometry, Studio controls, service regression and template/progress
 records. No user models, credentials, private paths, or generated artifacts are
 included. Physical strength, cup fit, and slicer acceptance remain open.
+
+## Stage B typed print bridge — 2026-12-24
+
+The native Rust print request now accepts X05 coaster recipes and optional
+raised/recessed text parameters for X02 keychains and X05 coasters. Bounds and
+style-without-text combinations are checked before the API request. A Rust
+unit test covers the coaster payload, recessed keychain payload, and invalid
+style-only coaster. The public-safe change contains application code and tests
+only; no user data, credentials, private paths, or generated artifacts are
+included.

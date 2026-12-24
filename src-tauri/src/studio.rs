@@ -286,6 +286,18 @@ pub enum PrintRecipe {
         hole_diameter: f64,
         materials: Option<LayerMaterials>,
     },
+    Coaster {
+        diameter: f64,
+        height: f64,
+        rim_height: f64,
+        rim_width: f64,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default = "default_text_height")]
+        text_height: f64,
+        #[serde(default = "raised_text_style")]
+        text_style: String,
+    },
     #[serde(rename = "phone_stand")]
     PhoneStand {
         width: f64,
@@ -312,6 +324,12 @@ pub enum PrintRecipe {
         height: f64,
         hole_diameter: f64,
         edge: f64,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default = "default_text_height")]
+        text_height: f64,
+        #[serde(default = "raised_text_style")]
+        text_style: String,
     },
     Spacer {
         outer_diameter: f64,
@@ -329,6 +347,30 @@ pub enum PrintRecipe {
         pattern: String,
         repeats: u8,
     },
+}
+
+fn default_text_height() -> f64 {
+    0.8
+}
+
+fn raised_text_style() -> String {
+    "raised".into()
+}
+
+fn valid_print_text(text: &Option<String>, height: f64, style: &str) -> bool {
+    match text {
+        None => height == 0.8 && style == "raised",
+        Some(value) => {
+            (1..=24).contains(&value.len())
+                && value.bytes().any(|c| c.is_ascii_alphanumeric())
+                && value
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b" ._-".contains(&c))
+                && height.is_finite()
+                && (0.4..=2.0).contains(&height)
+                && matches!(style, "raised" | "recessed")
+        }
+    }
 }
 
 impl PrintRecipe {
@@ -368,6 +410,23 @@ impl PrintRecipe {
                     && hole_diameter >= 0.0
                     && hole_diameter < diameter
                     && layers(materials, h)
+            }
+            Self::Coaster {
+                diameter,
+                height: h,
+                rim_height,
+                rim_width,
+                text,
+                text_height,
+                text_style,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                range(diameter, 50.0, 150.0)
+                    && range(h, 2.0, 8.0)
+                    && range(rim_height, 0.0, 3.0)
+                    && range(rim_width, 1.0, 12.0)
+                    && h + rim_height <= 10.0
+                    && valid_print_text(&text, text_height, &text_style)
             }
             Self::PhoneStand {
                 width,
@@ -417,6 +476,9 @@ impl PrintRecipe {
                 height,
                 hole_diameter,
                 edge,
+                text,
+                text_height,
+                text_style,
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 range(width, 15.0, 150.0)
@@ -426,6 +488,7 @@ impl PrintRecipe {
                     && range(edge, 0.8, 10.0)
                     && hole_diameter + 2.0 * edge < depth
                     && hole_diameter + 2.0 * edge < width
+                    && valid_print_text(&text, text_height, &text_style)
             }
             Self::Spacer {
                 outer_diameter,
@@ -2098,6 +2161,32 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn print_bridge_accepts_coaster_and_recessed_keychain_recipes() {
+        let coaster: PrintRecipe = serde_json::from_value(json!({
+            "shape":"coaster", "diameter":70, "height":4,
+            "rim_height":1, "rim_width":2.5, "text":"A7",
+            "text_height":0.8, "text_style":"recessed"
+        }))
+        .unwrap();
+        assert!(coaster.clone().valid());
+
+        let keychain: PrintRecipe = serde_json::from_value(json!({
+            "shape":"keychain", "width":50, "depth":20, "height":3,
+            "hole_diameter":4, "edge":2, "text":"A7",
+            "text_height":0.8, "text_style":"recessed"
+        }))
+        .unwrap();
+        assert!(keychain.clone().valid());
+
+        let invalid: PrintRecipe = serde_json::from_value(json!({
+            "shape":"coaster", "diameter":70, "height":4,
+            "rim_height":1, "rim_width":2.5, "text_style":"recessed"
+        }))
+        .unwrap();
+        assert!(!invalid.valid());
+    }
 
     #[test]
     fn exposes_mesh_orientation_and_archive_operations_without_transforms() {
