@@ -20,7 +20,9 @@
   `c27f444`; T28 was reviewed public-safe and pushed as a normal fast-forward.
   Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
-  Windows validation #148 and Dependency audit #143 passed for `c27f444`.
+  Windows validation #149 and Dependency audit #144 passed for `397a5de`;
+  Windows CI reported 149/149 service tests, and frontend, Rust and IPC/CAD
+  jobs passed. Configurable compression-level changes are newer local work.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -54,22 +56,24 @@
   footprints. A synthetic 3×3/3×3-compartment job generated a 125.5 mm square
   STL and passed closed-manifold inspection; X11 is still partial pending
   baseplate, slicer and physical fit checks.
-- **Current implementation increment:** T23's existing lossless GLB/ZIP batch
-  job now reports per-member DEFLATE sizes and ratios plus aggregate archive
-  bytes saved and size ratio; UI wording explicitly describes archive
-  packaging. GLB geometry optimization and target settings remain missing.
+- **Current implementation increment:** T23's lossless GLB/ZIP batch now has a
+  bounded selectable DEFLATE level (1–9), per-member compressed bytes/ratios,
+  and aggregate bytes saved/ratio; UI wording explicitly describes ZIP
+  packaging. GLB geometry optimization remains missing.
 - **Latest actual validation:** full Studio service suite passed 149/149 using
-  a workspace-local pytest temp base; full Vitest passed 152/152; `npm run
-  build` and Python compileall passed. T28 tests verify Aileron/CC0 metadata,
+  a workspace-local pytest temp base; Windows CI passed the 149/149 Studio
+  suite at `397a5de`; full Vitest passed 152/152; `npm run build` and Python
+  compileall passed. T28 tests verify Aileron/CC0 metadata,
   an 80×24×3 mm closed manifold text relief, and X04's shared-renderer 3MF
   output. Existing OCCT externalization and chunk-size warnings remain. The
   latest locked offline Cargo check and format check passed at T27; T28 changed
   no Rust files. X11 focused 3×3 and invalid-dimension tests passed 2/2.
-  Frontend Vitest passed 152/152 and the production frontend build passed after
-  the current T23 UI/type edit. The focused
-  T23 Python test is not yet executable: this environment has neither `uv`
-  nor Python 3.12 accessible (only the Microsoft Store Python shim); no
-  system-level installation was attempted.
+  Frontend Vitest passed 152/152, the production frontend build passed, and
+  `npm run cargo:check`, `npm run cargo:test`, Cargo formatting and IPC checks
+  passed for the current T23 settings/wiring changes (217 Rust tests plus one
+  MockRuntime test; 8 ignored). Their new Python validation awaits Windows CI;
+  Python 3.12 and `uv` remain unavailable locally (only a Microsoft Store
+  Python shim is exposed), and no system-level installation was attempted.
   T27 regression verifies nested SVG holes, downstream analysis, source
   preservation, the 256 KiB limit and invalid node order. The prior T25 full
   suite passed 83/83, verifying correction of an
@@ -90,10 +94,10 @@
   Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
   outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
   without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** commit and publish the public-safe T23 reporting increment
-  so Windows CI can execute its Python regression; local Python 3.12/uv is not
-  available. Then continue T22 semantic segmentation or another unblocked
-  shared engine. Latest remote is `c27f444`; T23 changes are still local.
+- **Current task:** commit and publish configurable T23 settings so Windows CI
+  can execute the new Python validation;
+  local Python 3.12/uv is unavailable. T22 semantic segmentation remains an
+  independent next requirement. Latest remote is `397a5de`.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,

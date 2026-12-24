@@ -1,13 +1,32 @@
 # GitHub synchronization review
 
+## Stage B T23 configurable compression level — 2026-12-24
+
+Adds a user-selected ZIP DEFLATE level from 1 through 9 to the GLB batch job,
+passing it through the typed Tauri request, service API and queue. The selected
+level is retained in the result and package manifest, and level 10 is rejected.
+This changes ZIP packaging effort only; it does not reduce mesh geometry.
+Outgoing files are `src/StudioWorkspace.tsx`, `src-tauri/src/studio.rs`,
+`studio-service/meshory/api.py`, `studio-service/meshory/glb_batch.py`,
+`studio-service/meshory/queue.py`, the synthetic service test, and the T23
+requirement/progress evidence. They contain no model-library data, credentials,
+private paths or unrelated user information.
+
+Vitest passed 152/152, production build passed, Cargo format and check passed,
+and `npm run cargo:test` passed 217 Rust tests plus one MockRuntime test (8
+ignored); IPC checks passed. The earlier T23 metrics change passed the Windows
+Studio suite 149/149 at `397a5de`; the new level-selection regression awaits
+Windows CI. Local Python 3.12 and uv are unavailable.
+
 ## Stage B T23 lossless GLB package metrics — 2026-12-24
 
-The existing bounded GLB/ZIP job now reports actual per-member archive byte
-counts and ratios as well as aggregate input bytes, ZIP output bytes, savings
-(which can be negative), and archive ratio. Processing Center wording now
-states that this is lossless ZIP packaging. It does not claim mesh geometry
-optimization. The regression covers deterministic packaging, exact reopened
-GLB members, unchanged source, partial failures, and the new byte metrics.
+The existing bounded GLB/ZIP job now exposes a validated DEFLATE level from 1
+through 9 and reports actual per-member archive byte counts/ratios as well as
+aggregate input bytes, ZIP output bytes, savings (which can be negative), and
+archive ratio. Processing Center wording states this is lossless ZIP
+packaging. It does not claim mesh geometry optimization. The regression covers
+deterministic packaging, exact reopened GLB members, unchanged source, partial
+failures, compression-level validation and byte metrics.
 Outgoing source files are `studio-service/meshory/glb_batch.py`,
 `studio-service/tests/test_service.py`, and `src/StudioWorkspace.tsx`, with
 status updates in `docs/AI-STUDIO-REQUIREMENTS.md`,

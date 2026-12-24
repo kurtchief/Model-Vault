@@ -110,6 +110,7 @@ pub struct EditOptions {
     strength: f64,
     cell_size: Option<f64>,
     target_triangles: Option<u32>,
+    compression_level: Option<u8>,
 }
 
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -1890,6 +1891,7 @@ pub async fn studio_submit(
                     && e.strength <= 1.0
                     && e.cell_size.is_none()
                     && e.target_triangles.is_none()
+                    && e.compression_level.is_none()
             }))
         || (operation == "cluster_stl"
             && !edit_options.is_some_and(|e| {
@@ -1898,6 +1900,7 @@ pub async fn studio_submit(
                     && e.cell_size
                         .is_some_and(|v| v.is_finite() && (0.000001..=1_000_000.0).contains(&v))
                     && e.target_triangles.is_none()
+                    && e.compression_level.is_none()
             }))
         || (operation == "simplify_stl"
             && !edit_options.is_some_and(|e| {
@@ -1906,10 +1909,19 @@ pub async fn studio_submit(
                     && e.cell_size.is_none()
                     && e.target_triangles
                         .is_some_and(|v| (1..=49_999).contains(&v))
+                    && e.compression_level.is_none()
+            }))
+        || (operation == "compress_glb_batch"
+            && !edit_options.is_some_and(|e| {
+                e.iterations == 1
+                    && e.strength == 0.25
+                    && e.cell_size.is_none()
+                    && e.target_triangles.is_none()
+                    && e.compression_level.is_some_and(|v| (1..=9).contains(&v))
             }))
         || (!matches!(
             operation.as_str(),
-            "smooth_stl" | "cluster_stl" | "simplify_stl"
+            "smooth_stl" | "cluster_stl" | "simplify_stl" | "compress_glb_batch"
         ) && edit_options.is_some())
     {
         return Err("Invalid Studio operation parameters".into());
@@ -1964,6 +1976,7 @@ pub async fn studio_submit(
                 "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength),
                 "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0),
                 "target_triangles":edit_options.and_then(|e|e.target_triangles),
+                "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
                 "source_format":source_format}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)

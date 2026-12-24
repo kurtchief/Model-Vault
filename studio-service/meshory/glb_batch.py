@@ -78,7 +78,7 @@ def _read_bounded(stream, expected_size: int, cancelled) -> bytes:
 
 
 def compress_glb_batch(source: Path, destination: Path, source_format: str,
-                       progress, cancelled) -> dict:
+                       progress, cancelled, compression_level: int = 6) -> dict:
     """Losslessly package one GLB or safe GLB-only archive and report per-file failures."""
     if cancelled():
         raise Cancelled()
@@ -135,7 +135,10 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
     manifest_items = []
     success_count = 0
     source_digest = hashlib.sha256()
-    with ZipFile(destination, "x", compression=ZIP_DEFLATED, compresslevel=6) as output:
+    if not 1 <= compression_level <= 9:
+        raise ValueError("Compression level must be between 1 and 9")
+    with ZipFile(destination, "x", compression=ZIP_DEFLATED,
+                 compresslevel=compression_level) as output:
         for index, (name, data, prior_error, declared_size) in enumerate(entries):
             if cancelled():
                 raise Cancelled()
@@ -169,7 +172,8 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
             progress(0.9 * (index + 1) / len(entries))
         if success_count == 0:
             raise ValueError("No valid GLB files were available to compress")
-        manifest = {"version": 1, "format": "glb_batch", "files": manifest_items,
+        manifest = {"version": 1, "format": "glb_batch", "compression_level": compression_level,
+                    "files": manifest_items,
                     "successful_files": success_count, "failed_files": len(entries) - success_count,
                     "lossless": True}
         output.writestr(_zip_info("manifest.json"),
@@ -184,5 +188,6 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
             "archive_bytes": archive_bytes,
             "archive_bytes_saved": input_bytes - archive_bytes,
             "archive_ratio": round(archive_bytes / input_bytes, 6),
+            "compression_level": compression_level,
             "source_sha256": source_digest.hexdigest(),
             "lossless": True, "files": manifest_items}

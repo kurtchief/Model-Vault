@@ -523,12 +523,13 @@ def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp
         for _ in range(2):
             response = client.post("/v1/jobs", headers=AUTH,
                                    json={"operation":"compress_glb_batch", "sha256":digest,
-                                         "source_format":"zip"})
+                                         "source_format":"zip", "compression_level":9})
             job = wait_for(client, response.json()["id"])
             assert job["status"] == "completed", job["error"]
             assert job["result"]["input_files"] == 3
             assert job["result"]["successful_files"] == 2
             assert job["result"]["failed_files"] == 1
+            assert job["result"]["compression_level"] == 9
             assert job["result"]["archive_ratio"] == round(
                 job["result"]["archive_bytes"] / job["result"]["input_bytes"], 6)
             assert job["result"]["archive_bytes_saved"] == (
@@ -538,6 +539,7 @@ def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp
         compressed = client.get("/v1/artifacts/" + results[0]["sha256"], headers=AUTH).content
         with zipfile.ZipFile(io.BytesIO(compressed)) as output:
             manifest = json.loads(output.read("manifest.json"))
+            assert manifest["compression_level"] == 9
             assert output.read("models/one.glb") == inputs["models/one.glb"]
             assert output.read("models/two.glb") == inputs["models/two.glb"]
             assert "models/bad.glb" not in output.namelist()
@@ -553,6 +555,10 @@ def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp
         assert manifest["files"][1]["source_sha256"] == hashlib.sha256(
             inputs["models/bad.glb"]).hexdigest()
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+        invalid_level = client.post("/v1/jobs", headers=AUTH,
+                                    json={"operation":"compress_glb_batch", "sha256":digest,
+                                          "source_format":"zip", "compression_level":10})
+        assert invalid_level.status_code == 422
 
 
 def test_glb_batch_compression_rejects_traversal_and_invalid_source_format(tmp_path):
