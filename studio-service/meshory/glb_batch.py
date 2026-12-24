@@ -47,6 +47,47 @@ def _validate_glb(data: bytes) -> int:
     return len(document.get("meshes", [])) if isinstance(document.get("meshes", []), list) else 0
 
 
+def compact_glb_json(data: bytes) -> tuple[bytes, int]:
+    """Minify the GLB JSON chunk, preserving every other chunk byte-for-byte."""
+    _validate_glb(data)
+    json_size = struct.unpack_from("<I", data, 12)[0]
+    end = 20 + json_size
+
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("GLB JSON contains duplicate object keys")
+            result[key] = value
+        return result
+
+    try:
+        document = json.loads(data[20:end].decode("utf-8"), object_pairs_hook=unique_keys,
+                              parse_constant=lambda _: (_ for _ in ()).throw(
+                                  ValueError("GLB JSON contains a non-finite number")))
+        compact = json.dumps(document, separators=(",", ":"), ensure_ascii=False,
+                             allow_nan=False).encode("utf-8")
+    except (UnicodeError, json.JSONDecodeError, ValueError):
+        raise ValueError("GLB JSON cannot be compacted safely") from None
+    compact += b" " * (-len(compact) % 4)
+    if len(compact) >= json_size:
+        return data, 0
+
+    chunks = [(b"JSON", compact)]
+    offset = end
+    while offset < len(data):
+        size, kind = struct.unpack_from("<I4s", data, offset)
+        offset += 8
+        chunks.append((kind, data[offset:offset + size]))
+        offset += size
+    output = bytearray(b"glTF\x02\x00\x00\x00\x00\x00\x00\x00")
+    for kind, payload in chunks:
+        output.extend(struct.pack("<I4s", len(payload), kind))
+        output.extend(payload)
+    struct.pack_into("<I", output, 8, len(output))
+    return bytes(output), json_size - len(compact)
+
+
 def _entry_name(name: str) -> str:
     path = PurePosixPath(name)
     if (not name or not path.parts or "\\" in name or path.is_absolute() or path.as_posix() != name
@@ -78,7 +119,8 @@ def _read_bounded(stream, expected_size: int, cancelled) -> bytes:
 
 
 def compress_glb_batch(source: Path, destination: Path, source_format: str,
-                       progress, cancelled, compression_level: int = 6) -> dict:
+                       progress, cancelled, compression_level: int = 6,
+                       compact_json: bool = False) -> dict:
     """Losslessly package one GLB or safe GLB-only archive and report per-file failures."""
     if cancelled():
         raise Cancelled()
@@ -134,6 +176,8 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
         raise ValueError("GLB batch exceeds the 64 MiB total input limit")
     manifest_items = []
     success_count = 0
+    compacted_count = 0
+    glb_bytes_saved = 0
     source_digest = hashlib.sha256()
     if not 1 <= compression_level <= 9:
         raise ValueError("Compression level must be between 1 and 9")
@@ -155,17 +199,23 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                     record["error"] = str(error)
                 else:
                     source_digest.update(name.encode("utf-8") + b"\0" + bytes.fromhex(digest))
+                    output_data, json_bytes_saved = (compact_glb_json(data) if compact_json
+                                                     else (data, 0))
                     with output.open(_zip_info(name), "w", force_zip64=True) as member:
-                        for offset in range(0, len(data), CHUNK_SIZE):
+                        for offset in range(0, len(output_data), CHUNK_SIZE):
                             if cancelled():
                                 raise Cancelled()
-                            member.write(data[offset:offset + CHUNK_SIZE])
+                            member.write(output_data[offset:offset + CHUNK_SIZE])
                     compressed_bytes = output.getinfo(name).compress_size
+                    glb_bytes_saved += json_bytes_saved
+                    compacted_count += json_bytes_saved > 0
                     record.update({"status": "compressed", "source_sha256": digest,
-                                   "output_bytes": len(data),
+                                   "output_bytes": len(output_data),
+                                   "output_sha256": hashlib.sha256(output_data).hexdigest(),
+                                   "glb_json_bytes_saved": json_bytes_saved,
                                    "archive_member_bytes": compressed_bytes,
-                                   "archive_member_bytes_saved": len(data) - compressed_bytes,
-                                   "archive_member_ratio": round(compressed_bytes / len(data), 6),
+                                   "archive_member_bytes_saved": len(output_data) - compressed_bytes,
+                                   "archive_member_ratio": round(compressed_bytes / len(output_data), 6),
                                    "meshes": mesh_count})
                     success_count += 1
             manifest_items.append(record)
@@ -173,6 +223,8 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
         if success_count == 0:
             raise ValueError("No valid GLB files were available to compress")
         manifest = {"version": 1, "format": "glb_batch", "compression_level": compression_level,
+                    "compact_json": compact_json, "glb_json_compacted_files": compacted_count,
+                    "glb_json_bytes_saved": glb_bytes_saved,
                     "files": manifest_items,
                     "successful_files": success_count, "failed_files": len(entries) - success_count,
                     "lossless": True}
@@ -189,5 +241,7 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
             "archive_bytes_saved": input_bytes - archive_bytes,
             "archive_ratio": round(archive_bytes / input_bytes, 6),
             "compression_level": compression_level,
+            "compact_json": compact_json, "glb_json_compacted_files": compacted_count,
+            "glb_json_bytes_saved": glb_bytes_saved,
             "source_sha256": source_digest.hexdigest(),
             "lossless": True, "files": manifest_items}

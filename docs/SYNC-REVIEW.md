@@ -73,6 +73,29 @@ environment. The prior full service result was 149/149 before this change.
 Run `uv run --frozen pytest -q tests/test_service.py -k glb_batch_compression`
 from `studio-service` once the supported Python environment is available.
 
+## Stage B T23 opt-in lossless GLB JSON compaction — 2026-12-24
+
+The GLB batch operation now has an opt-in JSON chunk compaction setting. It
+validates GLB v2 input, rejects duplicate JSON keys and non-finite numeric
+constants during compaction, minifies and four-byte pads the JSON chunk, and
+copies every remaining chunk payload without changing its bytes. The output
+records per-file source/output SHA-256, JSON bytes saved, and aggregate
+compaction totals. The Processing Center makes the option explicit. This does
+not optimize mesh geometry. A synthetic service regression checks parsed JSON
+equivalence, binary chunk identity, output/source checksums and unchanged
+uploaded input. Outgoing files are `src/StudioWorkspace.tsx`,
+`src-tauri/src/studio.rs`, `studio-service/meshory/api.py`,
+`studio-service/meshory/glb_batch.py`, `studio-service/meshory/queue.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md`, and this review. No model
+library content, credentials, personal data, private paths, infrastructure
+details or generated artifacts are included.
+
+Vitest passed 152/152, the production frontend build passed with existing
+OCCT externalization and chunk-size warnings, and Rust formatting passed. The
+Python service test and Cargo checks are pending; run them in the supported
+Windows CI after committing. Local Python 3.12/uv remain unavailable.
+
 ## Stage B T28 shared font-to-geometry increment — 2026-12-24
 
 Adds a shared bounded text mask and printable heightfield-relief engine. T28

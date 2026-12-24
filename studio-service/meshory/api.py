@@ -41,6 +41,7 @@ class JobRequest(BaseModel):
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
     source_format: Literal["glb", "zip"] | None = None
     compression_level: Annotated[int, Field(ge=1, le=9)] = 6
+    compact_glb_json: bool = False
 
     @model_validator(mode="after")
     def validate_transform(self):
@@ -60,6 +61,8 @@ class JobRequest(BaseModel):
             raise ValueError("Source format requires GLB batch compression")
         if self.operation != "compress_glb_batch" and self.compression_level != 6:
             raise ValueError("Compression level requires GLB batch compression")
+        if self.operation != "compress_glb_batch" and self.compact_glb_json:
+            raise ValueError("GLB JSON compaction requires GLB batch compression")
         if self.operation != "smooth_stl" and (self.iterations != 1 or self.strength != 0.25):
             raise ValueError("Smoothing parameters require a smoothing operation")
         return self

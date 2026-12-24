@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest synchronized commit
-  `c27f444` (version `1.2.0`, reusable T28 font-to-3D workflow).
+  `75ece8b` (version `1.2.0`, bounded elliptical-arc SVG support).
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -16,14 +16,13 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** GitHub branch and draft PR #1 are synchronized at
-  `3c390bb`; reviewed public-safe T28, T23, E01 and T22 increments are synced.
-  Earlier pushes used the normal reviewed
-  fast-forward. Never retry the old denied create_blob action. Latest observed
-  Windows validations #151 and #152 failed on the same obsolete negative test
-  that expected cubic paths to be rejected; 150 service tests passed in each.
-  The stale fixture is corrected locally. Dependency audits #146 and #147
-  passed. Current arc support awaits its own clean validation run.
+- **Remote/sync:** Last observed GitHub branch and draft PR #1 are synchronized
+  at `75ece8b`; no current source or local history edits were present before
+  this increment. The current T23 change is still uncommitted and unpublished.
+  Never retry the old denied create_blob action. Earlier #151/#152 failures
+  came from a stale curve rejection assertion; it was corrected. Windows CI
+  #153 validated the updated curve and arc source (service 152/152 and frontend
+  passed); confirm backend and audit results before recording those as passed.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -38,6 +37,9 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
+- **Current task:** Finish T23 opt-in lossless GLB JSON compaction, test and
+  publish the coherent increment, then immediately continue the finite Stage B
+  register with the next highest-priority unblocked processing requirement.
 - **Implemented this increment:** T28 adds shared, bounded Aileron text-mask
   and heightfield-relief processing. A new font-to-3D workflow emits an STL
   with dimensions and CC0 font provenance; existing X03 nameplates and X04
@@ -58,23 +60,32 @@
   footprints. A synthetic 3×3/3×3-compartment job generated a 125.5 mm square
   STL and passed closed-manifold inspection; X11 is still partial pending
   baseplate, slicer and physical fit checks.
-- **Current implementation increment:** T23's lossless GLB/ZIP batch now has a
-  bounded selectable DEFLATE level (1–9), per-member compressed bytes/ratios,
-  and aggregate bytes saved/ratio; UI wording explicitly describes ZIP
-  packaging. GLB geometry optimization remains missing.
-- **Next implementation in progress:** shared SVG parsing now flattens
-  quadratic/cubic contours into eight segments per curve and elliptical arcs
-  into bounded angular segments, capped at 256
-  vertices per contour. X12 and T27 consume the same engine. Synthetic
-  manifold, invalid-flag and overflow regressions are added and await Windows
-  service CI.
+- **Current implementation increment:** T23 adds opt-in lossless GLB JSON
+  chunk compaction to the existing batch package tool. It retains parsed JSON
+  values, preserves binary/other chunk payloads byte-for-byte, emits source and
+  output hashes, and reports bytes saved per file and in aggregate. The
+  Processing Center exposes the option. GLB geometry optimization remains
+  missing. The service regression is added but has not run locally because the
+  pinned Python 3.12/uv environment is unavailable.
+- **Latest closed increment:** shared SVG parsing now flattens quadratic/cubic
+  contours into eight segments per curve and elliptical arcs into bounded
+  angular segments, capped at 256 vertices per contour. X12 and T27 consume
+  the same engine. Windows CI #153 and dependency audit #148 passed; its
+  service suite passed 152/152, and frontend CI passed.
 - **T22 follow-on:** connected-part export now records source SHA-256 and
   reconciles source/output triangle totals in its deterministic manifest; the
   Processing Center shows the connectivity basis and source hash. Its updated
   synthetic regression awaits Windows service CI.
-- **Latest actual validation:** Windows CI passed 149/149 at `6bf727a`; later
-  runs #151 and #152 each had 150 passing service tests and the single stale
-  expectation failure noted above. Full Vitest passed 152/152; `npm run build` and Python
+- **Latest actual validation:** Windows CI #153 passed (152/152 service tests,
+  frontend and backend jobs); dependency audit #148 passed. For the current
+  uncommitted T23 increment, `npm test -- --run` passed 152/152, `npm run build`
+  passed with existing OCCT externalization and bundle-size warnings, and
+  `cargo fmt --all -- --check`, `npm run check:ipc`, and `npm run cargo:check`
+  passed. `npm run cargo:test` passed 217 Rust tests and one MockRuntime test;
+  8 were ignored. The new Python service regression has not run locally. Cargo
+  target measured 10.97 GiB before and after these checks (debug 8.12 GiB,
+  release 2.85 GiB); above the 10 GiB target and below the 15 GiB review trigger,
+  so no cleanup ran. Prior full Vitest passed 152/152; `npm run build` and Python
   compileall passed. T28 tests verify Aileron/CC0 metadata,
   an 80×24×3 mm closed manifold text relief, and X04's shared-renderer 3MF
   output. Existing OCCT externalization and chunk-size warnings remain. The
@@ -83,8 +94,9 @@
   Frontend Vitest passed 152/152, the production frontend build passed, and
   `npm run cargo:check`, `npm run cargo:test`, Cargo formatting and IPC checks
   passed for T23 settings/wiring (217 Rust tests plus one MockRuntime test; 8
-  ignored). New SVG arc tests and the corrected curve regression await Windows
-  CI; Python
+  ignored). The current T23 increment changed the Tauri request struct; run a
+  fresh Cargo check/test and Windows service CI before closing this increment.
+  Python
   3.12 and `uv` remain unavailable locally (only a Microsoft Store Python shim
   is exposed), and no system-level installation was attempted.
   T27 regression verifies nested SVG holes, downstream analysis, source

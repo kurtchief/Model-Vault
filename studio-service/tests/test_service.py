@@ -76,6 +76,9 @@ def test_authentication_and_validation(tmp_path):
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "analyze_stl", "sha256": digest, "scale": 2}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "scale": -1}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH, json={"operation": "transform_stl", "sha256": digest, "extra": True}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "analyze_stl", "sha256": digest,
+                                 "compact_glb_json": True}).status_code == 422
 
 
 def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):
@@ -619,6 +622,52 @@ def test_glb_batch_compression_accepts_standalone_glb(tmp_path):
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
         with zipfile.ZipFile(io.BytesIO(package)) as archive:
             assert archive.read("model.glb") == original
+
+
+def test_glb_batch_compacts_json_and_preserves_binary_chunks(tmp_path):
+    import zipfile
+
+    document = json.dumps({"asset": {"version": "2.0"}, "extras": {"label": "synthetic " * 30},
+                           "meshes": [{"name": "test mesh"}]}, indent=2).encode()
+    document += b" " * (-len(document) % 4)
+    binary = bytes(range(64))
+    original = (struct.pack("<4sII", b"glTF", 2, 20 + len(document) + 8 + len(binary))
+                + struct.pack("<I4s", len(document), b"JSON") + document
+                + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "compress_glb_batch", "sha256": digest,
+                                     "source_format": "glb", "compact_glb_json": True})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["compact_json"] is True
+        assert result["glb_json_compacted_files"] == 1
+        assert result["glb_json_bytes_saved"] > 0
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            compacted = archive.read("model.glb")
+            manifest = json.loads(archive.read("manifest.json"))
+        assert compacted != original and len(compacted) < len(original)
+        assert _read_glb_chunks(compacted) == (json.loads(document), binary)
+        file_record = manifest["files"][0]
+        assert file_record["glb_json_bytes_saved"] == result["glb_json_bytes_saved"]
+        assert file_record["output_sha256"] == hashlib.sha256(compacted).hexdigest()
+        assert file_record["source_sha256"] == hashlib.sha256(original).hexdigest()
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
+def _read_glb_chunks(data):
+    offset = 12
+    chunks = []
+    while offset < len(data):
+        size, kind = struct.unpack_from("<I4s", data, offset)
+        offset += 8
+        chunks.append((kind, data[offset:offset + size]))
+        offset += size
+    assert chunks[0][0] == b"JSON"
+    return json.loads(chunks[0][1]), next((payload for kind, payload in chunks if kind == b"BIN\0"), b"")
 
 
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):

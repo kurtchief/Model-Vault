@@ -111,6 +111,7 @@ pub struct EditOptions {
     cell_size: Option<f64>,
     target_triangles: Option<u32>,
     compression_level: Option<u8>,
+    compact_glb_json: Option<bool>,
 }
 
 #[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
@@ -1892,6 +1893,7 @@ pub async fn studio_submit(
                     && e.cell_size.is_none()
                     && e.target_triangles.is_none()
                     && e.compression_level.is_none()
+                    && e.compact_glb_json.is_none()
             }))
         || (operation == "cluster_stl"
             && !edit_options.is_some_and(|e| {
@@ -1901,6 +1903,7 @@ pub async fn studio_submit(
                         .is_some_and(|v| v.is_finite() && (0.000001..=1_000_000.0).contains(&v))
                     && e.target_triangles.is_none()
                     && e.compression_level.is_none()
+                    && e.compact_glb_json.is_none()
             }))
         || (operation == "simplify_stl"
             && !edit_options.is_some_and(|e| {
@@ -1910,6 +1913,7 @@ pub async fn studio_submit(
                     && e.target_triangles
                         .is_some_and(|v| (1..=49_999).contains(&v))
                     && e.compression_level.is_none()
+                    && e.compact_glb_json.is_none()
             }))
         || (operation == "compress_glb_batch"
             && !edit_options.is_some_and(|e| {
@@ -1918,6 +1922,7 @@ pub async fn studio_submit(
                     && e.cell_size.is_none()
                     && e.target_triangles.is_none()
                     && e.compression_level.is_some_and(|v| (1..=9).contains(&v))
+                    && e.compact_glb_json.is_some()
             }))
         || (!matches!(
             operation.as_str(),
@@ -1977,6 +1982,7 @@ pub async fn studio_submit(
                 "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0),
                 "target_triangles":edit_options.and_then(|e|e.target_triangles),
                 "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
+                "compact_glb_json":edit_options.and_then(|e|e.compact_glb_json).unwrap_or(false),
                 "source_format":source_format}))
         };
         let result = response_json(client.post(format!("{BASE}/{endpoint}")).bearer_auth(token)
