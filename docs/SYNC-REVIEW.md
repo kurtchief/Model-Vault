@@ -2249,3 +2249,21 @@ X01 UI, typed Rust bridge, image schema/API/queue, image tests and sanitized
 catalog/register/progress records. No user image, private path, credential or
 generated artifact is included. Physical insert fit and slicer acceptance
 remain external.
+
+## Stage B X06 optional enclosure cable opening — 2026-12-24
+
+The optional rear-shell cable opening is a bounded rectangular subtraction
+through the right enclosure wall. Width and height must be supplied together;
+the service rejects a missing enclosure, undersized opening, excessive depth,
+or an opening wider than the actual panel side. The report records side and
+dimensions without exposing a local source path. Synthetic service coverage
+compares volume against the closed shell, verifies unchanged outer bounds,
+closed consistent mesh edges, original image preservation and invalid-input
+rejection. Focused X06 service tests passed 5/5; Rust typed bridge tests passed
+2/2; Vitest passed 156/156; the frontend production build passed with existing
+OCCT externalization and chunk-size warnings; Rust formatting passed. X06 stays
+partial because electrical design, strain relief, service access and physical
+or slicer acceptance remain open. The outgoing files are the bounded image
+recipe, Rust request validation, Studio controls, synthetic geometry tests and
+sanitized catalog/register/progress documentation. No user images, credentials,
+private paths, artifacts or proprietary model data are included.

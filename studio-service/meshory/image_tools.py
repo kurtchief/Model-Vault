@@ -45,6 +45,8 @@ class ImageRecipe(BaseModel):
     mount_hole_diameter_mm: Annotated[float, Field(ge=2, le=4)] = 2.4
     enclosure_depth_mm: Annotated[float, Field(ge=0, le=80)] = 0
     enclosure_wall_mm: Annotated[float, Field(ge=1.2, le=5)] = 2.4
+    cable_exit_width_mm: Annotated[float, Field(ge=0, le=25)] = 0
+    cable_exit_height_mm: Annotated[float, Field(ge=0, le=20)] = 0
     base_color: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")] = "#303030"
     palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
         default_factory=lambda: ["#282828", "#E65B3D", "#F4D35E"]
@@ -96,6 +98,12 @@ class ImageRecipe(BaseModel):
             or self.resolution < 32
             or (self.mounting_holes and self.border_mm < self.mount_hole_diameter_mm + 1)
             or (self.enclosure_depth_mm and self.enclosure_depth_mm < self.enclosure_wall_mm + 3)
+            or ((self.cable_exit_width_mm == 0) != (self.cable_exit_height_mm == 0))
+            or (self.cable_exit_width_mm and self.enclosure_depth_mm == 0)
+            or (self.cable_exit_width_mm and self.cable_exit_width_mm < 2)
+            or (self.cable_exit_height_mm and self.cable_exit_height_mm < 2)
+            or (self.cable_exit_height_mm and
+                self.cable_exit_height_mm > self.enclosure_depth_mm - self.enclosure_wall_mm - 1)
         ):
             raise ValueError(
                 "Lightbox panel requires inverted relief, 80–300 mm width, "
@@ -104,6 +112,7 @@ class ImageRecipe(BaseModel):
         if self.template_id != "X06" and (
             self.mounting_holes or self.mount_hole_diameter_mm != 2.4
             or self.enclosure_depth_mm != 0 or self.enclosure_wall_mm != 2.4
+            or self.cable_exit_width_mm != 0 or self.cable_exit_height_mm != 0
         ):
             raise ValueError("Mounting and enclosure settings are supported only by the lightbox template")
         if self.template_id == "X07":
@@ -246,7 +255,11 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
         shell = subtract_closed_meshes(outer, (cavity,))
         panel = from_triangles(triangles)
         triangles = list(to_triangles(union_closed_meshes((panel, shell))))
-    if recipe.get("mounting_holes"):
+    cable_width = recipe.get("cable_exit_width_mm", 0)
+    cable_height = recipe.get("cable_exit_height_mm", 0)
+    if cable_width and cable_width > height_mm - 2 * enclosure_wall:
+        raise ValueError("Cable exit width does not fit within the rear enclosure side wall")
+    if recipe.get("mounting_holes") or cable_width:
         if cancelled():
             raise Cancelled()
         from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
@@ -273,7 +286,17 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
                      (inset, height_mm - inset),
                      (recipe["width_mm"] - inset, height_mm - inset))
         solid = from_triangles(triangles)
-        cutters = [from_triangles(through_hole(x, y)) for x, y in locations]
+        cutters = ([from_triangles(through_hole(x, y)) for x, y in locations]
+                   if recipe.get("mounting_holes") else [])
+        if cable_width:
+            # A rectangular opening through the right side wall into the cavity.
+            center_y = height_mm / 2
+            center_z = -enclosure_depth + enclosure_wall + cable_height / 2
+            cutters.append(from_triangles(_box_triangles(
+                recipe["width_mm"] - enclosure_wall - 0.1,
+                recipe["width_mm"] + 0.1,
+                center_y - cable_width / 2, center_y + cable_width / 2,
+                center_z - cable_height / 2, center_z + cable_height / 2)))
         triangles = list(to_triangles(subtract_closed_meshes(solid, cutters)))
     with destination.open("xb") as output:
         output.write(b"Meshory lightbox panel mm".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
@@ -304,6 +327,9 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
                 if recipe.get("mounting_holes") else None,
             "enclosure_depth_mm": enclosure_depth,
             "enclosure_wall_mm": enclosure_wall if enclosure_depth else None,
+            "cable_exit": ({"side": "right", "width_mm": cable_width,
+                            "height_mm": cable_height}
+                           if cable_width else None),
         },
         "limitations": [
             *(["The output is a grayscale diffuser panel, not an enclosure"] if not enclosure_depth

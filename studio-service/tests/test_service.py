@@ -2441,6 +2441,46 @@ def test_lightbox_mounting_holes_are_cut_through_border(tmp_path):
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
 
 
+def test_lightbox_cable_exit_is_bounded_and_closed(tmp_path):
+    import io
+    from PIL import Image
+
+    encoded = io.BytesIO()
+    Image.new("RGB", (8, 5), (60, 130, 190)).save(encoded, format="PNG")
+    base = {"operation":"relief", "template_id":"X06", "width_mm":120,
+            "base_mm":1.2, "relief_mm":1.8, "resolution":64, "border_mm":6,
+            "invert":True, "enclosure_depth_mm":15, "enclosure_wall_mm":2.4}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        results = []
+        for recipe in (base, {**base, "cable_exit_width_mm":8, "cable_exit_height_mm":5}):
+            response = client.post("/v1/images/process", headers=AUTH,
+                                   json={"sha256":source, "recipe":recipe})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            check = client.post("/v1/jobs", headers=AUTH, json={
+                "operation":"inspect_print", "sha256":result["sha256"]})
+            report = wait_for(client, check.json()["id"])["result"]
+            assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            results.append((result, report))
+        assert results[1][0]["fit_report"]["cable_exit"] == {
+            "side":"right", "width_mm":8, "height_mm":5}
+        assert results[1][1]["dimensions_mm"] == pytest.approx(results[0][1]["dimensions_mm"])
+        assert results[1][1]["signed_volume_mm3"] < results[0][1]["signed_volume_mm3"]
+        for invalid in (
+            {**base, "cable_exit_width_mm":8},
+            {**base, "cable_exit_width_mm":1, "cable_exit_height_mm":5},
+            {**base, "cable_exit_width_mm":8, "cable_exit_height_mm":20},
+            {**base, "enclosure_depth_mm":0, "cable_exit_width_mm":8,
+             "cable_exit_height_mm":5},
+        ):
+            response = client.post("/v1/images/process", headers=AUTH,
+                                   json={"sha256":source, "recipe":invalid})
+            assert response.status_code == 422
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
+
+
 def test_lightbox_large_source_has_bounded_mesh_size(tmp_path):
     import io
     from PIL import Image

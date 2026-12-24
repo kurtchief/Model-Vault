@@ -159,6 +159,10 @@ pub struct ImageRecipe {
     enclosure_depth_mm: f64,
     #[serde(default = "default_enclosure_wall_mm")]
     enclosure_wall_mm: f64,
+    #[serde(default)]
+    cable_exit_width_mm: f64,
+    #[serde(default)]
+    cable_exit_height_mm: f64,
     #[serde(default = "default_image_base_color")]
     base_color: String,
     #[serde(default = "default_image_palette")]
@@ -273,6 +277,15 @@ impl ImageRecipe {
                     && range(self.enclosure_wall_mm, 1.2, 5.0)
                     && (self.enclosure_depth_mm == 0.0
                         || self.enclosure_depth_mm >= self.enclosure_wall_mm + 3.0)
+                    && range(self.cable_exit_width_mm, 0.0, 25.0)
+                    && range(self.cable_exit_height_mm, 0.0, 20.0)
+                    && ((self.cable_exit_width_mm == 0.0) == (self.cable_exit_height_mm == 0.0))
+                    && (self.cable_exit_width_mm == 0.0
+                        || (self.enclosure_depth_mm > 0.0
+                            && self.cable_exit_width_mm >= 2.0
+                            && self.cable_exit_height_mm >= 2.0
+                            && self.cable_exit_height_mm
+                                <= self.enclosure_depth_mm - self.enclosure_wall_mm - 1.0))
             }
             Some("X07") => {
                 self.operation == "relief"
@@ -320,6 +333,8 @@ impl ImageRecipe {
                     && self.mount_hole_diameter_mm == 2.4
                     && self.enclosure_depth_mm == 0.0
                     && self.enclosure_wall_mm == 2.4))
+            && (self.template_id.as_deref() == Some("X06")
+                || (self.cable_exit_width_mm == 0.0 && self.cable_exit_height_mm == 0.0))
             && (self.template_id.as_deref() == Some("X01")
                 || (self.magnet_diameter_mm == 6.0
                     && self.magnet_depth_mm == 1.5
@@ -2595,6 +2610,8 @@ mod tests {
         assert_eq!(recipe.magnet_count, 2);
         assert!(!recipe.mounting_holes);
         assert_eq!(recipe.enclosure_depth_mm, 0.0);
+        assert_eq!(recipe.cable_exit_width_mm, 0.0);
+        assert_eq!(recipe.cable_exit_height_mm, 0.0);
     }
 
     #[test]
@@ -2625,12 +2642,24 @@ mod tests {
             "resolution":96, "invert":true, "normal_strength":1.0,
             "template_id":"X06", "border_mm":6.0,
             "mounting_holes":true, "mount_hole_diameter_mm":2.4,
-            "enclosure_depth_mm":15.0, "enclosure_wall_mm":2.4
+            "enclosure_depth_mm":15.0, "enclosure_wall_mm":2.4,
+            "cable_exit_width_mm":8.0, "cable_exit_height_mm":5.0
         }))
         .unwrap();
         assert!(x06.valid());
         let mut invalid = x06;
         invalid.enclosure_depth_mm = 3.0;
+        assert!(!invalid.valid());
+        invalid = serde_json::from_value(json!({
+            "operation":"relief", "width":512, "scale_factor":2,
+            "brightness":1.0, "contrast":1.0, "saturation":1.0,
+            "key_color":"#00FF00", "tolerance":30,
+            "width_mm":120.0, "base_mm":1.2, "relief_mm":1.8,
+            "resolution":96, "invert":true, "normal_strength":1.0,
+            "template_id":"X06", "enclosure_depth_mm":15.0,
+            "cable_exit_width_mm":8.0
+        }))
+        .unwrap();
         assert!(!invalid.valid());
     }
 
