@@ -1545,7 +1545,8 @@ The existing `ply_to_stl` operation also accepts a bounded little-endian PLY
 schema with shared XYZ float vertices and indexed triangle faces. It checks
 declared body size, finite coordinate bounds, triangle indices, degeneracy,
 cancellation and source checksum. Synthetic output and invalid-index cases
-pass; the full 97-test service suite passes. Other binary PLY property layouts
+pass; the full 97-test service suite passes. The indexed binary schema now
+accepts up to 13 additional scalar properties as well; other element layouts
 remain unsupported. This local increment contains no user data or private
 system details.
 

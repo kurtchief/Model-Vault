@@ -571,6 +571,22 @@ def test_binary_indexed_ply_conversion_preserves_shared_vertex_faces(tmp_path):
         assert job["result"]["vertices"] == 4 and job["result"]["triangles"] == 2
         output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
         assert struct.unpack_from("<I", output, 80)[0] == 2
+        rich_header = (b"ply\nformat binary_little_endian 1.0\nelement vertex 4\n"
+                       b"property float x\nproperty float y\nproperty float z\n"
+                       b"property float nx\nproperty float ny\nproperty float nz\n"
+                       b"property uchar red\nproperty uchar green\nproperty uchar blue\n"
+                       b"element face 2\nproperty list uchar uint vertex_indices\nend_header\n")
+        rich_vertices = b"".join(struct.pack("<6f3B", *point, 0, 0, 1, *color)
+                                  for point, color in zip(
+                                      ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)),
+                                      ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255))))
+        rich_source = rich_header + rich_vertices + faces
+        rich_digest = upload(client, rich_source)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation":"ply_to_stl", "sha256":rich_digest})
+        rich_job = wait_for(client, response.json()["id"])
+        assert rich_job["status"] == "completed", rich_job["error"]
+        assert rich_job["result"]["vertices"] == 4 and rich_job["result"]["triangles"] == 2
         invalid = header + vertices + struct.pack("<BIII", 3, 0, 1, 9) + struct.pack("<BIII", 3, 0, 2, 3)
         bad_digest = upload(client, invalid)
         response = client.post("/v1/jobs", headers=AUTH,

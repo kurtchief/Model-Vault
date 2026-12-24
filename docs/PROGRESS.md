@@ -46,12 +46,12 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Continue bounded E07/T24 PLY conversion. Indexed binary
-  XYZ PLY and ASCII XYZ PLY with up to 13 additional typed scalar vertex
-  properties now convert to STL with checked indices, counts, ranges, source
-  checksum and cancellation. Focused tests and the complete 97-test service
-  suite pass. Next add or explicitly reject additional binary PLY scalar
-  schemas with regression fixtures for any accepted layout.
+- **Current task:** Validate and extend bounded E07/T24 PLY conversion. Indexed
+  binary XYZ PLY now accepts up to 13 additional scalar fields, including
+  normals and RGB channels, while checking sizes, ranges, indices and source
+  hashes. The focused indexed PLY tests pass; run all service tests before
+  committing this increment. Continue with only bounded PLY schemas backed by
+  synthetic fixtures.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,

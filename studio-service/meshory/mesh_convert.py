@@ -313,10 +313,13 @@ def ply_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
             header_bytes += len(line)
             if lines[-1] == "end_header":
                 break
-        if (header_bytes <= 16 * 1024 and len(lines) == 9 and
-                lines[0:2] == ["ply", "format binary_little_endian 1.0"] and
-                lines[3:6] == ["property float x", "property float y", "property float z"] and
-                lines[7:9] == ["property list uchar uint vertex_indices", "end_header"]):
+        legacy_schema = (len(lines) == 12 and
+                         lines[3:9] == ["property float x", "property float y", "property float z",
+                                        "property float nx", "property float ny", "property float nz"] and
+                         lines[10] == "property list uchar uint vertex_indices")
+        if (header_bytes <= 16 * 1024 and lines[0:2] ==
+                ["ply", "format binary_little_endian 1.0"] and
+                lines[-1] == "end_header" and not legacy_schema):
             return _binary_indexed_ply_to_stl(source, destination, size, header_raw,
                                                header_bytes, lines, progress, cancelled)
         if header_bytes > 16 * 1024 or len(lines) != 12:
@@ -395,15 +398,49 @@ def ply_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
 def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
                                header_raw: bytes, header_bytes: int,
                                lines: list[str], progress, cancelled) -> dict:
-    """Convert binary little-endian XYZ vertices with indexed triangle faces."""
+    """Convert indexed binary PLY with bounded scalar XYZ vertex properties."""
+    type_codes = {"char":"b", "uchar":"B", "short":"h", "ushort":"H",
+                  "int":"i", "uint":"I", "float":"f", "double":"d"}
+    elements = []
+    for line in lines[2:-1]:
+        fields = line.split()
+        if fields and fields[0] in ("comment", "obj_info"):
+            continue
+        if len(fields) == 3 and fields[0] == "element":
+            try:
+                count = int(fields[2])
+            except ValueError:
+                raise ValueError("PLY element counts are invalid") from None
+            if count < 0:
+                raise ValueError("PLY element counts are invalid")
+            elements.append({"name":fields[1], "count":count, "properties":[]})
+        elif len(fields) == 3 and fields[0] == "property" and elements and fields[1] in type_codes:
+            elements[-1]["properties"].append((fields[1], fields[2]))
+        elif (len(fields) == 5 and fields[0:2] == ["property", "list"] and elements and
+              fields[2:4] == ["uchar", "uint"]):
+            elements[-1]["properties"].append(("list", fields[2], fields[3], fields[4]))
+        else:
+            raise ValueError("Indexed binary PLY declaration is unsupported")
+    if len(elements) != 2 or elements[0]["name"] != "vertex" or elements[1]["name"] != "face":
+        raise ValueError("Indexed binary PLY must declare vertices followed by faces")
+    vertex_element, face_element = elements
+    properties = vertex_element["properties"]
+    names = [prop[1] for prop in properties]
+    if (not 3 <= len(properties) <= 16 or len(set(names)) != len(names) or
+            not {"x", "y", "z"}.issubset(names) or
+            len(face_element["properties"]) != 1 or
+            face_element["properties"][0] != ("list", "uchar", "uint", "vertex_indices")):
+        raise ValueError("Indexed binary PLY must contain scalar XYZ vertices and indexed faces")
     try:
-        vertex_count = int(lines[2].split()[2])
-        face_count = int(lines[6].split()[2])
-    except (IndexError, ValueError):
-        raise ValueError("PLY element counts are invalid") from None
+        vertex_count, face_count = vertex_element["count"], face_element["count"]
+        formats = "".join(type_codes[prop[0]] for prop in properties)
+    except (IndexError, KeyError):
+        raise ValueError("Indexed binary PLY properties are unsupported") from None
+    coordinate_indices = tuple(names.index(axis) for axis in ("x", "y", "z"))
+    stride = struct.calcsize("<" + formats)
     if (not 3 <= vertex_count <= MAX_EDIT_TRIANGLES * 3 or
             not 0 < face_count <= MAX_EDIT_TRIANGLES or
-            size - header_bytes != vertex_count * 12 + face_count * 13):
+            size - header_bytes != vertex_count * stride + face_count * 13):
         raise ValueError("Indexed PLY counts or body size are outside supported bounds")
     digest = hashlib.sha256(header_raw)
     created = False
@@ -415,13 +452,16 @@ def _binary_indexed_ply_to_stl(source: Path, destination: Path, size: int,
                 if cancelled():
                     raise Cancelled()
                 progress(0.1 + 0.35 * index / vertex_count)
-            raw = stream.read(12)
-            if len(raw) != 12:
+            raw = stream.read(stride)
+            if len(raw) != stride:
                 raise ValueError("Indexed PLY vertex data is truncated")
             digest.update(raw)
-            point = struct.unpack("<3f", raw)
-            if not all(math.isfinite(value) and abs(value) <= 1e30 for value in point):
-                raise ValueError("Indexed PLY contains non-finite or excessive coordinates")
+            values = struct.unpack("<" + formats, raw)
+            for value, property_schema in zip(values, properties):
+                if property_schema[0] in ("float", "double") and (
+                        not math.isfinite(value) or abs(value) > 1e30):
+                    raise ValueError("Indexed PLY contains non-finite or excessive properties")
+            point = tuple(values[position] for position in coordinate_indices)
             vertices.append(point)
         try:
             with destination.open("xb") as output:
