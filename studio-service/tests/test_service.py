@@ -720,16 +720,21 @@ def test_versioned_templates_and_typed_workflows(tmp_path):
         assert job["result"]["sha256"] == job["result"]["steps"][0]["result"]["sha256"]
         cleanup_response = client.post("/v1/templates/transform_inspect/run", headers=AUTH,
                                        json={"sha256": digest, "blender_cleanup": True,
-                                             "merge_distance": 0.02})
+                                             "merge_distance": 0.02,
+                                             "max_surface_deviation": 0.1})
         cleanup_job = wait_for(client, cleanup_response.json()["id"])
         assert cleanup_job["request"]["steps"][1]["operation"] == "blender_mesh"
         assert cleanup_job["request"]["steps"][1]["engine_settings"] == {"merge_distance": 0.02}
+        assert cleanup_job["request"]["steps"][1]["max_surface_deviation"] == 0.1
+        assert cleanup_job["request"]["steps"][2]["input"] == "cleanup"
         assert cleanup_job["status"] == "failed"
         assert cleanup_job["error"] == "Optional Blender mesh engine is unavailable"
         assert client.post("/v1/templates/inspect_stl/run", headers=AUTH,
                            json={"sha256": digest, "blender_cleanup": True}).status_code == 422
         assert client.post("/v1/templates/transform_inspect/run", headers=AUTH,
                            json={"sha256": digest, "merge_distance": 51}).status_code == 422
+        assert client.post("/v1/templates/transform_inspect/run", headers=AUTH,
+                           json={"sha256": digest, "max_surface_deviation": 0.1}).status_code == 422
         assert client.post("/v1/templates/inspect_stl/run", headers=AUTH, json={"sha256": digest, "scale": 2}).status_code == 422
         assert client.post("/v1/templates/missing/run", headers=AUTH, json={"sha256": digest}).status_code == 404
         invalid = {"sha256": digest, "steps": [{"id": "report", "operation": "analyze_stl"},

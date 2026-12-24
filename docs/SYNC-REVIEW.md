@@ -1946,3 +1946,17 @@ increment: `src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
 `studio-service/tests/test_service.py`, and the related public-safe progress,
 completion-register and engine-assessment documentation. No user models,
 production data, machine paths, credentials or generated artifacts are included.
+
+## Stage B template processing dataflow correction — 2026-12-24
+
+`transform_inspect` now routes final inspection through the optional Blender
+cleanup artifact instead of inspecting the earlier transform. Its versioned
+request accepts the same optional sampled-deviation limit as the cleanup
+workflow step and rejects a limit unless cleanup is enabled. Regression checks
+cover the generated step input, limit propagation and invalid parameter use.
+Focused service validation passed 8/8 (the prior full suite passed 216/216
+before this change). The optional Blender executable is still unavailable, so
+engine execution and geometry acceptance remain open. Outgoing increment is
+limited to `studio-service/meshory/workflows.py`,
+`studio-service/tests/test_service.py`, and the Stage B completion and sync
+review documents; it contains no user model data or host-specific paths.

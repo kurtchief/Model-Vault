@@ -151,11 +151,14 @@ class TemplateParameters(BaseModel):
     translation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     blender_cleanup: bool = False
     merge_distance: Annotated[float, Field(ge=0, le=50)] = 0.01
+    max_surface_deviation: Annotated[float, Field(gt=0, le=100_000)] | None = None
 
     @model_validator(mode="after")
     def validate_cleanup_template(self):
         if not self.blender_cleanup and self.merge_distance != 0.01:
             raise ValueError("Merge distance requires Blender cleanup")
+        if self.max_surface_deviation is not None and not self.blender_cleanup:
+            raise ValueError("Sampled surface-deviation limit requires Blender cleanup")
         return self
 
 
@@ -168,20 +171,24 @@ TEMPLATES = {
 
 def template_workflow(name: str, parameters: TemplateParameters) -> Workflow:
     steps = []
+    last_mesh = "$source"
     if TEMPLATES[name]["transform"]:
         steps.append(Step(id="transform", operation="transform_stl", scale=parameters.scale,
                           translation=parameters.translation))
+        last_mesh = "transform"
     elif parameters.scale != 1 or any(parameters.translation):
         raise ValueError("Inspection does not accept transform parameters")
     if parameters.blender_cleanup:
         if name != "transform_inspect":
             raise ValueError("Blender cleanup is supported only by transform_inspect")
         steps.append(Step(id="cleanup", operation="blender_mesh",
-                          input="transform" if steps else "$source",
+                          input=last_mesh,
                           engine_operation="cleanup",
-                          engine_settings={"merge_distance": parameters.merge_distance}))
+                          engine_settings={"merge_distance": parameters.merge_distance},
+                          max_surface_deviation=parameters.max_surface_deviation))
+        last_mesh = "cleanup"
     if name in ("inspect_stl", "transform_inspect"):
-        steps.append(Step(id="inspect", operation="analyze_stl", input="transform" if steps else "$source"))
+        steps.append(Step(id="inspect", operation="analyze_stl", input=last_mesh))
     return Workflow(sha256=parameters.sha256, steps=steps)
 
 
