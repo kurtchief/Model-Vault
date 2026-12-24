@@ -5,7 +5,8 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `f0f8b8c` (version `1.2.0`, live Boolean checkpoint). Local has fourteen
+  `579bb46` (version `1.2.0`, Blender workflow engine integration). Local has
+  sixteen
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -57,8 +58,11 @@
   Blender/QuadriFlow workflow selection passed 4/4. The earlier suite run
   using sandbox-managed temp paths showed seven artifact-path failures; all
   seven passed under the repository-local temp root, and the complete rerun
-  passed. Full Vitest 155/155, production build, and Rust 217 passed with 8
-  ignored are earlier results; this increment did not change frontend or Rust.
+  passed. Full Vitest 156/156 and production build pass with existing warnings;
+  Rust 217 passed with 8 ignored in the last run. No external engine is
+  installed or executed. Next P1: integrate the Blender node into a concrete
+  template workflow and define validated mesh output limits; remote worker
+  transport remains B2 work.
   No external engine is installed or executed. Next P1: use the Blender
   workflow capability from a real template workflow and define validated mesh
   output limits; separately, remote worker transport remains B2 work.

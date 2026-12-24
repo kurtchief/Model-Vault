@@ -33,6 +33,17 @@ describe('mesh workflow editing',()=>{
   expect(()=>parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":3}]')).toThrow();
   expect(()=>parseWorkflowSteps('[{"id":"remesh","operation":"quad_remesh","target_quads":100,"remesher":"unknown"}]')).toThrow();
  });
+ it('adds Blender processing steps with validated settings and reusable mesh output',()=>{
+  const steps=parseWorkflowSteps(JSON.stringify([
+   {id:'clean',operation:'blender_mesh',engine_operation:'cleanup',engine_settings:{merge_distance:0.01}},
+   {id:'smooth',operation:'blender_mesh',input:'clean',engine_operation:'smooth',engine_settings:{factor:0.5,iterations:2}},
+   {id:'check',operation:'analyze_stl',input:'smooth'}]));
+  expect(steps[2].input).toBe('smooth');
+  expect(addWorkflowStep(steps,'blender_mesh').at(-1)).toMatchObject({input:'smooth',engine_operation:'cleanup',engine_settings:{merge_distance:0.01}});
+  expect(()=>parseWorkflowSteps('[{"id":"clean","operation":"blender_mesh","engine_operation":"cleanup","engine_settings":{"merge_distance":51}}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"clean","operation":"blender_mesh","engine_operation":"uv_unwrap","engine_settings":{"merge_distance":0.1}}]')).toThrow();
+  expect(()=>parseWorkflowSteps('[{"id":"clean","operation":"blender_mesh","engine_operation":"cleanup"}]')).toThrow();
+ });
  it('validates Boolean workflow inputs and exposes the result to later mesh steps',()=>{
   const steps=parseWorkflowSteps(JSON.stringify([
    {id:'scaled',operation:'transform_stl',scale:2},

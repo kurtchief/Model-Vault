@@ -1877,3 +1877,16 @@ Outgoing files: `studio-service/meshory/workflows.py`,
 `studio-service/meshory/queue.py`, `studio-service/tests/test_service.py`,
 `docs/MESH-PROCESSING-ENGINES.md`, `docs/AI-STUDIO-ARCHITECTURE.md`,
 `docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review.
+
+## Blender workflow editor controls — 2026-12-24
+
+Automation Studio now offers a Blender processing workflow node for cleanup,
+decimation, smoothing, transforms and UV unwrap. The editor validates each
+operation's settings and treats its result as a mesh for later workflow
+connections. `npm.cmd exec vitest run src/WorkflowEditor.test.ts` passed
+12/12; `npm.cmd test` passed 156/156; `npm.cmd run build` passed with the
+existing OCCT browser externalization and large-chunk warnings. No external
+Blender process was run.
+
+Outgoing files: `src/WorkflowEditor.tsx`, `src/WorkflowEditor.test.ts`,
+`docs/STAGE-B-COMPLETION.md`, `docs/PROGRESS.md` and this review.
