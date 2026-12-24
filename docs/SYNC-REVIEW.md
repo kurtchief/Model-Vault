@@ -1913,3 +1913,9 @@ WorkflowEditor tests passed 12/12. The full Studio service suite passed
 215/215 in 238.35 seconds using the project-local pytest temp root, and the
 frontend production build passed with existing OCCT externalization and
 large-chunk warnings. Synthetic tests do not establish real Blender execution.
+
+Blender workflow validation now reports source/output triangle counts, delta,
+dimensions, degenerates, manifold state, component count and topology edges
+for a completed geometry result. These are diagnostic metrics; no tolerance or
+quality threshold is claimed. The full service suite passed 215/215 in 235.03
+seconds, and the focused Blender/template tests passed 3/3 before that run.

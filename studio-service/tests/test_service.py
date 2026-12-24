@@ -393,6 +393,8 @@ def test_blender_uv_workflow_publishes_obj_with_uvs_as_terminal_output(tmp_path,
         output.write_bytes(output_obj)
         report = validate(output)
         assert report["valid"] and report["uv_coordinates"] == 3
+        assert report["source_triangles"] == 2 and report["triangle_delta"] == -1
+        assert "bounds_min" in report and "manifold_valid" in report
         published = publish(output, "synthetic", {"validation": report})
         output.unlink()
         progress(1)

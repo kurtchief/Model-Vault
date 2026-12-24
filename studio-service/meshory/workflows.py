@@ -269,8 +269,9 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                 source_path = root / meshes[step.input]
                 obj_input = root / (uuid.uuid4().hex + ".obj.partial")
                 try:
-                    stl_to_obj(source_path, obj_input,
-                               lambda value: step_progress(value * 0.1), cancelled)
+                    source_conversion = stl_to_obj(
+                        source_path, obj_input,
+                        lambda value: step_progress(value * 0.1), cancelled)
 
                     def validate_remesh(path):
                         validation_stl = path.with_name(path.name + ".validation.stl")
@@ -318,8 +319,9 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                 source_path = root / meshes[step.input]
                 obj_input = root / (uuid.uuid4().hex + ".obj.partial")
                 try:
-                    stl_to_obj(source_path, obj_input,
-                               lambda value: step_progress(value * 0.1), cancelled)
+                    source_conversion = stl_to_obj(
+                        source_path, obj_input,
+                        lambda value: step_progress(value * 0.1), cancelled)
 
                     def validate_blender_output(path):
                         validation_stl = path.with_name(path.name + ".validation.stl")
@@ -344,7 +346,15 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                         return {"valid": valid,
                                 "capability": step.engine_operation,
                                 "triangles": converted["triangles"],
+                                "source_triangles": source_conversion["triangles"],
+                                "triangle_delta": converted["triangles"] - source_conversion["triangles"],
                                 "uv_coordinates": uv_coordinates,
+                                "bounds_min": topology["bounds_min"],
+                                "bounds_max": topology["bounds_max"],
+                                "dimensions_mm": topology["dimensions_mm"],
+                                "degenerate_triangles": topology["degenerate_triangles"],
+                                "manifold_valid": topology["manifold_valid"],
+                                "manifold_components": topology.get("manifold_components"),
                                 "closed_consistent_edges": topology["closed_consistent_edges"],
                                 "boundary_edges": topology["boundary_edges"],
                                 "nonmanifold_edges": topology["nonmanifold_edges"]}

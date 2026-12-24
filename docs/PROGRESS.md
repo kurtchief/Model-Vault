@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`.
-  **Current committed HEAD:** `695e766`; cached remote is `9575deb`, with
-  21 local commits ahead and zero remote-only commits. HTTPS access previously
+  **Current committed HEAD:** `cc08e2d`; cached remote is `9575deb`, with
+  22 local commits ahead and zero remote-only commits. HTTPS access previously
   failed; no retry or publication has been made since. Draft PR #1 remains the
   last known PR. `artifacts/` is user-owned and excluded from all changes.
 - **Stage A:** original functional register 19/19 complete; provisional
@@ -14,14 +14,16 @@
   accepted. Engines: 2 not started, 11 partial. No real AI inference or
   optional mesh engine execution has been accepted.
 - **Latest validation:** Studio service 215/215 (`pytest -q
-  --basetemp=.pytest-temp`, 238.35 s); full Vitest 156/156 (11.41 s); frontend
+  --basetemp=.pytest-temp`, 235.03 s); full Vitest 156/156 (11.41 s); frontend
   production build passed with existing OCCT path/crypto externalization and
   large-chunk warnings. Rust last passed 217 with 8 ignored; Rust was unchanged
   in these increments. No MSI/NSIS package was generated here.
 - **Current task:** improve validated mesh quality reporting for optional
   providers. The `transform_inspect` template optionally inserts Blender
   cleanup, and UV unwrap validates and preserves OBJ UV records in a terminal
-  output. The full service suite passes 215/215. The Automation Studio editor
+  OBJ output. Provider reports include source/output triangle counts and
+  topology/bounds diagnostics; no accepted quality threshold is set. Full
+  service suite passes 215/215. The Automation Studio editor
   exposes cleanup, decimation, smoothing, transform and UV operations;
   focused WorkflowEditor tests pass 12/12 and the build passes with warnings.
 - **Next tasks:** add representative template acceptance for Blender cleanup;

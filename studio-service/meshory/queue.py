@@ -699,7 +699,7 @@ class Queue:
                                if item.id == "blender" and item.available), None)
                 if engine is None:
                     raise ValueError("Optional Blender engine is unavailable")
-                obj_to_stl(source, converted, lambda _p: None, cancelled)
+                source_conversion = obj_to_stl(source, converted, lambda _p: None, cancelled)
                 copy_obj_without_material_libraries(source, engine_input, cancelled)
 
                 def validate_blender_output(path):
@@ -716,7 +716,13 @@ class Queue:
                     deviation = sampled_surface_deviation(converted, validation_stl, cancelled) if quad_required else None
                     return {"valid": valid, "capability": request["engine_operation"],
                             "triangles": converted_obj["triangles"],
+                            "source_triangles": source_conversion["triangles"],
+                            "triangle_delta": converted_obj["triangles"] - source_conversion["triangles"],
                             "quad_faces": converted_obj["quad_faces"],
+                            "degenerate_triangles": topology["degenerate_triangles"],
+                            "dimensions_mm": topology["dimensions_mm"],
+                            "manifold_valid": topology["manifold_valid"],
+                            "manifold_components": topology.get("manifold_components"),
                             "closed_consistent_edges": topology["closed_consistent_edges"],
                             "boundary_edges": topology["boundary_edges"],
                             "nonmanifold_edges": topology["nonmanifold_edges"],
