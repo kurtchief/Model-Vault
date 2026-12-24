@@ -1604,3 +1604,12 @@ an authenticated workflow test verifies manifold STL output. All 10
 SVG-focused service tests passed locally. CSS, unit-bearing values, other SVG
 shape elements, and external slicer acceptance remain incomplete. The change
 contains synthetic test data only and no private environment details.
+
+## Stage B E01 SVG circles and ellipses — 2026-12-24
+
+The shared SVG parser now flattens circles and ellipses to bounded 64-vertex
+contours, validates positive radii, and preserves the existing per-shape
+affine-transform path. Synthetic tests cover bounds, transforms and invalid
+radii; an end-to-end print job extrudes separate circle/ellipse contours. The
+SVG-focused service suite passed 10/10. The change contains no user files or
+private infrastructure details.

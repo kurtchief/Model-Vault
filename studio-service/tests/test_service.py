@@ -1358,6 +1358,13 @@ def test_svg_extrusion_is_a_bounded_workflow_source_and_preserves_input(tmp_path
             "operation":"inspect_print", "sha256":rectangle_job["result"]["sha256"]})
         rectangle_topology = wait_for(client, rectangle_check.json()["id"])["result"]
         assert rectangle_topology["closed_consistent_edges"] and rectangle_topology["manifold_valid"]
+        round_shapes = upload(client, b'<svg><circle cx="6" cy="6" r="5"/>'
+                              b'<ellipse cx="22" cy="6" rx="7" ry="4"/></svg>')
+        round_response = client.post("/v1/print/svg", headers=AUTH,
+                                     json={"sha256":round_shapes,"width_mm":36,"height_mm":3})
+        round_job = wait_for(client, round_response.json()["id"])
+        assert round_job["status"] == "completed", round_job["error"]
+        assert round_job["result"]["contours"] == 2
 
         oversized = b"<svg/>" + b" " * (256 * 1024)
         oversized_hash = upload(client, oversized)
@@ -1468,6 +1475,22 @@ def test_svg_affine_transform_functions_follow_list_order_and_bounds(tmp_path):
     for attrs in ('width="0" height="2"', 'width="2" height="2" rx="-1"'):
         with pytest.raises(ValueError):
             _read_shape(ET.fromstring(f'<rect {attrs}/>'))
+    circle = ET.fromstring('<circle cx="2" cy="3" r="4"/>')
+    circle_points = _read_shape(circle)
+    assert len(circle_points) == 64
+    assert [min(p[0] for p in circle_points), min(p[1] for p in circle_points),
+            max(p[0] for p in circle_points), max(p[1] for p in circle_points)] == pytest.approx(
+                [-2, -1, 6, 7])
+    ellipse = ET.fromstring('<ellipse cx="3" cy="5" rx="2" ry="1" '
+                            'transform="translate(1 2)"/>')
+    ellipse_points = _read_shape(ellipse)
+    assert [min(p[0] for p in ellipse_points), min(p[1] for p in ellipse_points),
+            max(p[0] for p in ellipse_points), max(p[1] for p in ellipse_points)] == pytest.approx(
+                [2, 6, 6, 8])
+    for attrs in ('r="0"', 'rx="2"', 'rx="1" ry="-1"'):
+        tag = "circle" if attrs.startswith("r=") else "ellipse"
+        with pytest.raises(ValueError):
+            _read_shape(ET.fromstring(f'<{tag} {attrs}/>'))
     affine = ET.fromstring('<polygon transform="matrix(1 0.5 0 1 2 3)" '
                            'points="0,0 2,0 2,2 0,2"/>')
     assert _read_shape(affine) == [(2, 3), (4, 4), (4, 6), (2, 5)]

@@ -156,9 +156,29 @@ def _read_shape(shape, inherited_transform=""):
     allowed = {"id", "fill", "points", "d", "transform"}
     if shape.tag in ("rect", NS + "rect"):
         allowed = {"id", "fill", "x", "y", "width", "height", "rx", "ry", "transform"}
+    elif shape.tag in ("circle", NS + "circle"):
+        allowed = {"id", "fill", "cx", "cy", "r", "transform"}
+    elif shape.tag in ("ellipse", NS + "ellipse"):
+        allowed = {"id", "fill", "cx", "cy", "rx", "ry", "transform"}
     if len(shape) or set(shape.attrib) - allowed or shape.attrib.get("fill") == "none":
         raise ValueError("SVG styles and nested shapes are unsupported")
-    if shape.tag in ("rect", NS + "rect"):
+    if shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
+        center_x = number(shape.attrib.get("cx", "0"))
+        center_y = number(shape.attrib.get("cy", "0"))
+        if shape.tag in ("circle", NS + "circle"):
+            if "r" not in shape.attrib:
+                raise ValueError("SVG circles require a radius")
+            radius_x = radius_y = number(shape.attrib["r"])
+        else:
+            if "rx" not in shape.attrib or "ry" not in shape.attrib:
+                raise ValueError("SVG ellipses require horizontal and vertical radii")
+            radius_x, radius_y = number(shape.attrib["rx"]), number(shape.attrib["ry"])
+        if radius_x <= 0 or radius_y <= 0:
+            raise ValueError("SVG circle and ellipse radii must be positive")
+        points = [(center_x + radius_x * math.cos(math.tau * step / 64),
+                   center_y + radius_y * math.sin(math.tau * step / 64))
+                  for step in range(64)]
+    elif shape.tag in ("rect", NS + "rect"):
         if "width" not in shape.attrib or "height" not in shape.attrib:
             raise ValueError("SVG rectangles require width and height")
         x, y = number(shape.attrib.get("x", "0")), number(shape.attrib.get("y", "0"))

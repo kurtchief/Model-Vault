@@ -48,13 +48,13 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Add bounded `<rect>` contours to the shared SVG extrusion
-  engine for sharp and rounded SVG rectangle inputs. Shape and transform tests
-  plus an end-to-end STL/manifold regression now pass: **10/10 SVG-focused
-  service tests passed**. The prior `b15efd4` increment is synchronized; the
-  last full service run passed 97/97, and the segmentation cancellation
-  regression passed 1/1. Next: add bounded circle/ellipse SVG contours through
-  this same engine. CSS, SVG units and slicer acceptance stay incomplete.
+- **Current task:** Shared E01 SVG parsing now accepts bounded sharp/rounded
+  rectangles, circles and ellipses with existing affine transforms. The
+  SVG-focused suite passed **10/10**, including manifold extrusion of
+  transformed rounded rectangles and separate circle/ellipse contours. The
+  last full service run passed 97/97; T22 cancellation cleanup passed 1/1.
+  Next: add standard absolute units to numeric shape attributes. CSS, other SVG
+  shape elements and slicer acceptance stay incomplete.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,
