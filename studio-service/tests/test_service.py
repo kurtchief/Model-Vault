@@ -601,6 +601,19 @@ def test_binary_indexed_ply_conversion_preserves_shared_vertex_faces(tmp_path):
                                json={"operation":"ply_to_stl", "sha256":signed_digest})
         signed_job = wait_for(client, response.json()["id"])
         assert signed_job["status"] == "failed" and "index" in signed_job["error"].lower()
+    from meshory.mesh_convert import ply_to_stl
+    indexed_source = tmp_path / "cancelled-indexed.ply"
+    indexed_source.write_bytes(rich_source)
+    cancelled_output = tmp_path / "cancelled-indexed.stl"
+    calls = 0
+    def cancel_during_vertices():
+        nonlocal calls
+        calls += 1
+        return calls >= 2
+    with pytest.raises(Cancelled):
+        ply_to_stl(indexed_source, cancelled_output, lambda _: None,
+                   cancel_during_vertices)
+    assert not cancelled_output.exists()
 
 
 def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tmp_path):
