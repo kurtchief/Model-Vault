@@ -540,7 +540,8 @@ def test_ascii_ply_triangle_conversion_is_deterministic_and_bounded(tmp_path):
 
 
 def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tmp_path):
-    source = b"# synthetic OBJ\no triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n"
+    source = (b"# synthetic OBJ\no square\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+              b"f -4 -3 -2 -1\n")
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, source)
         assert "obj_to_stl" in client.get("/v1/health", headers=AUTH).json()["operations"]
@@ -551,14 +552,15 @@ def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tm
             job = wait_for(client, response.json()["id"])
             assert job["status"] == "completed", job["error"]
             assert job["result"]["source_sha256"] == digest
-            assert job["result"]["triangles"] == 1
+            assert job["result"]["triangles"] == 2
             output_hashes.append(job["result"]["sha256"])
             data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
-            assert struct.unpack_from("<I", data, 80)[0] == 1
+            assert struct.unpack_from("<I", data, 80)[0] == 2
         assert output_hashes[0] == output_hashes[1]
         for malformed in (b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 2 3\n",
-                          b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 4\n",
-                          b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 1\n"):
+                          b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 5\n",
+                          b"v 0 0 0\nv 2 0 0\nv 1 1 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n",
+                          b"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0.2\nf 1 2 3 4\n"):
             bad_digest = upload(client, malformed)
             response = client.post("/v1/jobs", headers=AUTH,
                                    json={"operation":"obj_to_stl", "sha256":bad_digest})

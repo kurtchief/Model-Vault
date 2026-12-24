@@ -9,6 +9,69 @@ from .mesh import Cancelled, process_stl
 from .mesh_edit import MAX_EDIT_TRIANGLES, normal
 
 
+def _triangulate_convex_face(points):
+    """Fan-triangulate only bounded, planar, convex, simple OBJ polygons."""
+    if len(points) == 3:
+        return [tuple(points)]
+    normal_vector = [0.0, 0.0, 0.0]
+    for current, following in zip(points, points[1:] + points[:1]):
+        normal_vector[0] += (current[1] - following[1]) * (current[2] + following[2])
+        normal_vector[1] += (current[2] - following[2]) * (current[0] + following[0])
+        normal_vector[2] += (current[0] - following[0]) * (current[1] + following[1])
+    magnitude = math.sqrt(sum(value * value for value in normal_vector))
+    if magnitude <= 1e-12:
+        raise ValueError("OBJ polygon is degenerate")
+    unit_normal = tuple(value / magnitude for value in normal_vector)
+    origin = points[0]
+    scale = max(1.0, *(abs(value - base) for point in points for value, base in zip(point, origin)))
+    tolerance = scale * 1e-7
+    if any(abs(sum((point[axis] - origin[axis]) * unit_normal[axis]
+                   for axis in range(3))) > tolerance for point in points[1:]):
+        raise ValueError("OBJ polygon is not planar")
+
+    drop_axis = max(range(3), key=lambda axis: abs(unit_normal[axis]))
+    projected = [tuple(point[axis] for axis in range(3) if axis != drop_axis)
+                 for point in points]
+
+    def cross(a, b, c):
+        return ((b[0] - a[0]) * (c[1] - b[1]) -
+                (b[1] - a[1]) * (c[0] - b[0]))
+
+    crosses = [cross(projected[index - 1], projected[index],
+                     projected[(index + 1) % len(projected)])
+               for index in range(len(projected))]
+    nonzero = [value for value in crosses if abs(value) > tolerance * tolerance]
+    if not nonzero or any(value * nonzero[0] < 0 for value in nonzero):
+        raise ValueError("OBJ polygon must be convex")
+    def orientation(a, b, c):
+        return cross(a, b, c)
+
+    def on_segment(a, b, point):
+        return (min(a[0], b[0]) - tolerance <= point[0] <= max(a[0], b[0]) + tolerance and
+                min(a[1], b[1]) - tolerance <= point[1] <= max(a[1], b[1]) + tolerance)
+
+    for first in range(len(projected)):
+        a, b = projected[first], projected[(first + 1) % len(projected)]
+        for second in range(first + 1, len(projected)):
+            if second in (first, (first + 1) % len(projected)) or (second + 1) % len(projected) == first:
+                continue
+            c, d = projected[second], projected[(second + 1) % len(projected)]
+            ab_c, ab_d = orientation(a, b, c), orientation(a, b, d)
+            cd_a, cd_b = orientation(c, d, a), orientation(c, d, b)
+            intersects = ((ab_c * ab_d < 0 and cd_a * cd_b < 0) or
+                          (abs(ab_c) <= tolerance*tolerance and on_segment(a, b, c)) or
+                          (abs(ab_d) <= tolerance*tolerance and on_segment(a, b, d)) or
+                          (abs(cd_a) <= tolerance*tolerance and on_segment(c, d, a)) or
+                          (abs(cd_b) <= tolerance*tolerance and on_segment(c, d, b)))
+            if intersects:
+                raise ValueError("OBJ polygon is self-intersecting")
+    triangles = [tuple(points[0:1] + [points[index], points[index + 1]])
+                 for index in range(1, len(points) - 1)]
+    if any(normal(triangle) == (0.0, 0.0, 0.0) for triangle in triangles):
+        raise ValueError("OBJ polygon contains a degenerate fan triangle")
+    return triangles
+
+
 def stl_to_obj(source: Path, destination: Path, progress, cancelled) -> dict:
     """Export the exact STL triangle coordinates and geometric normals as OBJ."""
     checked = process_stl(source, None, 1, (0, 0, 0),
@@ -111,8 +174,8 @@ def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
                     raise ValueError("OBJ contains non-finite or excessive coordinates")
                 vertices.append(point)
             elif fields[0] == "f":
-                if len(fields) != 4 or len(triangles) >= MAX_EDIT_TRIANGLES:
-                    raise ValueError("OBJ supports at most 50,000 triangular faces")
+                if not 4 <= len(fields) <= 34:
+                    raise ValueError("OBJ faces must contain 3 to 32 vertices")
                 indices = []
                 try:
                     for reference in fields[1:]:
@@ -129,7 +192,10 @@ def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
                         indices.append(resolved)
                 except ValueError:
                     raise ValueError("OBJ contains an invalid face vertex reference") from None
-                triangles.append(tuple(vertices[index] for index in indices))
+                face_triangles = _triangulate_convex_face([vertices[index] for index in indices])
+                if len(triangles) + len(face_triangles) > MAX_EDIT_TRIANGLES:
+                    raise ValueError("OBJ conversion exceeds 50,000 triangles")
+                triangles.extend(face_triangles)
             elif fields[0] not in {"vt", "vn", "o", "g", "s", "usemtl", "mtllib"}:
                 raise ValueError("OBJ statement is unsupported")
         if not vertices or not triangles:

@@ -1513,10 +1513,18 @@ bounded XYZ vertices and triangular faces. It supports positive and relative
 vertex indices, hashes the source, writes deterministic STL, rejects malformed
 or degenerate faces, and removes partial output after cancellation. A synthetic
 workflow regression covers deterministic output, relative indices, malformed
-indices, non-triangle rejection and cancellation cleanup. The focused test
-passed; the full suite passed 96/96 immediately before the cancellation-only
-test addition. This source increment remains local. No proprietary assets,
-credentials or private infrastructure data are included.
+indices, convex polygon validation and cancellation cleanup. The focused test
+and full 96/96 service suite pass after the polygon extension. This source
+increment remains local. No proprietary assets, credentials or private
+infrastructure data are included.
+
+### OBJ convex polygon support
+
+OBJ faces can now contain up to 32 vertices. The converter fan-triangulates
+only simple, planar, convex polygons and rejects concave, non-planar,
+self-intersecting, degenerate or over-limit faces. A synthetic quad fixture
+verifies deterministic two-triangle output; negative relative indices are
+covered. The full 96/96 service suite passed after this polygon extension.
 
 ## Stage B T24 bounded ASCII PLY conversion — 2026-12-24
 

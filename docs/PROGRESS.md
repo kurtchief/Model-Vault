@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `f91938f` (version `1.2.0`, bounded ASCII PLY-to-STL). Latest remote remains
-  `24c1bd2`; three commits are not synchronized, plus current uncommitted OBJ
-  import source/tests/docs work.
+  `352f22f` (version `1.2.0`, bounded OBJ-to-STL). Latest remote remains
+  `24c1bd2`; four commits are not synchronized, plus current uncommitted OBJ
+  convex-polygon extension and documentation.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
   Automation Studio UI. T26 adds bounded dimensioned base attachment.
   T25 adds
@@ -20,7 +20,7 @@
   Keep generated `artifacts/` untouched.
 - **Remote/sync:** Draft PR #1 is at `24c1bd2`. Windows validation #155 passed
   153/153 and dependency audit #150 passed for body/gap invariance. The local
-  M3/socket, E01 and T24 PLY work is not in a new hosted run. The latest full
+  M3/socket, E01 and T24 format work is not in a new hosted run. The latest full
   local service suite: 96/96 passed on Python 3.12.16 using a short
   workspace-local pytest
   base path; the normal sandbox temp prefix reproduced WinError 3 on two
@@ -46,12 +46,12 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Continue E07/T24 format conversion with bounded OBJ → STL
-  for triangular faces, including relative vertex indices, source checksums,
-  deterministic output, malformed-face rejection and cancellation cleanup.
-  Focused tests pass after the latest change; the full suite passed 96/96
-  immediately before the cancellation-only regression was added. Next extend
-  standard PLY/OBJ interoperability only within strict schema and size bounds.
+- **Current task:** Complete and validate bounded OBJ → STL convex polygon
+  support. The importer now checks planarity, convexity, self-intersection,
+  degenerate fan triangles, face and file limits, relative vertex indices,
+  source checksum and cancellation cleanup. A deterministic synthetic quad
+  regression and the full 96-test service suite pass. Next extend standard
+  mesh-format coverage only within explicit schema and size bounds.
   E01 SVG parsing for X12/T27 has bounded root,
   group and shape transforms now compose under matrix/translate/scale/rotate/
   skew handling; root/group composition, transform-chain and nesting limits,
