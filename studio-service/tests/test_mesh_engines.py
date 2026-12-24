@@ -76,7 +76,7 @@ def test_engine_discovery_uses_config_and_path_without_exposing_executable(tmp_p
     blender = next(engine for engine in engines if engine.id == "blender")
     auto = next(engine for engine in engines if engine.id == "autoremesher")
     assert blender.available and blender.version == "Blender 5.3.0"
-    assert "quad_remesh" in blender.capabilities and "uv_unwrap" in blender.capabilities
+    assert blender.capabilities == ("quad_remesh", "decimate", "smooth", "transform", "uv_unwrap")
     assert not auto.available and auto.version is None
     assert blender.executable == configured.resolve()
     assert "executable" not in blender.public_record()

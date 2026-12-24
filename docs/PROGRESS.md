@@ -5,7 +5,7 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest local commit
-  `6d01ad8` (version `1.2.0`, Blender workflow dispatch tests). Local has four
+  `b3ebef6` (version `1.2.0`, engine process-tree cleanup). Local has five
   unpublished commits; last verified remote/PR head is `9575deb`. Git HTTPS
   connectivity failed during fetch/push, so publication is pending. The
   outgoing increment includes public-safe app/docs only.
@@ -47,13 +47,14 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** E13 provider process-tree cleanup. Durable quad-remesh
-  workflow integration is committed. The latest provider/workflow tests pass
-  36/36, including a Windows parent/child process-tree cancellation test;
-  this does not test OS CPU or memory quotas. WorkflowEditor tests pass 10/10
-  and the frontend production build passes. No optional mesh engine is
-  installed or has run. The full service suite has not been rerun for these
-  recent focused changes.
+- **Current task:** E13 capability reporting accuracy. Durable quad-remesh
+  workflow integration and process-tree cancellation are committed. Blender's
+  public capability list now matches the five operations wired into its
+  adapter; unsupported native Boolean/conversion/cleanup possibilities are no
+  longer advertised. Provider tests pass 26/26; the combined engine and
+  workflow suite passed 36/36, including a Windows process-tree test. OS
+  CPU/memory quotas remain open. No optional engine is installed or has run.
+  The full service suite has not been rerun for recent focused changes.
   Model Workshop exposes
   detected AutoRemesher, Instant Meshes and Blender with operation-specific
   controls and sampled deviation results. Latest full suites are service

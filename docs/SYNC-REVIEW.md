@@ -1789,3 +1789,15 @@ cleanup. No external engine binary or private data is included. Outgoing
 inventory is `studio-service/meshory/mesh_engines.py`,
 `studio-service/tests/test_mesh_engines.py`, this review, the provider
 comparison, the Stage B register and progress.
+
+## Stage B provider capability reporting correction — 2026-12-24
+
+Blender discovery previously advertised Boolean, format conversion and mesh
+cleanup capabilities even though the service adapter currently wires only
+QuadriFlow, decimation, smoothing, transforms and UV unwrap. The advertised
+capability list now matches those five exposed operations. Native Blender
+possibilities remain in the evaluation as future work and are not reported as
+available features. `pytest -q tests/test_mesh_engines.py` passed 26/26.
+Outgoing inventory: `studio-service/meshory/mesh_engines.py`, its provider
+tests, this file, `docs/MESH-PROCESSING-ENGINES.md`,
+`docs/STAGE-B-COMPLETION.md` and `docs/PROGRESS.md`.

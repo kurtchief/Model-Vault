@@ -49,7 +49,11 @@ metadata, discovers executables from an explicit per-engine environment
 setting or `PATH`, and checks Blender's standard Windows install roots derived
 from `ProgramFiles` and `LOCALAPPDATA`. It does not scan model libraries or
 invent fixed machine-specific paths. The `/v1/models` response reports
-optional engines without exposing executable paths.
+optional engines without exposing executable paths. Blender's advertised
+capabilities are limited to the operations wired through the current adapter:
+QuadriFlow, decimation, smoothing, transforms and UV unwrap. Native Boolean,
+broader conversion and cleanup capabilities in the comparison matrix are
+evaluated use cases, not available service operations today.
 
 `run_mesh_engine` is the common local worker boundary. Engine adapters supply
 their argument builder, output validator and publisher. It copies input into
