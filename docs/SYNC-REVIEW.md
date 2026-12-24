@@ -1,5 +1,23 @@
 # GitHub synchronization review
 
+## Stage B E01 curved SVG path support — 2026-12-24
+
+The shared SVG parser now accepts absolute quadratic and cubic path segments
+and deterministically flattens each curve into eight line segments before the
+existing contour validation and manifold extrusion. Each contour remains
+bounded to 256 flattened vertices; transforms and elliptical arcs remain
+unsupported. X12 Stencil and T27 SVG workflows inherit this shared capability.
+New synthetic service regressions check a closed manifold curved extrusion and
+reject a path that exceeds the vertex ceiling. Outgoing files are
+studio-service/meshory/svg_extrude.py, studio-service/tests/test_service.py,
+and the related T27/E01/X12 requirement and completion evidence in the shared
+architecture, template, and progress documents. No user models, credentials,
+private paths, or generated artifacts are included.
+
+The new Python regressions await Windows CI because Python 3.12 and uv are
+unavailable locally. The T23 metrics change previously passed the full Windows
+Studio suite 149/149; that result does not cover these new SVG cases.
+
 ## Stage B T23 configurable compression level — 2026-12-24
 
 Adds a user-selected ZIP DEFLATE level from 1 through 9 to the GLB batch job,

@@ -1786,6 +1786,33 @@ def test_svg_extrusion_uses_nested_contours_as_through_holes_and_islands(tmp_pat
                                  "bridge_mm":11}).status_code == 422
 
 
+def test_svg_extrusion_flattens_quadratic_and_cubic_curves(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        svg = upload(client, b'<svg><path d="M 0 0 L 20 0 '
+                     b'C 20 0 20 20 10 20 Q 0 20 0 0 Z"/></svg>')
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":svg,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["contours"] == 1
+        assert job["result"]["closed_manifold_output"] is True
+        assert job["result"]["solid_volume_mm3"] > 0
+
+
+def test_svg_curve_flattening_rejects_contours_over_vertex_limit(tmp_path):
+    curve = "C 1 0 2 1 3 0 "
+    path = ("M 0 0 " + curve * 32 + "L 0 4 Z").encode()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        svg = upload(client, b"<svg><path d=\"" + path + b"\"/></svg>")
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":svg,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed"
+        assert "256 flattened vertices" in job["error"]
+
+
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
     import io
     import zipfile

@@ -1,4 +1,4 @@
-"""Extrude bounded SVG polygons, including nested through-hole contours."""
+"""Extrude bounded SVG contours, including flattened curves and through-holes."""
 
 import math
 import re
@@ -57,8 +57,8 @@ def _read_shape(shape):
                     if i != len(values) or not points:
                         raise ValueError("Only one closed SVG path is supported")
                     break
-                if command not in ("M","L","H","V") or (command == "M" and points):
-                    raise ValueError("Only absolute straight-line SVG commands are supported")
+                if command not in ("M","L","H","V","Q","C") or (command == "M" and points):
+                    raise ValueError("Only bounded absolute SVG path commands are supported")
             if command in ("M","L") and i+1 < len(values):
                 points.append((number(values[i]),number(values[i+1])))
                 i += 2
@@ -66,12 +66,37 @@ def _read_shape(shape):
             elif command in ("H","V") and points and i < len(values):
                 v = number(values[i]); i += 1
                 points.append((v,points[-1][1]) if command == "H" else (points[-1][0],v))
+            elif command == "Q" and points and i + 3 < len(values):
+                start = points[-1]
+                control = (number(values[i]), number(values[i+1]))
+                end = (number(values[i+2]), number(values[i+3]))
+                i += 4
+                for step in range(1, 9):
+                    t = step / 8
+                    u = 1 - t
+                    points.append((u*u*start[0] + 2*u*t*control[0] + t*t*end[0],
+                                   u*u*start[1] + 2*u*t*control[1] + t*t*end[1]))
+            elif command == "C" and points and i + 5 < len(values):
+                start = points[-1]
+                control_a = (number(values[i]), number(values[i+1]))
+                control_b = (number(values[i+2]), number(values[i+3]))
+                end = (number(values[i+4]), number(values[i+5]))
+                i += 6
+                for step in range(1, 9):
+                    t = step / 8
+                    u = 1 - t
+                    points.append((u**3*start[0] + 3*u*u*t*control_a[0]
+                                   + 3*u*t*t*control_b[0] + t**3*end[0],
+                                   u**3*start[1] + 3*u*u*t*control_a[1]
+                                   + 3*u*t*t*control_b[1] + t**3*end[1]))
             else:
                 raise ValueError("Invalid SVG path command")
+            if len(points) > 256:
+                raise ValueError("SVG path exceeds 256 flattened vertices")
         if not values or values[-1] != "Z":
             raise ValueError("SVG path must end with Z")
     else:
-        raise ValueError("SVG must contain a polygon or closed straight-line path")
+        raise ValueError("SVG must contain a polygon or closed absolute path")
     if len(points) > 1 and points[0] == points[-1]:
         points.pop()
     if not 3 <= len(points) <= 256 or len(set(points)) != len(points):

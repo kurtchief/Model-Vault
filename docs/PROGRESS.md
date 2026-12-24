@@ -17,12 +17,12 @@
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
 - **Remote/sync:** GitHub branch and draft PR #1 are synchronized at
-  `c27f444`; T28 was reviewed public-safe and pushed as a normal fast-forward.
+  `6bf727a`; reviewed public-safe T28 and T23 increments are synchronized.
   Earlier pushes used the normal reviewed
   fast-forward. Never retry the old denied create_blob action. Latest observed
-  Windows validation #149 and Dependency audit #144 passed for `397a5de`;
+  Windows validation #150 and Dependency audit #145 passed for `6bf727a`;
   Windows CI reported 149/149 service tests, and frontend, Rust and IPC/CAD
-  jobs passed. Configurable compression-level changes are newer local work.
+  jobs passed. Shared SVG curves are newer local work.
 - **Stage A:** 19/19 original functional packages complete; zero functional
   requirements outstanding. The protected provisional baseline remains in
   `STAGE-A-BASELINE.md`; production acceptance remains separately open.
@@ -45,8 +45,9 @@
   B6-T27 adds a durable SVG-first workflow
   source using the shared multi-contour/hole extrusion engine, supports
   downstream mesh analysis, validates file size and node order, preserves the
-  SVG source and records workflow provenance. T27 remains partial: curves,
-  broader export and external slicer checks remain. B6-T26 adds a durable
+  SVG source and records workflow provenance. The shared engine now flattens
+  quadratic/cubic curves with fixed bounded sampling; transforms, arcs, broader
+  export and external slicer checks remain. B6-T26 adds a durable
   workflow node that sizes
   a rectangular or circular base from a closed binary STL footprint and uses
   the shared manifold Boolean engine to attach it at minimum Z. It reports
@@ -60,9 +61,12 @@
   bounded selectable DEFLATE level (1–9), per-member compressed bytes/ratios,
   and aggregate bytes saved/ratio; UI wording explicitly describes ZIP
   packaging. GLB geometry optimization remains missing.
-- **Latest actual validation:** full Studio service suite passed 149/149 using
-  a workspace-local pytest temp base; Windows CI passed the 149/149 Studio
-  suite at `397a5de`; full Vitest passed 152/152; `npm run build` and Python
+- **Next implementation in progress:** shared SVG parsing now flattens
+  quadratic/cubic contours into eight segments per curve, capped at 256
+  vertices per contour. X12 and T27 consume the same engine. Synthetic
+  manifold and overflow regressions are added and await Windows service CI.
+- **Latest actual validation:** Windows CI passed the 149/149 Studio suite at
+  `6bf727a`; full Vitest passed 152/152; `npm run build` and Python
   compileall passed. T28 tests verify Aileron/CC0 metadata,
   an 80×24×3 mm closed manifold text relief, and X04's shared-renderer 3MF
   output. Existing OCCT externalization and chunk-size warnings remain. The
@@ -70,10 +74,10 @@
   no Rust files. X11 focused 3×3 and invalid-dimension tests passed 2/2.
   Frontend Vitest passed 152/152, the production frontend build passed, and
   `npm run cargo:check`, `npm run cargo:test`, Cargo formatting and IPC checks
-  passed for the current T23 settings/wiring changes (217 Rust tests plus one
-  MockRuntime test; 8 ignored). Their new Python validation awaits Windows CI;
-  Python 3.12 and `uv` remain unavailable locally (only a Microsoft Store
-  Python shim is exposed), and no system-level installation was attempted.
+  passed for T23 settings/wiring (217 Rust tests plus one MockRuntime test; 8
+  ignored). New SVG curve regressions are unrun and await Windows CI; Python
+  3.12 and `uv` remain unavailable locally (only a Microsoft Store Python shim
+  is exposed), and no system-level installation was attempted.
   T27 regression verifies nested SVG holes, downstream analysis, source
   preservation, the 256 KiB limit and invalid node order. The prior T25 full
   suite passed 83/83, verifying correction of an
@@ -87,17 +91,18 @@
   operation allowlist test passed. The preceding T48 integration had 138/138 full service
   tests and 217 locked offline Cargo unit tests plus one MockRuntime test pass
   (8 ignored). Clippy passed with 8 existing warnings.
-- **Cargo storage:** measured total 11.15 GiB (`debug` 8.30 GiB, `release`
-  2.85 GiB). Debug `build` is 7.15 GiB and `incremental` 0.91 GiB; release
+- **Cargo storage:** latest measured total 10.97 GiB (`debug` 8.12 GiB,
+  `release` 2.85 GiB) after tests. The earlier `debug` 8.30 GiB / 11.15 GiB
+  measurement predates this validation; no cleanup ran.
+  Debug `build` is 7.15 GiB and `incremental` 0.91 GiB; release
   `build` is 2.58 GiB and `bundle` 0.02 GiB. This is above the configurable
-  10 GiB target but below the 15 GiB cleanup-review trigger, so no cleanup ran.
-  Largest generated files are duplicate/debug modelvault `.lib` and `.pdb`
-  outputs. `Invoke-CargoValidation.ps1 -Task fmt` remeasured 11.15 GiB and ran
-  without cleanup; protected Stage A artifacts remain untouched.
-- **Current task:** commit and publish configurable T23 settings so Windows CI
-  can execute the new Python validation;
-  local Python 3.12/uv is unavailable. T22 semantic segmentation remains an
-  independent next requirement. Latest remote is `397a5de`.
+  10 GiB target but below the 15 GiB cleanup-review trigger. Largest generated
+  files are duplicate/debug modelvault `.lib` and `.pdb` outputs. The
+  `Invoke-CargoValidation.ps1 -Task test` pass kept protected Stage A artifacts
+  untouched.
+- **Current task:** finish documenting and publish shared SVG curve support for
+  Windows CI validation, then continue T22 semantic segmentation and the next
+  shared-engine consumer. Latest synchronized commit is `6bf727a`.
 - **Next major tasks:** continue shared mesh workflow capabilities and apply
   them across the relevant tools/templates; advance processing infrastructure
   and B2–B16. Keep Stage A external installer,
