@@ -30,6 +30,27 @@ export function validStudioTransform(scale:number,translation:number[]):boolean 
  return Number.isFinite(scale)&&scale>0&&scale<=1_000_000&&translation.length===3&&translation.every(v=>Number.isFinite(v)&&Math.abs(v)<=1_000_000);
 }
 
+export type BlenderOperation='quad_remesh'|'decimate'|'smooth'|'transform'|'uv_unwrap';
+export function blenderEngineParameters(operation:BlenderOperation,values:{targetFaces?:number;ratio?:number;factor?:number;iterations?:number;scale?:number;translation?:number[]}):Record<string,number|number[]>{
+ if(operation==='quad_remesh'){
+  if(!Number.isInteger(values.targetFaces)||values.targetFaces!<4||values.targetFaces!>25_000)throw Error('Target faces must be between 4 and 25000');
+  return {target_faces:values.targetFaces!};
+ }
+ if(operation==='decimate'){
+  if(!Number.isFinite(values.ratio)||values.ratio!<0.01||values.ratio!>1)throw Error('Decimation ratio must be between 0.01 and 1');
+  return {ratio:values.ratio!};
+ }
+ if(operation==='smooth'){
+  if(!Number.isInteger(values.iterations)||values.iterations!<1||values.iterations!>10||!Number.isFinite(values.factor)||values.factor!< -1||values.factor!>1)throw Error('Smoothing settings are outside supported bounds');
+  return {factor:values.factor!,iterations:values.iterations!};
+ }
+ if(operation==='transform'){
+  if(!validStudioTransform(values.scale??NaN,values.translation??[]))throw Error('Transform settings are outside supported bounds');
+  return {translation:values.translation!,rotation_radians:[0,0,0],scale:[values.scale!,values.scale!,values.scale!]};
+ }
+ return {island_margin:0.02};
+}
+
 export function StudioWorkspace(){
  const [section,setSection]=useState<Section>('AI Studio');
  const [token,setToken]=useState('');
@@ -324,10 +345,8 @@ export function StudioWorkspace(){
   if(blenderOperation==='decimate'&&(!Number.isFinite(decimateRatio)||decimateRatio<0.01||decimateRatio>1))return;
   if(!confirm('Send a copy of this model to the selected optional mesh engine? The source remains unchanged.'))return;
   setBusy(true);setError('');try{
-   const engineParameters=blenderOperation==='quad_remesh'?{target_faces:targetQuads}:
-    blenderOperation==='decimate'?{ratio:decimateRatio}:
-    blenderOperation==='smooth'?{factor:strength,iterations}:
-    blenderOperation==='transform'?{translation,rotation_radians:[0,0,0],scale:[scale,scale,scale]}:{island_margin:0.02};
+   const engineParameters=blenderEngineParameters(blenderOperation,{targetFaces:targetQuads,ratio:decimateRatio,
+    factor:strength,iterations,scale,translation});
    await invoke('studio_submit',{token,assetId:Number(selected),operation:remesher==='blender'?'blender_mesh':'quad_remesh',scale:1,translation:[0,0,0],
     meshOptions:remesher==='blender'?{engine_operation:blenderOperation,engine_parameters:engineParameters}:{remesher,target_quads:targetQuads}});
    await refreshJobs();setSection('Processing Center');

@@ -1691,3 +1691,10 @@ tests passed 31/31 on the serial rerun. One concurrent run hit a Windows
 temporary-directory cleanup lock in the existing timeout test; its isolated
 rerun and serial focused rerun both passed. External engine execution is still
 unavailable and not claimed.
+
+The next local follow-up adds a typed, bounded Blender parameter builder for
+QuadriFlow, decimation, smoothing, uniform transform and UV unwrap, with unit
+tests for valid payloads and rejected values. Outgoing files are
+`src/StudioWorkspace.tsx` and `src/StudioWorkspace.test.tsx`, plus this progress
+and review record. The production frontend build passed and the focused UI test
+passed 4/4; no external execution is claimed.

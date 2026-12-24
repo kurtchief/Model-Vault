@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, filterPrintTemplates} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, filterPrintTemplates, blenderEngineParameters} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -39,5 +39,16 @@ describe('Studio workspace',()=>{
   expect(validStudioTransform(1,[NaN,0,0])).toBe(false);
   expect(validStudioTransform(1,[0,0])).toBe(false);
   expect(validStudioTransform(1,[1_000_001,0,0])).toBe(false);
+ });
+ it('builds bounded settings for optional Blender mesh operations',()=>{
+  expect(blenderEngineParameters('quad_remesh',{targetFaces:240})).toEqual({target_faces:240});
+  expect(blenderEngineParameters('decimate',{ratio:0.4})).toEqual({ratio:0.4});
+  expect(blenderEngineParameters('smooth',{factor:0.25,iterations:4})).toEqual({factor:0.25,iterations:4});
+  expect(blenderEngineParameters('transform',{scale:2,translation:[1,2,3]})).toEqual({translation:[1,2,3],rotation_radians:[0,0,0],scale:[2,2,2]});
+  expect(blenderEngineParameters('uv_unwrap',{})).toEqual({island_margin:0.02});
+  expect(()=>blenderEngineParameters('quad_remesh',{targetFaces:3})).toThrow();
+  expect(()=>blenderEngineParameters('decimate',{ratio:0})).toThrow();
+  expect(()=>blenderEngineParameters('smooth',{factor:2,iterations:1})).toThrow();
+  expect(()=>blenderEngineParameters('transform',{scale:0,translation:[0,0,0]})).toThrow();
  });
 });
