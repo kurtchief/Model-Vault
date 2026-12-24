@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-24
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local and GitHub commit `763fbec` (`docs(studio): record P31 contour
-  checkpoint`); local and remote heads match with 0 unpublished commits.
-  Draft PR #1 is updated and remains a draft. GitHub Actions for `763fbec` are
-  queued. `artifacts/` is user-owned and excluded from changes.
+  latest local commit `002d1da` (`fix(studio): accept image template controls`).
+  GitHub head last synchronized at `43bf3a7`; one reviewed commit is local and
+  not yet published. Draft PR #1 remains a draft. Actions for `763fbec` were
+  queued at last check. `artifacts/` is user-owned and excluded from changes.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked. Stage B remains active after the approved transition.
@@ -18,28 +18,32 @@
   about 25%; no real AI inference or optional mesh-engine execution is accepted.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately and remain lower.
-- **Latest validation:** P31 focused cutter/SVG selection passed 12/12 and final
-  concave STL/nested-contour 3MF geometry checks passed 2/2. The previous
-  complete Studio service suite was 232/232 before this increment. Vitest
+- **Latest validation:** Rust X01/X06 typed image-recipe bridge tests passed
+  2/2 with `cargo test --manifest-path src-tauri/Cargo.toml --lib image_recipe_`;
+  `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed. P31 focused
+  cutter/SVG selection passed 12/12 and final concave STL/nested-contour 3MF
+  geometry checks passed 2/2. The previous complete Studio service suite was
+  232/232 before the P31 increment. Vitest
   156/156; frontend production build passed with existing OCCT path/crypto
   externalization and chunk-size warnings. Rust full suite passed 218 tests
   with 8 ignored, plus 1 event-bus integration test; `cargo fmt --check` passed.
   Latest measured Cargo generated-artifact usage is 7.48 GiB; no installer was
   built in this increment.
-- **Current task:** P31 now supports bounded concave and nested SVG contours
-  using Manifold miter offsets. Concave STL is reopened and checked for closed
-  edges/positive volume; nested-contour 3MF checks two-face edge incidence and
-  positive signed volume. Original SVG bytes remain unchanged, and contours
-  whose offsets collapse or change topology fail before writing. P31 moved from
-  partial to automated validation complete, leaving 9 partial templates.
-  Physical cutter tolerance, slicer and print acceptance remain external.
-- **Next tasks:** extend the shared bounded image composition path to X01 logo
-  artwork, then continue the next P1 partial templates and B5 output gates.
+- **Current task:** fixed the Tauri Rust image request bridge, which rejected
+  existing X01 magnet-pocket/text fields and X06 mounting-hole/enclosure fields
+  sent by the UI due to `deny_unknown_fields`. The bridge now accepts and
+  bounds these settings with compatible defaults; representative typed payloads
+  and invalid enclosure sizing pass/fail as expected. This did not change
+  template completion classifications. P31 remains automated-validation
+  complete; physical cutter tolerance, slicer and print acceptance remain open.
+- **Next tasks:** add content-addressed X01 logo composition over its photo
+  relief through the shared image pipeline, then continue the other P1 partial
+  templates and B5 output gates.
   Check for an isolated Blender executable before requesting any external
   installation; no Blender executable was found in PATH or the checked common
   per-machine install roots. Preserve the separate external-engine acceptance
-  state. Recovery ref: `refs/codex/recovery-stageb-p31-contours-HEAD` at
-  `763fbec`.
+  state. Recovery ref: `refs/codex/recovery-stageb-image-controls-HEAD` at
+  `002d1da`.
 - **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
   executed here; remote-worker transport remains unvalidated. The direct shell
   DNS probe is access-restricted, while the approved GitHub connector and
