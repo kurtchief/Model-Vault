@@ -98,7 +98,8 @@ OBJ-to-STL parser, runs only when AutoRemesher is discovered, validates bounded
 OBJ output through the same parser and topology checker,
 and publishes an independent OBJ artifact with provenance. Synthetic queue
 tests cover schema bounds, source preservation and validation/publication
-plumbing. Geometric deviation and requested-versus-actual quad-count checks,
+plumbing, cancellation cleanup and clear unavailable-engine failure. Geometric
+deviation and requested-versus-actual quad-count checks,
 real-engine execution and external acceptance remain outstanding. The result
 reports actual quad face count and its signed delta from the requested target;
 an accepted tolerance has not been set or verified. The current

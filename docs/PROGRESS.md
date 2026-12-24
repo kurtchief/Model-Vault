@@ -5,9 +5,9 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `26702dd` (version `1.2.0`, bounded AutoRemesher CLI adapter). Local and
-  GitHub heads matched at `26702dd` after push; the current uncommitted
-  increment wires an optional queue operation with synthetic output checks.
+  `58173ed` (version `1.2.0`, AutoRemesher quad-output reporting). Local and
+  GitHub heads matched at `58173ed` after push. The queue adapter and parsed
+  quad-count validation are committed.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -20,9 +20,9 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Commits `a926e6f` and `26702dd` are pushed to the
-  authorized branch; draft PR #1 includes both increments. GitHub Actions
-  reports no push-triggered run for `26702dd`. Windows validation
+- **Remote/sync:** Commits `a926e6f`, `26702dd`, `09e1421` and `58173ed`
+  are pushed to the authorized branch; draft PR #1 includes these increments.
+  GitHub Actions reports no push-triggered run for `58173ed`. Windows validation
   #155 passed 153/153 and dependency audit #150 passed for
   body/gap invariance. No hosted run for `f43b806` had reported at the last
   check. The latest full
@@ -56,12 +56,12 @@
   cleanup; they do not prove a real external engine ran. Discovery/runner tests
   passed **9/9**. AutoRemesher CLI argument validation passes in a combined
   **17/17** focused provider suite. The latest filtered provider/API regression
-  run passed **21/21** with an injected synthetic provider. No external engine
-  has run.
-  Current task: implement geometric deviation reporting for retopology and
-  focused cancellation/timeout/unavailable-engine regressions. The parsed
-  actual quad count and requested-count delta now appear in job validation.
-  Next: connect reusable Blender headless steps to shared B5 operations.
+  run passed **22/22** with an injected synthetic provider, including durable
+  cancellation and unavailable-engine paths. No external engine has run.
+  Current task: implement geometric deviation reporting for retopology. The
+  parsed actual quad count and requested-count delta now appear in job
+  validation. Next: connect reusable Blender headless steps to shared B5
+  operations.
   The last full service/engine suite passed 114/114; the latest SVG-focused
   suite passed 10/10.
   E01 SVG parsing for X12/T27 has bounded root,

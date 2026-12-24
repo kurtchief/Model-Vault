@@ -1642,11 +1642,11 @@ increment adds a documented CLI argument builder with bounded parameters;
 its 17 focused synthetic tests pass. No executable, generated mesh, private
 configuration value or model-library data is part of this increment.
 
-The following uncommitted queue increment adds an optional OBJ quad-remesh
-request and AutoRemesher execution path, bounded source/output validation,
-parsed face/quad counts and target delta, topology reporting, and derived
-artifact publication. The focused provider, conversion and API regression set
-passes 21/21. Synthetic output verifies plumbing only. The real external
-executable and geometric deviation acceptance remain unverified. This local
-diff contains no user models, executable binaries, credentials or private
-paths.
+The optional OBJ queue integration and quad-output validation were committed as
+`09e1421` and `58173ed` and pushed to the authorized branch. The operation
+validates bounded source/output OBJ, reports parsed face/quad counts and target
+delta plus topology, and publishes a derived artifact. The focused provider,
+conversion and API regression set passes 22/22 with synthetic output, including
+job cancellation cleanup and unavailable-engine behavior. The real
+external executable and geometric deviation acceptance remain unverified. No
+user models, executable binaries, credentials or private paths were included.

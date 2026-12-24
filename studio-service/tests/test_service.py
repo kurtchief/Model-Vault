@@ -152,6 +152,46 @@ def test_quad_remesh_job_fails_cleanly_when_optional_engine_is_unavailable(tmp_p
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
 
 
+def test_quad_remesh_job_cancellation_leaves_source_and_no_output(tmp_path, monkeypatch):
+    from meshory.mesh_engines import MeshEngine
+    import meshory.api as api
+    import meshory.queue as queue_module
+
+    engine = MeshEngine("autoremesher", "AutoRemesher", Path(sys.executable),
+                        "synthetic test", ("quad_remesh",))
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
+    started = threading.Event()
+    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                  "f 1 2 3 4\n").encode()
+
+    def cancellable_runner(_engine, _input_path, _scratch_root, _target_quads,
+                           _timeout, _progress, cancelled, _validate, _publish):
+        started.set()
+        deadline = time.monotonic() + 5
+        while not cancelled() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        if cancelled():
+            from meshory.mesh import Cancelled
+            raise Cancelled()
+        raise AssertionError("Cancellation was not delivered to the provider")
+
+    monkeypatch.setattr(queue_module, "run_autoremesher", cancellable_runner)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source_obj)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "quad_remesh", "sha256": source_hash,
+                                     "target_quads": 100})
+        job_id = response.json()["id"]
+        assert started.wait(5)
+        cancellation = client.post(f"/v1/jobs/{job_id}/cancel", headers=AUTH)
+        assert cancellation.status_code == 200
+        job = wait_for(client, job_id)
+        assert job["status"] == "cancelled"
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
+        assert not any(path.suffix == ".obj" and path.name != source_hash
+                       for path in (tmp_path / "artifacts").iterdir())
+
+
 def test_raster_vector_job_publishes_svg_artifact_with_contour_report(tmp_path):
     image = Image.new("L", (40, 32), 255)
     draw = ImageDraw.Draw(image)
