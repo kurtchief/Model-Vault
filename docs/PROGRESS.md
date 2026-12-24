@@ -5,9 +5,10 @@
 ### Live checkpoint
 
 - **Branch/commit:** `codex/meshory-development`; latest committed checkpoint
-  `a3695d7` (version `1.2.0`, optional Blender mesh processing jobs). Local
-  and GitHub heads matched at `a3695d7` after push. The current local
-  increment adds selectable Instant Meshes quad remeshing.
+  `254d969` (version `1.2.0`, selectable deterministic Instant Meshes quad
+  remeshing). This commit is local; cached remote state still points at
+  `a3695d7`. Do not treat the local commit as synchronized until a reviewed
+  push is verified.
   Keep generated `artifacts/`
   untouched.
   T27 wires bounded SVG-first extrusion into reusable mesh workflows and the
@@ -20,9 +21,10 @@
   GLB/ZIP batch validation and lossless packaging with per-file
   outcome/checksum reporting. GLB geometry optimization is not implemented.
   Keep generated `artifacts/` untouched.
-- **Remote/sync:** Commits `a926e6f`, `26702dd`, `09e1421`, `58173ed`,
-  `71a7088` and `a3695d7` are pushed; draft PR #1 includes the mesh provider
-  increments. GitHub Actions reports no push-triggered run for `a3695d7`.
+- **Remote/sync:** Commits through `a3695d7` were previously pushed; local
+  `254d969` adds the deterministic Instant Meshes CLI adapter and selection
+  tests. Draft PR #1 was last updated before this commit. Verify remote and
+  workflow status after the reviewed push.
   Windows validation
   #155 passed 153/153 and dependency audit #150 passed for
   body/gap invariance. The latest full
@@ -48,17 +50,20 @@
   Approximate scope estimates
   remain Stage A 100% functional, Stage B 25%, overall 44%; these are separate
   from external acceptance.
-- **Current task:** Optional B5 mesh-engine infrastructure. The engine
+- **Current task:** B5 mesh-engine UI integration. Optional engine discovery,
+  execution wrappers and queue selection for AutoRemesher, Instant Meshes and
+  Blender QuadriFlow are implemented, but the Studio interface does not yet
+  expose them. The engine
   comparison, common metadata records, environment/PATH discovery, standard
   Blender install-root discovery, and isolated subprocess runner are in place.
   The filtered service/provider suite passes **38/38**, covering provider
   discovery, AutoRemesher and Instant Meshes queue selection, Blender adapter/job settings,
   Instant Meshes argument selection, timeout settings, cancellation,
   unavailable engines and OBJ validation. These tests do not prove real engine
-  execution. No external engine has run. Current task: add geometric deviation
-  reporting for retopology. The parsed actual quad count and
-  requested-count delta appear in job validation. Next: integrate the Blender
-  job controls into the Studio interface and reuse the operations in templates.
+  execution. No external engine has run. The parsed actual quad count and
+  requested-count delta appear in job validation. Next: expose provider
+  availability and bounded remesh/Blender controls in Model Workshop, then add
+  geometric deviation reporting.
   The last full service/engine suite passed 114/114; the latest SVG-focused
   suite passed 10/10.
   E01 SVG parsing for X12/T27 has bounded root,

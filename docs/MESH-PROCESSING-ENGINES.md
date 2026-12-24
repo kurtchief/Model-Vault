@@ -141,6 +141,7 @@ retopology input to be closed.
 - [AutoRemesher CLI, build and license documentation](https://github.com/huxingyi/autoremesher)
 - [AutoRemesher releases](https://github.com/huxingyi/autoremesher/releases)
 - [Instant Meshes source, binaries and CLI implementation](https://github.com/wjakob/instant-meshes)
+- [Instant Meshes batch CLI source](https://github.com/wjakob/instant-meshes/blob/master/src/main.cpp)
 - [OpenMesh licenses](https://www.graphics.rwth-aachen.de/software/openmesh/license/)
 - [CGAL license choices](https://www.cgal.org/license.html)
 - [Open3D license](https://github.com/isl-org/Open3D/blob/main/LICENSE)
