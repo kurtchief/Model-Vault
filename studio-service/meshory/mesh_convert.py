@@ -145,6 +145,7 @@ def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
         raise Cancelled()
     digest = hashlib.sha256()
     vertices, triangles = [], []
+    face_count = quad_count = 0
     with source.open("rb") as stream:
         line_number = 0
         while True:
@@ -194,6 +195,8 @@ def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
                         indices.append(resolved)
                 except ValueError:
                     raise ValueError("OBJ contains an invalid face vertex reference") from None
+                face_count += 1
+                quad_count += len(indices) == 4
                 face_triangles = _triangulate_convex_face([vertices[index] for index in indices])
                 if len(triangles) + len(face_triangles) > MAX_EDIT_TRIANGLES:
                     raise ValueError("OBJ conversion exceeds 50,000 triangles")
@@ -230,6 +233,7 @@ def obj_to_stl(source: Path, destination: Path, progress, cancelled) -> dict:
         raise Cancelled()
     progress(1.0)
     return {"format": "stl", "source_encoding": "obj", "triangles": len(triangles),
+            "faces": face_count, "quad_faces": quad_count,
             "vertices": len(vertices), "input_bytes": size,
             "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}
 

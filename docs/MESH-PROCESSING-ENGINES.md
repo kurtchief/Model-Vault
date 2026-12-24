@@ -99,7 +99,9 @@ OBJ output through the same parser and topology checker,
 and publishes an independent OBJ artifact with provenance. Synthetic queue
 tests cover schema bounds, source preservation and validation/publication
 plumbing. Geometric deviation and requested-versus-actual quad-count checks,
-real-engine execution and external acceptance remain outstanding. The current
+real-engine execution and external acceptance remain outstanding. The result
+reports actual quad face count and its signed delta from the requested target;
+an accepted tolerance has not been set or verified. The current
 OBJ validator is limited to 50,000 triangles; the API target is capped at
 25,000 quads, and it reports closure/topology rather than requiring every
 retopology input to be closed.

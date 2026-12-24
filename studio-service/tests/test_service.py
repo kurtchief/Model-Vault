@@ -99,8 +99,10 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
     engine = MeshEngine("autoremesher", "AutoRemesher", Path(sys.executable),
                         "synthetic test", ("quad_remesh",))
     monkeypatch.setattr(api, "discover_mesh_engines", lambda: [engine])
-    source_obj = ("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\n"
-                  "f 1 3 2\nf 1 2 4\nf 2 3 4\nf 3 1 4\n").encode()
+    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                  "v 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\n"
+                  "f 1 4 3 2\nf 5 6 7 8\nf 1 2 6 5\n"
+                  "f 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n").encode()
 
     def synthetic_runner(_engine, input_path, scratch_root, target_quads,
                          _timeout, progress, cancelled, validate_output, publish_output):
@@ -110,6 +112,7 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
         output.write_bytes(source_obj)
         validation = validate_output(output)
         assert validation["valid"] and validation["closed_consistent_edges"]
+        assert validation["quad_faces"] == 6 and validation["quad_count_delta"] == -94
         import hashlib
         digest = hashlib.sha256(output.read_bytes()).hexdigest()
         published = publish_output(output, digest, {"validation": validation})
@@ -128,6 +131,24 @@ def test_quad_remesh_job_validates_and_publishes_synthetic_obj(tmp_path, monkeyp
         assert result["status"] == "completed"
         assert result["result"]["format"] == "obj"
         assert result["result"]["validation"]["closed_consistent_edges"] is True
+        assert result["result"]["validation"]["quad_faces"] == 6
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
+
+
+def test_quad_remesh_job_fails_cleanly_when_optional_engine_is_unavailable(tmp_path, monkeypatch):
+    import meshory.api as api
+
+    monkeypatch.setattr(api, "discover_mesh_engines", lambda: [])
+    source_obj = ("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                  "f 1 2 3 4\n").encode()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source_hash = upload(client, source_obj)
+        response = client.post("/v1/jobs", headers=AUTH,
+                               json={"operation": "quad_remesh", "sha256": source_hash,
+                                     "target_quads": 100})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "failed"
+        assert job["error"] == "Optional AutoRemesher engine is unavailable"
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source_obj
 
 

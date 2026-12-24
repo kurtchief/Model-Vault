@@ -656,8 +656,12 @@ class Queue:
                     validation_stl = path.with_suffix(".validation.stl")
                     converted_obj = obj_to_stl(path, validation_stl, lambda _p: None, cancelled)
                     topology = inspect_print(validation_stl, 1.0, lambda _p: None, cancelled)
-                    return {"valid": converted_obj["triangles"] > 0,
+                    actual_quads = converted_obj["quad_faces"]
+                    return {"valid": converted_obj["triangles"] > 0 and actual_quads > 0,
                             "capability": "quad_remesh", "triangles": converted_obj["triangles"],
+                            "quad_faces": actual_quads,
+                            "target_quads": request["target_quads"],
+                            "quad_count_delta": actual_quads - request["target_quads"],
                             "closed_consistent_edges": topology["closed_consistent_edges"],
                             "boundary_edges": topology["boundary_edges"],
                             "nonmanifold_edges": topology["nonmanifold_edges"],

@@ -56,12 +56,12 @@
   cleanup; they do not prove a real external engine ran. Discovery/runner tests
   passed **9/9**. AutoRemesher CLI argument validation passes in a combined
   **17/17** focused provider suite. The latest filtered provider/API regression
-  run passed **19/19** with an injected synthetic provider. No external engine
+  run passed **21/21** with an injected synthetic provider. No external engine
   has run.
-  Current task: add actual-versus-requested quad-count and geometric deviation
-  reporting, then test operation cancellation/timeout and absent-engine errors.
-  Next: implement reliable validation metrics and explore Blender adapters for
-  shared B5 operations.
+  Current task: implement geometric deviation reporting for retopology and
+  focused cancellation/timeout/unavailable-engine regressions. The parsed
+  actual quad count and requested-count delta now appear in job validation.
+  Next: connect reusable Blender headless steps to shared B5 operations.
   The last full service/engine suite passed 114/114; the latest SVG-focused
   suite passed 10/10.
   E01 SVG parsing for X12/T27 has bounded root,
