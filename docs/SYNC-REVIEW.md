@@ -1,5 +1,45 @@
 # GitHub synchronization review
 
+## Stage B T54 bounded contour editor — 2026-12-28
+
+T54 now has a bounded local-worker SVG preview that returns parser-derived
+contour points, nesting depths and parents. The UI selects a contour or point,
+applies bounded coordinate edits, and serializes a polygon-only derived SVG
+copy for revalidation through the restricted parser. Source SVG files remain
+unchanged. T54 remains partial: stamp composition and slicer/physical
+acceptance are open.
+
+Outgoing tracked-file inventory: `src-tauri/src/lib.rs`,
+`src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-ARCHITECTURE.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`, and
+`docs/STAGE-B-COMPLETION.md`. User-owned untracked `artifacts/` was not staged
+or changed. A targeted credential/private-key scan on these tracked files
+returned no matches.
+
+Validation passed: full Studio service suite `260 passed in 498.83s` using
+`studio-service\.venv\Scripts\python.exe -m pytest -q --basetemp
+C:\Source\GitHub\Model-Vault\.pytest-tmp`; the task-created temp directory
+was removed after the process exited. Full Vitest passed `162/162`; `npm run
+build` passed with existing OCCT browser externalization and large-chunk
+warnings; `npm run check:ipc` passed (178 registered commands, 151 literal
+frontend commands, 213 literal payloads, 26 typed-helper payloads, no
+unresolved dynamic calls). Full Cargo validation passed 227 Rust unit tests
+and one event-bus integration test; 8 environment/benchmark-gated tests were
+ignored. `npm run cargo:fmt` and `git diff --check` passed.
+
+Cargo artifact usage was `11.02 GiB` both before and after validation. The
+largest `debug/build` outputs were `modelvault` `2.90 GiB`, `windows` `0.48
+GiB`, and `windows-sys` `0.27 GiB`; use remains below the `15 GiB` cleanup
+review threshold, so no cleanup was run. The outgoing source commit is
+`03361a4` (`feat(studio): add T54 contour editing`) and is protected by
+`refs/codex/recovery-stageb-t54-contour-editor`. The local branch is one
+feature commit ahead of cached remote checkpoint `6047615`; a fresh fetch,
+divergence review and publication review are pending. No PR metadata or hosted
+check claim is updated until that review completes.
+
 ## Stage B T54 raised line-art plaque — 2026-12-28
 
 T54 now has a third composition for SVG and raster-derived line art: a raised
