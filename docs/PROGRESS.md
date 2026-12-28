@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `84afebe` (T54 raised line-art plaque); progress
-  checkpoint `00db578` is published and local/cached remote are synchronized.
+  latest implementation `84afebe` (T54 raised line-art plaque); published
+  progress/sync checkpoint `856cd52` is synchronized with the cached remote.
   User-owned untracked `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -41,21 +41,20 @@
   threshold. The Cargo workflow used reduced debug symbols and disabled
   incremental compilation for this routine validation. No cleanup was run.
 - **Recovery:** the new plaque commit is protected at
-  `refs/codex/recovery-stageb-t54-plaque` (`84afebe`). T54 editor is protected
+  `refs/codex/recovery-stageb-t54-plaque` (`856cd52`). T54 editor is protected
   at `refs/codex/recovery-stageb-t54-svg-editor` (`0e18fc9`), keychain at
   `refs/codex/recovery-stageb-t54-keychain` (`f7be99c`), and base T54 at
   `refs/codex/recovery-stageb-t54` (`58908b5`). X12 CSS/relative units and
   prior X14/font checkpoints remain in their existing recovery refs.
-- **Next tasks:** fetch and reconcile the authorized remote, update draft PR
-  #1 already reflects the implementation checkpoint; continue with the next
-  unblocked Stage B P1 requirement. Prioritize T54 contour editing where the
-  bounded parser can support a safe UI; inspect remaining partial templates
-  before selecting a reusable engine increment. Preserve X14 physical
-  acceptance as external.
+- **Next tasks:** continue with safe T54 visual point/contour editing through
+  the restricted SVG parser and preserved-source flow; then inspect remaining
+  partial catalog rows for a reusable engine increment. X14 functional checks
+  are complete, with only device/connector, stability and slicer acceptance
+  left external.
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
-  signing and installer acceptance remain unvalidated. Hosted checks for the
-  Windows validation run `52406883166` and Dependency audit run `52406883267`
-  are in progress for head `00db578`. Local Cargo audit remains unavailable and
+  signing and installer acceptance remain unvalidated. Hosted Windows
+  validation run `52407299163` and Dependency audit run `52407299129` are in
+  progress for head `856cd52`. Local Cargo audit remains unavailable and
   crates.io DNS blocks full metadata validation. Ruff is not installed in the
   local service environment. The prior denied `create_blob` action remains
   unapproved and will not be retried. No user action is currently needed.
