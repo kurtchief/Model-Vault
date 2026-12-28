@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  current committed head `17df201` (X12 filled polylines). Local, origin and
-  draft PR #1 match at that head; validated X14 cable-notch changes and their
-  register updates are currently uncommitted. User-owned `artifacts/` remains
-  untouched and excluded.
+  latest implementation commit `4796cb8` (X14 cable notch). Its code and this
+  follow-on progress checkpoint are published on the development branch; the
+  draft PR #1 body is updated. User-owned `artifacts/` remains untouched and
+  excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -28,13 +28,13 @@
   regressions remain recorded below.
   Optional engine execution, real AI inference and external print acceptance
   remain untested.
-- **Current task:** prepare the validated X14 cable-notch increment for its
-  checkpoint. X14 can cut a centered 6–24 mm cable notch through the front lip
-  into the slot, retains at least 5 mm of material on each side, and reports
-  notch dimensions. Connector/device fit, stability and slicer acceptance
-  remain external. The current browser OCCT STEP reader produces tessellated
-  viewer meshes without checked profile provenance, so it does not yet meet
-  X10's STEP-reference acceptance.
+- **Current task:** advance the shared, licensed font engine to support glyph-
+  checked Greek and Cyrillic text where the bundled IBM Plex Sans font has
+  glyphs. X14 can cut a centered 6–24 mm cable notch through the front lip
+  into the slot and retains at least 5 mm of material on each side. Connector/
+  device fit, stability and slicer acceptance remain external. The current
+  browser OCCT STEP reader produces tessellated viewer meshes without checked
+  profile provenance, so it does not yet meet X10's STEP-reference acceptance.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -49,7 +49,9 @@
   X06 service access is protected at
   `refs/codex/recovery-stageb-x06-service-access` (`5962966`). X12
   filled-polyline support is protected at
-  `refs/codex/recovery-stageb-x12-polyline` (`17df201`).
+  `refs/codex/recovery-stageb-x12-polyline` (`17df201`). X14 cable-notch
+  support is protected at `refs/codex/recovery-stageb-x14-cable`
+  (`4796cb8`).
 - **Next tasks:** expand shared, licensed font processing through glyph-aware
   Greek and Cyrillic support where the bundled IBM Plex Sans font provides
   those glyphs; then continue the next unblocked shared engine/template.

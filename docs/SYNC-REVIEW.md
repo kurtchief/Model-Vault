@@ -2712,7 +2712,10 @@ passed 1/1; `git diff --check` passed. The project environment does not include
 Ruff. The X14 template remains `Automated validation complete`; device,
 connector, stability and representative slicer acceptance remain open.
 
-Publication and recovery reference are pending this checkpoint commit. Before
-publication, fetch/inspect origin for divergence and review the outgoing files;
-do not use the previously denied `create_blob` route. Keep draft PR #1 open and
-unmerged.
+Commit `4796cb85f6feb2cea31518e01bd781da17694943` was protected at
+`refs/codex/recovery-stageb-x14-cable` and pushed to
+`codex/meshory-development` after the remote branch was verified at its parent
+`17df201cfe1e7924a3279f0b521d926a37255f3c`; no remote-only commits were
+present. Draft PR #1 now points to `4796cb8` and its body records the exact
+validation. The pull request remains open and unmerged. The earlier denied
+`create_blob` route was not used.
