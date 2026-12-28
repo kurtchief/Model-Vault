@@ -19,9 +19,11 @@ artifacts or deployment information.
 
 The focused SVG service suite passed 13/13 and the full Studio service suite
 passed 243/243 in 354.93 seconds. The outgoing local history also contains the
-previous X14 phone-stand commit; it remains unpublished pending a new
-command-specific publication review. The prior `create_blob` denial was not
-retried and is not covered by this review.
+previous X14 phone-stand commit. This X12 increment is committed locally at
+`a0bd78e`; cached `origin/codex/meshory-development` remains at `673022c`.
+Both local commits remain unpublished pending a new command-specific
+publication review. The prior `create_blob` denial was not retried and is not
+covered by this review.
 
 ## Stage B T22 segmentation manifest lineage
 

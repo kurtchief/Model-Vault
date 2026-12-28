@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  committed HEAD `d5cdb0a983349cf7600c5990e50e22b43cc63576`, cached remote
-  `673022c6ba5a24fedca8e4a7deee1308ec8b424e`; one earlier local commit is
-  unpublished and the validated X12 source/test/doc increment is being
-  recorded. The untracked `artifacts/` directory is user-owned and excluded.
+  latest implementation commit `a0bd78e1a4940587db2abe39c726771be0914173`,
+  cached remote `673022c6ba5a24fedca8e4a7deee1308ec8b424e`; two implementation
+  commits (X14 and X12) are unpublished. The untracked `artifacts/` directory
+  is user-owned and excluded.
   Draft PR #1 remains open.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -21,14 +21,16 @@
   release readiness are tracked separately.
 - **Latest validation:** recovered X12 CSS implementation: the focused SVG
   service suite passed 13/13; full Studio service suite passed 243/243 in
-  354.93 seconds using an isolated workspace pytest temp directory. No frontend
-  or Rust source changed in this increment; no installer or hosted check was
-  run.
-- **Current task:** X12 supports percentage lengths against viewBox/viewport,
-  deterministic em/ex/rem lengths, and a bounded fill/fill-rule inline and
-  local class CSS subset. Its automated validation is complete; physical fit
-  and slicer acceptance remain open. X12 source, tests and registers are being
-  committed.
+  354.93 seconds using an isolated workspace pytest temp directory. Source,
+  tests and registers are committed at `a0bd78e`; no frontend or Rust source
+  changed and no installer or hosted check was run.
+- **Current task:** begin reusable licensed font selection and processing for
+  X03 and applicable X04/X09/T28 workflows. X12 supports percentage lengths
+  against viewBox/viewport, deterministic em/ex/rem lengths, and a bounded
+  fill/fill-rule inline and local class CSS subset. Its automated validation
+  is complete; physical fit and slicer acceptance remain open.
+- **Recovery:** the X12 checkpoint is protected at
+  `refs/codex/recovery-stageb-x12-css-HEAD`.
 - **Next tasks:** implement licensed reusable font selection and processing
   for X03 and applicable X04/X09/T28 workflows; advance X14 phone-stand
   functionality; continue the highest-priority shared engines and templates.
