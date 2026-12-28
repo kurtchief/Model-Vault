@@ -2681,3 +2681,38 @@ end to end: the class-styled, implicitly closed polyline exports a closed
 manifold with expected 20×20×3 mm bounds, and its source SVG remains unchanged.
 The complete SVG-focused service selection passed 15/15. The full Studio
 service suite has not been rerun after this change.
+Publication checkpoint: X12 polyline commit `17df201cfe1e7924a3279f0b521d926a37255f3c`
+was protected at `refs/codex/recovery-stageb-x12-polyline` and pushed after
+fetching `origin` and confirming no remote-only commits. Local and remote
+branches match; draft PR #1 is updated to `17df201`. Hosted Windows validation
+and Dependency audit passed on prior head `f97b768`; no run was returned yet
+for this X12 commit.
+
+## X14 centered cable notch — 2026-12-28
+
+The phone-stand print recipe now accepts an optional bounded notch width. The
+local Manifold difference cuts a centered opening through the front lip into
+the slot while preserving a closed mesh and at least 5 mm of stand material on
+each side. The UI validates and reports the opening and retains the existing
+dimension-only device-fit report. No device, cable, stability or slicer fit is
+claimed.
+
+Changed source files: `studio-service/meshory/phone_stand.py`,
+`studio-service/meshory/print_primitives.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, and `studio-service/tests/test_service.py`.
+Changed registers: `docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`,
+and `docs/AI-STUDIO-REQUIREMENTS.md`. `docs/PROGRESS.md` records this
+checkpoint. The user-owned untracked `artifacts/` directory was excluded.
+
+Validation on the current working tree: complete `studio-service/tests`
+passed 253/253 in 403.09 seconds; `npm test` passed 156/156; `npm run build`
+passed with existing OCCT browser externalization and large-chunk warnings;
+`cargo fmt -- --check` passed; the targeted Rust phone-stand recipe test
+passed 1/1; `git diff --check` passed. The project environment does not include
+Ruff. The X14 template remains `Automated validation complete`; device,
+connector, stability and representative slicer acceptance remain open.
+
+Publication and recovery reference are pending this checkpoint commit. Before
+publication, fetch/inspect origin for divergence and review the outgoing files;
+do not use the previously denied `create_blob` route. Keep draft PR #1 open and
+unmerged.

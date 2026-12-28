@@ -1869,6 +1869,62 @@ def test_phone_stand_reports_declared_device_fit_and_rejects_mismatch(tmp_path):
             assert client.post("/v1/print/primitives", headers=AUTH, json=bad).status_code == 422
 
 
+def test_phone_stand_cable_channel_is_centered_and_preserves_closed_dimensions(tmp_path):
+    recipe = {"shape":"phone_stand", "width":60, "depth":120, "height":55,
+              "slot":12, "base":4, "wall":4, "lip":10, "tilt":15}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        plain_response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        assert plain_response.status_code == 201
+        plain = wait_for(client, plain_response.json()["id"])
+        assert plain["status"] == "completed", plain["error"]
+        original_bytes = client.get("/v1/artifacts/" + plain["result"]["sha256"], headers=AUTH).content
+        plain_check = client.post("/v1/jobs", headers=AUTH,
+                                  json={"operation":"inspect_print", "sha256":plain["result"]["sha256"]})
+        plain_topology = wait_for(client, plain_check.json()["id"])["result"]
+
+        recipe["cable_channel_width"] = 12
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        stl_job = wait_for(client, response.json()["id"])
+        assert stl_job["status"] == "completed", stl_job["error"]
+        stl_result = stl_job["result"]
+        assert stl_result["template"] == "X14"
+        assert stl_result["fit_report"]["cable_channel"] == {
+            "side":"front_lip", "width_mm":12, "opening_height_mm":6,
+            "opens_to_slot":True}
+        check = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"inspect_print", "sha256":stl_result["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["manifold_valid"]
+        assert topology["dimensions_mm"] == pytest.approx([60,120,55])
+        assert topology["manifold_volume_mm3"] < plain_topology["manifold_volume_mm3"]
+        cable_stl = client.get("/v1/artifacts/" + stl_result["sha256"], headers=AUTH).content
+        vertices = [tuple(tuple(record[start:start + 3]) for start in (3,6,9))
+                    for record in struct.iter_unpack("<12fH", cable_stl[84:])]
+        assert any(all(abs(point[0] - 24) < 0.001 for point in triangle)
+                   for triangle in vertices)
+        assert any(all(abs(point[0] - 36) < 0.001 for point in triangle)
+                   for triangle in vertices)
+        assert not any(all(abs(point[1]) < 0.001 for point in triangle)
+                       and 24 < sum(point[0] for point in triangle) / 3 < 36
+                       and sum(point[2] for point in triangle) / 3 > 4
+                       for triangle in vertices)
+        assert client.get("/v1/artifacts/" + plain["result"]["sha256"], headers=AUTH).content == original_bytes
+
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        assert three_mf_dimensions(package) == pytest.approx([60,120,55])
+
+        for patch in ({"cable_channel_width":5}, {"cable_channel_width":51},
+                      {"cable_channel_width":12, "lip":6.5}):
+            bad = {**recipe, **patch}
+            assert client.post("/v1/print/primitives", headers=AUTH, json=bad).status_code == 422
+
+
 def test_phone_stand_accepts_minimum_clearance_boundary_and_reports_3mf(tmp_path):
     recipe = {"shape":"phone_stand", "width":61, "depth":120, "height":55,
               "slot":11, "base":4, "wall":4, "lip":10, "tilt":15,

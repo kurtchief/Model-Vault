@@ -3,11 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest commit `3f4768e` (X06 template validation), based on the X06 service-
-  access implementation `5962966`. Local, origin and draft PR #1 match. Hosted
-  Windows validation and dependency audit passed on `5962966`; no run was
-  returned for the latest register/test checkpoint. The untracked `artifacts/`
-  directory is user-owned and excluded.
+  current committed head `17df201` (X12 filled polylines). Local, origin and
+  draft PR #1 match at that head; validated X14 cable-notch changes and their
+  register updates are currently uncommitted. User-owned `artifacts/` remains
+  untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -21,22 +20,21 @@
   about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** the full Studio suite passed 251/251 in 356.54
-  seconds using a short pytest base under the ignored local Python environment.
-  X12 SVG tests passed 15/15, including filled polyline export; shared font/X14
-  consumers passed 11/11; the X06
-  lightbox suite passed 7/7 after the final X06 edits. Vitest passed 156/156;
-  `npm run build` passed with existing OCCT browser externalization and large-
-  chunk warnings. `cargo fmt --check` passed; the targeted X06 typed-recipe
-  test passed 1/1.
+- **Latest validation:** complete `studio-service/tests` passed 253/253 in
+  403.09 seconds, including the real X14 Boolean notch and STL/3MF API tests.
+  `npm test` passed 156/156; `npm run build` passed with existing OCCT browser
+  externalization and large-chunk warnings. `cargo fmt -- --check` passed and
+  the X14 typed-recipe test passed 1/1. Focused X12 SVG and prior X06 lightbox
+  regressions remain recorded below.
   Optional engine execution, real AI inference and external print acceptance
   remain untested.
-- **Current task:** assess the existing browser OCCT STEP importer as a route
-  for the remaining X10 STEP-reference workflow. X06 now supports a bounded
-  left-side service opening; its 7/7 focused tests cover bounds, closed
-  topology, reduced volume, source preservation and cancellation/failure. X06
-  is automated-validation complete; electrical/hardware fit, cover design,
-  slicer and physical acceptance remain open.
+- **Current task:** prepare the validated X14 cable-notch increment for its
+  checkpoint. X14 can cut a centered 6–24 mm cable notch through the front lip
+  into the slot, retains at least 5 mm of material on each side, and reports
+  notch dimensions. Connector/device fit, stability and slicer acceptance
+  remain external. The current browser OCCT STEP reader produces tessellated
+  viewer meshes without checked profile provenance, so it does not yet meet
+  X10's STEP-reference acceptance.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -49,17 +47,20 @@
   (`bfaa3e6`); its SVG-profile source checkpoint is protected at
   `refs/codex/recovery-stageb-x10-svg-profile` (`fac8a3b`).
   X06 service access is protected at
-  `refs/codex/recovery-stageb-x06-service-access` (`5962966`).
-- **Next tasks:** implement a bounded X10 STEP path only if the existing OCCT
-  importer can supply geometry with adequate provenance and acceptance tests;
-  otherwise continue the next unblocked Stage B template or shared-engine
-  requirement. Keep physical acceptance separately open.
+  `refs/codex/recovery-stageb-x06-service-access` (`5962966`). X12
+  filled-polyline support is protected at
+  `refs/codex/recovery-stageb-x12-polyline` (`17df201`).
+- **Next tasks:** expand shared, licensed font processing through glyph-aware
+  Greek and Cyrillic support where the bundled IBM Plex Sans font provides
+  those glyphs; then continue the next unblocked shared engine/template.
+  Revisit STEP profile extraction only with a tested geometry-provenance path.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
-  crates.io DNS blocked full metadata validation. Windows validation run
-  `52364301606` and Dependency audit run `52364301642` are in progress at
-  `c578727`.
+  crates.io DNS blocked full metadata validation. Hosted Windows validation and
+  Dependency audit runs passed at `f97b768`; no run was returned for current
+  committed head `17df201` or the uncommitted X14 increment. Ruff is not a
+  project dependency in the local service environment.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 from typing import Annotated, Literal
 
+import manifold3d
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
@@ -16,7 +17,7 @@ from .decorative_insert import DecorativeInsert, create_insert
 from .multicolor_sign import MulticolorSign, create_multicolor_sign
 from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
-from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
+from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles, union_closed_meshes
 from .text_overlay import add_text_overlay, subtract_text_cut
 from .font_masks import FontId, TEXT_PATTERN, validate_font_text
 from .image_overlay import add_image_relief
@@ -318,6 +319,18 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
     triangles = list(primitive_triangles(recipe))
+    if recipe["shape"] == "phone_stand" and recipe.get("cable_channel_width") is not None:
+        if cancelled():
+            raise Cancelled()
+        channel_width = recipe["cable_channel_width"]
+        channel_depth = recipe["wall"] + recipe["slot"] + 0.2
+        channel_height = recipe["lip"] - recipe["base"] + 0.02
+        stand = from_triangles(triangles)
+        channel = manifold3d.Manifold.cube(
+            (channel_width, channel_depth, channel_height)
+        ).translate(((recipe["width"] - channel_width) / 2, -0.1,
+                     recipe["base"] - 0.01))
+        triangles = list(to_triangles(subtract_closed_meshes(stand, (channel,))))
     coaster_art = None
     keychain_art = None
     if recipe["shape"] == "coaster" and recipe.get("image_sha256"):
@@ -416,15 +429,22 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                    "flange_height_mm":recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0,
                    "overall_envelope_mm":envelope,
                    "overall_height_mm":envelope[2]}}
-    elif recipe["shape"] == "phone_stand" and recipe.get("device_width") is not None:
+    elif recipe["shape"] == "phone_stand":
         details = {"template":"X14", "fit_report":{
-            "device_width_mm":recipe["device_width"],
-            "device_thickness_mm":recipe["device_thickness"],
-            "stand_width_mm":recipe["width"], "slot_width_mm":recipe["slot"],
-            "fit_clearance_per_side_mm":recipe["fit_clearance"],
-            "width_clearance_per_side_mm":(recipe["width"]-recipe["device_width"])/2,
-            "slot_clearance_per_side_mm":(recipe["slot"]-recipe["device_thickness"])/2,
-            "fit_check":"dimension_only"}}
+            "cable_channel":(
+                {"side":"front_lip", "width_mm":recipe["cable_channel_width"],
+                 "opening_height_mm":recipe["lip"] - recipe["base"],
+                 "opens_to_slot":True}
+                if recipe.get("cable_channel_width") is not None else None)}}
+        if recipe.get("device_width") is not None:
+            details["fit_report"].update({
+                "device_width_mm":recipe["device_width"],
+                "device_thickness_mm":recipe["device_thickness"],
+                "stand_width_mm":recipe["width"], "slot_width_mm":recipe["slot"],
+                "fit_clearance_per_side_mm":recipe["fit_clearance"],
+                "width_clearance_per_side_mm":(recipe["width"]-recipe["device_width"])/2,
+                "slot_clearance_per_side_mm":(recipe["slot"]-recipe["device_thickness"])/2,
+                "fit_check":"dimension_only"})
     if text_report:
         details["text_overlay"] = text_report
     return {**result, "format": "stl", "units": "mm", **details}

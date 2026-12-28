@@ -20,6 +20,7 @@ class PhoneStand(BaseModel):
     device_width: Annotated[float, Field(gt=0, le=500)] | None = None
     device_thickness: Annotated[float, Field(gt=0, le=40)] | None = None
     fit_clearance: Annotated[float, Field(ge=0, le=2)] = 0.4
+    cable_channel_width: Annotated[float, Field(ge=6, le=24)] | None = None
 
     @model_validator(mode="after")
     def fit(self):
@@ -35,6 +36,11 @@ class PhoneStand(BaseModel):
                 raise ValueError("Device width plus fit clearance exceeds the stand width")
             if self.device_thickness + 2 * self.fit_clearance > self.slot:
                 raise ValueError("Device thickness plus fit clearance exceeds the stand slot")
+        if self.cable_channel_width is not None:
+            if self.cable_channel_width > self.width - 10:
+                raise ValueError("Cable channel must leave at least 5 mm of stand on each side")
+            if self.lip - self.base < 3:
+                raise ValueError("Cable channel requires at least 3 mm of lip above the base")
         return self
 
 

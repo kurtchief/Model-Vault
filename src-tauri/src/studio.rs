@@ -443,6 +443,8 @@ pub enum PrintRecipe {
         device_thickness: Option<f64>,
         #[serde(default = "default_phone_fit_clearance")]
         fit_clearance: f64,
+        #[serde(default)]
+        cable_channel_width: Option<f64>,
     },
     Nameplate {
         text: String,
@@ -606,6 +608,7 @@ impl PrintRecipe {
                 device_width,
                 device_thickness,
                 fit_clearance,
+                cable_channel_width,
             } => {
                 dimension(width)
                     && dimension(depth)
@@ -629,6 +632,11 @@ impl PrintRecipe {
                         }
                         _ => false,
                     }
+                    && cable_channel_width.is_none_or(|channel_width| {
+                        range(channel_width, 6.0, 24.0)
+                            && channel_width <= width - 10.0
+                            && lip - base >= 3.0
+                    })
                     && wall * 2.0 + slot + (h - base) * tilt.to_radians().tan() < depth
             }
             Self::Nameplate {
@@ -2622,7 +2630,8 @@ mod tests {
         let recipe: PrintRecipe = serde_json::from_value(json!({
             "shape":"phone_stand", "width":80, "depth":110, "height":45,
             "slot":14, "base":4, "wall":4, "lip":10, "tilt":12,
-            "device_width":74, "device_thickness":12, "fit_clearance":0.5
+            "device_width":74, "device_thickness":12, "fit_clearance":0.5,
+            "cable_channel_width":12
         }))
         .unwrap();
         assert!(recipe.clone().valid());
@@ -2639,6 +2648,13 @@ mod tests {
         }))
         .unwrap();
         assert!(!too_wide.valid());
+        let cable_channel_too_wide: PrintRecipe = serde_json::from_value(json!({
+            "shape":"phone_stand", "width":20, "depth":110, "height":45,
+            "slot":14, "base":4, "wall":4, "lip":10, "tilt":12,
+            "cable_channel_width":12
+        }))
+        .unwrap();
+        assert!(!cable_channel_too_wide.valid());
     }
 
     #[test]
