@@ -2343,3 +2343,33 @@ externalization and large-chunk warnings. The
 outgoing files are the queue/API, typed Tauri options, Studio UI, synthetic
 tests and sanitized B5/register/progress documentation. No user model data,
 credentials, private paths, or generated artifacts are included.
+
+## Stage B licensed font catalog and X14 fit UI — 2026-12-28
+
+The shared text renderer now offers the existing Aileron CC0 subset plus the
+unmodified IBM Plex Sans variable font from the cited Google Fonts commit,
+with its SIL OFL 1.1 license included. Supported weights are explicit, and
+generated outputs report the selected font ID, family and license. The X03,
+X04, T28, X01, X02, X05 and X09 text paths use this shared engine; the X14 UI
+now accepts optional device dimensions and displays the backend's
+dimension-only clearance report.
+
+Outgoing inventory: `studio-service/meshory/font_masks.py`, the IBM Plex Sans
+TTF and OFL license copy, text geometry/overlay and consuming template modules,
+the service API and tests, `src/StudioWorkspace.tsx`, and the font/catalog,
+template, requirements, completion, progress and service documentation. The
+font asset SHA-256 is recorded in `docs/FONT-CATALOG.md`. Review found only
+public application source, tests, documentation and the licensed font asset;
+no credentials, personal paths, model-library data or generated preview files
+are included. The user-owned `artifacts/` directory is excluded.
+
+Focused font/X03/X04 service tests passed 4/4, the full Studio service suite
+passed 244/244, and follow-up X01/X02/X05/X09 font-provenance regressions
+passed. Vitest passed 156/156, and the frontend production build passed with
+existing OCCT browser-externalization and large-chunk warnings. Slicer,
+physical fit/stability,
+remote/GPU inference and real-provider acceptance remain separate.
+A simultaneous focused `test_trophy.py` run under the sandbox-managed shared
+temporary root hit a `FileNotFoundError` while moving a generated `.partial`
+artifact. The same module passed 4/4 with a project-local `--basetemp`, and
+the full Studio suite passed 244/244 with its own project-local `--basetemp`.

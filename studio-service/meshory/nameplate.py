@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .text_geometry import write_text_relief
+from .font_masks import FontId
 
 
 class Nameplate(BaseModel):
@@ -17,6 +18,7 @@ class Nameplate(BaseModel):
     base: Annotated[float, Field(ge=0.8, le=20)]
     relief: Annotated[float, Field(ge=0.4, le=10)]
     recessed: bool = False
+    font: FontId = "aileron_regular"
 
     @model_validator(mode="after")
     def check_text(self):

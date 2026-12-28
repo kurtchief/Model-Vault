@@ -3,16 +3,19 @@
 from .image_tools import relief_triangles
 from .mesh_boolean import (from_triangles, subtract_closed_meshes, to_triangles,
                            union_closed_meshes)
-from .font_masks import FONT_FAMILY, FONT_LICENSE, render_text_mask
+from .font_masks import font_info, render_text_mask
 from .mesh import Cancelled
 
 
 def add_text_overlay(body_triangles, text, width_mm, depth_mm, z_mm,
-                     height_mm, center_x_mm, center_y_mm, cancelled, progress):
+                     height_mm, center_x_mm, center_y_mm, cancelled, progress,
+                     font_id="aileron_regular"):
     """Union raised bundled-font text into a generated closed primitive."""
     if cancelled():
         raise Cancelled()
-    mask = render_text_mask(text, width_mm, depth_mm, max_dimension=96)
+    info = font_info(font_id)
+    mask = render_text_mask(text, width_mm, depth_mm, max_dimension=96,
+                            font_id=font_id)
     overlay = list(relief_triangles(mask, {
         "resolution": mask.width,
         "max_rows": mask.height,
@@ -38,8 +41,9 @@ def add_text_overlay(body_triangles, text, width_mm, depth_mm, z_mm,
         raise Cancelled()
     return list(to_triangles(result)), {
         "text": text,
-        "font": FONT_FAMILY,
-        "font_license": FONT_LICENSE,
+        "font": info["family"],
+        "font_id": font_id,
+        "font_license": info["license"],
         "raised_height_mm": height_mm,
         "manifold_union": True,
         "volume_mm3": float(result.volume()),
@@ -47,11 +51,14 @@ def add_text_overlay(body_triangles, text, width_mm, depth_mm, z_mm,
 
 
 def subtract_text_cut(body_triangles, text, width_mm, depth_mm, surface_z_mm,
-                      cut_depth_mm, center_x_mm, center_y_mm, cancelled, progress):
+                      cut_depth_mm, center_x_mm, center_y_mm, cancelled, progress,
+                      font_id="aileron_regular"):
     """Cut bounded bundled-font lettering into a closed solid surface."""
     if cancelled():
         raise Cancelled()
-    mask = render_text_mask(text, width_mm, depth_mm, max_dimension=96)
+    info = font_info(font_id)
+    mask = render_text_mask(text, width_mm, depth_mm, max_dimension=96,
+                            font_id=font_id)
     cutter = list(relief_triangles(mask, {
         "resolution": mask.width,
         "max_rows": mask.height,
@@ -78,8 +85,9 @@ def subtract_text_cut(body_triangles, text, width_mm, depth_mm, surface_z_mm,
         raise Cancelled()
     return list(to_triangles(solid)), {
         "text": text,
-        "font": FONT_FAMILY,
-        "font_license": FONT_LICENSE,
+        "font": info["family"],
+        "font_id": font_id,
+        "font_license": info["license"],
         "cut_depth_mm": cut_depth_mm,
         "manifold_difference": True,
         "volume_mm3": float(solid.volume()),

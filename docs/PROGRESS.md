@@ -3,39 +3,44 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  last reviewed/published branch head `e77960465a4416529f44b4a69c2b7242cd2faf8c`;
-  local and cached remote heads matched after the fast-forward push, and draft
-  PR #1 was refreshed. The untracked `artifacts/` directory is user-owned and
-  excluded.
-  Draft PR #1 remains open.
+  last reviewed/published branch head `21119c4b4d3a29925eb01b74afae985b10b8c40d`;
+  local changes for the licensed-font and X14 UI increments are not yet
+  committed. The untracked `artifacts/` directory is user-owned and excluded.
+  Draft PR #1 remains open at the last published head; refresh it after the
+  tested implementation commit and keep the remote synchronized.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are mutually exclusive: 76 not started, 7 partial, 9 with
+  classifications are mutually exclusive: 76 not started, 6 partial, 10 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
   automated validation; no real AI inference or optional mesh-engine execution
   is accepted. Functional estimate remains about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** recovered X12 CSS implementation: the focused SVG
-  service suite passed 13/13; full Studio service suite passed 243/243 in
-  354.93 seconds using an isolated workspace pytest temp directory. Source,
-  tests and registers are committed at `a0bd78e`; no frontend or Rust source
-  changed and no installer or hosted check was run.
-- **Current task:** begin reusable licensed font selection and processing for
-  X03 and applicable X04/X09/T28 workflows. X12 supports percentage lengths
-  against viewBox/viewport, deterministic em/ex/rem lengths, and a bounded
-  fill/fill-rule inline and local class CSS subset. Its automated validation
-  is complete; physical fit and slicer acceptance remain open.
+- **Latest validation:** font/catalog/X03/X04 focused service regressions
+  passed 4/4; full Studio service suite passed 244/244 in 359.39 seconds;
+  X09/X01/X02/X05 font-provenance follow-up tests passed; Vitest passed
+  156/156; `npm run build` passed with existing OCCT externalization and
+  large-chunk warnings. X12's focused SVG tests remain 13/13 and its prior
+  full suite was 243/243. A concurrent focused run under the sandbox-managed
+  pytest temp root hit the known `.partial` artifact-path race; the trophy
+  module passed 4/4 with a workspace-local basetemp and the full suite passed
+  with its own isolated basetemp.
+- **Current task:** finalize provenance coverage and public-safe review for the
+  licensed-font and X14 increments. X03 now supports Aileron CC0 and IBM Plex
+  Sans OFL weights with provenance. X14 exposes optional device-fit inputs and displays
+  a dimension-only clearance report; physical stability and slicer acceptance
+  remain open.
 - **Recovery:** the X12 checkpoint is protected at
   `refs/codex/recovery-stageb-x12-css-HEAD`.
-- **Next tasks:** implement licensed reusable font selection and processing
-  for X03 and applicable X04/X09/T28 workflows; advance X14 phone-stand
-  functionality; continue the highest-priority shared engines and templates.
-- **Blockers:** hosted checks on `e779604` are in progress. GPU engines,
-  remote-worker transport, slicer and physical acceptance remain unvalidated.
+- **Next tasks:** finish full-suite checks, commit the font/X14 increments,
+  refresh draft PR #1 and synchronize through reviewed GitHub workflow; then
+  select the next P1 partial shared engine/template from the finite register.
+- **Blockers:** hosted checks on `21119c4` have not been refreshed for the
+  current local increment. GPU engines, remote-worker transport, slicer and
+  physical acceptance remain unvalidated.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

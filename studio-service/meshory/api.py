@@ -20,6 +20,7 @@ from .models import registry as provider_registry
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
 from .print_primitives import Coaster, Keychain, Primitive
 from .image_tools import ImageRecipe
+from .font_masks import font_catalog
 from .raster_vector import RasterVectorRecipe
 from .print_gallery import print_gallery
 from .background_removal import BackgroundRemover
@@ -318,7 +319,8 @@ def create_app(root: Path | None = None, token: str | None = None,
     def templates():
         return {"templates": [{"id": key, **value, "parameter_schema": TemplateParameters.model_json_schema()}
                               for key, value in TEMPLATES.items()],
-                "print_templates": print_gallery(CutterRequest.model_json_schema(), SvgRequest.model_json_schema())}
+                "print_templates": print_gallery(CutterRequest.model_json_schema(), SvgRequest.model_json_schema()),
+                "fonts": font_catalog()}
 
     @app.post("/v1/templates/{template_id}/run", status_code=201)
     def run_template(template_id: str, body: TemplateParameters):

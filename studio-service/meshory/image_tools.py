@@ -18,7 +18,7 @@ from .textures import make_texture_package
 from .layered_relief import create_layered_relief
 from .multicolor_logo import create_multicolor_logo
 from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
-from .font_masks import FONT_FAMILY, FONT_LICENSE, render_text_mask
+from .font_masks import FontId, font_info, render_text_mask
 
 MAX_PIXELS = 4_194_304
 
@@ -55,6 +55,7 @@ class ImageRecipe(BaseModel):
     magnet_depth_mm: Annotated[float, Field(ge=0.5, le=5)] = 1.5
     magnet_count: Annotated[int, Field(ge=1, le=4)] = 2
     overlay_text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    overlay_font: FontId = "aileron_regular"
     logo_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
 
     @model_validator(mode="after")
@@ -86,6 +87,8 @@ class ImageRecipe(BaseModel):
         if self.overlay_text is not None and (self.template_id != "X01" or self.resolution < 24
                                                or not any(c.isalnum() for c in self.overlay_text)):
             raise ValueError("Magnet text requires X01, 24 or more grid cells and supported letters or digits")
+        if self.overlay_text is None and self.overlay_font != "aileron_regular":
+            raise ValueError("Font selection requires magnet text")
         if self.logo_sha256 is not None and (self.template_id != "X01" or self.operation != "relief"):
             raise ValueError("Logo composition is supported only for X01 photo relief")
         if self.template_id == "X06" and (
@@ -393,7 +396,10 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
             if text_depth_mm < 2:
                 raise ValueError("Photo is too short for a readable text overlay")
             text_width_mm = min(text_width_mm, text_depth_mm * 6)
-            mask = render_text_mask(overlay_text, text_width_mm, text_depth_mm, max_dimension=96)
+            font_id = recipe.get("overlay_font", "aileron_regular")
+            info = font_info(font_id)
+            mask = render_text_mask(overlay_text, text_width_mm, text_depth_mm,
+                                    max_dimension=96, font_id=font_id)
             pixel_width = max(8, round(recipe["resolution"] * text_width_mm / recipe["width_mm"]))
             pixel_depth = max(3, round(recipe["resolution"] * text_depth_mm / recipe["width_mm"]))
             if pixel_width > recipe["resolution"] or pixel_depth >= recipe["resolution"]:
@@ -403,8 +409,9 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
             text_layer.paste(mask, ((image.width - pixel_width) // 2,
                                     image.height - pixel_depth - max(1, image.height // 32)))
             image = ImageChops.lighter(image.convert("L"), text_layer)
-            text_report = {"text": overlay_text, "font": FONT_FAMILY,
-                           "font_license": FONT_LICENSE, "raised_by_brightness": True,
+            text_report = {"text": overlay_text, "font": info["family"],
+                           "font_id": font_id, "font_license": info["license"],
+                           "raised_by_brightness": True,
                            "width_mm": text_width_mm, "height_mm": text_depth_mm}
         triangles = list(relief_triangles(image, recipe))
         magnet_report = None

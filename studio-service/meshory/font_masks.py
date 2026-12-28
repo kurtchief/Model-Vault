@@ -1,16 +1,102 @@
-"""Shared bounded rendering for the bundled Aileron font subset."""
+"""Shared, bounded text rendering with explicit font and license provenance."""
 
 import re
+from pathlib import Path
+from typing import Literal
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_FAMILY = "Aileron Regular (Pillow bundled subset)"
-FONT_LICENSE = "CC0 1.0"
+FontId = Literal[
+    "aileron_regular",
+    "ibm_plex_sans_regular",
+    "ibm_plex_sans_medium",
+    "ibm_plex_sans_semibold",
+    "ibm_plex_sans_bold",
+]
+
+FONT_CHOICES = {
+    "aileron_regular": {
+        "id": "aileron_regular",
+        "name": "Aileron Regular",
+        "family": "Aileron Regular (Pillow bundled subset)",
+        "license": "CC0 1.0",
+        "source": "Pillow bundled font subset; Aileron by dotcolon",
+        "weight": 400,
+    },
+    "ibm_plex_sans_regular": {
+        "id": "ibm_plex_sans_regular",
+        "name": "IBM Plex Sans Regular",
+        "family": "IBM Plex Sans",
+        "license": "SIL Open Font License 1.1",
+        "source": "Google Fonts IBM Plex Sans variable font",
+        "weight": 400,
+    },
+    "ibm_plex_sans_medium": {
+        "id": "ibm_plex_sans_medium",
+        "name": "IBM Plex Sans Medium",
+        "family": "IBM Plex Sans",
+        "license": "SIL Open Font License 1.1",
+        "source": "Google Fonts IBM Plex Sans variable font",
+        "weight": 500,
+    },
+    "ibm_plex_sans_semibold": {
+        "id": "ibm_plex_sans_semibold",
+        "name": "IBM Plex Sans SemiBold",
+        "family": "IBM Plex Sans",
+        "license": "SIL Open Font License 1.1",
+        "source": "Google Fonts IBM Plex Sans variable font",
+        "weight": 600,
+    },
+    "ibm_plex_sans_bold": {
+        "id": "ibm_plex_sans_bold",
+        "name": "IBM Plex Sans Bold",
+        "family": "IBM Plex Sans",
+        "license": "SIL Open Font License 1.1",
+        "source": "Google Fonts IBM Plex Sans variable font",
+        "weight": 700,
+    },
+}
+
+# Backward-compatible constants for callers that do not select a font.
+FONT_FAMILY = FONT_CHOICES["aileron_regular"]["family"]
+FONT_LICENSE = FONT_CHOICES["aileron_regular"]["license"]
+_FONT_PATH = Path(__file__).with_name("fonts") / "IBMPlexSans-Variable.ttf"
+
+
+def font_info(font_id: str = "aileron_regular"):
+    """Return public, path-free metadata for an explicitly supported font."""
+    try:
+        return FONT_CHOICES[font_id]
+    except (KeyError, TypeError):
+        raise ValueError("Choose a font from the supported licensed font catalog") from None
+
+
+def font_catalog():
+    """Return serializable catalog entries for user-facing selectors."""
+    return [dict(choice) for choice in FONT_CHOICES.values()]
+
+
+def _load_font(font_id: str, size: int):
+    info = font_info(font_id)
+    if font_id == "aileron_regular":
+        font = ImageFont.load_default(size=size)
+        getname = getattr(font, "getname", None)
+        if not getname or getname()[0].lower() != "aileron":
+            raise ValueError("The expected bundled Aileron font is unavailable")
+        return font
+    if not _FONT_PATH.is_file():
+        raise ValueError("The bundled IBM Plex Sans font asset is unavailable")
+    font = ImageFont.truetype(str(_FONT_PATH), size=size)
+    font.set_variation_by_axes([info["weight"], 100])
+    if font.getname()[0] != "IBM Plex Sans":
+        raise ValueError("The bundled IBM Plex Sans font asset is invalid")
+    return font
 
 
 def render_text_mask(text: str, width_mm: float, depth_mm: float,
-                     max_dimension: int = 152):
+                     max_dimension: int = 152, font_id: str = "aileron_regular"):
     """Center bounded Latin text in a pixel field preserving physical aspect."""
+    font_info(font_id)
     if (not isinstance(text, str) or not 1 <= len(text) <= 24
             or not re.fullmatch(r"[A-Za-z0-9 ._-]+", text)
             or not any(character.isalnum() for character in text)):
@@ -28,7 +114,7 @@ def render_text_mask(text: str, width_mm: float, depth_mm: float,
     low, high = 6, min(max_dimension, depth)
     while low <= high:
         size = (low + high) // 2
-        candidate = ImageFont.load_default(size=size)
+        candidate = _load_font(font_id, size)
         left, top, right, bottom = draw.textbbox((0, 0), text, font=candidate)
         if right - left <= width * 0.86 and bottom - top <= depth * 0.75:
             font, bounds, low = candidate, (left, top, right, bottom), size + 1
@@ -40,7 +126,4 @@ def render_text_mask(text: str, width_mm: float, depth_mm: float,
     x = (width - (right - left)) / 2 - left
     y = (depth - (bottom - top)) / 2 - top
     draw.text((x, y), text, fill=255, font=font)
-    getname = getattr(font, "getname", None)
-    if getname and getname()[0].lower() != "aileron":
-        raise ValueError("The expected bundled Aileron font is unavailable")
     return image

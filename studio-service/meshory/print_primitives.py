@@ -18,6 +18,7 @@ from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
 from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
 from .text_overlay import add_text_overlay, subtract_text_cut
+from .font_masks import FontId
 from .image_overlay import add_image_relief
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
@@ -76,6 +77,7 @@ class Coaster(BaseModel):
     rim_height: Annotated[float, Field(ge=0, le=3)] = 1.2
     rim_width: Annotated[float, Field(ge=1, le=12)] = 2.5
     text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    font: FontId = "aileron_regular"
     text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
     image_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
@@ -87,6 +89,8 @@ class Coaster(BaseModel):
             raise ValueError("Coaster rim and total height exceed the supported bounds")
         if self.text is None and self.text_height != 0.8:
             raise ValueError("Text height requires coaster text")
+        if self.text is None and self.font != "aileron_regular":
+            raise ValueError("Font selection requires coaster text")
         if self.text is None and self.text_style != "raised":
             raise ValueError("Text style requires coaster text")
         if self.text is not None and not any(character.isalnum() for character in self.text):
@@ -105,6 +109,7 @@ class Keychain(BaseModel):
     hole_diameter: Annotated[float, Field(ge=2, le=12)]
     edge: Annotated[float, Field(ge=0.8, le=10)]
     text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    font: FontId = "aileron_regular"
     text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
     image_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
@@ -116,6 +121,8 @@ class Keychain(BaseModel):
             raise ValueError("Attachment hole and edge clearance must fit inside the body")
         if self.text is None and self.text_height != 0.8:
             raise ValueError("Text height requires keychain text")
+        if self.text is None and self.font != "aileron_regular":
+            raise ValueError("Font selection requires keychain text")
         if self.text is None and self.text_style != "raised":
             raise ValueError("Text style requires keychain text")
         if self.image_sha256 is None and self.art_relief != 1.0:
@@ -165,7 +172,7 @@ class TextMesh(BaseModel):
     depth: Annotated[float, Field(ge=8, le=150)]
     base: Annotated[float, Field(ge=0.8, le=20)]
     relief: Annotated[float, Field(ge=0.4, le=10)]
-    font: Literal["aileron_regular"] = "aileron_regular"
+    font: FontId = "aileron_regular"
 
     @model_validator(mode="after")
     def check_text(self):
@@ -344,7 +351,8 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
             triangles, recipe["text"], available_width,
             recipe["depth"] - 2 * (recipe["edge"] + 2), recipe["height"],
             recipe["text_height"], (start_x + end_x) / 2, 0,
-            cancelled, lambda value: progress(0.4 + 0.4 * value))
+            cancelled, lambda value: progress(0.4 + 0.4 * value),
+            recipe.get("font", "aileron_regular"))
     elif recipe["shape"] == "coaster" and recipe.get("text"):
         open_radius = recipe["diameter"] / 2 - recipe["rim_width"]
         text_width = open_radius * 1.1
@@ -354,7 +362,8 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         triangles, text_report = overlay(
             triangles, recipe["text"], text_width, text_depth, recipe["height"],
             recipe["text_height"], 0, 0,
-            cancelled, lambda value: progress(0.4 + 0.4 * value))
+            cancelled, lambda value: progress(0.4 + 0.4 * value),
+            recipe.get("font", "aileron_regular"))
     created = False
     try:
         with destination.open("xb") as output:

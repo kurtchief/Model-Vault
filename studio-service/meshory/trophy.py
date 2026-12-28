@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
+from .font_masks import FontId
 
 
 class Trophy(BaseModel):
@@ -25,11 +26,14 @@ class Trophy(BaseModel):
     handle_projection: Annotated[float, Field(ge=8, le=24)] = 14
     handle_tube_diameter: Annotated[float, Field(ge=3, le=6)] = 4
     inscription: Annotated[str, Field(max_length=16, pattern=r"^[A-Za-z0-9 ._-]*$")] = ""
+    inscription_font: FontId = "aileron_regular"
     inscription_style: Literal["raised", "recessed"] = "raised"
     inscription_height: Annotated[float, Field(ge=0.4, le=1.0)] = 0.6
 
     @model_validator(mode="after")
     def validate_trophy(self):
+        if not self.inscription and self.inscription_font != "aileron_regular":
+            raise ValueError("Font selection requires a trophy inscription")
         if self.stem_diameter + 2 * self.wall_thickness >= min(self.base_diameter, self.cup_diameter):
             raise ValueError("Trophy stem and cup wall must fit within the base and cup diameters")
         if self.cup_height <= 3 * self.wall_thickness:
@@ -188,7 +192,8 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
                         to_triangles(solid), recipe["inscription"], plaque_width - 2,
                         plaque_depth - 1, recipe["base_height"] + 1.2,
                         recipe.get("inscription_height", 0.6), center_x, 0,
-                        cancelled, lambda value: progress(0.2 + value * 0.2))
+                        cancelled, lambda value: progress(0.2 + value * 0.2),
+                        recipe.get("inscription_font", "aileron_regular"))
                     solid = from_triangles(lettered)
                 if recipe.get("handles"):
                     left = from_triangles(_handle_triangles(recipe, -1, cancelled))
@@ -231,6 +236,8 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
             "raised_inscription": bool(recipe.get("inscription")) and recipe.get("inscription_style", "raised") == "raised",
             "inscription_text": recipe.get("inscription") or None,
             "inscription_font": text_report["font"] if text_report else None,
+            "inscription_font_id": text_report.get("font_id") if text_report else None,
+            "inscription_font_license": text_report.get("font_license") if text_report else None,
             "inscription_depth_mm": text_report.get("cut_depth_mm") if text_report else None,
             "inscription_solid_volume_mm3": text_report.get("volume_mm3") if text_report else None,
             "engraving": bool(recipe.get("inscription")) and recipe.get("inscription_style", "raised") == "recessed",

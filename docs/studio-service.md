@@ -11,7 +11,8 @@ duplicate faces and closed, consistently wound edges. It supports up to
 100,000 triangles. Slicer and physical print acceptance remain open.
 
 The X03 nameplate template creates a closed STL or 3MF with raised or recessed text on a
-dimensioned base. It uses Pillow's bundled Aileron font and supports up to
+dimensioned base. It uses a selectable bundled, licensed font catalog (Aileron
+Regular by default and IBM Plex Sans weights) and supports up to
 24 Latin letters, digits, spaces and `._-`. The lettering is sampled into a
 height field, so edges depend on grid resolution. Font selection remains
 open. See the [font terms](https://dotcolon.net/fonts/aileron/).

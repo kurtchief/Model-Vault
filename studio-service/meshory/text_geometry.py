@@ -5,11 +5,14 @@ import struct
 from .image_tools import relief_triangles
 from .mesh import process_stl
 from .mesh_edit import normal
-from .font_masks import FONT_FAMILY, FONT_LICENSE, render_text_mask
+from .font_masks import font_info, render_text_mask
 
 
 def write_text_relief(recipe, destination, progress, cancelled, template="T28"):
-    image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"])
+    font_id = recipe.get("font", "aileron_regular")
+    info = font_info(font_id)
+    image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"],
+                             font_id=font_id)
     triangles = list(relief_triangles(image, {
         "resolution": image.width,
         "width_mm": recipe["width"],
@@ -34,7 +37,8 @@ def write_text_relief(recipe, destination, progress, cancelled, template="T28"):
     if result["degenerate_triangles"]:
         raise ValueError("Text dimensions exceed STL precision")
     return {**result, "format": "stl", "units": "mm", "template": template,
-            "font": FONT_FAMILY, "font_license": FONT_LICENSE,
+            "font": info["family"], "font_id": font_id,
+            "font_license": info["license"],
             "width_mm": recipe["width"], "depth_mm": recipe["depth"],
             "base_mm": recipe["base"], "relief_mm": recipe["relief"],
             "recessed": recipe.get("recessed", False)}

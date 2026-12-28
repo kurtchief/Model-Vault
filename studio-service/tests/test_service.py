@@ -2309,13 +2309,17 @@ def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):
 
 
 def test_nameplate_template_embosses_closed_geometry(tmp_path):
-    recipe = {"shape":"nameplate", "text":"Workshop 12", "width":100, "depth":30, "base":2, "relief":1}
+    recipe = {"shape":"nameplate", "text":"Workshop 12", "width":100, "depth":30, "base":2, "relief":1,
+              "font":"ibm_plex_sans_semibold"}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         assert job["result"]["template"] == "X03"
+        assert job["result"]["font"] == "IBM Plex Sans"
+        assert job["result"]["font_id"] == "ibm_plex_sans_semibold"
+        assert job["result"]["font_license"] == "SIL Open Font License 1.1"
         check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
         report = wait_for(client, check.json()["id"])["result"]
         assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
@@ -2350,13 +2354,39 @@ def test_multicolor_sign_reuses_shared_bounded_text_mask(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json={
             "shape":"multicolor_sign", "text":"B8", "width":80, "depth":24,
-            "base":2, "relief":1, "base_color":"#25324A", "text_color":"#F3C969"})
+            "base":2, "relief":1, "base_color":"#25324A", "text_color":"#F3C969",
+            "font":"ibm_plex_sans_bold"})
         assert response.status_code == 201, response.text
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         assert job["result"]["template"] == "X04"
         assert job["result"]["format"] == "3mf"
         assert job["result"]["fit_report"]["colors_are_assigned_to_mesh_facets"] is True
+        assert job["result"]["font_id"] == "ibm_plex_sans_bold"
+        assert job["result"]["font_license"] == "SIL Open Font License 1.1"
+
+
+def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
+    from meshory.font_masks import font_catalog, render_text_mask
+
+    catalog = {font["id"]: font for font in font_catalog()}
+    assert catalog["aileron_regular"]["license"] == "CC0 1.0"
+    assert catalog["ibm_plex_sans_regular"]["license"] == "SIL Open Font License 1.1"
+    assert [catalog[key]["weight"] for key in (
+        "ibm_plex_sans_regular", "ibm_plex_sans_medium",
+        "ibm_plex_sans_semibold", "ibm_plex_sans_bold")] == [400, 500, 600, 700]
+    regular = render_text_mask("Meshory 42", 90, 22, font_id="ibm_plex_sans_regular")
+    bold = render_text_mask("Meshory 42", 90, 22, font_id="ibm_plex_sans_bold")
+    assert regular.size == bold.size
+    assert regular.tobytes() != bold.tobytes()
+    with pytest.raises(ValueError, match="supported licensed font catalog"):
+        render_text_mask("Meshory", 90, 22, font_id="host_system_font")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.get("/v1/templates", headers=AUTH)
+        assert response.status_code == 200
+        api_fonts = response.json()["fonts"]
+        assert [font["id"] for font in api_fonts] == list(catalog)
+        assert all("path" not in font for font in api_fonts)
 
 
 def test_lithophane_template_requires_inverted_relief(tmp_path):
@@ -2409,11 +2439,14 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
                 assert report["closed_consistent_edges"]
                 assert report["dimensions_mm"] == pytest.approx([60, 60, 2 + 1.5 * 128 / 255])
         overlay_response = client.post("/v1/images/process?format=stl", headers=AUTH, json={
-            "sha256": source, "recipe": {**recipe, "resolution":32, "overlay_text":"MV"}})
+            "sha256": source, "recipe": {**recipe, "resolution":32, "overlay_text":"MV",
+                                           "overlay_font":"ibm_plex_sans_regular"}})
         overlay_job = wait_for(client, overlay_response.json()["id"])
         assert overlay_job["status"] == "completed", overlay_job["error"]
         assert overlay_job["result"]["text_overlay"]["text"] == "MV"
         assert overlay_job["result"]["text_overlay"]["raised_by_brightness"] is True
+        assert overlay_job["result"]["text_overlay"]["font_id"] == "ibm_plex_sans_regular"
+        assert overlay_job["result"]["text_overlay"]["font_license"] == "SIL Open Font License 1.1"
         check = client.post("/v1/jobs", headers=AUTH, json={
             "operation":"inspect_print", "sha256":overlay_job["result"]["sha256"]})
         assert wait_for(client, check.json()["id"])["result"]["closed_consistent_edges"]
@@ -2864,9 +2897,11 @@ def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipes = [
             {"shape":"keychain", "width":50, "depth":20, "height":3,
-             "hole_diameter":4, "edge":2, "text":"A7", "text_height":0.8},
+             "hole_diameter":4, "edge":2, "text":"A7", "text_height":0.8,
+             "font":"ibm_plex_sans_medium"},
             {"shape":"coaster", "diameter":70, "height":4, "rim_height":1,
-             "rim_width":2.5, "text":"A7", "text_height":0.8},
+             "rim_width":2.5, "text":"A7", "text_height":0.8,
+             "font":"ibm_plex_sans_medium"},
         ]
         for base in recipes:
             for style in ("raised", "recessed"):
@@ -2876,6 +2911,8 @@ def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
                 assert job["status"] == "completed", job["error"]
                 overlay = job["result"]["text_overlay"]
                 assert overlay["text"] == "A7"
+                assert overlay["font_id"] == recipe["font"]
+                assert overlay["font_license"] == "SIL Open Font License 1.1"
                 if style == "raised":
                     assert overlay["manifold_union"] is True
                     assert overlay["raised_height_mm"] == recipe["text_height"]
@@ -2895,7 +2932,7 @@ def test_keychain_and_coaster_reuse_manifold_text_overlay(tmp_path):
                                   headers=AUTH).content.startswith(b"PK")
         for recipe in recipes:
             without_text = {key:value for key,value in recipe.items()
-                            if key not in {"text", "text_height"}}
+                            if key not in {"text", "text_height", "font"}}
             assert client.post("/v1/print/primitives", headers=AUTH,
                                json={**without_text, "text_style":"recessed"}).status_code == 422
 

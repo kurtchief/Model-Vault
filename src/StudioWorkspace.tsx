@@ -6,10 +6,11 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;mesh_engines?:{id:string;name?:string;status:'available'|'disabled';version?:string;capabilities?:string[]}[];background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;engine_id?:string;engine_version?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;parts?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;compression_level?:number;compact_json?:boolean;glb_json_compacted_files?:number;glb_json_bytes_saved?:number;files?:{name:string;status:string;error?:string;input_bytes?:number;archive_member_bytes?:number;archive_member_bytes_saved?:number;archive_member_ratio?:number}[];validation?:{quad_faces?:number;target_quads?:number;quad_count_delta?:number;quality_gate?:{status:string;maximum?:number;sampled_maximum?:number};surface_deviation?:{status:string;reason?:string;sample_count?:number;max_distance?:number|null;rms_distance?:number|null;units?:string}};degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;archive_bytes_saved?:number;archive_ratio?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;engine_id?:string;engine_version?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;parts?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;compression_level?:number;compact_json?:boolean;glb_json_compacted_files?:number;glb_json_bytes_saved?:number;files?:{name:string;status:string;error?:string;input_bytes?:number;archive_member_bytes?:number;archive_member_bytes_saved?:number;archive_member_ratio?:number}[];validation?:{quad_faces?:number;target_quads?:number;quad_count_delta?:number;quality_gate?:{status:string;maximum?:number;sampled_maximum?:number};surface_deviation?:{status:string;reason?:string;sample_count?:number;max_distance?:number|null;rms_distance?:number|null;units?:string}};fit_report?:{fit_check?:string;device_width_mm?:number;device_thickness_mm?:number;stand_width_mm?:number;slot_width_mm?:number;fit_clearance_per_side_mm?:number;width_clearance_per_side_mm?:number;slot_clearance_per_side_mm?:number};degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;archive_bytes_saved?:number;archive_ratio?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
+type FontChoice={id:string;name:string;family:string;license:string;source:string;weight:number};
 export function filterPrintTemplates(templates:PrintTemplate[],query:string,favorites:string[],favoritesOnly:boolean){
  const term=query.trim().toLowerCase();
  return templates.filter(t=>(t.id+' '+t.name+' '+t.description).toLowerCase().includes(term)
@@ -24,6 +25,12 @@ type Section=typeof sections[number];
 function PrintFormatChoice({value,onChange}:{value:'stl'|'3mf';onChange:(v:'stl'|'3mf')=>void}){
  return <label>Output format<select value={value} onChange={e=>onChange(e.target.value as typeof value)}>
   <option value="stl">STL</option><option value="3mf">3MF</option></select></label>;
+}
+
+function FontChoiceSelect({value,onChange,fonts}:{value:string;onChange:(v:string)=>void;fonts:FontChoice[]}){
+ return <label>Licensed font<select value={value} onChange={e=>onChange(e.target.value)}>
+  {fonts.map(font=><option key={font.id} value={font.id}>{font.name} · {font.license}</option>)}
+ </select></label>;
 }
 
 export function validStudioTransform(scale:number,translation:number[]):boolean {
@@ -77,6 +84,13 @@ export function StudioWorkspace(){
  const [translation,setTranslation]=useState([0,0,0]);
  const [templates,setTemplates]=useState<Template[]>([]);
  const [printTemplates,setPrintTemplates]=useState<PrintTemplate[]>([]);
+ const [fontChoices,setFontChoices]=useState<FontChoice[]>([
+  {id:'aileron_regular',name:'Aileron Regular',family:'Aileron Regular',license:'CC0 1.0',source:'Pillow bundled subset',weight:400},
+  {id:'ibm_plex_sans_regular',name:'IBM Plex Sans Regular',family:'IBM Plex Sans',license:'SIL OFL 1.1',source:'Bundled variable font',weight:400},
+  {id:'ibm_plex_sans_medium',name:'IBM Plex Sans Medium',family:'IBM Plex Sans',license:'SIL OFL 1.1',source:'Bundled variable font',weight:500},
+  {id:'ibm_plex_sans_semibold',name:'IBM Plex Sans SemiBold',family:'IBM Plex Sans',license:'SIL OFL 1.1',source:'Bundled variable font',weight:600},
+  {id:'ibm_plex_sans_bold',name:'IBM Plex Sans Bold',family:'IBM Plex Sans',license:'SIL OFL 1.1',source:'Bundled variable font',weight:700},
+ ]);
  const [printQuery,setPrintQuery]=useState('');
  const [favoritesOnly,setFavoritesOnly]=useState(false);
  const [templateQuery,setTemplateQuery]=useState('');
@@ -191,11 +205,16 @@ export function StudioWorkspace(){
  const [insertRepeats,setInsertRepeats]=useState(4);
  const [slot,setSlot]=useState(12);
  const [standBase,setStandBase]=useState(4);
+ const [checkStandDevice,setCheckStandDevice]=useState(false);
+ const [standDeviceWidth,setStandDeviceWidth]=useState(74);
+ const [standDeviceThickness,setStandDeviceThickness]=useState(11);
+ const [standFitClearance,setStandFitClearance]=useState(0.4);
  const [wall,setWall]=useState(4);
  const [lip,setLip]=useState(10);
  const [tilt,setTilt]=useState(15);
  const [plateText,setPlateText]=useState('Name');
  const [primitiveText,setPrimitiveText]=useState('');
+ const [printFont,setPrintFont]=useState('aileron_regular');
  const [primitiveTextHeight,setPrimitiveTextHeight]=useState(0.8);
  const [primitiveTextStyle,setPrimitiveTextStyle]=useState<'raised'|'recessed'>('raised');
  const [plateBase,setPlateBase]=useState(2);
@@ -308,7 +327,7 @@ export function StudioWorkspace(){
   return()=>{live=false;clearInterval(timer)};
  },[connected,token]);
  useEffect(()=>{if(!connected){setTemplates([]);return}let live=true;
-  void invoke<{templates:Template[];print_templates:PrintTemplate[]}>('studio_templates',{token}).then(v=>{if(live){setTemplates(v.templates);setPrintTemplates(v.print_templates??[])}}).catch(e=>{if(live)setError(String(e))});
+  void invoke<{templates:Template[];print_templates:PrintTemplate[];fonts?:FontChoice[]}>('studio_templates',{token}).then(v=>{if(live){setTemplates(v.templates);setPrintTemplates(v.print_templates??[]);if(v.fonts?.length)setFontChoices(v.fonts)}}).catch(e=>{if(live)setError(String(e))});
   return()=>{live=false};
  },[connected,token]);
 
@@ -403,7 +422,7 @@ export function StudioWorkspace(){
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
    const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
      art_relief:coasterArtRelief,
-     ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
+     ...(primitiveText.trim()?{text:primitiveText,font:printFont,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height,
      flange_diameter:spacerFlangeDiameter,flange_height:spacerFlangeHeight}:
@@ -413,13 +432,15 @@ export function StudioWorkspace(){
      include_screw_holes:gridScrewHoles}:
     shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
      handle_tube_diameter:trophyHandleTube,inscription:trophyInscription,
-     inscription_style:trophyInscriptionStyle,inscription_height:trophyInscriptionHeight}:
+     inscription_style:trophyInscriptionStyle,inscription_height:trophyInscriptionHeight,
+     ...(trophyInscription?{inscription_font:printFont}:{})}:
     shape==='keychain'?{shape,width,depth,height,hole_diameter:keyHole,edge:keyEdge,art_relief:keychainArtRelief,
-     ...(primitiveText.trim()?{text:primitiveText,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
-    shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor}:
-    shape==='text_3d'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,font:'aileron_regular'}:
-    shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed}:
-    shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt}:
+     ...(primitiveText.trim()?{text:primitiveText,font:printFont,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
+    shape==='multicolor_sign'?{shape,text:signText,width,depth,base:signBase,relief:signRelief,base_color:signBaseColor,text_color:signTextColor,font:printFont}:
+    shape==='text_3d'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,font:printFont}:
+    shape==='nameplate'?{shape,text:plateText,width,depth,base:plateBase,relief:plateRelief,recessed:plateRecessed,font:printFont}:
+    shape==='phone_stand'?{shape,width,depth,height,slot,base:standBase,wall,lip,tilt,
+     ...(checkStandDevice?{device_width:standDeviceWidth,device_thickness:standDeviceThickness,fit_clearance:standFitClearance}:{})}:
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat,
@@ -552,7 +573,7 @@ export function StudioWorkspace(){
      enclosure_depth_mm:lightboxEnclosureDepth,enclosure_wall_mm:lightboxEnclosureWall,
      cable_exit_width_mm:lightboxCableWidth,cable_exit_height_mm:lightboxCableHeight}:{}),
    ...(imageOperation==='magnet'?{magnet_diameter_mm:magnetDiameter,magnet_depth_mm:magnetDepth,magnet_count:magnetCount,
-     ...(magnetText.trim()?{overlay_text:magnetText}:{})}:{}),
+     ...(magnetText.trim()?{overlay_text:magnetText,overlay_font:printFont}:{})}:{}),
    base_color:reliefBaseColor,palette:reliefPalette.slice(0,reliefLayerCount),
    invert:imageOperation==='lithophane'||imageOperation==='lightbox'||(imageOperation==='relief'&&invert),
    normal_strength:normalStrength,template_id:imageOperation==='lithophane'?'P11':imageOperation==='magnet'?'X01':imageOperation==='lightbox'?'X06':imageOperation==='layered_relief'?'X07':imageOperation==='multicolor_logo'?'X13':null};
@@ -652,7 +673,7 @@ export function StudioWorkspace(){
       <label>Cable exit width along side (mm; 0 disables)<input type="number" min="0" max="25" step="any" value={lightboxCableWidth} onChange={e=>setLightboxCableWidth(Number(e.target.value))}/></label>
       <label>Cable exit height through wall (mm; 0 disables)<input type="number" min="0" max="20" step="any" value={lightboxCableHeight} onChange={e=>setLightboxCableHeight(Number(e.target.value))}/></label>
       <p>The rectangular side opening is a generic clearance feature. Check actual cable, strain relief, enclosure and lighting fit before use.</p></>}</>}
-    {imageOperation==='magnet'&&<><label>Magnet insert diameter (mm)<input type="number" min="3" max="12" step="any" value={magnetDiameter} onChange={e=>setMagnetDiameter(Number(e.target.value))}/></label><label>Magnet pocket depth (mm)<input type="number" min="0.5" max="5" step="any" value={magnetDepth} onChange={e=>setMagnetDepth(Number(e.target.value))}/></label><label>Number of pockets<input type="number" min="1" max="4" step="1" value={magnetCount} onChange={e=>setMagnetCount(Number(e.target.value))}/></label><label>Optional raised photo text (24 grid cells or more)<input maxLength={24} value={magnetText} onChange={e=>setMagnetText(e.target.value)}/></label><button className="secondary" onClick={chooseLogo}>Choose optional logo image</button><p>{logoPath?logoPath.split(/[\\/]/).pop():'No logo selected'}</p><p>Logo alpha is composited in the upper-left photo area before relief conversion.</p></>}
+    {imageOperation==='magnet'&&<><label>Magnet insert diameter (mm)<input type="number" min="3" max="12" step="any" value={magnetDiameter} onChange={e=>setMagnetDiameter(Number(e.target.value))}/></label><label>Magnet pocket depth (mm)<input type="number" min="0.5" max="5" step="any" value={magnetDepth} onChange={e=>setMagnetDepth(Number(e.target.value))}/></label><label>Number of pockets<input type="number" min="1" max="4" step="1" value={magnetCount} onChange={e=>setMagnetCount(Number(e.target.value))}/></label><label>Optional raised photo text (24 grid cells or more)<input maxLength={24} value={magnetText} onChange={e=>setMagnetText(e.target.value)}/></label>{magnetText.trim()&&<FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>}<button className="secondary" onClick={chooseLogo}>Choose optional logo image</button><p>{logoPath?logoPath.split(/[\\/]/).pop():'No logo selected'}</p><p>Logo alpha is composited in the upper-left photo area before relief conversion.</p></>}
     {(imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><label>Base color<input type="color" value={reliefBaseColor} onChange={e=>setReliefBaseColor(e.target.value)}/></label>
      <label>{imageOperation==='multicolor_logo'?'Logo palette colors':'Relief color layers'}<select value={reliefLayerCount} onChange={e=>setReliefLayerCount(Number(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></label>
      {reliefPalette.slice(0,reliefLayerCount).map((color,index)=><label key={index}>{imageOperation==='multicolor_logo'?'Logo color':'Relief layer'} {index+1}<input type="color" value={color} onChange={e=>setReliefPalette(old=>old.map((value,i)=>i===index?e.target.value:value))}/></label>)}
@@ -760,28 +781,32 @@ export function StudioWorkspace(){
      <p>{keychainArtPath?keychainArtPath.split(/[\\/]/).pop():'No logo artwork selected'}</p>
      {keychainArtPath?<label>Logo relief height (mm)<input type="number" min="0.4" max="2" step="any" value={keychainArtRelief} onChange={e=>setKeychainArtRelief(Number(e.target.value))}/></label>:<>
       <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
-      {primitiveText.trim()&&<><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
+      {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
        <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}</>}
     {shape==='coaster'&&<><p>Optional PNG/JPEG artwork becomes a bounded grayscale relief inside the rim. The source image remains unchanged.</p>
      <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Coaster artwork',extensions:['png','jpg','jpeg']}]}).then(value=>{if(typeof value==='string')setCoasterArtPath(value)}).catch(e=>setError(String(e)))}>Choose artwork</button>
      <p>{coasterArtPath?coasterArtPath.split(/[\\/]/).pop():'No artwork selected'}</p>
      {coasterArtPath&&<label>Artwork relief height (mm)<input type="number" min="0.4" max="2" step="any" value={coasterArtRelief} onChange={e=>setCoasterArtRelief(Number(e.target.value))}/></label>}
      <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
-     {primitiveText.trim()&&<><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
+     {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
-    {(shape==='nameplate'||shape==='text_3d')&&<><p>Text uses the bundled Aileron Regular subset (CC0 1.0). Use up to 24 Latin letters, digits or spaces and . _ -.</p>
+    {(shape==='nameplate'||shape==='text_3d')&&<><p>Use up to 24 supported Latin letters, digits or spaces and . _ -. Font and license are recorded with the result.</p>
      <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
+     <FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
      <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>
      <label>Letter depth or height (mm)<input type="number" min="0.4" max="10" step="any" value={plateRelief} onChange={e=>setPlateRelief(Number(e.target.value))}/></label>
      {shape==='nameplate'&&<><label><input type="checkbox" checked={plateRecessed} onChange={e=>setPlateRecessed(e.target.checked)}/> Recessed lettering</label>
      {plateRecessed&&<p>Base thickness is the material remaining beneath the deepest lettering.</p>}</>}</>}
     {shape==='multicolor_sign'&&<><p>Raised lettering is assigned a separate 3MF facet material. Confirm your slicer supports color-per-face assignments before printing.</p>
      <label>Text<input maxLength={24} value={signText} onChange={e=>setSignText(e.target.value)}/></label>
+     <FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
      <label>Base thickness (mm)<input type="number" min="0.8" max="10" step="any" value={signBase} onChange={e=>setSignBase(Number(e.target.value))}/></label>
      <label>Raised lettering height (mm)<input type="number" min="0.4" max="3" step="any" value={signRelief} onChange={e=>setSignRelief(Number(e.target.value))}/></label>
      <label>Sign body color<input type="color" value={signBaseColor} onChange={e=>setSignBaseColor(e.target.value)}/></label>
      <label>Lettering color<input type="color" value={signTextColor} onChange={e=>setSignTextColor(e.target.value)}/></label></>}
-    {shape==='phone_stand'&&<><p>Set the slot to the device thickness including its case. Check fit and stability before printing.</p>
+    {shape==='phone_stand'&&<><p>Set the slot to the device thickness including its case. Optional device dimensions produce a dimension-only clearance report; they do not establish stability.</p>
+     <label><input type="checkbox" checked={checkStandDevice} onChange={e=>setCheckStandDevice(e.target.checked)}/> Check declared device dimensions</label>
+     {checkStandDevice&&([['Device width including case (mm)',standDeviceWidth,setStandDeviceWidth,0.1,500],['Device thickness including case (mm)',standDeviceThickness,setStandDeviceThickness,0.1,40],['Fit clearance per side (mm)',standFitClearance,setStandFitClearance,0,2]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
      {([['Slot width (mm)',slot,setSlot,0.1,500],['Base thickness (mm)',standBase,setStandBase,0.1,100],['Wall thickness (mm)',wall,setWall,0.1,100],['Lip height (mm)',lip,setLip,0.1,100],['Back tilt (degrees)',tilt,setTilt,0,30]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     </>}
     {shape==='trophy'&&<><p>Optional handles are fused into the cup body with the local manifold engine. Inspect wall transitions and handle strength before physical use.</p>
@@ -790,7 +815,7 @@ export function StudioWorkspace(){
       <label>Handle tube diameter (mm)<input type="number" min={3} max={6} step="any" value={trophyHandleTube} onChange={e=>setTrophyHandleTube(Number(e.target.value))}/></label></>}
      <p>Lettering is cut into or raised above the small front plaque.</p>
      <label>Optional plaque inscription<input maxLength={16} value={trophyInscription} onChange={e=>setTrophyInscription(e.target.value)}/></label>
-     {trophyInscription&&<><label>Lettering style<select value={trophyInscriptionStyle} onChange={e=>setTrophyInscriptionStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
+     {trophyInscription&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={trophyInscriptionStyle} onChange={e=>setTrophyInscriptionStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{trophyInscriptionStyle==='recessed'?'Engraving depth':'Raised text height'} (mm)<input type="number" min="0.4" max="1" step="any" value={trophyInscriptionHeight} onChange={e=>setTrophyInscriptionHeight(Number(e.target.value))}/></label></>}
     </>}
     {(shape==='plate'||shape==='disc')&&<label><input type="checkbox" checked={layered} onChange={e=>setLayered(e.target.checked)}/> Two material layers (3MF)</label>}
@@ -897,6 +922,7 @@ export function StudioWorkspace(){
     {j.result?.target_triangles!==undefined&&<p>Low-poly result · {j.result.source_triangles?.toLocaleString()} source triangles → {j.result.triangles?.toLocaleString()} (maximum {j.result.target_triangles.toLocaleString()}) · max vertex displacement {j.result.max_vertex_displacement?.toFixed(5)}</p>}
     {j.request.operation==='split_stl'&&j.result?.parts!==undefined&&<p>Edge-connected segmentation · {j.result.parts} part(s) · {j.result.triangles?.toLocaleString()} source triangles · SHA-256 {j.result.source_sha256}</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
+     {j.result.fit_report?.fit_check==='dimension_only'&&<p>Phone fit check · {j.result.fit_report.device_width_mm} mm device in {j.result.fit_report.stand_width_mm} mm stand ({j.result.fit_report.width_clearance_per_side_mm?.toFixed(2)} mm per side) · {j.result.fit_report.device_thickness_mm} mm device in {j.result.fit_report.slot_width_mm} mm slot ({j.result.fit_report.slot_clearance_per_side_mm?.toFixed(2)} mm per side). Declared dimensions only; stability is not assessed.</p>}
      <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
      {j.result.manifold_valid!==undefined&&<p>{j.result.manifold_valid?'Manifold backend: valid':'Manifold backend: rejected'}{j.result.manifold_valid&&j.result.manifold_volume_mm3!==undefined?` · ${j.result.manifold_components} component(s) · ${j.result.manifold_volume_mm3.toFixed(2)} mm³`:''}</p>}
      {j.result.manifold_error&&<p>{j.result.manifold_error}</p>}

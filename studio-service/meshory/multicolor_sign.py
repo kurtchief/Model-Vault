@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .image_tools import relief_triangles
 from .mesh import Cancelled
 from .text_geometry import render_text_mask
+from .font_masks import FontId, font_info
 
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -22,6 +23,7 @@ class MulticolorSign(BaseModel):
     relief: Annotated[float, Field(ge=0.4, le=3)]
     base_color: Color = "#25324A"
     text_color: Color = "#F3C969"
+    font: FontId = "aileron_regular"
 
     @model_validator(mode="after")
     def validate_sign(self):
@@ -35,7 +37,10 @@ class MulticolorSign(BaseModel):
 def create_multicolor_sign(recipe, destination, progress, cancelled):
     from .print_3mf import create_material_mesh_3mf
 
-    image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"])
+    font_id = recipe.get("font", "aileron_regular")
+    info = font_info(font_id)
+    image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"],
+                             font_id=font_id)
     width, depth = image.size
 
     panel_recipe = {
@@ -71,6 +76,9 @@ def create_multicolor_sign(recipe, destination, progress, cancelled):
         **result,
         "template": "X04",
         "text": recipe["text"],
+        "font": info["family"],
+        "font_id": font_id,
+        "font_license": info["license"],
         "fit_report": {
             "width_mm": recipe["width"],
             "depth_mm": recipe["depth"],
