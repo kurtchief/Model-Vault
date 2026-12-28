@@ -47,6 +47,8 @@ class ImageRecipe(BaseModel):
     enclosure_wall_mm: Annotated[float, Field(ge=1.2, le=5)] = 2.4
     cable_exit_width_mm: Annotated[float, Field(ge=0, le=25)] = 0
     cable_exit_height_mm: Annotated[float, Field(ge=0, le=20)] = 0
+    light_strip_width_mm: Annotated[float, Field(ge=0, le=15)] = 0
+    light_strip_thickness_mm: Annotated[float, Field(ge=0, le=4)] = 0
     base_color: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")] = "#303030"
     palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
         default_factory=lambda: ["#282828", "#E65B3D", "#F4D35E"]
@@ -109,6 +111,13 @@ class ImageRecipe(BaseModel):
             or (self.cable_exit_height_mm and self.cable_exit_height_mm < 2)
             or (self.cable_exit_height_mm and
                 self.cable_exit_height_mm > self.enclosure_depth_mm - self.enclosure_wall_mm - 1)
+            or ((self.light_strip_width_mm == 0) != (self.light_strip_thickness_mm == 0))
+            or (self.light_strip_width_mm and (
+                self.enclosure_depth_mm == 0
+                or self.light_strip_width_mm < 2
+                or self.light_strip_thickness_mm < 0.5
+                or self.light_strip_thickness_mm + 0.4 > self.enclosure_wall_mm - 0.8
+            ))
         ):
             raise ValueError(
                 "Lightbox panel requires inverted relief, 80–300 mm width, "
@@ -118,6 +127,7 @@ class ImageRecipe(BaseModel):
             self.mounting_holes or self.mount_hole_diameter_mm != 2.4
             or self.enclosure_depth_mm != 0 or self.enclosure_wall_mm != 2.4
             or self.cable_exit_width_mm != 0 or self.cable_exit_height_mm != 0
+            or self.light_strip_width_mm != 0 or self.light_strip_thickness_mm != 0
         ):
             raise ValueError("Mounting and enclosure settings are supported only by the lightbox template")
         if self.template_id == "X07":
@@ -262,9 +272,15 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
         triangles = list(to_triangles(union_closed_meshes((panel, shell))))
     cable_width = recipe.get("cable_exit_width_mm", 0)
     cable_height = recipe.get("cable_exit_height_mm", 0)
+    light_strip_width = recipe.get("light_strip_width_mm", 0)
+    light_strip_thickness = recipe.get("light_strip_thickness_mm", 0)
+    channel_width = light_strip_width + 0.6 if light_strip_width else 0
+    channel_depth = light_strip_thickness + 0.4 if light_strip_width else 0
     if cable_width and cable_width > height_mm - 2 * enclosure_wall:
         raise ValueError("Cable exit width does not fit within the rear enclosure side wall")
-    if recipe.get("mounting_holes") or cable_width:
+    if light_strip_width and channel_width > min(recipe["width_mm"], height_mm) - 2 * (enclosure_wall + 1):
+        raise ValueError("Light strip width does not fit inside the rear enclosure cavity")
+    if recipe.get("mounting_holes") or cable_width or light_strip_width:
         if cancelled():
             raise Cancelled()
         from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
@@ -302,6 +318,21 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
                 recipe["width_mm"] + 0.1,
                 center_y - cable_width / 2, center_y + cable_width / 2,
                 center_z - cable_height / 2, center_z + cable_height / 2)))
+        if light_strip_width:
+            # A shallow channel in the inside face of the enclosure floor. The
+            # channel is dimensioned from the declared strip and leaves at
+            # least 0.8 mm of floor; no hardware compatibility is implied.
+            if recipe["width_mm"] >= height_mm:
+                x0, x1 = enclosure_wall + 1, recipe["width_mm"] - enclosure_wall - 1
+                y0, y1 = (height_mm - channel_width) / 2, (height_mm + channel_width) / 2
+                orientation, channel_length = "horizontal", x1 - x0
+            else:
+                x0, x1 = (recipe["width_mm"] - channel_width) / 2, (recipe["width_mm"] + channel_width) / 2
+                y0, y1 = enclosure_wall + 1, height_mm - enclosure_wall - 1
+                orientation, channel_length = "vertical", y1 - y0
+            floor_inside_z = -enclosure_depth + enclosure_wall
+            cutters.append(from_triangles(_box_triangles(
+                x0, x1, y0, y1, floor_inside_z - channel_depth, floor_inside_z + 0.05)))
         triangles = list(to_triangles(subtract_closed_meshes(solid, cutters)))
     with destination.open("xb") as output:
         output.write(b"Meshory lightbox panel mm".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
@@ -335,10 +366,21 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
             "cable_exit": ({"side": "right", "width_mm": cable_width,
                             "height_mm": cable_height}
                            if cable_width else None),
+            "light_strip_channel": ({
+                "orientation": orientation,
+                "strip_width_mm": light_strip_width,
+                "strip_thickness_mm": light_strip_thickness,
+                "channel_width_mm": channel_width,
+                "channel_depth_mm": channel_depth,
+                "channel_length_mm": channel_length,
+                "remaining_floor_mm": enclosure_wall - channel_depth,
+            } if light_strip_width else None),
         },
         "limitations": [
             *(["The output is a grayscale diffuser panel, not an enclosure"] if not enclosure_depth
               else ["The rear enclosure is generic; internal lighting and cable fit are unverified"]),
+            *(["An internal light-strip channel is sized from the declared dimensions; verify it against the actual strip and wiring"]
+              if light_strip_width else []),
             "Light source, power supply, cable routing, and mounting hardware are not included",
             "Verify the panel in the intended enclosure and with the intended light source",
         ],

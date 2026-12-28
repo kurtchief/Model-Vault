@@ -2492,3 +2492,43 @@ tests/test_service.py -k gridfinity --basetemp=.pytest-temp-x11` passed 10/10
 seconds immediately before this test-only 3MF determinism assertion. The
 outgoing increment changes the test and sanitized catalog/requirements,
 completion and progress documentation only; `artifacts/` remains excluded.
+
+## X06 dimensioned light-strip channel — 2026-12-28
+
+X06 accepts paired light-strip width and thickness settings only when the rear
+enclosure is enabled. The 2–15 mm width and 0.5–4 mm thickness bounds include
+0.6 mm lateral and 0.4 mm depth fit allowances; channel depth must leave at
+least 0.8 mm of enclosure floor. The channel follows the longer inside-floor
+axis and is cut with the existing Apache-2.0 Manifold Boolean engine. The fit
+report gives orientation, requested strip profile, channel dimensions, length
+and retained floor. Results state that actual strip and wiring fit needs
+hardware verification. No electrical or power design is implied.
+
+The new service test compares the channelled solid with a no-channel baseline,
+checks the closed manifold and unchanged envelope, and parses the 3MF package
+and model XML to verify millimeter units and mesh records. It also checks
+unpaired dimensions, absent enclosure and insufficient floor rejection, plus
+source preservation. Rust recipe validation rejects unsupported or
+nonconforming channel settings, and the UI provides the controls and reports
+the dimension-only geometry.
+
+Validation from `studio-service/`: the initial `pytest tests -k lightbox`
+attempt under parallel Cargo/Vite compilation hit the old 15-second helper
+timeout in one 3MF fixture (5 passed, 1 failed); after setting that fixture's
+wait bound to 60 seconds, `pytest tests -k lightbox
+--basetemp=.pytest-temp-x06-strip-2` passed 6/6 (242 deselected) in 66.12
+seconds. After strengthening the new test to parse the 3MF XML,
+`pytest tests/test_service.py -k
+lightbox_declared_strip_channel_is_bounded_and_closed` passed 1/1 (138
+deselected) in 14.20 seconds. The final full `pytest tests` run passed 248/248
+in 351.29 seconds. Vitest passed 156/156 and `npm run build` passed with the
+existing OCCT browser externalization and large-chunk warnings. The targeted
+Rust recipe test and `cargo fmt --check` passed. These checks validate local
+geometry and package structure; strip/wiring fit, slicer behavior, physical
+fit, electrical design and service access remain unaccepted.
+
+Outgoing files are the image recipe/Boolean operation, Studio request and
+result UI, Rust typed recipe validation, its service regression, and the X06
+catalog, requirement, completion, progress and synchronization records.
+Generated pytest temp directories were removed after confirming no Python or
+pytest process remained. User-owned `artifacts/` remains excluded.

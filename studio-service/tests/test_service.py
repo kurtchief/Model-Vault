@@ -2657,7 +2657,7 @@ def test_lightbox_panel_is_bounded_closed_and_reproducible(tmp_path):
         for _ in range(2):
             response = client.post("/v1/images/process?format=3mf", headers=AUTH,
                                    json={"sha256":source,"recipe":recipe})
-            job = wait_for(client, response.json()["id"])
+            job = wait_for(client, response.json()["id"], timeout_seconds=60)
             assert job["status"] == "completed", job["error"]
             result = job["result"]
             assert result["template"] == "X06" and result["format"] == "3mf"
@@ -2778,6 +2778,75 @@ def test_lightbox_cable_exit_is_bounded_and_closed(tmp_path):
             response = client.post("/v1/images/process", headers=AUTH,
                                    json={"sha256":source, "recipe":invalid})
             assert response.status_code == 422
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
+
+
+def test_lightbox_declared_strip_channel_is_bounded_and_closed(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from PIL import Image
+
+    encoded = io.BytesIO()
+    Image.new("RGB", (8, 5), (70, 130, 180)).save(encoded, format="PNG")
+    base = {"operation":"relief", "template_id":"X06", "width_mm":120,
+            "base_mm":1.2, "relief_mm":1.8, "resolution":64, "border_mm":6,
+            "invert":True, "enclosure_depth_mm":15, "enclosure_wall_mm":2.4}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        baseline_response = client.post("/v1/images/process", headers=AUTH,
+                                        json={"sha256":source, "recipe":base})
+        baseline = wait_for(client, baseline_response.json()["id"])
+        assert baseline["status"] == "completed", baseline["error"]
+        baseline_check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":baseline["result"]["sha256"]})
+        baseline_report = wait_for(client, baseline_check.json()["id"])["result"]
+
+        recipe = {**base, "light_strip_width_mm":8, "light_strip_thickness_mm":1}
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source, "recipe":recipe})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        channel = result["fit_report"]["light_strip_channel"]
+        assert channel["orientation"] == "horizontal"
+        assert {key:value for key,value in channel.items() if key != "orientation"} == pytest.approx({
+            "strip_width_mm":8, "strip_thickness_mm":1,
+            "channel_width_mm":8.6, "channel_depth_mm":1.4,
+            "channel_length_mm":113.2, "remaining_floor_mm":1.0,
+        })
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":result["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["manifold_valid"]
+        assert report["dimensions_mm"] == pytest.approx(baseline_report["dimensions_mm"])
+        assert report["signed_volume_mm3"] < baseline_report["signed_volume_mm3"]
+        assert any("light-strip channel" in item for item in result["limitations"])
+
+        package_response = client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                       json={"sha256":source, "recipe":recipe})
+        package_job = wait_for(client, package_response.json()["id"])
+        assert package_job["status"] == "completed", package_job["error"]
+        assert package_job["result"]["format"] == "3mf"
+        package = client.get("/v1/artifacts/" + package_job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            assert set(archive.namelist()) == {
+                "[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            model = ET.fromstring(archive.read("3D/3dmodel.model"))
+        ns = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        assert model.attrib["unit"] == "millimeter"
+        assert model.findall(".//m:vertex", ns) and model.findall(".//m:triangle", ns)
+
+        for invalid in (
+            {**base, "light_strip_width_mm":8},
+            {**base, "enclosure_depth_mm":0, "light_strip_width_mm":8,
+             "light_strip_thickness_mm":1},
+            {**base, "enclosure_wall_mm":2, "light_strip_width_mm":8,
+             "light_strip_thickness_mm":1},
+        ):
+            rejected = client.post("/v1/images/process", headers=AUTH,
+                                   json={"sha256":source, "recipe":invalid})
+            assert rejected.status_code == 422
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
 
 

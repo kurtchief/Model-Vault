@@ -3,10 +3,11 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest published source commit `b49905c00e48726c42e347b41a330cf10765ae9f`.
-  Local and origin are synced at `b49905c`; draft PR #1 was refreshed and
-  current Windows validation and Dependency audit runs are pending.
-  The untracked `artifacts/` directory is user-owned and excluded.
+  latest commit `a3921c60389cde004ec155e2cab4c45c4637bd48`. Local and origin
+  are synced at `a3921c6` before the uncommitted X06 increment; draft PR #1 is
+  current. Windows validation run `52349640570` and Dependency audit run
+  `52349640380` both passed on `a3921c6`. The untracked `artifacts/` directory
+  is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -20,35 +21,35 @@
   about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** the full Studio test directory passed 247/247 in
-  346.40 seconds, including X12 CSS/relative units and accented X09 plaque
-  geometry; the focused font/API cases passed 3/3 and the service API module
-  passed 138/138. Vitest passed 156/156; `npm run build` passed with existing
-  OCCT browser externalization and large-chunk warnings. X11 focused regressions
-  passed 10/10, and X14/X15 regressions passed 6/6. Hosted Windows validation
-  run `52343964621` and dependency audit run `52343964566` passed all jobs on
-  the preceding `e2ee85a` source checkpoint. Rust formatting passed; local
-  `cargo audit` is unavailable and full Cargo metadata validation was blocked
-  by crates.io DNS.
-- **Current task:** advance X06's lightbox enclosure with a bounded, dimensioned
-  light-strip channel using the existing Manifold Boolean engine, and keep its
-  hardware-fit claim explicitly dimension-only. The E04/E14 font increment is
-  published: X03/X09 generate accented IBM Plex Sans text; missing glyphs fail
-  request validation with no substitution. X14 still reports measured versus
+- **Latest validation:** the full Studio test directory passed 248/248 in
+  351.29 seconds with the X06 strip channel and XML-parsed millimeter 3MF test.
+  Focused lightbox tests passed 6/6; the strengthened package test passed 1/1.
+  Vitest passed 156/156; `npm run build` passed with existing OCCT browser
+  externalization and large-chunk warnings. The targeted Rust typed-recipe test
+  and `cargo fmt --check` passed. X11 focused regressions passed 10/10, and
+  X14/X15 regressions passed 6/6. Hosted Windows validation run `52349640570`
+  and dependency audit run `52349640380` passed all jobs on `a3921c6`. Local
+  `cargo audit` is unavailable; full Cargo metadata validation was blocked by
+  crates.io DNS.
+- **Current task:** X06's optional light-strip channel is implemented and
+  validated. Its paired width/thickness settings, cavity bounds, fit allowance,
+  retained floor and dimension-only report use the existing Manifold Boolean
+  engine. X03/X09 generate accented IBM Plex Sans text; missing selected-font
+  glyphs fail validation without substitution. X14 reports measured versus
   requested clearance; physical stability and slicer acceptance remain open.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
   the current font increment is protected at
   `refs/codex/recovery-stageb-font-latin` (`b49905c`).
-- **Next tasks:** monitor the current hosted checks; implement and test the X06
-  light-strip channel; then continue X09/X10 and the other remaining partially
-  implemented templates and shared engines.
+- **Next tasks:** commit and publish the tested X06 increment, refresh PR #1,
+  then inspect and advance remaining partial X09/X10 functionality and shared
+  engines before progressing through unstarted reference templates.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
-  external acceptance remain unvalidated. The current Windows validation and
-  dependency audit are pending. Local Cargo audit is unavailable and crates.io
-  DNS blocked full metadata validation; the previous hosted audit is green.
+  external acceptance remain unvalidated. Local Cargo audit is unavailable and
+  crates.io DNS blocked full metadata validation; hosted Windows validation
+  and dependency audit are green at `a3921c6`.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 
