@@ -2628,3 +2628,26 @@ spacer service regressions, template/requirements rows, live progress and this
 synchronization record. Generated X10 pytest temp directories were removed
 after confirming no Python or pytest process remained. User-owned `artifacts/`
 remains excluded.
+
+## X06 bounded left-side service opening — 2026-12-28
+
+X06 accepts an optional paired service-opening width and height for the left
+side wall opposite the cable exit. The opening is bounded by the generated
+panel height and enclosure depth, preserves the enclosure floor and produces
+closed STL and millimeter 3MF output. The result reports its side and dimensions
+and states that no cover is included. The UI presents the same limitations.
+
+The focused X06 service tests passed 7/7, including paired/dynamic bounds,
+closed topology, no-cover reporting, 3MF packaging, source preservation and a
+failed oversized request without a result artifact. Cancellation cleanup is
+exercised with the new service-access fields. The targeted Rust typed-recipe
+test passed 1/1; `cargo fmt --check` passed. Vitest passed 156/156 and
+`npm run build` passed with existing OCCT browser externalization and large
+chunk warnings. The focused X12 SVG selection passed 15/15, and the shared
+font/X14 selection passed 11/11. The full Studio service suite has not yet been
+rerun after this X06 change.
+
+The source and UI inventory is `studio-service/meshory/image_tools.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs` and
+`src/StudioWorkspace.tsx`; X06/E06, catalog, requirements, progress and this
+record document the increment. User-owned `artifacts/` remains excluded.

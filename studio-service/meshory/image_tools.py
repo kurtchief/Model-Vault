@@ -49,6 +49,8 @@ class ImageRecipe(BaseModel):
     cable_exit_height_mm: Annotated[float, Field(ge=0, le=20)] = 0
     light_strip_width_mm: Annotated[float, Field(ge=0, le=15)] = 0
     light_strip_thickness_mm: Annotated[float, Field(ge=0, le=4)] = 0
+    service_access_width_mm: Annotated[float, Field(ge=0, le=100)] = 0
+    service_access_height_mm: Annotated[float, Field(ge=0, le=40)] = 0
     base_color: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")] = "#303030"
     palette: Annotated[list[str], Field(min_length=2, max_length=4)] = Field(
         default_factory=lambda: ["#282828", "#E65B3D", "#F4D35E"]
@@ -118,16 +120,25 @@ class ImageRecipe(BaseModel):
                 or self.light_strip_thickness_mm < 0.5
                 or self.light_strip_thickness_mm + 0.4 > self.enclosure_wall_mm - 0.8
             ))
+            or ((self.service_access_width_mm == 0) != (self.service_access_height_mm == 0))
+            or (self.service_access_width_mm and (
+                self.enclosure_depth_mm == 0
+                or self.service_access_width_mm < 10
+                or self.service_access_height_mm < 5
+                or self.service_access_height_mm
+                    > self.enclosure_depth_mm - self.enclosure_wall_mm - 1
+            ))
         ):
             raise ValueError(
                 "Lightbox panel requires inverted relief, 80–300 mm width, "
-                "a 1–10 mm base, up to 3 mm relief, and fitting border, hole and enclosure sizes"
+                "a 1–10 mm base, up to 3 mm relief, and paired cable, channel and service-opening dimensions within the enclosure"
             )
         if self.template_id != "X06" and (
             self.mounting_holes or self.mount_hole_diameter_mm != 2.4
             or self.enclosure_depth_mm != 0 or self.enclosure_wall_mm != 2.4
             or self.cable_exit_width_mm != 0 or self.cable_exit_height_mm != 0
             or self.light_strip_width_mm != 0 or self.light_strip_thickness_mm != 0
+            or self.service_access_width_mm != 0 or self.service_access_height_mm != 0
         ):
             raise ValueError("Mounting and enclosure settings are supported only by the lightbox template")
         if self.template_id == "X07":
@@ -240,6 +251,11 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
     height_mm = pixel_pitch_mm * (canvas_height - 1)
     if height_mm > 300:
         raise ValueError("Lightbox panel height exceeds 300 mm")
+    service_access_width = recipe.get("service_access_width_mm", 0)
+    service_access_height = recipe.get("service_access_height_mm", 0)
+    enclosure_wall = recipe.get("enclosure_wall_mm", 2.4)
+    if service_access_width and service_access_width > height_mm - 2 * (enclosure_wall + 1):
+        raise ValueError("Service access width does not leave a bounded margin in the rear enclosure side wall")
 
     photo = grayscale.resize((photo_width, photo_height), Image.Resampling.LANCZOS)
     field = Image.new("L", (resolution, canvas_height), 0)
@@ -280,7 +296,7 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
         raise ValueError("Cable exit width does not fit within the rear enclosure side wall")
     if light_strip_width and channel_width > min(recipe["width_mm"], height_mm) - 2 * (enclosure_wall + 1):
         raise ValueError("Light strip width does not fit inside the rear enclosure cavity")
-    if recipe.get("mounting_holes") or cable_width or light_strip_width:
+    if recipe.get("mounting_holes") or cable_width or light_strip_width or service_access_width:
         if cancelled():
             raise Cancelled()
         from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
@@ -318,6 +334,17 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
                 recipe["width_mm"] + 0.1,
                 center_y - cable_width / 2, center_y + cable_width / 2,
                 center_z - cable_height / 2, center_z + cable_height / 2)))
+        if service_access_width:
+            # A bounded left-side opening gives access to the cavity while
+            # preserving the enclosure floor and the opposite cable exit.
+            center_y = height_mm / 2
+            center_z = -enclosure_depth + enclosure_wall + service_access_height / 2
+            cutters.append(from_triangles(_box_triangles(
+                -0.1, enclosure_wall + 0.1,
+                center_y - service_access_width / 2,
+                center_y + service_access_width / 2,
+                center_z - service_access_height / 2,
+                center_z + service_access_height / 2)))
         if light_strip_width:
             # A shallow channel in the inside face of the enclosure floor. The
             # channel is dimensioned from the declared strip and leaves at
@@ -375,12 +402,20 @@ def lightbox_panel(image, destination: Path, recipe: dict, progress, cancelled):
                 "channel_length_mm": channel_length,
                 "remaining_floor_mm": enclosure_wall - channel_depth,
             } if light_strip_width else None),
+            "service_access": ({
+                "side": "left",
+                "width_mm": service_access_width,
+                "height_mm": service_access_height,
+                "cover_included": False,
+            } if service_access_width else None),
         },
         "limitations": [
             *(["The output is a grayscale diffuser panel, not an enclosure"] if not enclosure_depth
               else ["The rear enclosure is generic; internal lighting and cable fit are unverified"]),
             *(["An internal light-strip channel is sized from the declared dimensions; verify it against the actual strip and wiring"]
               if light_strip_width else []),
+            *(["The left-side service opening has no cover; check access clearance and enclosure strength"]
+              if service_access_width else []),
             "Light source, power supply, cable routing, and mounting hardware are not included",
             "Verify the panel in the intended enclosure and with the intended light source",
         ],

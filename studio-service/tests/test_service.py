@@ -2850,6 +2850,73 @@ def test_lightbox_declared_strip_channel_is_bounded_and_closed(tmp_path):
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
 
 
+def test_lightbox_service_access_is_bounded_and_preserves_closed_mesh(tmp_path):
+    import io
+    from zipfile import ZipFile
+    from PIL import Image
+
+    encoded = io.BytesIO()
+    Image.new("RGB", (8, 5), (100, 145, 200)).save(encoded, format="PNG")
+    base = {"operation":"relief", "template_id":"X06", "width_mm":120,
+            "base_mm":1.2, "relief_mm":1.8, "resolution":64, "border_mm":6,
+            "invert":True, "enclosure_depth_mm":15, "enclosure_wall_mm":2.4}
+    recipe = {**base, "service_access_width_mm":24,
+              "service_access_height_mm":8}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, encoded.getvalue())
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":source, "recipe":recipe})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["fit_report"]["service_access"] == {
+            "side":"left", "width_mm":24, "height_mm":8,
+            "cover_included":False,
+        }
+        assert any("service opening has no cover" in item
+                   for item in result["limitations"])
+
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":result["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["manifold_valid"]
+        assert report["dimensions_mm"][0] == pytest.approx(120, abs=0.02)
+
+        package_response = client.post("/v1/images/process?format=3mf", headers=AUTH,
+                                       json={"sha256":source, "recipe":recipe})
+        package_job = wait_for(client, package_response.json()["id"])
+        assert package_job["status"] == "completed", package_job["error"]
+        assert package_job["result"]["format"] == "3mf"
+        package = client.get("/v1/artifacts/" + package_job["result"]["sha256"],
+                             headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            assert "3D/3dmodel.model" in archive.namelist()
+            assert b'unit="millimeter"' in archive.read("3D/3dmodel.model")
+
+        for invalid in (
+            {**base, "service_access_width_mm":24},
+            {**base, "service_access_width_mm":24,
+             "service_access_height_mm":8, "enclosure_depth_mm":0},
+            {**base, "service_access_width_mm":8,
+             "service_access_height_mm":8},
+            {**base, "service_access_width_mm":24,
+             "service_access_height_mm":12},
+        ):
+            rejected = client.post("/v1/images/process", headers=AUTH,
+                                   json={"sha256":source, "recipe":invalid})
+            assert rejected.status_code == 422
+
+        too_wide = {**base, "service_access_width_mm":80,
+                    "service_access_height_mm":8}
+        oversized_response = client.post("/v1/images/process", headers=AUTH,
+                                         json={"sha256":source, "recipe":too_wide})
+        oversized = wait_for(client, oversized_response.json()["id"])
+        assert oversized["status"] == "failed"
+        assert "does not leave a bounded margin" in oversized["error"]
+        assert oversized["result"] is None
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == encoded.getvalue()
+
+
 def test_lightbox_large_source_has_bounded_mesh_size(tmp_path):
     import io
     from PIL import Image
@@ -2894,7 +2961,9 @@ def test_cancelled_lightbox_processing_leaves_no_partial_artifact(tmp_path, monk
         response = client.post("/v1/images/process", headers=AUTH, json={"sha256":source,"recipe":{
             "operation":"relief", "template_id":"X06", "width_mm":120,
             "base_mm":1.2, "relief_mm":1.8, "resolution":96,
-            "border_mm":6, "invert":True,
+            "border_mm":6, "invert":True, "enclosure_depth_mm":15,
+            "enclosure_wall_mm":2.4, "service_access_width_mm":24,
+            "service_access_height_mm":8,
         }})
         assert response.status_code == 201
         assert entered.wait(5)

@@ -23,21 +23,19 @@
   release readiness are tracked separately.
 - **Latest validation:** the full Studio suite passed 251/251 in 356.54
   seconds using a short pytest base under the ignored local Python environment.
-  X10-focused spacer/profile tests passed 5/5 (136 deselected). A run with
-  pytest's default Windows temp path had seven existing artifact-store test
-  failures because 267-character target paths exceeded this process's Windows
-  path limit; all seven affected tests passed with the short base, and the full
-  suite passed. Vitest passed 156/156; `npm run build` passed with existing
-  OCCT browser externalization and large-chunk warnings. `cargo fmt --check`
-  and the targeted Rust typed-recipe test passed. Optional engine execution,
-  real AI inference and external print acceptance remain untested.
-- **Current task:** X10 now accepts a bounded SVG sketch profile with one outer
-  contour and a circular bore matching nominal bore plus diametral clearance.
-  It checks minimum radial wall, keeps the uploaded SVG immutable, and reports
-  measured STL and parsed millimeter 3MF bounds plus the source digest. The UI
-  exposes profile width, SVG selection and measured fit details. X10 remains
-  partial because STEP input and physical fit are open. X09 and X14 remain at
-  automated validation complete; physical/slicer checks remain separate.
+  X12 SVG tests passed 15/15; shared font/X14 consumers passed 11/11; the X06
+  lightbox suite passed 7/7. Vitest passed 156/156, `npm run build` passed with
+  existing OCCT browser externalization and large-chunk warnings, `cargo
+  fmt --check` passed, and the targeted X06 typed-recipe test passed 1/1.
+  Optional engine execution, real AI inference and external print acceptance
+  remain untested.
+- **Current task:** X06 now supports a bounded paired left-side service opening
+  on the optional enclosure, opposite the cable exit and separate from the
+  light-strip floor channel. STL/3MF results report opening dimensions and no
+  included cover; automated tests check bounds, closed topology, source
+  preservation and cancellation/failure behavior. X06 remains partial because
+  cover design, electrical/hardware fit, slicer and physical acceptance remain
+  open. X10 remains partial for STEP input and physical fit.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -49,9 +47,10 @@
   checkpoint is `refs/codex/recovery-stageb-x10-fit-report`
   (`bfaa3e6`); its SVG-profile source checkpoint is protected at
   `refs/codex/recovery-stageb-x10-svg-profile` (`fac8a3b`).
-- **Next tasks:** review the current hosted checks. Then assess the remaining
-  STEP route and continue the highest-priority unblocked Stage B template or
-  engine requirement. Keep physical acceptance separately open.
+- **Next tasks:** complete the X06 integration validation, commit and protect
+  this increment, review hosted checks, then assess the remaining X10 STEP route
+  and continue the next unblocked Stage B template or shared-engine requirement.
+  Keep physical acceptance separately open.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and

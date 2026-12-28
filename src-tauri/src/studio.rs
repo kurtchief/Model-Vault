@@ -168,6 +168,10 @@ pub struct ImageRecipe {
     light_strip_width_mm: f64,
     #[serde(default)]
     light_strip_thickness_mm: f64,
+    #[serde(default)]
+    service_access_width_mm: f64,
+    #[serde(default)]
+    service_access_height_mm: f64,
     #[serde(default = "default_image_base_color")]
     base_color: String,
     #[serde(default = "default_image_palette")]
@@ -300,6 +304,16 @@ impl ImageRecipe {
                             && self.light_strip_thickness_mm >= 0.5
                             && self.enclosure_depth_mm > 0.0
                             && self.light_strip_thickness_mm + 0.4 <= self.enclosure_wall_mm - 0.8))
+                    && range(self.service_access_width_mm, 0.0, 100.0)
+                    && range(self.service_access_height_mm, 0.0, 40.0)
+                    && ((self.service_access_width_mm == 0.0)
+                        == (self.service_access_height_mm == 0.0))
+                    && (self.service_access_width_mm == 0.0
+                        || (self.service_access_width_mm >= 10.0
+                            && self.service_access_height_mm >= 5.0
+                            && self.enclosure_depth_mm > 0.0
+                            && self.service_access_height_mm
+                                <= self.enclosure_depth_mm - self.enclosure_wall_mm - 1.0))
             }
             Some("X07") => {
                 self.operation == "relief"
@@ -351,6 +365,8 @@ impl ImageRecipe {
                 || (self.cable_exit_width_mm == 0.0 && self.cable_exit_height_mm == 0.0))
             && (self.template_id.as_deref() == Some("X06")
                 || (self.light_strip_width_mm == 0.0 && self.light_strip_thickness_mm == 0.0))
+            && (self.template_id.as_deref() == Some("X06")
+                || (self.service_access_width_mm == 0.0 && self.service_access_height_mm == 0.0))
             && (self.template_id.as_deref() == Some("X01")
                 || (self.magnet_diameter_mm == 6.0
                     && self.magnet_depth_mm == 1.5
@@ -2802,6 +2818,8 @@ mod tests {
         assert_eq!(recipe.cable_exit_height_mm, 0.0);
         assert_eq!(recipe.light_strip_width_mm, 0.0);
         assert_eq!(recipe.light_strip_thickness_mm, 0.0);
+        assert_eq!(recipe.service_access_width_mm, 0.0);
+        assert_eq!(recipe.service_access_height_mm, 0.0);
     }
 
     #[test]
@@ -2834,15 +2852,24 @@ mod tests {
             "mounting_holes":true, "mount_hole_diameter_mm":2.4,
             "enclosure_depth_mm":15.0, "enclosure_wall_mm":2.4,
             "cable_exit_width_mm":8.0, "cable_exit_height_mm":5.0,
-            "light_strip_width_mm":8.0, "light_strip_thickness_mm":1.0
+            "light_strip_width_mm":8.0, "light_strip_thickness_mm":1.0,
+            "service_access_width_mm":24.0, "service_access_height_mm":8.0
         }))
         .unwrap();
         assert!(x06.valid());
         assert_eq!(x06.light_strip_width_mm, 8.0);
         assert_eq!(x06.light_strip_thickness_mm, 1.0);
+        assert_eq!(x06.service_access_width_mm, 24.0);
+        assert_eq!(x06.service_access_height_mm, 8.0);
         let mut invalid_channel = x06.clone();
         invalid_channel.light_strip_thickness_mm = 1.3;
         assert!(!invalid_channel.valid());
+        let mut unpaired_access = x06.clone();
+        unpaired_access.service_access_height_mm = 0.0;
+        assert!(!unpaired_access.valid());
+        let mut access_without_enclosure = x06.clone();
+        access_without_enclosure.enclosure_depth_mm = 0.0;
+        assert!(!access_without_enclosure.valid());
         let mut invalid = x06;
         invalid.enclosure_depth_mm = 3.0;
         assert!(!invalid.valid());
