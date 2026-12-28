@@ -66,8 +66,8 @@
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
   crates.io DNS blocked full metadata validation. Hosted Windows validation
-  run `52383743739` and Dependency audit run `52383743667` are running for
-  `020bbd4`; the previous X14 runs `52377396604` and `52377396638` passed.
+  run `52383743739` and Dependency audit run `52383743667` passed for
+  `020bbd4`; the previous X14 runs `52377396604` and `52377396638` also passed.
   Ruff is not a project dependency in the local service environment.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
