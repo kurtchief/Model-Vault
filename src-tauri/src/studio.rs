@@ -1752,6 +1752,52 @@ fn validate_edited_svg_source(source: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_svg_preview_input(source: &str, width_mm: f64) -> Result<(), String> {
+    if !width_mm.is_finite() || !(1.0..=500.0).contains(&width_mm) {
+        return Err("SVG preview width must be between 1 and 500 mm".into());
+    }
+    validate_edited_svg_source(Some(source))?;
+    if source.is_empty() {
+        return Err("SVG preview source cannot be empty".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn studio_preview_svg(
+    token: String,
+    svg_source: String,
+    width_mm: f64,
+) -> Result<Value, String> {
+    validate_svg_preview_input(&svg_source, width_mm)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        let bytes = svg_source.into_bytes();
+        if bytes.len() > 256 * 1024 {
+            return Err("SVG exceeds 256 KiB".into());
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        response_json(
+            client
+                .put(format!("{BASE}/artifacts/{hash}"))
+                .bearer_auth(&token)
+                .body(bytes)
+                .send()
+                .map_err(send_error)?,
+        )?;
+        response_json(
+            client
+                .post(format!("{BASE}/print/svg/preview"))
+                .bearer_auth(token)
+                .json(&json!({"sha256":hash,"width_mm":width_mm}))
+                .send()
+                .map_err(send_error)?,
+        )
+    })
+    .await
+    .map_err(db_err)?
+}
+
 #[tauri::command]
 pub async fn studio_extrude_svg(
     token: String,
@@ -2943,6 +2989,16 @@ mod tests {
         assert!(validate_edited_svg_source(Some(&at_limit)).is_ok());
         assert!(validate_edited_svg_source(Some(&over_limit)).is_err());
         assert!(validate_edited_svg_source(Some(&multibyte_over_limit)).is_err());
+    }
+
+    #[test]
+    fn svg_contour_preview_checks_source_bytes_and_width() {
+        assert!(validate_svg_preview_input("<svg/>", 1.0).is_ok());
+        assert!(validate_svg_preview_input("<svg/>", 500.0).is_ok());
+        assert!(validate_svg_preview_input("<svg/>", 0.99).is_err());
+        assert!(validate_svg_preview_input("<svg/>", f64::NAN).is_err());
+        assert!(validate_svg_preview_input("", 10.0).is_err());
+        assert!(validate_svg_preview_input(&"x".repeat(256 * 1024 + 1), 10.0).is_err());
     }
 
     #[test]

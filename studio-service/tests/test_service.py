@@ -890,6 +890,31 @@ def test_t54_plaque_fuses_disconnected_line_art_and_reports_bounded_dimensions(t
                            json={**recipe,"composition":"stencil","plaque_base_thickness_mm":2}).status_code == 422
 
 
+def test_svg_preview_returns_bounded_nested_contours_without_modifying_source(tmp_path):
+    source = (b'<svg viewBox="0 0 30 20"><rect width="30" height="20"/>'
+              b'<rect x="5" y="5" width="20" height="10"/>'
+              b'<rect x="10" y="8" width="10" height="4"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        response = client.post("/v1/print/svg/preview", headers=AUTH,
+                               json={"sha256":digest,"width_mm":30})
+        assert response.status_code == 200
+        preview = response.json()
+        assert preview["width_mm"] == 30
+        assert preview["height_mm"] == pytest.approx(20)
+        assert [contour["depth"] for contour in preview["contours"]] == [0, 1, 2]
+        assert [contour["parent"] for contour in preview["contours"]] == [None, 0, 1]
+        assert all(3 <= len(contour["points"]) <= 256 for contour in preview["contours"])
+        assert all(0 <= x <= 30 and 0 <= y <= 20
+                   for contour in preview["contours"] for x, y in contour["points"])
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+        malformed = upload(client, b'<svg><script>alert(1)</script></svg>')
+        assert client.post("/v1/print/svg/preview", headers=AUTH,
+                           json={"sha256":malformed,"width_mm":30}).status_code == 422
+        assert client.post("/v1/print/svg/preview", headers=AUTH,
+                           json={"sha256":digest,"width_mm":0.9}).status_code == 422
+
+
 def test_minimum_width_offset_rejects_thin_spur_and_keeps_rounded_contours(tmp_path):
     from meshory.svg_extrude import normalized_polygons, verify_minimum_feature_width
 

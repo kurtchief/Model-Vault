@@ -528,6 +528,27 @@ def normalized_polygons(source, width, cancelled):
     return polygons
 
 
+def inspect_svg_contours(source, width, cancelled=lambda: False):
+    """Return bounded, normalized contours for a safe client-side editor."""
+    if not math.isfinite(width) or not 1 <= width <= 500:
+        raise ValueError("SVG preview width must be between 1 and 500 mm")
+    polygons = normalized_polygons(source, width, cancelled)
+    parents, depths = _contour_depths(polygons)
+    maximum_y = max(point[1] for polygon in polygons for point in polygon)
+    return {
+        "width_mm": width,
+        "height_mm": maximum_y,
+        "contours": [
+            {
+                "points": [[round(x, 6), round(y, 6)] for x, y in polygon],
+                "depth": depths[index],
+                "parent": parents[index],
+            }
+            for index, polygon in enumerate(polygons)
+        ],
+    }
+
+
 def _contour_depths(polygons):
     """Return even-odd nesting depth for nonintersecting SVG contours."""
     areas = [abs(sum(polygon[i][0] * polygon[(i+1) % len(polygon)][1]

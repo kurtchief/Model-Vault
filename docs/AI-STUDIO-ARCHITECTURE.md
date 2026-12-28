@@ -69,8 +69,11 @@ before optional 3MF conversion. A raised plaque variant adds a 2 mm rectangular
 border around the line-art bounds and fuses the shapes into a backing plate,
 so separated contours form one printable body. Base thickness and raised-art
 height are bounded independently, and the report includes footprint, thickness
-and total height. Visual point/contour manipulation, stamp composition, and
-external slicer/print acceptance remain open.
+and total height. The local worker exposes a bounded SVG contour preview that
+returns parsed coordinates, nesting depth and parent links. In-app contour and
+point controls write a new polygon-only SVG copy; users can recheck it through
+the same restricted parser before extrusion. The selected input file remains
+unchanged. Stamp composition and external slicer/print acceptance remain open.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

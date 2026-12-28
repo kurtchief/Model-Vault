@@ -35,6 +35,8 @@ export function svgTemplateSettings(templateId:'X12'|'T27'|'T54',minimumFeatureW
  return {templateId,minimumFeatureWidthMm:templateId==='T54'?minimumFeatureWidthMm:null};
 }
 export type LineArtComposition='stencil'|'keychain'|'plaque';
+export type EditableSvgContour={points:[number,number][];depth:number;parent:number|null};
+export type EditableSvgPreview={width_mm:number;height_mm:number;contours:EditableSvgContour[]};
 export function validLineArtSettings(widthMm:number,minimumFeatureWidthMm:number,composition:LineArtComposition):boolean{
  if(!Number.isFinite(widthMm)||widthMm<1||widthMm>500||!Number.isFinite(minimumFeatureWidthMm)||
     minimumFeatureWidthMm<0.2||minimumFeatureWidthMm>10)return false;
@@ -48,6 +50,27 @@ export function validPlaqueSettings(baseThicknessMm:number,reliefHeightMm:number
  return Number.isFinite(baseThicknessMm)&&baseThicknessMm>=0.8&&baseThicknessMm<=5&&
   Number.isFinite(reliefHeightMm)&&reliefHeightMm>=0.2&&reliefHeightMm<=5&&
   baseThicknessMm+reliefHeightMm<=10;
+}
+export function moveSvgContour(contours:EditableSvgContour[],index:number,deltaX:number,deltaY:number):EditableSvgContour[]{
+ if(!Number.isInteger(index)||index<0||index>=contours.length||!Number.isFinite(deltaX)||!Number.isFinite(deltaY)||Math.abs(deltaX)>500||Math.abs(deltaY)>500)throw Error('Invalid SVG contour movement');
+ return contours.map((contour,i)=>i===index?{...contour,points:contour.points.map(([x,y])=>[x+deltaX,y+deltaY] as [number,number])}:contour);
+}
+export function moveSvgContourPoint(contours:EditableSvgContour[],contourIndex:number,pointIndex:number,x:number,y:number):EditableSvgContour[]{
+ if(!Number.isInteger(contourIndex)||contourIndex<0||contourIndex>=contours.length||!Number.isInteger(pointIndex)||pointIndex<0||pointIndex>=contours[contourIndex].points.length||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1000||Math.abs(y)>1000)throw Error('Invalid SVG point position');
+ return contours.map((contour,i)=>i===contourIndex?{...contour,points:contour.points.map((point,j)=>j===pointIndex?[x,y]:point)}:contour);
+}
+export function editableSvgSourceFromContours(contours:EditableSvgContour[]):string{
+ if(contours.length<1||contours.length>16||contours.some(contour=>contour.points.length<3||contour.points.length>256))throw Error('SVG editor requires 1–16 contours with 3–256 points each');
+ const points=contours.flatMap(contour=>contour.points);
+ if(points.some(([x,y])=>!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>1000||Math.abs(y)>1000))throw Error('SVG editor coordinates exceed supported bounds');
+ const minX=Math.min(...points.map(([x])=>x)),maxX=Math.max(...points.map(([x])=>x));
+ const minY=Math.min(...points.map(([,y])=>y)),maxY=Math.max(...points.map(([,y])=>y));
+ if(maxX-minX<0.000001||maxY-minY<0.000001)throw Error('SVG contours must have positive width and height');
+ const polygonMarkup=contours.map(contour=>`<polygon points="${contour.points.map(([x,y])=>`${x.toFixed(6)},${y.toFixed(6)}`).join(' ')}"/>`).join('');
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${(maxX-minX).toFixed(6)}" height="${(maxY-minY).toFixed(6)}" viewBox="${minX.toFixed(6)} ${minY.toFixed(6)} ${(maxX-minX).toFixed(6)} ${(maxY-minY).toFixed(6)}" fill-rule="evenodd">${polygonMarkup}</svg>`;
+}
+function editableContourPath(contour:EditableSvgContour):string{
+ return contour.points.map(([x,y],index)=>`${index===0?'M':'L'} ${x} ${y}`).join(' ')+' Z';
 }
 type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
 type SavedRecipe={id:string;name:string;version:number};
@@ -268,6 +291,15 @@ export function StudioWorkspace(){
  const [svgPath,setSvgPath]=useState('');
  const [svgSource,setSvgSource]=useState('');
  const [svgSourceEdited,setSvgSourceEdited]=useState(false);
+ const [svgContourPreview,setSvgContourPreview]=useState<EditableSvgPreview|null>(null);
+ const [svgContourPreviewSource,setSvgContourPreviewSource]=useState('');
+ const [svgContourPreviewWidth,setSvgContourPreviewWidth]=useState(0);
+ const [activeSvgContour,setActiveSvgContour]=useState(0);
+ const [activeSvgPoint,setActiveSvgPoint]=useState(0);
+ const [svgContourDeltaX,setSvgContourDeltaX]=useState(0);
+ const [svgContourDeltaY,setSvgContourDeltaY]=useState(0);
+ const [svgPointX,setSvgPointX]=useState(0);
+ const [svgPointY,setSvgPointY]=useState(0);
  const [plaqueBaseThickness,setPlaqueBaseThickness]=useState(1.6);
  const [workflowSvgPath,setWorkflowSvgPath]=useState('');
  const [rasterPath,setRasterPath]=useState('');
@@ -500,8 +532,24 @@ export function StudioWorkspace(){
    const value=await open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]});
    if(typeof value!=='string')return;
    setSvgPath(value);setSvgSourceEdited(false);
-   setSvgSource(await invoke<string>('studio_read_svg',{svgPath:value}));
+   setSvgSource(await invoke<string>('studio_read_svg',{svgPath:value}));setSvgContourPreview(null);setSvgContourPreviewSource('');
   }catch(e){setSvgPath('');setSvgSource('');setSvgSourceEdited(false);setError(String(e))}
+ }
+ async function previewSvgContours(){
+  if(!connected||!svgSource||!validEditableSvgSource(svgSource))return;
+  setBusy(true);setError('');try{
+   const preview=await invoke<EditableSvgPreview>('studio_preview_svg',{token,svgSource,widthMm:svgWidth});
+   setSvgContourPreview(preview);setSvgContourPreviewSource(svgSource);setSvgContourPreviewWidth(svgWidth);
+   setActiveSvgContour(0);setActiveSvgPoint(0);setSvgPointX(preview.contours[0]?.points[0]?.[0]??0);setSvgPointY(preview.contours[0]?.points[0]?.[1]??0);
+  }catch(e){setSvgContourPreview(null);setError(String(e))}finally{setBusy(false)}
+ }
+ function applySvgContourEdit(update:EditableSvgContour[]|(()=>EditableSvgContour[])){
+  try{
+   const next=typeof update==='function'?update():update;
+   const source=editableSvgSourceFromContours(next);
+   if(!validEditableSvgSource(source))throw Error('Edited SVG source must stay within 256 KiB');
+   setSvgSource(source);setSvgSourceEdited(true);setSvgContourPreview(null);setSvgContourPreviewSource('');setError('');
+  }catch(e){setError(String(e))}
  }
  async function extrudeSvg(){
   if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100||
@@ -933,9 +981,25 @@ export function StudioWorkspace(){
     <label>Composition<select value={lineArtComposition} onChange={e=>{const value=e.target.value as LineArtComposition;setLineArtComposition(value);setSvgHeight(value==='plaque'?0.8:3);if(value!=='plaque')setPlaqueBaseThickness(1.6)}}><option value="stencil">Stencil / line-art outline</option><option value="keychain">Keychain with 5 mm attachment hole</option><option value="plaque">Raised line-art plaque</option></select></label>
     {lineArtComposition==='keychain'&&<p>The worker adds a fused loop and connector. The source line art must form one connected body; inspect the hole and connector before printing.</p>}
     {lineArtComposition==='plaque'&&<><p>The artwork is raised over a rectangular fused base with a 2 mm border. The backing supports separated contours.</p><label>Base thickness (mm)<input type="number" min="0.8" max="5" step="0.1" value={plaqueBaseThickness} onChange={e=>setPlaqueBaseThickness(Number(e.target.value))}/></label></>}
-    <label>SVG path cleanup editor<textarea rows={8} spellCheck={false} value={svgSource} onChange={e=>{setSvgSource(e.target.value);setSvgSourceEdited(true)}} aria-label="Editable SVG source"/></label>
+    <label>SVG path cleanup editor<textarea rows={8} spellCheck={false} value={svgSource} onChange={e=>{setSvgSource(e.target.value);setSvgSourceEdited(true);setSvgContourPreview(null);setSvgContourPreviewSource('')}} aria-label="Editable SVG source"/></label>
     <p>Edit the selected SVG markup here before extrusion. Edits are size-bounded and still pass through the same supported SVG parser and minimum-width checks. The selected source file is left untouched.</p>
     {svgSourceEdited&&!validEditableSvgSource(svgSource)&&<p role="alert">Edited SVG source must contain text and stay within 256 KiB.</p>}
+    <button disabled={!connected||busy||!validEditableSvgSource(svgSource)} onClick={()=>void previewSvgContours()}>Preview editable contours</button>
+    {svgContourPreview&&svgContourPreviewSource===svgSource&&svgContourPreviewWidth===svgWidth&&<div className="svg-contour-editor">
+     <p>Parsed contour preview · {svgContourPreview.contours.length} contours · {svgContourPreviewWidth.toFixed(1)} mm wide. Select a contour or point, then apply bounded coordinate changes. Refresh the preview to recheck nesting.</p>
+     <svg role="img" aria-label="Parsed SVG line-art contour preview" viewBox={`0 0 ${svgContourPreview.width_mm} ${svgContourPreview.height_mm}`} width="100%" height="260" preserveAspectRatio="xMidYMid meet" style={{border:'1px solid var(--line)',borderRadius:8,background:'var(--bg)'}}>
+      <path d={svgContourPreview.contours.map(editableContourPath).join(' ')} fill="#d9e2f0" fillRule="evenodd"/>
+      {svgContourPreview.contours.map((contour,index)=><path key={`contour-${index}`} d={editableContourPath(contour)} fill="none" stroke={activeSvgContour===index?'#e76f00':'#285078'} strokeWidth="0.35" role="button" tabIndex={0} aria-label={`Select contour ${index+1}`} onClick={()=>{setActiveSvgContour(index);setActiveSvgPoint(0);setSvgPointX(contour.points[0]?.[0]??0);setSvgPointY(contour.points[0]?.[1]??0)}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setActiveSvgContour(index);setActiveSvgPoint(0);setSvgPointX(contour.points[0]?.[0]??0);setSvgPointY(contour.points[0]?.[1]??0)}}}/>)}
+      {svgContourPreview.contours[activeSvgContour]?.points.map(([x,y],index)=><circle key={`point-${index}`} cx={x} cy={y} r={0.45} fill={activeSvgPoint===index?'#e76f00':'#fff'} stroke="#16324f" strokeWidth="0.15" role="button" tabIndex={0} aria-label={`Select point ${index+1} of contour ${activeSvgContour+1}`} onClick={()=>{setActiveSvgPoint(index);setSvgPointX(x);setSvgPointY(y)}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setActiveSvgPoint(index);setSvgPointX(x);setSvgPointY(y)}}}/>)}
+     </svg>
+     <label>Contour<select value={activeSvgContour} onChange={event=>{const index=Number(event.target.value);const point=svgContourPreview.contours[index]?.points[0]??[0,0];setActiveSvgContour(index);setActiveSvgPoint(0);setSvgPointX(point[0]);setSvgPointY(point[1])}}>{svgContourPreview.contours.map((contour,index)=><option key={index} value={index}>Contour {index+1} · {contour.depth===0?'outer contour':contour.depth%2?'hole':'island'}</option>)}</select></label>
+     <label>Move selected contour X (mm)<input type="number" step="0.1" value={svgContourDeltaX} onChange={event=>setSvgContourDeltaX(Number(event.target.value))}/></label>
+     <label>Move selected contour Y (mm)<input type="number" step="0.1" value={svgContourDeltaY} onChange={event=>setSvgContourDeltaY(Number(event.target.value))}/></label>
+     <button disabled={svgContourDeltaX===0&&svgContourDeltaY===0} onClick={()=>applySvgContourEdit(()=>moveSvgContour(svgContourPreview.contours,activeSvgContour,svgContourDeltaX,svgContourDeltaY))}>Move selected contour</button>
+     <label>Selected point X (mm)<input type="number" step="0.1" value={svgPointX} onChange={event=>setSvgPointX(Number(event.target.value))}/></label>
+     <label>Selected point Y (mm)<input type="number" step="0.1" value={svgPointY} onChange={event=>setSvgPointY(Number(event.target.value))}/></label>
+     <button disabled={!svgContourPreview.contours[activeSvgContour]} onClick={()=>applySvgContourEdit(()=>moveSvgContourPoint(svgContourPreview.contours,activeSvgContour,activeSvgPoint,svgPointX,svgPointY))}>Set selected point</button>
+    </div>}
     <label>Minimum feature width (mm)<input type="number" min="0.2" max="10" step="0.1" value={minimumFeatureWidth} onChange={e=>setMinimumFeatureWidth(Number(e.target.value))}/></label></>}
    {!cutter&&<><label><input type="checkbox" checked={bridgeEnabled} onChange={e=>setBridgeEnabled(e.target.checked)}/> Connect nested stencil islands</label>
     {bridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={bridgeWidth} onChange={e=>setBridgeWidth(Number(e.target.value))}/></label>}

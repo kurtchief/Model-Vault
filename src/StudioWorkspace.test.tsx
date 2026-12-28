@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validEditableSvgSource, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validEditableSvgSource, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -86,6 +86,23 @@ describe('Studio workspace',()=>{
   expect(validPlaqueSettings(5,5.01)).toBe(false);
   expect(validPlaqueSettings(5,5)).toBe(true);
   expect(validPlaqueSettings(Number.NaN,1)).toBe(false);
+ });
+ it('moves selected T54 contours and points into a safe editable SVG copy',()=>{
+  const contours=[
+   {points:[[0,0],[20,0],[20,10],[0,10]] as [number,number][],depth:0,parent:null},
+   {points:[[5,2],[15,2],[15,8],[5,8]] as [number,number][],depth:1,parent:0},
+  ];
+  const moved=moveSvgContour(contours,1,1.5,-0.5);
+  expect(moved[0]).toEqual(contours[0]);
+  expect(moved[1].points[0]).toEqual([6.5,1.5]);
+  const reshaped=moveSvgContourPoint(moved,1,0,6.25,1.75);
+  expect(reshaped[1].points[0]).toEqual([6.25,1.75]);
+  const source=editableSvgSourceFromContours(reshaped);
+  expect(source).toContain('fill-rule="evenodd"');
+  expect((source.match(/<polygon /g)||[]).length).toBe(2);
+  expect(validEditableSvgSource(source)).toBe(true);
+  expect(()=>moveSvgContour(contours,2,1,0)).toThrow();
+  expect(()=>moveSvgContourPoint(contours,0,0,Infinity,0)).toThrow();
  });
  it('builds bounded settings for optional Blender mesh operations',()=>{
   expect(blenderEngineParameters('quad_remesh',{targetFaces:240})).toEqual({target_faces:240});

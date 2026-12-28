@@ -28,6 +28,7 @@ from .background_removal import BackgroundRemover
 from .comfy_image import ComfyImageProvider
 from .mesh_engines import discover_mesh_engines
 from .blender_adapter import blender_settings
+from .svg_extrude import inspect_svg_contours
 
 Digest = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{64}$")]
 JobId = Annotated[str, ApiPath(pattern=r"^[0-9a-f]{32}$")]
@@ -203,6 +204,12 @@ class SvgRequest(BaseModel):
                 or self.plaque_base_thickness_mm + self.height_mm > 10):
             raise ValueError("T54 plaque relief and base thickness exceed supported bounds")
         return self
+
+
+class SvgPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    width_mm: Annotated[float, Field(ge=1, le=500)]
 
 
 class RasterVectorRequest(RasterVectorRecipe):
@@ -547,6 +554,16 @@ def create_app(root: Path | None = None, token: str | None = None,
         if require_artifact(body.sha256).stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
         return queue.create({"operation":"svg_extrude", **body.model_dump(mode="json"), "output_format":output_format})
+
+    @app.post("/v1/print/svg/preview")
+    def preview_svg(body: SvgPreviewRequest):
+        source = require_artifact(body.sha256)
+        if source.stat().st_size > 256 * 1024:
+            raise HTTPException(413, "SVG exceeds 256 KiB")
+        try:
+            return inspect_svg_contours(source, body.width_mm)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
 
     @app.post("/v1/print/raster-vectorize", status_code=201)
     def raster_vectorize(body: RasterVectorRequest):

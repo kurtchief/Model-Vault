@@ -114,7 +114,7 @@ separately in the requirement and template registers.
 
 | Capability | Current implementation | Named consumers | Remaining gate |
 |---|---|---|---|
-| SVG parsing and extrusion | Bounded SVG geometry parser, Manifold booleans and closed STL/3MF export; T54 checks a requested width, accepts bounded editable SVG source, fuses a connected keychain loop, or raises line art over a rectangular backing with a 2 mm border. Plaques fuse separated contours and report bounds and thickness | P31, X10, X12, T27, T54 | Unit-bearing path data, text and broader SVG support; T54 visual point/contour editing and plaque/stamp composition; slicer checks |
+| SVG parsing and extrusion | Bounded SVG geometry parser, Manifold booleans and closed STL/3MF export; T54 checks a requested width, previews parser-derived contour points and nesting, accepts bounded point/contour edits as a revalidated SVG copy, fuses a connected keychain loop, or raises line art over a rectangular backing with a 2 mm border. Plaques fuse separated contours and report bounds and thickness | P31, X10, X12, T27, T54 | Unit-bearing path data, text and broader SVG support; T54 stamp composition and external slicer checks |
 | Raster-to-vector | Thresholding, component filtering, simplification and deterministic polygon SVG | X12, T54 | More image formats and external print acceptance |
 | Parametric geometry | CPU primitives and dimensioned profile builders | X02, X05, X09, X10, X11, X14, X15 | Remaining template shapes and physical fit |
 | Text and font processing | Explicit licensed font masks with glyph checks and raised/recessed relief | X01, X02, X03, X04, X05, X09, T28 | Vector font outlines, more fonts/languages and curved-surface text |
