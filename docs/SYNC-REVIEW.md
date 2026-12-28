@@ -1,5 +1,45 @@
 # GitHub synchronization review
 
+## Stage B X10 SVG profile input — 2026-12-28
+
+The X10 spacer now accepts an optional bounded SVG cross-section with exactly
+one enclosing contour and one near-circular through-bore. The requested profile
+width scales the outline; bore diameter must match nominal bore plus diametral
+clearance within the configured tolerance, and the nearest wall must remain at
+least 0.8 mm. The generated closed STL reports measured bounds, bore and wall
+dimensions and the SVG digest. The same STL can be packaged as millimeter 3MF.
+SVG profile plus flange is rejected; legacy cylindrical and flanged recipes
+retain their defaults. The native command checks regular-file status, extension
+and size before uploading. The backend validates the geometry before queueing.
+STEP input and physical fit remain open.
+
+Outgoing source and tests: `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/print_primitives.py`,
+`studio-service/meshory/queue.py`, new `studio-service/meshory/svg_spacer.py`,
+and `studio-service/tests/test_service.py`. Register updates are in
+`docs/TEMPLATE-CATALOG.md`, `docs/AI-STUDIO-REQUIREMENTS.md` and
+`docs/STAGE-B-COMPLETION.md`; this checkpoint and live status are recorded in
+`docs/PROGRESS.md`. User-owned untracked `artifacts/` is excluded.
+
+Validation passed: full Studio suite 251/251 in 356.54 seconds using
+`--basetemp studio-service/.venv/.pytest-x10-full`; focused X10 spacer/profile
+tests 5/5 (136 deselected); Vitest 156/156; `npm run build`; `cargo fmt
+--check`; and the targeted Rust spacer recipe test 1/1. The first full service
+run with pytest's default temp base had seven artifact publication failures at
+Windows `os.replace`; the source temporary remained present and a target path
+was 267 characters, exceeding this process's path limit. The same seven tests
+plus the X10 cases passed 9/9 with a shorter base, followed by the clean full
+suite. This is an invocation-path limitation and did not require application
+changes. Optional engine execution, real AI inference, slicer use and physical
+fit are not claimed.
+
+Commit `fac8a3b` (`feat(studio): add SVG profile spacers`) is committed locally.
+Before publication, fetch the development remote, review any divergence and
+the outgoing file inventory, push only this public-safe reviewed content via
+the authorized normal Git workflow, refresh draft PR #1 and inspect hosted
+checks. Do not retry the earlier denied `create_blob` action.
+
 ## Stage B E04/E14 checked Latin font coverage — 2026-12-28
 
 The shared licensed-font renderer now accepts Basic Latin plus precomposed
