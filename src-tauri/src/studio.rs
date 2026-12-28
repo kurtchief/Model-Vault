@@ -459,6 +459,12 @@ pub enum PrintRecipe {
         nominal_bore: f64,
         clearance: f64,
         height: f64,
+        #[serde(default)]
+        flange_diameter: f64,
+        #[serde(default = "default_spacer_flange_height")]
+        flange_height: f64,
+        #[serde(default)]
+        profile_svg_sha256: Option<String>,
     },
     #[serde(rename = "decorative_insert")]
     DecorativeInsert {
@@ -482,6 +488,10 @@ fn raised_text_style() -> String {
 
 fn default_art_relief() -> f64 {
     1.0
+}
+
+fn default_spacer_flange_height() -> f64 {
+    2.0
 }
 
 fn default_phone_fit_clearance() -> f64 {
@@ -660,6 +670,9 @@ impl PrintRecipe {
                 nominal_bore,
                 clearance,
                 height,
+                flange_diameter,
+                flange_height,
+                profile_svg_sha256,
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 let bore = nominal_bore + clearance;
@@ -667,8 +680,15 @@ impl PrintRecipe {
                     && range(nominal_bore, 1.0, 100.0)
                     && range(clearance, -0.2, 1.5)
                     && range(height, 1.0, 100.0)
+                    && range(flange_diameter, 0.0, 200.0)
+                    && range(flange_height, 0.8, 10.0)
                     && bore >= 1.0
                     && (outer_diameter - bore) / 2.0 >= 0.8
+                    && (flange_diameter == 0.0
+                        || (flange_diameter >= outer_diameter + 2.0
+                            && (flange_diameter - bore) / 2.0 >= 1.0))
+                    && profile_svg_sha256.as_deref().is_none_or(valid_digest)
+                    && (profile_svg_sha256.is_none() || flange_diameter == 0.0)
             }
             Self::DecorativeInsert {
                 opening_width,
@@ -2084,6 +2104,7 @@ pub async fn studio_create_print(
     recipe: PrintRecipe,
     output_format: Option<String>,
     image_path: Option<String>,
+    profile_svg_path: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let requested_format = print_format(output_format)?;
@@ -2104,74 +2125,120 @@ pub async fn studio_create_print(
     if !recipe.clone().valid() {
         return Err("Invalid print dimensions".into());
     }
+    if image_path.is_some() && profile_svg_path.is_some() {
+        return Err("Choose either an image or an SVG print profile".into());
+    }
     let submitted_recipe = recipe.clone();
-    let (result, image_sha256) = tauri::async_runtime::spawn_blocking(move || {
-        let client = client(&token)?;
-        let mut submitted_recipe = submitted_recipe;
-        let image_sha256 = if let Some(image_path) = image_path {
-            if !matches!(
-                &submitted_recipe,
-                PrintRecipe::Coaster { .. } | PrintRecipe::Keychain { .. }
-            ) {
-                return Err(
-                    "Artwork relief is supported only for X02 keychains and X05 coasters".into(),
-                );
-            }
-            let image_path = Path::new(&image_path);
-            let metadata = super::file_safety::regular(image_path)?;
-            if metadata.len() > 64 * 1024 * 1024
-                || !image_path.extension().is_some_and(|extension| {
-                    extension.eq_ignore_ascii_case("png")
-                        || extension.eq_ignore_ascii_case("jpg")
-                        || extension.eq_ignore_ascii_case("jpeg")
-                })
-            {
-                return Err("Choose a PNG or JPEG image up to 64 MiB".into());
-            }
-            let mut bytes = Vec::new();
-            fs::File::open(image_path)
-                .map_err(db_err)?
-                .take(64 * 1024 * 1024 + 1)
-                .read_to_end(&mut bytes)
-                .map_err(db_err)?;
-            if bytes.len() > 64 * 1024 * 1024
-                || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n")
-                    || bytes.starts_with(&[0xff, 0xd8, 0xff]))
-            {
-                return Err("Invalid PNG or JPEG image".into());
-            }
-            let digest = format!("{:x}", Sha256::digest(&bytes));
-            response_json(
+    let (result, image_sha256, profile_svg_sha256, submitted_recipe) =
+        tauri::async_runtime::spawn_blocking(move || {
+            let client = client(&token)?;
+            let mut submitted_recipe = submitted_recipe;
+            let image_sha256 = if let Some(image_path) = image_path {
+                if !matches!(
+                    &submitted_recipe,
+                    PrintRecipe::Coaster { .. } | PrintRecipe::Keychain { .. }
+                ) {
+                    return Err(
+                        "Artwork relief is supported only for X02 keychains and X05 coasters"
+                            .into(),
+                    );
+                }
+                let image_path = Path::new(&image_path);
+                let metadata = super::file_safety::regular(image_path)?;
+                if metadata.len() > 64 * 1024 * 1024
+                    || !image_path.extension().is_some_and(|extension| {
+                        extension.eq_ignore_ascii_case("png")
+                            || extension.eq_ignore_ascii_case("jpg")
+                            || extension.eq_ignore_ascii_case("jpeg")
+                    })
+                {
+                    return Err("Choose a PNG or JPEG image up to 64 MiB".into());
+                }
+                let mut bytes = Vec::new();
+                fs::File::open(image_path)
+                    .map_err(db_err)?
+                    .take(64 * 1024 * 1024 + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(db_err)?;
+                if bytes.len() > 64 * 1024 * 1024
+                    || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+                        || bytes.starts_with(&[0xff, 0xd8, 0xff]))
+                {
+                    return Err("Invalid PNG or JPEG image".into());
+                }
+                let digest = format!("{:x}", Sha256::digest(&bytes));
+                response_json(
+                    client
+                        .put(format!("{BASE}/artifacts/{digest}"))
+                        .bearer_auth(&token)
+                        .body(bytes)
+                        .send()
+                        .map_err(send_error)?,
+                )?;
+                match &mut submitted_recipe {
+                    PrintRecipe::Coaster { image_sha256, .. }
+                    | PrintRecipe::Keychain { image_sha256, .. } => {
+                        *image_sha256 = Some(digest.clone())
+                    }
+                    _ => unreachable!("recipe kind checked above"),
+                }
+                Some(digest)
+            } else {
+                None
+            };
+            let profile_svg_sha256 = if let Some(profile_svg_path) = profile_svg_path {
+                if !matches!(&submitted_recipe, PrintRecipe::Spacer { .. }) {
+                    return Err("SVG profiles are supported only for X10 spacers".into());
+                }
+                let profile_path = Path::new(&profile_svg_path);
+                let metadata = super::file_safety::regular(profile_path)?;
+                if metadata.len() > 256 * 1024
+                    || !profile_path
+                        .extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
+                {
+                    return Err("Choose an SVG profile up to 256 KiB".into());
+                }
+                let mut bytes = Vec::new();
+                fs::File::open(profile_path)
+                    .map_err(db_err)?
+                    .take(256 * 1024 + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(db_err)?;
+                if bytes.len() > 256 * 1024 {
+                    return Err("SVG profile exceeds 256 KiB".into());
+                }
+                let digest = format!("{:x}", Sha256::digest(&bytes));
+                response_json(
+                    client
+                        .put(format!("{BASE}/artifacts/{digest}"))
+                        .bearer_auth(&token)
+                        .body(bytes)
+                        .send()
+                        .map_err(send_error)?,
+                )?;
+                match &mut submitted_recipe {
+                    PrintRecipe::Spacer {
+                        profile_svg_sha256, ..
+                    } => *profile_svg_sha256 = Some(digest.clone()),
+                    _ => unreachable!("recipe kind checked above"),
+                }
+                Some(digest)
+            } else {
+                None
+            };
+            let response = response_json(
                 client
-                    .put(format!("{BASE}/artifacts/{digest}"))
-                    .bearer_auth(&token)
-                    .body(bytes)
+                    .post(format!("{BASE}/print/primitives?format={format}"))
+                    .bearer_auth(token)
+                    .json(&submitted_recipe)
                     .send()
                     .map_err(send_error)?,
             )?;
-            match &mut submitted_recipe {
-                PrintRecipe::Coaster { image_sha256, .. }
-                | PrintRecipe::Keychain { image_sha256, .. } => {
-                    *image_sha256 = Some(digest.clone())
-                }
-                _ => unreachable!("recipe kind checked above"),
-            }
-            Some(digest)
-        } else {
-            None
-        };
-        let response = response_json(
-            client
-                .post(format!("{BASE}/print/primitives?format={format}"))
-                .bearer_auth(token)
-                .json(&submitted_recipe)
-                .send()
-                .map_err(send_error)?,
-        )?;
-        Ok::<_, String>((response, image_sha256))
-    })
-    .await
-    .map_err(db_err)??;
+            Ok::<_, String>((response, image_sha256, profile_svg_sha256, submitted_recipe))
+        })
+        .await
+        .map_err(db_err)??;
     let job_id = result["id"]
         .as_str()
         .filter(|id| valid_id(id))
@@ -2182,8 +2249,8 @@ pub async fn studio_create_print(
         .ok_or("Invalid recipe checksum")?;
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'create_print',?3)",
-        params![job_id,source_hash,json!({"recipe":recipe,"format":format,
-            "image_sha256":image_sha256}).to_string()]).map_err(db_err)?;
+        params![job_id,source_hash,json!({"recipe":submitted_recipe,"format":format,
+            "image_sha256":image_sha256,"profile_svg_sha256":profile_svg_sha256}).to_string()]).map_err(db_err)?;
     Ok(result)
 }
 
@@ -2498,6 +2565,40 @@ mod tests {
         }))
         .unwrap();
         assert!(!invalid_logo_fit.valid());
+    }
+
+    #[test]
+    fn spacer_recipe_keeps_legacy_defaults_and_validates_sketch_profiles() {
+        let legacy: PrintRecipe = serde_json::from_value(json!({
+            "shape":"spacer", "outer_diameter":12, "nominal_bore":6,
+            "clearance":0.2, "height":8
+        }))
+        .unwrap();
+        assert!(legacy.valid());
+
+        let profile: PrintRecipe = serde_json::from_value(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8, "flange_diameter":0,
+            "flange_height":2,
+            "profile_svg_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }))
+        .unwrap();
+        assert!(profile.valid());
+
+        let bad_digest: PrintRecipe = serde_json::from_value(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8, "profile_svg_sha256":"not-a-digest"
+        }))
+        .unwrap();
+        assert!(!bad_digest.valid());
+
+        let profile_with_flange: PrintRecipe = serde_json::from_value(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8, "flange_diameter":44,
+            "profile_svg_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }))
+        .unwrap();
+        assert!(!profile_with_flange.valid());
     }
 
     #[test]

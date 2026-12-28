@@ -18,7 +18,8 @@ from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue, QueueCapacityError
 from .models import registry as provider_registry
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
-from .print_primitives import Coaster, Keychain, Primitive
+from .print_primitives import Coaster, Keychain, Primitive, Spacer
+from .svg_spacer import inspect_svg_spacer_profile
 from .image_tools import ImageRecipe
 from .font_masks import font_catalog
 from .raster_vector import RasterVectorRecipe
@@ -465,6 +466,15 @@ def create_app(root: Path | None = None, token: str | None = None,
             raise HTTPException(422, "Multicolor signs require 3MF output")
         if isinstance(body, (Coaster, Keychain)) and body.image_sha256 is not None:
             require_artifact(body.image_sha256)
+        if isinstance(body, Spacer) and body.profile_svg_sha256 is not None:
+            profile = require_artifact(body.profile_svg_sha256)
+            if profile.stat().st_size > 256 * 1024:
+                raise HTTPException(413, "SVG spacer profile exceeds 256 KiB")
+            try:
+                inspect_svg_spacer_profile(profile, body.outer_diameter,
+                                           body.nominal_bore, body.clearance)
+            except ValueError as error:
+                raise HTTPException(422, str(error)) from None
         recipe = body.model_dump(mode="json")
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()

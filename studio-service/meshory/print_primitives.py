@@ -154,6 +154,7 @@ class Spacer(BaseModel):
     height: Annotated[float, Field(ge=1, le=100)]
     flange_diameter: Annotated[float, Field(ge=0, le=200)] = 0
     flange_height: Annotated[float, Field(ge=0.8, le=10)] = 2
+    profile_svg_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
 
     @model_validator(mode="after")
     def wall_fits(self):
@@ -164,6 +165,8 @@ class Spacer(BaseModel):
             raise ValueError("Flange diameter must exceed spacer diameter by at least 2 mm")
         if self.flange_diameter and (self.flange_diameter - bore)/2 < 1:
             raise ValueError("Flange needs at least 1 mm of radial material around the bore")
+        if self.profile_svg_sha256 is not None and self.flange_diameter:
+            raise ValueError("SVG spacer profiles do not support an additional flange")
         return self
 
 
@@ -295,7 +298,8 @@ def primitive_triangles(recipe):
 
 
 def create_primitive(recipe: dict, destination: Path, progress, cancelled,
-                    image_source: Path | None = None):
+                    image_source: Path | None = None,
+                    profile_svg_source: Path | None = None):
     if recipe["shape"] == "trophy":
         return create_trophy(recipe, destination, progress, cancelled)
     if recipe["shape"] == "gridfinity":
@@ -304,6 +308,11 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         return create_multicolor_sign(recipe, destination, progress, cancelled)
     if recipe["shape"] == "nameplate":
         return create_nameplate(recipe, destination, progress, cancelled)
+    if recipe["shape"] == "spacer" and recipe.get("profile_svg_sha256"):
+        if profile_svg_source is None:
+            raise ValueError("SVG spacer profile source is unavailable")
+        from .svg_spacer import create_svg_spacer
+        return create_svg_spacer(recipe, profile_svg_source, destination, progress, cancelled)
     if recipe["shape"] == "text_3d":
         return write_text_relief(recipe, destination, progress, cancelled, "T28")
     if recipe["shape"] == "decorative_insert":

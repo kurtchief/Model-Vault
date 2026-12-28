@@ -833,8 +833,11 @@ class Queue:
                 else:
                     image_sha256 = request["recipe"].get("image_sha256")
                     image_source = self.artifact_store.root / image_sha256 if image_sha256 else None
+                    profile_sha256 = request["recipe"].get("profile_svg_sha256")
+                    profile_svg_source = self.artifact_store.root / profile_sha256 if profile_sha256 else None
                     result = create_primitive(request["recipe"], temp, progress, cancelled,
-                                              image_source=image_source)
+                                              image_source=image_source,
+                                              profile_svg_source=profile_svg_source)
             elif request["operation"] in ("image_edit", "image_relief"):
                 if request["recipe"]["operation"] == "remove_background":
                     if self.background_remover is None:

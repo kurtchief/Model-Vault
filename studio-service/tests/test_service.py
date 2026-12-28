@@ -3243,6 +3243,100 @@ def test_spacer_optional_flange_is_fused_and_reports_fit_envelope(tmp_path):
         assert bounds == pytest.approx([24,24,10])
 
 
+def test_svg_spacer_profile_is_bounded_closed_and_preserved(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+
+    svg_bytes = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">'
+                 b'<rect x="0" y="0" width="120" height="80"/>'
+                 b'<circle cx="15" cy="40" r="10"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, svg_bytes)
+        recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+                  "clearance":0.2, "height":8, "profile_svg_sha256":digest}
+        response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["template"] == "X10" and result["closed_manifold_output"]
+        assert result["dimensions_mm"] == pytest.approx([36,24,8])
+        fit = result["fit_report"]
+        assert fit["profile_svg_sha256"] == digest
+        assert fit["profile_width_mm"] == pytest.approx(36)
+        assert fit["profile_depth_mm"] == pytest.approx(24)
+        assert fit["target_bore_diameter_mm"] == pytest.approx(6)
+        assert fit["bore_diameter_mm"] == pytest.approx(6, abs=0.03)
+        assert fit["radial_wall_mm"] == pytest.approx(1.5, abs=0.04)
+        assert fit["overall_envelope_mm"] == pytest.approx([36,24,8])
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":result["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+        assert report["dimensions_mm"] == pytest.approx([36,24,8])
+
+        package_response = client.post("/v1/print/primitives?format=3mf",
+                                       headers=AUTH, json=recipe)
+        package_job = wait_for(client, package_response.json()["id"])
+        assert package_job["status"] == "completed", package_job["error"]
+        package = client.get("/v1/artifacts/" + package_job["result"]["sha256"],
+                             headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            model = ET.fromstring(archive.read("3D/3dmodel.model"))
+        namespace = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        vertices = model.findall(".//m:vertex", namespace)
+        bounds = [max(float(vertex.attrib[axis]) for vertex in vertices)
+                  - min(float(vertex.attrib[axis]) for vertex in vertices)
+                  for axis in ("x", "y", "z")]
+        assert model.attrib["unit"] == "millimeter"
+        assert bounds == pytest.approx([36,24,8])
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == svg_bytes
+
+
+def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+                  "clearance":0.2, "height":8}
+        wrong_bore = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/>'
+                                  b'<circle cx="15" cy="40" r="9"/></svg>')
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"profile_svg_sha256":wrong_bore}).status_code == 422
+        three_contours = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/>'
+                                      b'<circle cx="15" cy="40" r="10"/>'
+                                      b'<rect x="80" y="20" width="10" height="10"/></svg>')
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"profile_svg_sha256":three_contours}).status_code == 422
+        no_bore = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/></svg>')
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"profile_svg_sha256":no_bore}).status_code == 422
+        valid_profile = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/>'
+                                     b'<circle cx="15" cy="40" r="10"/></svg>')
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"profile_svg_sha256":valid_profile,
+                                 "flange_diameter":44}).status_code == 422
+        oversized = upload(client, b"<svg/>" + b" " * (256 * 1024))
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"profile_svg_sha256":oversized}).status_code == 413
+        valid_profile = (b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/>'
+                         b'<circle cx="15" cy="40" r="10"/></svg>')
+        source_path = tmp_path / "preserved-profile.svg"
+        source_path.write_bytes(valid_profile)
+        source_digest = hashlib.sha256(valid_profile).hexdigest()
+        source_recipe = {**recipe, "profile_svg_sha256":source_digest}
+        existing = tmp_path / "existing-profile-output.stl"
+        existing.write_bytes(b"keep existing output")
+        with pytest.raises(FileExistsError):
+            create_primitive(source_recipe, existing, lambda _: None, lambda: False,
+                             profile_svg_source=source_path)
+        assert existing.read_bytes() == b"keep existing output"
+
+        cancelled_output = tmp_path / "cancelled-profile-output.stl"
+        with pytest.raises(Cancelled):
+            create_primitive(source_recipe, cancelled_output, lambda _: None,
+                             lambda: True, profile_svg_source=source_path)
+        assert not cancelled_output.exists()
+
+
 def test_spacer_cancellation_removes_partial_output(tmp_path):
     destination = tmp_path / "cancelled-flanged-spacer.stl"
     with pytest.raises(Cancelled):

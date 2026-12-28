@@ -10,12 +10,14 @@ type Job={id:string;batch_id?:string|null;status:string;progress:number;request:
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
-type SpacerFitReport={outer_diameter_mm:number;nominal_bore_mm:number;bore_diameter_mm:number;radial_wall_mm:number;diametral_clearance_mm:number;flange_diameter_mm:number|null;flange_height_mm:number;overall_envelope_mm:number[];overall_height_mm:number};
+type SpacerFitReport={outer_diameter_mm?:number;profile_width_mm?:number;profile_depth_mm?:number;nominal_bore_mm:number;bore_diameter_mm:number;target_bore_diameter_mm?:number;radial_wall_mm:number;diametral_clearance_mm:number;flange_diameter_mm:number|null;flange_height_mm:number;overall_envelope_mm:number[];overall_height_mm:number;profile_svg_sha256?:string};
 function spacerFitSummary(value:unknown){
  const report=value as Partial<SpacerFitReport>|null|undefined;
  if(!report||typeof report.bore_diameter_mm!=='number'||typeof report.nominal_bore_mm!=='number'||typeof report.radial_wall_mm!=='number'||typeof report.diametral_clearance_mm!=='number'||!report.overall_envelope_mm)return null;
+ const profile=typeof report.profile_width_mm==='number'&&typeof report.profile_depth_mm==='number';
  const flange=typeof report.flange_diameter_mm==='number'?`${report.flange_diameter_mm.toFixed(1)} mm flange · ${report.flange_height_mm?.toFixed(1)} mm tall`:'no flange';
- return <p>Replacement spacer fit report · {report.outer_diameter_mm?.toFixed(1)} mm outer diameter · {report.nominal_bore_mm.toFixed(2)} mm nominal bore → {report.bore_diameter_mm.toFixed(2)} mm target bore with {report.diametral_clearance_mm>=0?'+':''}{report.diametral_clearance_mm.toFixed(2)} mm diametral clearance · {report.radial_wall_mm.toFixed(2)} mm radial wall · {flange} · overall {report.overall_envelope_mm.map(value=>value.toFixed(2)).join(' × ')} mm. Declared dimensions only; verify mating fit with a test print.</p>;
+ const body=profile?`SVG profile ${report.profile_width_mm!.toFixed(1)} × ${report.profile_depth_mm!.toFixed(1)} mm`:`${report.outer_diameter_mm?.toFixed(1)} mm outer diameter`;
+ return <p>Replacement spacer fit report · {body} · {report.nominal_bore_mm.toFixed(2)} mm nominal bore → {report.bore_diameter_mm.toFixed(2)} mm measured bore (target {report.target_bore_diameter_mm?.toFixed(2)??(report.nominal_bore_mm+report.diametral_clearance_mm).toFixed(2)} mm) with {report.diametral_clearance_mm>=0?'+':''}{report.diametral_clearance_mm.toFixed(2)} mm diametral clearance · {report.radial_wall_mm.toFixed(2)} mm minimum radial wall · {flange} · overall {report.overall_envelope_mm.map(value=>value.toFixed(2)).join(' × ')} mm. Declared dimensions only; verify mating fit with a test print.</p>;
 }
 type FontChoice={id:string;name:string;family:string;license:string;source:string;weight:number};
 export function filterPrintTemplates(templates:PrintTemplate[],query:string,favorites:string[],favoritesOnly:boolean){
@@ -203,6 +205,7 @@ export function StudioWorkspace(){
  const [keyHole,setKeyHole]=useState(4);
  const [keyEdge,setKeyEdge]=useState(2);
  const [outerDiameter,setOuterDiameter]=useState(12);
+ const [spacerProfileSvgPath,setSpacerProfileSvgPath]=useState('');
  const [spacerFlangeDiameter,setSpacerFlangeDiameter]=useState(0);
  const [spacerFlangeHeight,setSpacerFlangeHeight]=useState(2);
  const [nominalBore,setNominalBore]=useState(6);
@@ -453,7 +456,8 @@ export function StudioWorkspace(){
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat,
-    imagePath:shape==='coaster'&&coasterArtPath?coasterArtPath:shape==='keychain'&&keychainArtPath?keychainArtPath:null});await refreshJobs();setSection('Processing Center');
+    imagePath:shape==='coaster'&&coasterArtPath?coasterArtPath:shape==='keychain'&&keychainArtPath?keychainArtPath:null,
+    profileSvgPath:shape==='spacer'&&spacerProfileSvgPath?spacerProfileSvgPath:null});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function extrudeSvg(){
@@ -775,10 +779,13 @@ export function StudioWorkspace(){
      <label>Floor thickness (mm)<input type="number" min="0.8" max="3" step="0.1" value={gridFloorMm} onChange={e=>setGridFloorMm(Number(e.target.value))}/></label>
      <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label>
      <label><input type="checkbox" checked={gridScrewHoles} onChange={e=>setGridScrewHoles(e.target.checked)}/> Add optional M3 screw bores (3 mm × 6 mm)</label></>:
-     shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print.</p>
-     {([['Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
-     <label>Optional flange diameter (mm; 0 disables)<input type="number" min="0" max="200" step="any" value={spacerFlangeDiameter} onChange={e=>setSpacerFlangeDiameter(Number(e.target.value))}/></label>
-     {spacerFlangeDiameter>0&&<label>Flange height (mm)<input type="number" min="0.8" max="10" step="any" value={spacerFlangeHeight} onChange={e=>setSpacerFlangeHeight(Number(e.target.value))}/></label>}</>:
+     shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print. Optional SVG profiles use the selected width as the profile width and must contain one closed outer contour and one circular bore.</p>
+     {([[spacerProfileSvgPath?'Profile width (mm)':'Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'SVG spacer profile',extensions:['svg']}]}).then(value=>{if(typeof value==='string'){setSpacerProfileSvgPath(value);setSpacerFlangeDiameter(0)}}).catch(e=>setError(String(e)))}>Choose SVG profile</button>
+     <p>{spacerProfileSvgPath?spacerProfileSvgPath.split(/[\\/]/).pop():'No SVG profile selected'}</p>
+     {spacerProfileSvgPath&&<button className="secondary" onClick={()=>setSpacerProfileSvgPath('')}>Clear SVG profile</button>}
+     {!spacerProfileSvgPath&&<><label>Optional flange diameter (mm; 0 disables)<input type="number" min="0" max="200" step="any" value={spacerFlangeDiameter} onChange={e=>setSpacerFlangeDiameter(Number(e.target.value))}/></label>
+     {spacerFlangeDiameter>0&&<label>Flange height (mm)<input type="number" min="0.8" max="10" step="any" value={spacerFlangeHeight} onChange={e=>setSpacerFlangeHeight(Number(e.target.value))}/></label>}</>}</>:
      shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>{shape==='decorative_insert'?'Opening depth':'Depth'} (mm)<input type="number" min={shape==='multicolor_sign'?15:shape==='decorative_insert'?10:shape==='nameplate'||shape==='text_3d'?8:0.01} max={shape==='multicolor_sign'||shape==='nameplate'||shape==='text_3d'?150:shape==='decorative_insert'?300:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
     <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:0.01} max={shape==='coaster'?150:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
