@@ -2813,3 +2813,36 @@ fast-forward to `67f31b9`; no force push or alternate blob route was used. The
 draft PR #1 body was updated to the T54 implementation and exact local test
 results. Hosted Windows validation run `52391117405` and Dependency audit run
 `52391117438` started for `67f31b9` and were still in progress when recorded.
+
+## B6-T55 grayscale relief — 2026-12-28
+
+The validated T55 implementation is `b28e92e`; its progress checkpoint is
+`0b1a765`, protected at `refs/codex/recovery-stageb-t55`. The local service
+reuses the bounded grayscale height field, writes STL or 3MF, and reports
+aspect-preserving dimensions, base thickness, relief amplitude, sampled
+surface-height range, maximum configured height, grid and pitch. It is labeled
+as deterministic grayscale 2.5D; hidden photo depth is not inferred. T55 stays
+partial pending learned depth estimation and external slicer acceptance.
+
+Public-safe outgoing inventory reviewed for this increment:
+
+- `studio-service/meshory/image_tools.py`, `studio-service/meshory/print_gallery.py`
+- `studio-service/tests/test_service.py`
+- `src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`
+- `docs/AI-STUDIO-ARCHITECTURE.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+  `docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
+  `docs/PROGRESS.md`, `docs/SYNC-REVIEW.md`
+
+Focused service regressions passed 14/14 in 28.91 seconds; Studio UI tests
+passed 6/6; the production frontend build passed with the existing OCCT
+externalization and large-chunk warnings. IPC/CSP checks passed with 176
+commands, 211 literal payloads, 26 typed-helper payloads and no dynamic calls
+requiring review. `git diff --check` passed. No Rust or IPC interface changed.
+No inferred-depth model, GPU inference, slicer result or physical acceptance is
+claimed. The user-owned `artifacts/` directory is untracked and excluded.
+
+Before publication, `git fetch origin` found `origin/codex/meshory-development`
+at `d0b7a5a` with 0 remote-only and 2 local commits ahead. The outgoing files
+were reviewed and contain no generated artifacts or credentials. Publish only
+through the ordinary fast-forward Git workflow; do not use the previously
+denied `create_blob` action. Draft PR #1 remains open and unmerged.
