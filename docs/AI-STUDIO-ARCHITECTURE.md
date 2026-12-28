@@ -61,9 +61,12 @@ topology, or maximum sampled boundary deviation over 0.01 mm fail the job.
 Generated island bridges must also meet the requested width. Users can retain
 stencil output or compose a single connected body with a fused 5 mm keychain
 hole, at least 3 mm ring/connector width, and explicit bounds and attachment
-dimensions. The durable result records the selected composition and width
-report before optional 3MF conversion. Plaque/stamp composition, interactive
-path cleanup, and external slicer/print acceptance remain open.
+dimensions. The UI loads bounded UTF-8 SVG into an editable source panel; the
+Tauri bridge sends edited bytes as a bounded derived copy and never writes over
+the selected file. Every edit still passes through the same restricted SVG
+parser. The durable result records the selected composition and width report
+before optional 3MF conversion. Plaque/stamp composition, visual point/contour
+manipulation, and external slicer/print acceptance remain open.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

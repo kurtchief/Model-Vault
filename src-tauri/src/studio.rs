@@ -1723,6 +1723,36 @@ pub async fn studio_generate(
 }
 
 #[tauri::command]
+pub fn studio_read_svg(svg_path: String) -> Result<String, String> {
+    let path = Path::new(&svg_path);
+    let metadata = super::file_safety::regular(path)?;
+    if metadata.len() > 256 * 1024
+        || !path
+            .extension()
+            .is_some_and(|value| value.eq_ignore_ascii_case("svg"))
+    {
+        return Err("Choose an SVG up to 256 KiB".into());
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .map_err(db_err)?
+        .take(256 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(db_err)?;
+    if bytes.len() > 256 * 1024 {
+        return Err("SVG exceeds 256 KiB".into());
+    }
+    String::from_utf8(bytes).map_err(|_| "SVG must be valid UTF-8".into())
+}
+
+fn validate_edited_svg_source(source: Option<&str>) -> Result<(), String> {
+    if source.is_some_and(|value| value.len() > 256 * 1024) {
+        return Err("Edited SVG exceeds 256 KiB".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn studio_extrude_svg(
     token: String,
     svg_path: String,
@@ -1732,6 +1762,7 @@ pub async fn studio_extrude_svg(
     template_id: Option<String>,
     minimum_feature_width_mm: Option<f64>,
     composition: Option<String>,
+    svg_source: Option<String>,
     cutter: Option<CutterOptions>,
     output_format: Option<String>,
     db: State<'_, Database>,
@@ -1776,25 +1807,33 @@ pub async fn studio_extrude_svg(
     }) {
         return Err("Invalid cutter dimensions".into());
     }
-    let path = Path::new(&svg_path);
-    let metadata = super::file_safety::regular(path)?;
-    if metadata.len() > 256 * 1024
-        || !path
-            .extension()
-            .is_some_and(|v| v.eq_ignore_ascii_case("svg"))
-    {
-        return Err("Choose an SVG up to 256 KiB".into());
+    if svg_source.is_none() {
+        let path = Path::new(&svg_path);
+        let metadata = super::file_safety::regular(path)?;
+        if metadata.len() > 256 * 1024
+            || !path
+                .extension()
+                .is_some_and(|v| v.eq_ignore_ascii_case("svg"))
+        {
+            return Err("Choose an SVG up to 256 KiB".into());
+        }
     }
     let requested_template = template_id.clone();
     let requested_composition = composition.clone();
+    validate_edited_svg_source(svg_source.as_deref())?;
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
-        let mut bytes = Vec::new();
-        fs::File::open(svg_path)
-            .map_err(db_err)?
-            .take(256 * 1024 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(db_err)?;
+        let bytes = if let Some(source) = svg_source {
+            source.into_bytes()
+        } else {
+            let mut bytes = Vec::new();
+            fs::File::open(svg_path)
+                .map_err(db_err)?
+                .take(256 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(db_err)?;
+            bytes
+        };
         if bytes.len() > 256 * 1024 {
             return Err("SVG exceeds 256 KiB".into());
         }
@@ -2872,6 +2911,39 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edited_svg_source_size_is_bounded_by_utf8_bytes() {
+        let at_limit = "x".repeat(256 * 1024);
+        let over_limit = "x".repeat(256 * 1024 + 1);
+        let multibyte_over_limit = "é".repeat(131_073);
+        assert!(validate_edited_svg_source(None).is_ok());
+        assert!(validate_edited_svg_source(Some(&at_limit)).is_ok());
+        assert!(validate_edited_svg_source(Some(&over_limit)).is_err());
+        assert!(validate_edited_svg_source(Some(&multibyte_over_limit)).is_err());
+    }
+
+    #[test]
+    fn svg_editor_reads_bounded_utf8_without_modifying_the_selected_file() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "modelvault-svg-editor-{}-{stamp}.svg",
+            std::process::id()
+        ));
+        fs::write(&path, b"<svg/>").unwrap();
+        let source_path = path.to_string_lossy().into_owned();
+        assert_eq!(studio_read_svg(source_path.clone()).unwrap(), "<svg/>");
+        assert_eq!(fs::read(&path).unwrap(), b"<svg/>");
+
+        fs::write(&path, [0xff, 0xfe]).unwrap();
+        assert!(studio_read_svg(source_path.clone()).is_err());
+        fs::write(&path, vec![b'x'; 256 * 1024 + 1]).unwrap();
+        assert!(studio_read_svg(source_path).is_err());
+        fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn mesh_engine_options_accept_optional_surface_deviation_gate() {

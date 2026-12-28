@@ -41,6 +41,9 @@ export function validLineArtSettings(widthMm:number,minimumFeatureWidthMm:number
  const connector=Math.max(3,minimumFeatureWidthMm);
  return composition==='stencil'||widthMm>=2*(2.5+connector)+2;
 }
+export function validEditableSvgSource(source:string):boolean{
+ return source.length>0&&new TextEncoder().encode(source).byteLength<=256*1024;
+}
 type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
 type SavedRecipe={id:string;name:string;version:number};
 type RecipeVersion={id:string;version:number;document:{schema_version:1;name:string;steps:unknown[]}};
@@ -258,6 +261,8 @@ export function StudioWorkspace(){
  const [signTextColor,setSignTextColor]=useState('#f3c969');
  const [plateRecessed,setPlateRecessed]=useState(false);
  const [svgPath,setSvgPath]=useState('');
+ const [svgSource,setSvgSource]=useState('');
+ const [svgSourceEdited,setSvgSourceEdited]=useState(false);
  const [workflowSvgPath,setWorkflowSvgPath]=useState('');
  const [rasterPath,setRasterPath]=useState('');
  const [rasterThreshold,setRasterThreshold]=useState(128);
@@ -484,18 +489,27 @@ export function StudioWorkspace(){
     profileSvgPath:shape==='spacer'&&spacerProfileSvgPath?spacerProfileSvgPath:null});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function chooseSvg(){
+  try{
+   const value=await open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]});
+   if(typeof value!=='string')return;
+   setSvgPath(value);setSvgSourceEdited(false);
+   setSvgSource(await invoke<string>('studio_read_svg',{svgPath:value}));
+  }catch(e){setSvgPath('');setSvgSource('');setSvgSourceEdited(false);setError(String(e))}
+ }
  async function extrudeSvg(){
   if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100||
    (bridgeEnabled&&(!Number.isFinite(bridgeWidth)||bridgeWidth<0.6||bridgeWidth>10))||
    (printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||
-    (bridgeEnabled&&bridgeWidth<minimumFeatureWidth))))return;
+    (bridgeEnabled&&bridgeWidth<minimumFeatureWidth)||(svgSourceEdited&&!validEditableSvgSource(svgSource)))))return;
   if(cutter&&(svgWidth>490||svgHeight<3||svgHeight>50||!Number.isFinite(cutterWall)||cutterWall<0.6||cutterWall>5||!Number.isFinite(cutterTip)||cutterTip<0.2||cutterTip>cutterWall))return;
-  if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
+  if(!confirm(svgSourceEdited?'Send the edited SVG source to the local worker for extrusion?':'Send a copy of this SVG to the local worker for extrusion?'))return;
   setBusy(true);setError('');try{
    const feature=svgTemplateSettings(cutter?'X12':printTemplateId,minimumFeatureWidth);
    await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,bridgeWidthMm:bridgeEnabled&&!cutter?bridgeWidth:0,
     templateId:feature.templateId,minimumFeatureWidthMm:feature.minimumFeatureWidthMm,
     composition:feature.templateId==='T54'?lineArtComposition:'stencil',
+    svgSource:feature.templateId==='T54'&&svgSource?svgSource:null,
     cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null,outputFormat:printFormat});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -900,19 +914,22 @@ export function StudioWorkspace(){
    {cutter&&<><p>Cookie cutters require a strictly convex outline. Width sets the inner opening.</p>
     <label>Wall thickness (mm)<input type="number" min="0.6" max="5" step="any" value={cutterWall} onChange={e=>setCutterWall(Number(e.target.value))}/></label>
     <label>Tip thickness (mm)<input type="number" min="0.2" max={cutterWall} step="any" value={cutterTip} onChange={e=>setCutterTip(Number(e.target.value))}/></label></>}
-   <button onClick={()=>void open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]}).then(v=>{if(typeof v==='string')setSvgPath(v)}).catch(e=>setError(String(e)))}>Choose SVG</button>
+   <button onClick={()=>void chooseSvg()}>Choose SVG</button>
    <p>{svgPath?svgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
    <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
    <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
    {printTemplateId==='T54'&&!cutter&&<><p>3D line-art mode checks that the outline survives an inward offset of half the requested width and returns within 0.01 mm when restored.</p>
     <label>Composition<select value={lineArtComposition} onChange={e=>setLineArtComposition(e.target.value as LineArtComposition)}><option value="stencil">Stencil / line-art outline</option><option value="keychain">Keychain with 5 mm attachment hole</option></select></label>
     {lineArtComposition==='keychain'&&<p>The worker adds a fused loop and connector. The source line art must form one connected body; inspect the hole and connector before printing.</p>}
+    <label>SVG path cleanup editor<textarea rows={8} spellCheck={false} value={svgSource} onChange={e=>{setSvgSource(e.target.value);setSvgSourceEdited(true)}} aria-label="Editable SVG source"/></label>
+    <p>Edit the selected SVG markup here before extrusion. Edits are size-bounded and still pass through the same supported SVG parser and minimum-width checks. The selected source file is left untouched.</p>
+    {svgSourceEdited&&!validEditableSvgSource(svgSource)&&<p role="alert">Edited SVG source must contain text and stay within 256 KiB.</p>}
     <label>Minimum feature width (mm)<input type="number" min="0.2" max="10" step="0.1" value={minimumFeatureWidth} onChange={e=>setMinimumFeatureWidth(Number(e.target.value))}/></label></>}
    {!cutter&&<><label><input type="checkbox" checked={bridgeEnabled} onChange={e=>setBridgeEnabled(e.target.checked)}/> Connect nested stencil islands</label>
     {bridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={bridgeWidth} onChange={e=>setBridgeWidth(Number(e.target.value))}/></label>}
     {printTemplateId==='T54'&&bridgeEnabled&&bridgeWidth<minimumFeatureWidth&&<p role="alert">Bridge width must meet the requested minimum feature width.</p>}</>}
    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
-   <button disabled={!connected||!svgPath||busy||(printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||(bridgeEnabled&&bridgeWidth<minimumFeatureWidth)))} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printTemplateId==='T54'?`Create ${printFormat.toUpperCase()} ${lineArtComposition==='keychain'?'keychain':'line-art'} mesh`:printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
+   <button disabled={!connected||!svgPath||busy||(printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||(bridgeEnabled&&bridgeWidth<minimumFeatureWidth)||(svgSourceEdited&&!validEditableSvgSource(svgSource))))} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printTemplateId==='T54'?`Create ${printFormat.toUpperCase()} ${lineArtComposition==='keychain'?'keychain':'line-art'} mesh`:printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
   </section><section className="panel"><h3>Raster to SVG</h3>
    <p>Threshold a PNG or JPEG into bounded straight-edge contours. Transparent pixels are treated as white. Review the saved SVG before extrusion; diagonal-touching regions and highly complex outlines are rejected.</p>
    <button onClick={()=>void open({multiple:false,filters:[{name:'Raster image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setRasterPath(v)}).catch(e=>setError(String(e)))}>Choose PNG or JPEG</button>

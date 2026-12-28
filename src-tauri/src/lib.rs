@@ -584,6 +584,7 @@ pub fn run() {
             studio::studio_process_image,
             studio::studio_inpaint,
             studio::studio_transform_image,
+            studio::studio_read_svg,
             studio::studio_extrude_svg,
             studio::studio_raster_vectorize,
             studio::studio_raster_stencil,

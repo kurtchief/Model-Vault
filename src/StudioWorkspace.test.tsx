@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validEditableSvgSource, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -67,6 +67,13 @@ describe('Studio workspace',()=>{
   expect(validLineArtSettings(Number.NaN,0.8,'keychain')).toBe(false);
   expect(validLineArtSettings(30,0.1,'keychain')).toBe(false);
   expect(validLineArtSettings(30,10.1,'keychain')).toBe(false);
+ });
+ it('bounds edited T54 SVG source by UTF-8 bytes',()=>{
+  expect(validEditableSvgSource('<svg/>')).toBe(true);
+  expect(validEditableSvgSource('')).toBe(false);
+  expect(validEditableSvgSource('x'.repeat(256*1024))).toBe(true);
+  expect(validEditableSvgSource('x'.repeat(256*1024+1))).toBe(false);
+  expect(validEditableSvgSource('é'.repeat(131_073))).toBe(false);
  });
  it('builds bounded settings for optional Blender mesh operations',()=>{
   expect(blenderEngineParameters('quad_remesh',{targetFaces:240})).toEqual({target_faces:240});
