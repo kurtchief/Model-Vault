@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `58908b5` (T54 checked line-art STL/3MF path); latest
-  published implementation checkpoint `67f31b9`. The T54 commits were
-  fast-forwarded after a fresh fetch, the draft PR #1 body was updated, and the
-  local/origin branch matched at publication. User-owned untracked `artifacts/`
-  remains untouched and excluded.
+  latest local implementation `b28e92e` (T55 bounded grayscale relief); latest
+  published checkpoint `d0b7a5a`. T54 hosted Windows validation and dependency
+  audit passed. T55 is committed locally and awaits the normal fetch, review and
+  fast-forward publication workflow. User-owned untracked `artifacts/` remains
+  untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -17,34 +17,31 @@
   and 0 externally accepted. Subtotals: reference 75 not started, 2 automated;
   additional 1 not started, 1 partial, 13 automated. Shared engines: 2 not
   started, 11 partial, 1 with automated validation; no real AI inference or
-  optional mesh-engine execution is accepted. T54 is a tool-register partial
-  and is not counted as one of the 92 printing/game/product/branding templates.
+  optional mesh-engine execution is accepted. T54 and T55 are tool-register
+  partials and are not counted as one of the 92 printing/game/product/branding templates.
   Functional estimate remains about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** full `studio-service/tests` passed 256/256 in 557.82
-  seconds before the final T54 sampled-deviation/bridge refinement; the final
-  SVG/raster selection passed 12/12 in 42.62 seconds. `npm test -- --run`
-  passed 157/157 and `npm run build` passed with existing OCCT browser
-  externalization and large-chunk warnings. `cargo test --manifest-path
-  src-tauri/Cargo.toml --lib` passed 224, failed 0, ignored 8 in 185.09
-  seconds; `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`,
-  `npm run check:ipc` (176 commands, 211 literal payloads, 26 typed-helper
-  payloads, 0 dynamic calls requiring manual review), `npm run test:cad` and
-  `git diff --check` passed. No optional engine or external print acceptance
-  is claimed.
-- **Current task:** T54 routes SVG or PNG/JPEG line art through the shared
-  vectorizer, SVG parser, Manifold offset/Boolean engine and STL/3MF exporters.
-  A requested width is checked by half-width inward offset and restoration;
-  the report includes sampled boundary deviation, and narrow generated bridges
-  fail. Thin bar/spur rejection, a curved outline, raster 3MF, source retention
-  and closed output have synthetic coverage. T54 remains partial because
-  keychain/plaque/stamp composition and an interactive path-cleanup editor are
-  missing; no real slicer or print acceptance is claimed. X14 cable-notch
-  support is complete while connector/device fit, stability and slicer
-  acceptance remain external. The browser OCCT STEP reader still exposes
-  tessellated viewer meshes without profile provenance, so it does not meet
-  X10's STEP-reference acceptance.
+- **Latest validation:** focused Studio service selection passed 14/14 in
+  28.91 seconds, including T55 STL and 3MF output/report, parameter rejection,
+  source preservation, gallery schema and adjacent relief regressions.
+  `npm test -- --run src/StudioWorkspace.test.tsx` passed 6/6; `npm run build`
+  passed with existing OCCT browser externalization and large-chunk warnings.
+  `npm run check:ipc` passed (176 commands, 211 literal payloads, 26
+  typed-helper payloads, 0 dynamic calls requiring manual review), and
+  `git diff --check` passed. The earlier full Cargo, CAD and frontend suites
+  remain recorded below; no Rust or IPC contract changed in T55. No learned
+  depth inference or external print acceptance is claimed.
+- **Current task:** T55 uses the shared deterministic grayscale height field
+  to make bounded aspect-preserving STL/3MF relief. Jobs report sampled scale,
+  base thickness, relief amplitude, actual surface-height range and grid pitch;
+  the UI states that hidden photo depth is not inferred. Synthetic service
+  tests verify closed STL topology, 3MF dimensions and source preservation.
+  T55 remains partial pending learned depth estimation and slicer acceptance.
+  T54 remains partial because keychain/plaque/stamp composition and an
+  interactive path-cleanup editor are missing. X14 cable-notch support is
+  complete while device/connector fit, stability and slicer acceptance remain
+  external. X10 STEP input still lacks analytic profile provenance.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -64,17 +61,16 @@
   `refs/codex/recovery-stageb-x12-polyline` (`17df201`). X14 cable-notch
   support is protected at `refs/codex/recovery-stageb-x14-cable`
   (`4796cb8`).
-  T54 is protected at `refs/codex/recovery-stageb-t54` (`58908b5`).
-- **Next tasks:** advance T55 through the existing deterministic height-field
-  engine with explicit scale/base/relief reporting, labeled as grayscale
-  2.5D rather than inferred photo depth. Then continue remaining shared-engine
-  consumers and revisit X10 STEP only with checked analytic-profile
-  provenance.
+  T54 is protected at `refs/codex/recovery-stageb-t54` (`58908b5`); T55 is
+  protected at `refs/codex/recovery-stageb-t55` (`b28e92e`).
+- **Next tasks:** advance T54 with a reviewed keychain composition on the
+  existing SVG/Boolean engine, then close other feasible partial workflows.
+  Revisit X10 STEP only with checked analytic-profile provenance.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Hosted Windows validation run
-  `52391117405` and Dependency audit run `52391117438` are currently in
-  progress on checkpoint `67f31b9`. Local Cargo audit is unavailable and
+  `52391717830` and Dependency audit run `52391717804` passed on checkpoint
+  `d0b7a5a`. Local Cargo audit is unavailable and
   crates.io DNS blocked full metadata validation. Hosted Windows validation
   run `52383743739` and Dependency audit run `52383743667` passed for
   `020bbd4`; the previous X14 runs `52377396604` and `52377396638` also passed.
