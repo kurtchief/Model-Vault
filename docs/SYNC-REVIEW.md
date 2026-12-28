@@ -30,11 +30,15 @@ unit tests and one event-bus harness test; 8 ignored), `cargo fmt --all --
 and 11.01 GiB after validation; no cleanup was run. No slicer, printer or
 physical keychain acceptance is claimed.
 
-Source commit `bff98d4` (`feat(studio): add fused line-art keychains`) is
-protected by `refs/codex/recovery-stageb-t54-keychain`. Publication is pending
-a fresh fetch, outgoing-history/file review and the normal fast-forward push
-approval. Draft PR #1 remains unmerged; its body will be updated after a
-permitted push. The previous denied `create_blob` action was not retried.
+Source commit `bff98d4` (`feat(studio): add fused line-art keychains`) and
+checkpoint `1a25af3` are protected by
+`refs/codex/recovery-stageb-t54-keychain`. A fresh fetch found no remote-only
+commits; the two commits were reviewed and pushed as a fast-forward from
+`376ff02` to `1a25af3`. The outgoing file inventory excluded user-owned
+`artifacts/`; a credential-pattern scan found no matches. Draft PR #1's body
+was updated and remains open/draft/unmerged. No hosted workflow runs have been
+returned for head `1a25af3` yet. The previous denied `create_blob` action was
+not retried.
 
 ## Stage B E14 multilingual fonts and X11 native recipe bridge — 2026-12-28
 

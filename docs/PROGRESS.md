@@ -3,11 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local implementation `bff98d4` (T54 fused line-art keychains); the
-  cached published head is `376ff02` (T55 relief). T54 source, tests and engine
-  documentation are committed locally and await fresh-fetch review and the
-  normal fast-forward publication workflow. User-owned untracked `artifacts/`
-  remains untouched and excluded.
+  latest local implementation `bff98d4` (T54 fused line-art keychains); source
+  and checkpoint commits through `1a25af3` are published and synchronized.
+  This progress/sync publication update is the current local docs change.
+  User-owned untracked `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -71,9 +70,9 @@
   output. Revisit X10 STEP only with checked analytic-profile provenance.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
-  external acceptance remain unvalidated. The new T54 commit has not run in
-  hosted CI; earlier hosted Windows validation run `52391717830` and Dependency
-  audit run `52391717804` passed on checkpoint `d0b7a5a`. Local Cargo audit is
+  external acceptance remain unvalidated. Hosted runs for the new T54 head have
+  not been returned. Earlier hosted Windows validation run `52391717830` and
+  Dependency audit run `52391717804` passed on checkpoint `d0b7a5a`. Local Cargo audit is
   unavailable and crates.io DNS blocked full metadata validation. Hosted Windows validation
   run `52383743739` and Dependency audit run `52383743667` passed for
   `020bbd4`; the previous X14 runs `52377396604` and `52377396638` also passed.
