@@ -23,11 +23,23 @@ for the local REST routes.
 
 ## Image Studio and relief
 
-SVG extrusion accepts one polygon or one closed path using absolute M, L, H,
-V and Z commands. Width is measured over the shape bounds, with proportional
-depth and a specified extrusion height. Curves, holes, transforms, styles,
-declarations and self-intersections are rejected. Input is limited to 256 KiB
-and 256 vertices. The generated STL should be reviewed before printing.
+SVG extrusion accepts up to 16 filled polygon, polyline, path, rectangle,
+circle or ellipse contours. Quadratic/cubic curves and elliptical arcs are
+flattened within vertex bounds. Root, group and shape transforms, percentages
+against the viewBox/viewport, em/ex/rem shape lengths, and restricted inline or
+local-class fill/fill-rule declarations are supported. Nested contours create
+through-holes and islands; optional bridges attach islands. Input is limited to
+256 KiB, 256 vertices per contour and 512 total vertices. Unit-bearing path
+coordinates, lines, text, external resources and unsupported CSS are rejected.
+Review the generated mesh before printing.
+
+T54 line-art mode accepts the same SVG input or a PNG/JPEG traced by the
+bounded raster-to-vector engine. Its requested minimum feature width uses a
+half-width 2D inward offset followed by restoration; collapsed or split
+components, hole topology changes and maximum sampled boundary deviation above
+0.01 mm fail the job. Any generated island bridge must meet the same width.
+Results include the width-check report and closed STL or 3MF output. Keychain,
+plaque and stamp composition remain unimplemented.
 
 The P31 cookie cutter option requires a strictly convex SVG outline. Width
 measures the inner opening. Wall and tip thickness control the tapered outer

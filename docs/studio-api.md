@@ -69,7 +69,8 @@ dimensions and preserves the source artifact.
 | `GET /v1/recipes/{id}?version=1` | Read a specific version or omit the query for the latest |
 | `POST /v1/recipes/{id}/versions` | Append a version with the same recipe name |
 | `POST /v1/print/primitives` | A dimensioned plate, disc or phone stand recipe |
-| `POST /v1/print/svg` | `sha256`, `width_mm` and `height_mm` |
+| `POST /v1/print/svg` | `sha256`, `width_mm`, `height_mm`, optional `bridge_mm` and `template_id` (`X12`, `T27` or `T54`); T54 requires `minimum_feature_width_mm` (0.2–10 mm) |
+| `POST /v1/print/raster-stencil` | Raster recipe fields plus `width_mm`, `height_mm`, optional `bridge_mm`; T54 requires `minimum_feature_width_mm` (0.2–10 mm) |
 | `POST /v1/print/cookie-cutter` | SVG `sha256`, `width_mm`, `height_mm`, `wall_mm` and `tip_mm` |
 | `POST /v1/images/process` | `sha256` and an image `recipe` |
 | `POST /v1/generation/triposr` | `sha256`, `device`, `resolution` and `seed` when the provider is available |

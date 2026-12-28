@@ -5,6 +5,8 @@ import re
 import struct
 from xml.etree import ElementTree as ET
 
+from manifold3d import CrossSection, FillRule, JoinType
+
 from .mesh import Cancelled, process_stl
 from .mesh_boolean import from_triangles, subtract_closed_meshes, union_closed_meshes, to_triangles
 from .mesh_edit import normal
@@ -556,6 +558,80 @@ def normalized_polygon(source, width, cancelled):
     return polygons[0]
 
 
+def _boundary_deviation(source_polygons, target_polygons, cancelled):
+    """Return the directed four-sample-per-edge boundary deviation in mm."""
+    target_segments = [
+        (tuple(map(float, contour[index])), tuple(map(float, contour[(index + 1) % len(contour)])))
+        for contour in target_polygons for index in range(len(contour))
+    ]
+    if not target_segments:
+        return math.inf
+    maximum = 0.0
+    checked = 0
+    for contour in source_polygons:
+        for index, raw_start in enumerate(contour):
+            raw_end = contour[(index + 1) % len(contour)]
+            start_point, end_point = tuple(map(float, raw_start)), tuple(map(float, raw_end))
+            for sample in range(4):
+                if cancelled():
+                    raise Cancelled()
+                fraction = sample / 4
+                point = (start_point[0] + (end_point[0] - start_point[0]) * fraction,
+                         start_point[1] + (end_point[1] - start_point[1]) * fraction)
+                nearest = math.inf
+                for start, end in target_segments:
+                    dx, dy = end[0] - start[0], end[1] - start[1]
+                    length_squared = dx * dx + dy * dy
+                    if length_squared == 0:
+                        distance = math.dist(point, start)
+                    else:
+                        t = max(0.0, min(1.0,
+                            ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy)
+                            / length_squared))
+                        distance = math.hypot(point[0] - (start[0] + t * dx),
+                                              point[1] - (start[1] + t * dy))
+                    nearest = min(nearest, distance)
+                maximum = max(maximum, nearest)
+                checked += 1
+                if checked % 32 == 0 and cancelled():
+                    raise Cancelled()
+    return maximum
+
+
+def verify_minimum_feature_width(polygons, minimum_feature_width_mm, cancelled):
+    """Check an outline by erosion and reopening at half the requested width.
+
+    Mitered offsetting avoids classifying ordinary round corners as lost
+    features. The check rejects vanished or split components, changed contour
+    topology, and outlines that cannot be restored within 0.01 mm.
+    """
+    original = CrossSection(polygons, FillRule.EvenOdd)
+    radius = minimum_feature_width_mm / 2
+    eroded = original.offset(-radius, JoinType.Miter, 2.0)
+    if cancelled():
+        raise Cancelled()
+    if eroded.is_empty() or len(eroded.decompose()) != len(original.decompose()):
+        raise ValueError("SVG contains a feature narrower than the requested minimum width")
+    opened = eroded.offset(radius, JoinType.Miter, 2.0)
+    if cancelled():
+        raise Cancelled()
+    if (opened.is_empty() or len(opened.decompose()) != len(original.decompose())
+            or opened.num_contour() != original.num_contour()):
+        raise ValueError("SVG minimum-width offset changes component or hole topology")
+    original_contours = original.to_polygons()
+    opened_contours = opened.to_polygons()
+    deviation = max(_boundary_deviation(original_contours, opened_contours, cancelled),
+                    _boundary_deviation(opened_contours, original_contours, cancelled))
+    if deviation > 0.01:
+        raise ValueError("SVG contains a feature narrower than the requested minimum width")
+    return {"minimum_feature_width_mm": minimum_feature_width_mm,
+            "maximum_sampled_boundary_deviation_mm": deviation,
+            "components": len(original.decompose()),
+            "contours": original.num_contour(),
+            "samples_per_contour_edge": 4,
+            "offset_method": "mitered inward and outward 2D offset"}
+
+
 def _triangulate(points):
     n = len(points)
     remaining, caps = list(range(n)), []
@@ -631,10 +707,17 @@ def _bridge_polygon(island, hole, outer, width):
     return polygon
 
 
-def extrude_svg(source, destination, width, height, progress, cancelled, bridge_mm=0):
+def extrude_svg(source, destination, width, height, progress, cancelled, bridge_mm=0,
+                minimum_feature_width_mm=None):
     if not math.isfinite(bridge_mm) or not 0 <= bridge_mm <= 10:
         raise ValueError("Stencil bridge width must be between 0 and 10 mm")
+    if (minimum_feature_width_mm is not None
+            and (not math.isfinite(minimum_feature_width_mm)
+                 or not 0.2 <= minimum_feature_width_mm <= 10)):
+        raise ValueError("Minimum feature width must be between 0.2 and 10 mm")
     polygons = normalized_polygons(source, width, cancelled)
+    feature_report = (verify_minimum_feature_width(polygons, minimum_feature_width_mm, cancelled)
+                      if minimum_feature_width_mm is not None else None)
     parents, depths = _contour_depths(polygons)
     shells = []
     for polygon_index, points in enumerate(polygons):
@@ -676,6 +759,9 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
                                      polygons[enclosing], bridge_mm)
             bridge_solids.append(_extruded_polygon(bridge, height)[0])
     if bridge_solids:
+        if (minimum_feature_width_mm is not None
+                and bridge_mm < minimum_feature_width_mm):
+            raise ValueError("Stencil bridge is narrower than the requested minimum feature width")
         solid = union_closed_meshes((solid, *bridge_solids))
     if solid.num_tri() > 1_000_000:
         raise ValueError("SVG extrusion exceeds the bounded triangle limit")
@@ -694,4 +780,5 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             "holes":sum(depth % 2 for depth in depths),
             "bridges":len(bridge_solids), "bridge_width_mm":bridge_mm,
             "components":len(solid.decompose()),
-            "solid_volume_mm3":solid.volume(), "closed_manifold_output":True}
+            "solid_volume_mm3":solid.volume(), "closed_manifold_output":True,
+            **({"feature_width_check": feature_report} if feature_report else {})}

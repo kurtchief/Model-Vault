@@ -53,6 +53,16 @@ independently published. Diagonally touching boundaries and excessive
 contour/vertex counts are rejected instead of silently emitting ambiguous
 print geometry.
 
+The partial T54 3D line-art flow consumes the same raster-to-vector and SVG
+extrusion engines from either a source SVG or PNG/JPEG. It checks a declared
+minimum outline width by offsetting the 2D filled cross-section inward by half
+the requested width and restoring it; vanished/split components, changed hole
+topology, or maximum sampled boundary deviation over 0.01 mm fail the job.
+Generated island bridges must also meet the requested width. The durable
+result records the selected template and width-check report before optional
+3MF conversion. This supports stencil-like output; keychain, plaque and stamp
+composition, and external slicer/print acceptance remain open.
+
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall
 report. Handles, engraving, structural strength and physical acceptance remain

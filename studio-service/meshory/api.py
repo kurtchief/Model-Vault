@@ -181,6 +181,14 @@ class SvgRequest(BaseModel):
     width_mm: Annotated[float, Field(ge=1, le=500)]
     height_mm: Annotated[float, Field(ge=0.1, le=100)]
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
+    template_id: Literal["X12", "T27", "T54"] = "X12"
+    minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
+
+    @model_validator(mode="after")
+    def validate_feature_width(self):
+        if (self.template_id == "T54") != (self.minimum_feature_width_mm is not None):
+            raise ValueError("T54 requires a minimum feature width; other SVG templates do not accept one")
+        return self
 
 
 class RasterVectorRequest(RasterVectorRecipe):
@@ -191,6 +199,14 @@ class RasterStencilRequest(RasterVectorRequest):
     width_mm: Annotated[float, Field(ge=1, le=500)]
     height_mm: Annotated[float, Field(ge=0.1, le=100)]
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
+    template_id: Literal["X12", "T54"] = "X12"
+    minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
+
+    @model_validator(mode="after")
+    def validate_feature_width(self):
+        if (self.template_id == "T54") != (self.minimum_feature_width_mm is not None):
+            raise ValueError("T54 requires a minimum feature width; X12 does not accept one")
+        return self
 
 
 class CutterRequest(BaseModel):

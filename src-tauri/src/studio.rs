@@ -1729,11 +1729,23 @@ pub async fn studio_extrude_svg(
     width_mm: f64,
     height_mm: f64,
     bridge_width_mm: f64,
+    template_id: Option<String>,
+    minimum_feature_width_mm: Option<f64>,
     cutter: Option<CutterOptions>,
     output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let format = print_format(output_format)?;
+    let template_id = template_id.unwrap_or_else(|| "X12".into());
+    if !matches!(template_id.as_str(), "X12" | "T27" | "T54")
+        || (template_id == "T54"
+            && !minimum_feature_width_mm
+                .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
+        || (template_id != "T54" && minimum_feature_width_mm.is_some())
+        || (cutter.is_some() && template_id == "T54")
+    {
+        return Err("Invalid SVG template or minimum feature width".into());
+    }
     if !width_mm.is_finite()
         || !(1.0..=500.0).contains(&width_mm)
         || !height_mm.is_finite()
@@ -1762,6 +1774,7 @@ pub async fn studio_extrude_svg(
     {
         return Err("Choose an SVG up to 256 KiB".into());
     }
+    let requested_template = template_id.clone();
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let mut bytes = Vec::new();
@@ -1784,7 +1797,9 @@ pub async fn studio_extrude_svg(
         )?;
         let (endpoint, payload) = if let Some(c) = cutter {
             ("print/cookie-cutter", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,"wall_mm":c.wall_mm,"tip_mm":c.tip_mm}))
-        } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_width_mm})) };
+        } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,
+                                       "bridge_mm":bridge_width_mm,"template_id":requested_template,
+                                       "minimum_feature_width_mm":minimum_feature_width_mm})) };
         let result = response_json(
             client
                 .post(format!("{BASE}/{endpoint}?format={format}"))
@@ -1802,8 +1817,10 @@ pub async fn studio_extrude_svg(
         .filter(|id| valid_id(id))
         .ok_or("Invalid Studio job response")?;
     let parameters =
-        json!({"width_mm":width_mm,"height_mm":height_mm,"bridge_width_mm":bridge_width_mm,"cutter":cutter,"format":format})
-            .to_string();
+        json!({"width_mm":width_mm,"height_mm":height_mm,"bridge_width_mm":bridge_width_mm,
+               "template_id":template_id,"minimum_feature_width_mm":minimum_feature_width_mm,
+               "cutter":cutter,"format":format})
+        .to_string();
     let operation = if cutter.is_some() {
         "cookie_cutter"
     } else {
@@ -1973,10 +1990,21 @@ pub async fn studio_raster_stencil(
     width_mm: f64,
     height_mm: f64,
     bridge_mm: f64,
+    template_id: Option<String>,
+    minimum_feature_width_mm: Option<f64>,
     output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let format = print_format(output_format)?;
+    let template_id = template_id.unwrap_or_else(|| "X12".into());
+    if !matches!(template_id.as_str(), "X12" | "T54")
+        || (template_id == "T54"
+            && !minimum_feature_width_mm
+                .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
+        || (template_id != "T54" && minimum_feature_width_mm.is_some())
+    {
+        return Err("Invalid raster stencil template or minimum feature width".into());
+    }
     if !(1..=254).contains(&threshold)
         || !(1..=10_000).contains(&min_area_px)
         || !simplify_px.is_finite()
@@ -2002,6 +2030,7 @@ pub async fn studio_raster_stencil(
         return Err("Choose a PNG or JPEG image up to 64 MiB".into());
     }
     let image_copy = image_path.clone();
+    let requested_template = template_id.clone();
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let mut bytes = Vec::new();
@@ -2030,7 +2059,9 @@ pub async fn studio_raster_stencil(
                 .bearer_auth(&token)
                 .json(&json!({"sha256":hash,"threshold":threshold,
                               "min_area_px":min_area_px,"simplify_px":simplify_px,
-                              "width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_mm}))
+                              "width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_mm,
+                              "template_id":requested_template,
+                              "minimum_feature_width_mm":minimum_feature_width_mm}))
                 .send()
                 .map_err(send_error)?,
         )?;
@@ -2044,7 +2075,8 @@ pub async fn studio_raster_stencil(
         .ok_or("Invalid Studio job response")?;
     let parameters = json!({"threshold":threshold,"min_area_px":min_area_px,
         "simplify_px":simplify_px,"width_mm":width_mm,"height_mm":height_mm,
-        "bridge_mm":bridge_mm,"format":format})
+        "bridge_mm":bridge_mm,"template_id":template_id,
+        "minimum_feature_width_mm":minimum_feature_width_mm,"format":format})
     .to_string();
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",

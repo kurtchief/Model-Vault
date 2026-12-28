@@ -764,6 +764,86 @@ def test_raster_stencil_extrudes_holes_and_bridges_to_stl_and_3mf(tmp_path):
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source_bytes
 
 
+def test_line_art_svg_enforces_requested_minimum_width_and_reports_closed_mesh(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, b'<svg><rect width="10" height="0.6"/></svg>')
+        payload = {"sha256": digest, "width_mm": 10, "height_mm": 3, "template_id": "T54"}
+        assert client.post("/v1/print/svg", headers=AUTH, json=payload).status_code == 422
+
+        too_thin = client.post("/v1/print/svg", headers=AUTH,
+                               json={**payload, "minimum_feature_width_mm": 0.8})
+        assert too_thin.status_code == 201
+        rejected = wait_for(client, too_thin.json()["id"])
+        assert rejected["status"] == "failed"
+        assert "narrower than the requested minimum width" in rejected["error"]
+
+        accepted = client.post("/v1/print/svg", headers=AUTH,
+                               json={**payload, "minimum_feature_width_mm": 0.5})
+        assert accepted.status_code == 201
+        completed = wait_for(client, accepted.json()["id"])
+        assert completed["status"] == "completed", completed["error"]
+        assert completed["result"]["template"] == "T54"
+        assert completed["result"]["format"] == "stl"
+        assert completed["result"]["closed_manifold_output"] is True
+        assert completed["result"]["feature_width_check"]["minimum_feature_width_mm"] == 0.5
+        assert completed["result"]["feature_width_check"]["maximum_sampled_boundary_deviation_mm"] <= 0.01
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == b'<svg><rect width="10" height="0.6"/></svg>'
+
+        nested = upload(client, b'<svg><rect width="20" height="20"/>'
+                        b'<rect x="2" y="2" width="16" height="16"/>'
+                        b'<rect x="8" y="8" width="4" height="4"/></svg>')
+        bridged = client.post("/v1/print/svg", headers=AUTH, json={
+            "sha256": nested, "width_mm": 20, "height_mm": 3, "bridge_mm": 0.6,
+            "template_id": "T54", "minimum_feature_width_mm": 0.8,
+        })
+        bridge_job = wait_for(client, bridged.json()["id"])
+        assert bridge_job["status"] == "failed"
+        assert "bridge is narrower than" in bridge_job["error"]
+
+
+def test_minimum_width_offset_rejects_thin_spur_and_keeps_rounded_contours(tmp_path):
+    from meshory.svg_extrude import normalized_polygons, verify_minimum_feature_width
+
+    source = tmp_path / "spur.svg"
+    source.write_text('<svg><polygon points="0,0 20,0 20,4.75 30,4.75 30,5.25 20,5.25 20,10 0,10"/></svg>')
+    polygons = normalized_polygons(source, 30, lambda: False)
+    with pytest.raises(ValueError, match="narrower than the requested minimum width"):
+        verify_minimum_feature_width(polygons, 0.8, lambda: False)
+
+    source.write_text('<svg><circle cx="5" cy="5" r="5"/></svg>')
+    polygons = normalized_polygons(source, 10, lambda: False)
+    report = verify_minimum_feature_width(polygons, 0.8, lambda: False)
+    assert report["minimum_feature_width_mm"] == 0.8
+    assert report["maximum_sampled_boundary_deviation_mm"] <= 0.01
+
+
+def test_line_art_raster_flow_uses_vector_cleanup_and_closed_3mf(tmp_path):
+    from zipfile import ZipFile
+
+    image = Image.new("L", (64, 64), 255)
+    ImageDraw.Draw(image).rectangle((10, 10, 53, 53), fill=0)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, encoded.getvalue())
+        response = client.post("/v1/print/raster-stencil?format=3mf", headers=AUTH, json={
+            "sha256": digest, "threshold": 128, "min_area_px": 1, "simplify_px": 0,
+            "width_mm": 20, "height_mm": 3, "template_id": "T54",
+            "minimum_feature_width_mm": 0.8,
+        })
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "T54"
+        assert job["result"]["format"] == "3mf"
+        assert job["result"]["closed_manifold_output"] is True
+        assert job["result"]["feature_width_check"]["minimum_feature_width_mm"] == 0.8
+        package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
+        with ZipFile(io.BytesIO(package.content)) as opened:
+            assert "3D/3dmodel.model" in opened.namelist()
+
+
 def test_diagnostics_require_auth_and_omit_local_paths(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         assert client.get("/v1/diagnostics").status_code == 401
@@ -3713,7 +3793,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","T28","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X12","X13","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","T28","T54","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X12","X13","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
 
@@ -3724,6 +3804,9 @@ def test_stencil_template_exposes_svg_schema(tmp_path):
         stencil = next(item for item in presets if item["id"] == "X12")
         assert stencil["editor"] == "stencil"
         assert stencil["parameter_schema"]["properties"]["width_mm"]["maximum"] == 500
+        line_art = next(item for item in presets if item["id"] == "T54")
+        assert line_art["editor"] == "line_art"
+        assert {"template_id", "minimum_feature_width_mm"} <= set(line_art["parameter_schema"]["required"])
 
 
 def test_svg_extrusion_supports_disconnected_contours_in_closed_3mf(tmp_path):

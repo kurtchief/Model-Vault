@@ -1,5 +1,7 @@
 """Executable print presets and the schemas used by their processing routes."""
 
+import copy
+
 from .decorative_insert import DecorativeInsert
 from .image_tools import ImageRecipe
 from .nameplate import Nameplate
@@ -12,6 +14,11 @@ from .print_primitives import TextMesh
 
 
 def print_gallery(cutter_schema, svg_schema):
+    line_art_schema = copy.deepcopy(svg_schema)
+    line_art_schema["properties"]["template_id"] = {"const": "T54", "type": "string"}
+    line_art_schema["properties"]["minimum_feature_width_mm"].update({"minimum": 0.2, "maximum": 10})
+    line_art_schema["required"] = sorted(set(line_art_schema.get("required", []))
+                                         | {"template_id", "minimum_feature_width_mm"})
     presets = [
         ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
         ("X01", "Custom photo magnet", "magnet", "Photo relief with optional composited PNG/JPEG logo or raised text and separately attached magnet inserts.", ImageRecipe.model_json_schema()),
@@ -20,6 +27,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),
         ("P31", "Instant cookie cutter maker", "svg", "Bounded concave or nested SVG contours with tapered cutter walls.", cutter_schema),
         ("X12", "Stencil", "stencil", "Up to 16 closed polygon/path contours extruded to STL or 3MF; nested contours become through-holes and nested islands follow even-odd fill.", svg_schema),
+        ("T54", "3D line-art maker", "line_art", "Raster PNG/JPEG or SVG line art to reviewed closed STL/3MF stencil geometry. A bounded inward-offset check enforces the requested minimum feature width; keychain, plaque and stamp composition remain outside this increment.", line_art_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
         ("X03", "Nameplate", "nameplate", "Embossed text using a selectable licensed bundled font.", Nameplate.model_json_schema()),
         ("T28", "Font to 3D", "text", "Create a dimensioned text relief from the selectable licensed bundled font catalog; provenance and license are reported.", TextMesh.model_json_schema()),
