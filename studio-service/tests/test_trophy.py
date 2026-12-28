@@ -62,6 +62,8 @@ def test_trophy_exports_closed_dimensioned_stl_and_3mf(tmp_path):
     assert fit["cup_opening_diameter_mm"] == pytest.approx(34.8)
     assert fit["cup_wall_mm"] == 1.6
     assert fit["overall_height_mm"] == 56
+    assert fit["overall_envelope_mm"] == pytest.approx([48, 48, 56])
+    assert result["dimensions_mm"] == pytest.approx([48, 48, 56])
     assert fit["handles"] is False and fit["engraving"] is False
 
     with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
@@ -129,6 +131,25 @@ def test_trophy_optional_handles_are_fused_closed_and_reported(tmp_path):
     assert result["degenerate_triangles"] == 0
     assert result["triangles"] == assert_closed_stl(destination.read_bytes())
     assert result["bounds_max"][0] > recipe()["cup_diameter"] / 2 + 10
+    assert result["fit_report"]["overall_width_mm"] == pytest.approx(66)
+    assert result["fit_report"]["overall_depth_mm"] == pytest.approx(48)
+    assert result["fit_report"]["overall_height_mm"] == pytest.approx(56)
+
+
+def test_trophy_fit_report_includes_handles_past_the_cup_rim(tmp_path):
+    small_cup = {**recipe(), "cup_diameter":24, "cup_height":12,
+                 "handles":True, "handle_projection":24, "handle_tube_diameter":6}
+    destination = tmp_path / "small-cup-handled.stl"
+    result = create_trophy(small_cup, destination, lambda _: None, lambda: False)
+    fit = result["fit_report"]
+    measured = [result["bounds_max"][axis] - result["bounds_min"][axis]
+                for axis in range(3)]
+    assert fit["overall_envelope_mm"] == pytest.approx(measured)
+    assert result["dimensions_mm"] == pytest.approx(measured)
+    assert fit["overall_width_mm"] == pytest.approx(72)
+    assert fit["overall_depth_mm"] == pytest.approx(48)
+    assert fit["overall_height_mm"] == pytest.approx(41.8)
+    assert fit["overall_height_mm"] > small_cup["base_height"] + small_cup["stem_height"] + small_cup["cup_height"]
 
 
 def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
@@ -170,6 +191,7 @@ def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
         assert job["result"]["fit_report"]["raised_inscription"] is False
         assert job["result"]["fit_report"]["engraving"] is True
         assert job["result"]["fit_report"]["handles"] is True
+        assert job["result"]["fit_report"]["overall_envelope_mm"] == pytest.approx([66, 48, 56])
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
     with ZipFile(io.BytesIO(package)) as archive:
         model = ET.fromstring(archive.read("3D/3dmodel.model"))

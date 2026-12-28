@@ -220,17 +220,26 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
             destination.unlink(missing_ok=True)
         raise
 
+    overall_envelope = [
+        result["bounds_max"][axis] - result["bounds_min"][axis]
+        for axis in range(3)
+    ]
+
     return {
         **result,
         "format": "stl",
         "units": "mm",
         "template": "X09",
+        "dimensions_mm": overall_envelope,
         "fit_report": {
             "base_diameter_mm": recipe["base_diameter"],
             "stem_diameter_mm": recipe["stem_diameter"],
             "cup_opening_diameter_mm": recipe["cup_diameter"] - 2 * recipe["wall_thickness"],
             "cup_wall_mm": recipe["wall_thickness"],
-            "overall_height_mm": recipe["base_height"] + recipe["stem_height"] + recipe["cup_height"],
+            "overall_envelope_mm": overall_envelope,
+            "overall_width_mm": overall_envelope[0],
+            "overall_depth_mm": overall_envelope[1],
+            "overall_height_mm": overall_envelope[2],
             "handles": bool(recipe.get("handles")),
             "handle_projection_mm": recipe.get("handle_projection", 14) if recipe.get("handles") else None,
             "handle_tube_diameter_mm": recipe.get("handle_tube_diameter", 4) if recipe.get("handles") else None,
