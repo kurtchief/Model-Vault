@@ -3,12 +3,12 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local source commit `5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`
-  (X09 envelope report), based on published
-  `be514f2` (X06 light-strip channel). The X09 commit is not yet published;
-  draft PR #1 currently points to `be514f2`. Windows validation run
-  `52353582617` and Dependency audit run `52353582620` passed on `be514f2`.
-  The untracked `artifacts/` directory is user-owned and excluded.
+  latest local source commit `bfaa3e61a2dd0dc29b3eba86396ef6af515f8415`
+  (X10 fit report), based on published `cc47b09` (X09 measured trophy
+  envelope). X10 is not yet published; draft PR #1 currently points to
+  `cc47b09`. Windows validation run `52353582617` and Dependency audit run
+  `52353582620` passed on the preceding X06 head `be514f2`. The untracked
+  `artifacts/` directory is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -22,24 +22,23 @@
   about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** the full Studio test directory passed 248/248 in
-  351.29 seconds with the X06 strip channel and XML-parsed millimeter 3MF test.
-  The X09 trophy suite passed 5/5 in 11.48 seconds after adding actual mesh
-  bounds (including handle overhang) to its fit report and UI dimensions.
-  Focused lightbox tests passed 6/6; the strengthened package test passed 1/1.
+- **Latest validation:** the full Studio test directory passed 249/249 in
+  361.27 seconds with the X06 strip channel, X09 handle envelope and X10
+  measured spacer envelope. Focused X10 tests passed 3/3 (136 deselected);
+  the X09 trophy suite passed 5/5. Focused lightbox tests passed 6/6.
   Vitest passed 156/156; `npm run build` passed with existing OCCT browser
   externalization and large-chunk warnings. The targeted Rust typed-recipe test
   and `cargo fmt --check` passed. X11 focused regressions passed 10/10, and
-  X14/X15 regressions passed 6/6. Hosted Windows validation run `52349640570`
+  X14/X15 regressions passed 6/6. Hosted Windows validation run `52353582617`
   and dependency audit run `52353582620` passed all jobs on `be514f2`. Local
   `cargo audit` is unavailable; full Cargo metadata validation was blocked by
   crates.io DNS.
-- **Current task:** X09 now reports the actual generated width, depth and height
-  for the cup and fused handles, including a tested case where handles extend
-  above a short cup rim. Raised/recessed plaque typography and selected-font
-  accent checks also pass. X09 advances to automated validation complete;
-  structural, slicer and physical acceptance remain open. X06's tested channel
-  and X14's measured-versus-requested clearance remain dimension-only checks.
+- **Current task:** X10 reports actual spacer/flange bounds, target bore,
+  diametral clearance and radial wall in the Processing Center. Its parsed
+  millimeter 3MF mesh matches the reported envelope. X10 remains partial because
+  sketch/STEP workflows and physical fit are open. X09 advances to automated
+  validation complete after actual handle-expanded bounds and short-cup
+  overhang tests; physical strength, slicer and print acceptance remain open.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -47,15 +46,18 @@
   `refs/codex/recovery-stageb-font-latin` (`b49905c`). X06 is protected at
   `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
   `refs/codex/recovery-stageb-x09-envelope`
-  (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`).
-- **Next tasks:** publish the focused X09 update and refresh PR #1, then advance
-  X10 and shared engines before progressing through unstarted reference
-  templates.
+  (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`). X10 is protected at
+  `refs/codex/recovery-stageb-x10-fit-report`
+  (`bfaa3e61a2dd0dc29b3eba86396ef6af515f8415`).
+- **Next tasks:** publish the X10 implementation and register updates, refresh
+  PR #1, then add a bounded SVG sketch profile to X10 through the existing
+  raster/SVG/Boolean engines before advancing other partial templates.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
   crates.io DNS blocked full metadata validation; hosted Windows validation
-  and dependency audit are green at `be514f2`.
+  and dependency audit are green at `be514f2`; no new runs were returned for
+  the X09 documentation checkpoint `cc47b09`.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

@@ -2559,3 +2559,29 @@ Outgoing files are `studio-service/meshory/trophy.py`,
 `studio-service/tests/test_trophy.py`, the X09 template and completion rows,
 B12 summary, live progress checkpoint and this synchronization record.
 User-owned `artifacts/` remains excluded.
+
+## X10 measured spacer fit report — 2026-12-28
+
+The dimension-driven spacer now returns the actual width/depth/height envelope
+from the generated mesh for both plain and flanged parts. Its fit report names
+the nominal and target bore, requested diametral clearance, outer diameter,
+radial wall, optional flange dimensions and final envelope. The Processing
+Center displays the measured bounds and labels bore/mating information as a
+dimension-only report that still needs a test print. The X10 catalog and
+completion rows retain sketch/STEP input and physical fit as open requirements.
+
+Regression coverage checks the plain spacer and flanged spacer reports against
+mesh inspection, rejects a too-small flange, parses the 3MF package and XML,
+verifies millimeter units, and compares its vertex bounds with the report. The
+X10 focused service tests passed 3/3 (136 deselected) in 10.36 seconds. The
+full Studio test directory, including X06, X09 and X10, passed 249/249 in
+361.27 seconds. Vitest passed 156/156; `npm run build` passed with the existing
+OCCT browser externalization and large-chunk warnings. `git diff --check`
+passed. These are automated local checks only; physical mating, slicer and
+sketch/STEP acceptance remain open.
+
+Outgoing X10 files are the primitive result report, Processing Center summary,
+spacer service regressions, template/requirements rows, live progress and this
+synchronization record. Generated X10 pytest temp directories were removed
+after confirming no Python or pytest process remained. User-owned `artifacts/`
+remains excluded.
