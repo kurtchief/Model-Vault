@@ -3,19 +3,20 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest commit `a3921c60389cde004ec155e2cab4c45c4637bd48`. Local and origin
-  are synced at `a3921c6` before the uncommitted X06 increment; draft PR #1 is
-  current. Windows validation run `52349640570` and Dependency audit run
-  `52349640380` both passed on `a3921c6`. The untracked `artifacts/` directory
-  is user-owned and excluded.
+  latest local source commit `5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`
+  (X09 envelope report), based on published
+  `be514f2` (X06 light-strip channel). The X09 commit is not yet published;
+  draft PR #1 currently points to `be514f2`. Windows validation run
+  `52353582617` and Dependency audit run `52353582620` passed on `be514f2`.
+  The untracked `artifacts/` directory is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are mutually exclusive: 76 not started, 3 partial, 13 with
+  classifications are mutually exclusive: 76 not started, 2 partial, 14 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Subtotals: reference 75 not started, 2 automated;
-  additional 1 not started, 3 partial, 11 automated. Shared engines: 2 not
+  additional 1 not started, 2 partial, 12 automated. Shared engines: 2 not
   started, 11 partial, 1 with automated validation; no real AI inference or
   optional mesh-engine execution is accepted. Functional estimate remains
   about 25%.
@@ -23,33 +24,38 @@
   release readiness are tracked separately.
 - **Latest validation:** the full Studio test directory passed 248/248 in
   351.29 seconds with the X06 strip channel and XML-parsed millimeter 3MF test.
+  The X09 trophy suite passed 5/5 in 11.48 seconds after adding actual mesh
+  bounds (including handle overhang) to its fit report and UI dimensions.
   Focused lightbox tests passed 6/6; the strengthened package test passed 1/1.
   Vitest passed 156/156; `npm run build` passed with existing OCCT browser
   externalization and large-chunk warnings. The targeted Rust typed-recipe test
   and `cargo fmt --check` passed. X11 focused regressions passed 10/10, and
   X14/X15 regressions passed 6/6. Hosted Windows validation run `52349640570`
-  and dependency audit run `52349640380` passed all jobs on `a3921c6`. Local
+  and dependency audit run `52353582620` passed all jobs on `be514f2`. Local
   `cargo audit` is unavailable; full Cargo metadata validation was blocked by
   crates.io DNS.
-- **Current task:** X06's optional light-strip channel is implemented and
-  validated. Its paired width/thickness settings, cavity bounds, fit allowance,
-  retained floor and dimension-only report use the existing Manifold Boolean
-  engine. X03/X09 generate accented IBM Plex Sans text; missing selected-font
-  glyphs fail validation without substitution. X14 reports measured versus
-  requested clearance; physical stability and slicer acceptance remain open.
+- **Current task:** X09 now reports the actual generated width, depth and height
+  for the cup and fused handles, including a tested case where handles extend
+  above a short cup rim. Raised/recessed plaque typography and selected-font
+  accent checks also pass. X09 advances to automated validation complete;
+  structural, slicer and physical acceptance remain open. X06's tested channel
+  and X14's measured-versus-requested clearance remain dimension-only checks.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
   the current font increment is protected at
-  `refs/codex/recovery-stageb-font-latin` (`b49905c`).
-- **Next tasks:** commit and publish the tested X06 increment, refresh PR #1,
-  then inspect and advance remaining partial X09/X10 functionality and shared
-  engines before progressing through unstarted reference templates.
+  `refs/codex/recovery-stageb-font-latin` (`b49905c`). X06 is protected at
+  `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
+  `refs/codex/recovery-stageb-x09-envelope`
+  (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`).
+- **Next tasks:** publish the focused X09 update and refresh PR #1, then advance
+  X10 and shared engines before progressing through unstarted reference
+  templates.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
   crates.io DNS blocked full metadata validation; hosted Windows validation
-  and dependency audit are green at `a3921c6`.
+  and dependency audit are green at `be514f2`.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

@@ -2532,3 +2532,30 @@ result UI, Rust typed recipe validation, its service regression, and the X06
 catalog, requirement, completion, progress and synchronization records.
 Generated pytest temp directories were removed after confirming no Python or
 pytest process remained. User-owned `artifacts/` remains excluded.
+
+## X09 measured trophy envelope — 2026-12-28
+
+The trophy fit report previously used the requested base + stem + cup heights
+for every model. Fused handles can extend above the rim on the supported short
+cup geometry, so the report could understate the actual printed height. X09
+now derives width, depth and height from the generated mesh bounds and returns
+the same envelope through the existing `dimensions_mm` result field so the
+Processing Center displays the actual output size. A small-cup/max-handle test
+covers the overhang case (72 × 48 × 41.8 mm); default and regular-handle cases
+also match mesh bounds. No structural-strength claim is made.
+
+The existing X09 suite covers default and optional handles, raised and recessed
+plaque text, accented IBM Plex Sans provenance, combined handles/engraving 3MF,
+closed topology, invalid proportions and cancellation cleanup. The X09 row
+advances to automated validation complete; structural, slicer and physical
+acceptance remain open.
+
+Validation: from `studio-service/`, `.venv\Scripts\python.exe -m pytest
+tests/test_trophy.py --basetemp=.pytest-temp-x09-envelope-3` passed 5/5 in
+11.48 seconds. The full Studio suite passed 248/248 in 351.29 seconds on the
+preceding X06 commit; the next full integration run will include this X09 test.
+
+Outgoing files are `studio-service/meshory/trophy.py`,
+`studio-service/tests/test_trophy.py`, the X09 template and completion rows,
+B12 summary, live progress checkpoint and this synchronization record.
+User-owned `artifacts/` remains excluded.
