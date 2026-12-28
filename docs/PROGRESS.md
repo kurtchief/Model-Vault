@@ -3,86 +3,61 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `0e18fc9` (T54 editable SVG source); feature and
-  checkpoint commits through `3ae2807` are published. The current sync update
-  records that publication. User-owned untracked `artifacts/` remains untouched
-  and excluded.
-  User-owned untracked `artifacts/` remains untouched and excluded.
+  latest implementation `84afebe` (T54 raised line-art plaque). Cached origin
+  is `e75c4b3`; the feature and checkpoint commits remain local pending a
+  fresh remote review. User-owned untracked `artifacts/` remains untouched and
+  excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
-  separately tracked.
+  separate.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are mutually exclusive: 76 not started, 1 partial, 15 with
-  automated validation, 0 functionally complete without automated validation,
-  and 0 externally accepted. Subtotals: reference 75 not started, 2 automated;
-  additional 1 not started, 1 partial, 13 automated. Shared engines: 2 not
-  started, 11 partial, 1 with automated validation; no real AI inference or
-  optional mesh-engine execution is accepted. T54 and T55 are tool-register
-  partials and are not counted as one of the 92 printing/game/product/branding templates.
-  Stage B functional estimate remains about 26%.
-- **Overall estimate:** about 45% functional implementation; acceptance and
-  release readiness are tracked separately.
-- **Latest validation:** T54 keychain service regressions passed 4/4 in 12.52
-  seconds; recovered X12 CSS/class tests passed 2/2. T54 editor UI selection
-  passed 8/8 and the full Vitest suite passed 160/160. `npm run build` passed
-  with existing OCCT browser externalization and large-chunk warnings.
-  `npm run check:ipc` passed (177 registered commands, 212 literal payloads,
-  26 typed-helper payloads, zero unresolved dynamic calls). All 16
-  `studio::tests` passed, including bounded editor reads, original-file
-  preservation and UTF-8 byte limits; prior full Cargo validation passed 224
-  Rust unit tests plus the event-bus integration test, with 8 environment or
-  benchmark-gated tests ignored. `cargo fmt --all -- --check` and
-  `git diff --check` passed. Cargo target usage was 11.19 GiB before and 11.01
-  GiB after the full validation; no cleanup was run.
-- **Current task:** T54 now offers a fused keychain loop and an editable SVG
-  source panel. The worker reports hole diameter, ring/connector widths and
-  final dimensions; automated tests inspect the open hole and connected
-  output. Edited source is bounded and submitted as a copy through the existing
-  restricted parser, leaving the selected file untouched. T54 remains partial
-  because plaque/stamp variants, visual point/contour manipulation and
-  slicer/physical acceptance are open. T55 remains partial pending learned
-  depth estimation and slicer acceptance. X14 device and connector fit,
-  stability and slicer acceptance remain external. X10 STEP input still lacks
-  analytic profile provenance.
-- **Recovery:** the X12 checkpoint remains at
-  `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
-  protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
-  the previous font increment is protected at
-  `refs/codex/recovery-stageb-font-latin` (`b49905c`); the current increment
-  is protected at `refs/codex/recovery-stageb-font-unicode-x11` (`ffed4f3`).
-  X06 is protected at
-  `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
-  `refs/codex/recovery-stageb-x09-envelope`
-  (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`). X10's measured-fit
-  checkpoint is `refs/codex/recovery-stageb-x10-fit-report`
-  (`bfaa3e6`); its SVG-profile source checkpoint is protected at
-  `refs/codex/recovery-stageb-x10-svg-profile` (`fac8a3b`).
-  X06 service access is protected at
-  `refs/codex/recovery-stageb-x06-service-access` (`5962966`). X12
-  filled-polyline support is protected at
-  `refs/codex/recovery-stageb-x12-polyline` (`17df201`). X14 cable-notch
-  support is protected at `refs/codex/recovery-stageb-x14-cable`
-  (`4796cb8`).
-  T54 is protected at `refs/codex/recovery-stageb-t54` (`58908b5`); the T54
-  keychain checkpoint is at `refs/codex/recovery-stageb-t54-keychain`
-  (`f7be99c`); the editable-source increment is protected at
-  `refs/codex/recovery-stageb-t54-svg-editor` (`0e18fc9`); T55 is protected at
-  `refs/codex/recovery-stageb-t55` (`b28e92e`).
-- **Next tasks:** inspect the remaining partial template workflows and choose
-  the next locally executable shared-engine increment. Continue T54 visual
-  contour editing and plaque/stamp composition where the existing geometry can
-  be validated. Revisit X10 STEP only with checked analytic-profile provenance.
-- **Blockers:** no user action is needed for local implementation. GPU engines,
-  remote-worker transport, slicer, physical, signing, installer and other
-  external acceptance remain unvalidated. Hosted runs for head `3ae2807` have
-  not been returned. Earlier hosted Windows validation run `52391717830` and
-  Dependency audit run `52391717804` passed on checkpoint `d0b7a5a`. Local Cargo audit is
-  unavailable and crates.io DNS blocked full metadata validation. Hosted Windows validation
-  run `52383743739` and Dependency audit run `52383743667` passed for
-  `020bbd4`; the previous X14 runs `52377396604` and `52377396638` also passed.
-  Ruff is not a project dependency in the local service environment.
-  The earlier denied `create_blob` action remains unapproved and will not be
-  retried. No user action is needed for local implementation.
+  classifications remain mutually exclusive: 76 not started, 1 partial, 15
+  automated-validation complete, 0 functionally complete without automated
+  validation and 0 externally accepted. Subtotals: reference 75 not started,
+  2 automated; additional 1 not started, 1 partial, 13 automated. Shared
+  engines: 2 not started, 11 partial, 1 automated-validation complete. T54
+  and T55 are tool-register partials outside the 92 template rows. Stage B
+  functional estimate remains about 26%; overall functional estimate about
+  45%. Acceptance and release estimates are tracked separately.
+- **Latest validation:** full Studio service suite `259 passed in 393.12s`
+  with a short workspace-local pytest temp root; full Vitest `161/161`;
+  `npm run build` passed with existing OCCT browser externalization and large
+  chunk warnings; `npm run check:ipc` passed (177 commands, 212 literal
+  payloads, 26 typed-helper payloads, no unresolved dynamic calls). Full Cargo
+  validation passed 226 Rust unit tests plus one event-bus integration test;
+  8 environment/benchmark-gated tests were ignored. `cargo fmt --all --
+  --check` and `git diff --check` passed. A default sandbox pytest temp path
+  caused Windows `WinError 3` in artifact publication; the affected inpaint
+  test passed with the shorter temp root and the full rerun passed.
+- **Current task:** T54 now supports bounded editable SVG source, checked
+  stencil and connected keychain output, and SVG/raster raised plaques with a
+  2 mm border, fused backing and reported dimensions. T54 remains partial
+  because stamp composition, visual point/contour manipulation and slicer/
+  physical acceptance remain open. T55 remains partial pending learned depth
+  estimation and slicer acceptance. X14 automated functional checks are
+  complete; device/connector fit, stability and slicer acceptance remain
+  external. X10 STEP input still lacks validated analytic-profile provenance.
+- **Cargo artifacts:** target directory measured `11.01 GiB` before validation,
+  above the configurable `10 GiB` target and below the `15 GiB` cleanup-review
+  threshold. The Cargo workflow used reduced debug symbols and disabled
+  incremental compilation for this routine validation. No cleanup was run.
+- **Recovery:** the new plaque commit is protected at
+  `refs/codex/recovery-stageb-t54-plaque` (`84afebe`). T54 editor is protected
+  at `refs/codex/recovery-stageb-t54-svg-editor` (`0e18fc9`), keychain at
+  `refs/codex/recovery-stageb-t54-keychain` (`f7be99c`), and base T54 at
+  `refs/codex/recovery-stageb-t54` (`58908b5`). X12 CSS/relative units and
+  prior X14/font checkpoints remain in their existing recovery refs.
+- **Next tasks:** fetch and reconcile the authorized remote, update draft PR
+  #1 after public-safety review, then continue with the next unblocked Stage B
+  P1 requirement. Prioritize T54 contour editing where the bounded parser can
+  support a safe UI; inspect remaining partial templates before selecting a
+  reusable engine increment. Preserve X14 physical acceptance as external.
+- **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
+  signing and installer acceptance remain unvalidated. Hosted checks for the
+  new head have not been reviewed. Local Cargo audit remains unavailable and
+  crates.io DNS blocks full metadata validation. Ruff is not installed in the
+  local service environment. The prior denied `create_blob` action remains
+  unapproved and will not be retried. No user action is currently needed.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 

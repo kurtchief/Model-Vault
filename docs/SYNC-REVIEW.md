@@ -1,5 +1,42 @@
 # GitHub synchronization review
 
+## Stage B T54 raised line-art plaque — 2026-12-28
+
+T54 now has a third composition for SVG and raster-derived line art: a raised
+plaque with a fused rectangular backing and fixed 2 mm border. The base is
+bounded to 0.8–5 mm and relief to 0.2–5 mm. Disconnected contours fuse to the
+backing as one component. STL/3MF results report footprint, base and relief
+thickness, border and total height. The UI exposes these settings and reports
+the geometry without implying slicer or physical acceptance.
+
+Outgoing source inventory: `studio-service/meshory/api.py`,
+`studio-service/meshory/print_gallery.py`, `studio-service/meshory/queue.py`,
+`studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`,
+`docs/AI-STUDIO-ARCHITECTURE.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, and `docs/STAGE-B-COMPLETION.md`.
+User-owned untracked `artifacts/` was not staged or changed.
+
+Validation passed: full Studio service suite 259/259 in 393.12 seconds using
+`--basetemp C:\Source\GitHub\Model-Vault\.pytest-tmp`; the earlier default
+sandbox temp path triggered Windows `WinError 3` during an atomic artifact
+move, and the affected inpaint test passed 1/1 with the shorter path. Full
+Vitest passed 161/161. `npm run build` passed with existing OCCT browser
+externalization and large-chunk warnings. `npm run check:ipc` passed (177
+registered commands, 212 literal payloads, 26 typed-helper payloads, no
+unresolved dynamic calls). Full Cargo validation passed 226 Rust unit tests
+and one event-bus integration test; 8 environment/benchmark-gated tests were
+ignored. `cargo fmt --all -- --check` passed. Cargo target usage was 11.01 GiB
+before validation, above the 10 GiB target but below the 15 GiB cleanup review
+threshold. Routine Cargo validation used reduced debug symbols and disabled
+incremental compilation; no cleanup was run.
+
+Source commit `84afebe` (`feat(studio): add raised line-art plaques`) is
+protected at `refs/codex/recovery-stageb-t54-plaque`. It is local on top of cached origin head `e75c4b3`; a fresh fetch, outgoing
+security review, push and draft PR #1 update are pending. No hosted checks have been
+reviewed for this head. Slicer and physical plaque acceptance remain open.
+
 ## Stage B T54 fused keychain composition — 2026-12-28
 
 T54 now supports a fused keychain loop for connected SVG line art and
