@@ -4,9 +4,10 @@
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
   latest implementation `03361a4` (T54 contour and point editing). The
-  published checkpoint is `6047615`; this tested feature commit is local and
-  awaiting the required fresh-fetch and publication review. User-owned
-  untracked `artifacts/` remains untouched and excluded.
+  published checkpoint is `6047615`; local head `d4ef65a` has two reviewed
+  commits ahead. A fresh fetch found no remote-only commits; fast-forward
+  publication review is pending. User-owned untracked `artifacts/` remains
+  untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separate.
