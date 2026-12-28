@@ -58,10 +58,12 @@ extrusion engines from either a source SVG or PNG/JPEG. It checks a declared
 minimum outline width by offsetting the 2D filled cross-section inward by half
 the requested width and restoring it; vanished/split components, changed hole
 topology, or maximum sampled boundary deviation over 0.01 mm fail the job.
-Generated island bridges must also meet the requested width. The durable
-result records the selected template and width-check report before optional
-3MF conversion. This supports stencil-like output; keychain, plaque and stamp
-composition, and external slicer/print acceptance remain open.
+Generated island bridges must also meet the requested width. Users can retain
+stencil output or compose a single connected body with a fused 5 mm keychain
+hole, at least 3 mm ring/connector width, and explicit bounds and attachment
+dimensions. The durable result records the selected composition and width
+report before optional 3MF conversion. Plaque/stamp composition, interactive
+path cleanup, and external slicer/print acceptance remain open.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

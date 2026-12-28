@@ -707,14 +707,94 @@ def _bridge_polygon(island, hole, outer, width):
     return polygon
 
 
+def _keychain_attachment(polygons, body_width, height, minimum_feature_width_mm, hole_diameter_mm, cancelled):
+    """Make one closed loop and a connector fused to a single line-art body."""
+    if not math.isfinite(hole_diameter_mm) or not 3 <= hole_diameter_mm <= 8:
+        raise ValueError("Keychain attachment hole must be 3–8 mm")
+    section = CrossSection(polygons, FillRule.EvenOdd)
+    if len(section.decompose()) != 1:
+        raise ValueError("Keychain composition requires one connected line-art body")
+    connector_width = max(3.0, minimum_feature_width_mm or 0.2)
+    ring_radius = hole_diameter_mm / 2 + connector_width
+    if body_width < 2 * ring_radius + 2:
+        raise ValueError("Keychain body width must leave 1 mm clearance around its attachment loop")
+
+    min_x, min_y, max_x, max_y = section.bounds()
+    center_x = (min_x + max_x) / 2
+    join_y = max_y + 0.5
+    join_point = (center_x, join_y)
+    contours = section.to_polygons()
+    parents, depths = _contour_depths(contours)
+    nearest = None
+    examined = 0
+    for contour_index, contour in enumerate(contours):
+        if depths[contour_index] % 2:
+            continue
+        for index, start in enumerate(contour):
+            if cancelled():
+                raise Cancelled()
+            end = contour[(index + 1) % len(contour)]
+            dx, dy = end[0] - start[0], end[1] - start[1]
+            length_squared = dx * dx + dy * dy
+            if length_squared <= 1e-18:
+                continue
+            amount = max(0.0, min(1.0, ((join_point[0] - start[0]) * dx
+                                        + (join_point[1] - start[1]) * dy) / length_squared))
+            point = (start[0] + amount * dx, start[1] + amount * dy)
+            distance = math.dist(join_point, point)
+            if nearest is None or distance < nearest[0]:
+                nearest = (distance, point)
+            examined += 1
+            if examined > 16_384:
+                raise ValueError("Keychain contour exceeds the connector search limit")
+    if nearest is None or nearest[0] > body_width:
+        raise ValueError("Keychain attachment is too far from the line-art body")
+    _, body_point = nearest
+    dx, dy = join_point[0] - body_point[0], join_point[1] - body_point[1]
+    distance = math.hypot(dx, dy)
+    if distance <= 1e-6:
+        raise ValueError("Keychain attachment connector has no measurable length")
+    ux, uy = dx / distance, dy / distance
+    half = connector_width / 2
+    perpendicular = (-uy * half, ux * half)
+    start = (body_point[0] - ux * 0.5, body_point[1] - uy * 0.5)
+    end = (join_point[0] + ux * half, join_point[1] + uy * half)
+    connector_polygon = [
+        (start[0] + perpendicular[0], start[1] + perpendicular[1]),
+        (end[0] + perpendicular[0], end[1] + perpendicular[1]),
+        (end[0] - perpendicular[0], end[1] - perpendicular[1]),
+        (start[0] - perpendicular[0], start[1] - perpendicular[1]),
+    ]
+    inner_radius = hole_diameter_mm / 2
+    outer = CrossSection.circle(ring_radius, circular_segments=96).translate(
+        (center_x, join_y + ring_radius))
+    inner = CrossSection.circle(inner_radius, circular_segments=64).translate(
+        (center_x, join_y + ring_radius))
+    connector = CrossSection([connector_polygon], FillRule.EvenOdd)
+    attachment = outer + connector - inner
+    if cancelled():
+        raise Cancelled()
+    return attachment.extrude(height), {
+        "hole_diameter_mm": hole_diameter_mm,
+        "outer_diameter_mm": 2 * ring_radius,
+        "minimum_ring_wall_mm": connector_width,
+        "connector_width_mm": connector_width,
+        "center_mm": [center_x, join_y + ring_radius],
+    }
+
+
 def extrude_svg(source, destination, width, height, progress, cancelled, bridge_mm=0,
-                minimum_feature_width_mm=None):
+                minimum_feature_width_mm=None, composition="stencil", keychain_hole_diameter_mm=5):
     if not math.isfinite(bridge_mm) or not 0 <= bridge_mm <= 10:
         raise ValueError("Stencil bridge width must be between 0 and 10 mm")
+    if composition not in ("stencil", "keychain"):
+        raise ValueError("Unsupported T54 line-art composition")
     if (minimum_feature_width_mm is not None
             and (not math.isfinite(minimum_feature_width_mm)
                  or not 0.2 <= minimum_feature_width_mm <= 10)):
         raise ValueError("Minimum feature width must be between 0.2 and 10 mm")
+    if composition == "keychain" and minimum_feature_width_mm is None:
+        raise ValueError("Keychain composition requires the T54 minimum feature width")
     polygons = normalized_polygons(source, width, cancelled)
     feature_report = (verify_minimum_feature_width(polygons, minimum_feature_width_mm, cancelled)
                       if minimum_feature_width_mm is not None else None)
@@ -763,6 +843,20 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
                 and bridge_mm < minimum_feature_width_mm):
             raise ValueError("Stencil bridge is narrower than the requested minimum feature width")
         solid = union_closed_meshes((solid, *bridge_solids))
+    attachment_report = None
+    if composition == "keychain":
+        section = CrossSection(polygons, FillRule.EvenOdd)
+        for polygon in (_bridge_polygon(polygons[index], polygons[parent], polygons[parents[parent]], bridge_mm)
+                        for index, parent in enumerate(parents)
+                        if bridge_mm and parent is not None and depths[index] % 2 == 0
+                        and parents[parent] is not None):
+            section = section + CrossSection([polygon], FillRule.EvenOdd)
+        attachment, attachment_report = _keychain_attachment(
+            section.to_polygons(), width, height, minimum_feature_width_mm,
+            keychain_hole_diameter_mm, cancelled)
+        solid = union_closed_meshes((solid, attachment))
+        if len(solid.decompose()) != 1:
+            raise ValueError("Keychain attachment did not join the line-art body")
     if solid.num_tri() > 1_000_000:
         raise ValueError("SVG extrusion exceeds the bounded triangle limit")
     triangles = list(to_triangles(solid))
@@ -776,9 +870,14 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
                          lambda value: progress(0.7 + 0.3 * value), cancelled)
     if result["degenerate_triangles"]:
         raise ValueError("SVG dimensions exceed STL precision")
+    bounds = solid.bounding_box()
+    dimensions_mm = [bounds[index + 3] - bounds[index] for index in range(3)]
     return {**result,"format":"stl","units":"mm","contours":len(polygons),
             "holes":sum(depth % 2 for depth in depths),
             "bridges":len(bridge_solids), "bridge_width_mm":bridge_mm,
             "components":len(solid.decompose()),
             "solid_volume_mm3":solid.volume(), "closed_manifold_output":True,
+            "dimensions_mm":dimensions_mm,
+            "composition":composition,
+            **({"keychain_attachment": attachment_report} if attachment_report else {}),
             **({"feature_width_check": feature_report} if feature_report else {})}

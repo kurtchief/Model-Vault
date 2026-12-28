@@ -801,6 +801,54 @@ def test_line_art_svg_enforces_requested_minimum_width_and_reports_closed_mesh(t
         assert "bridge is narrower than" in bridge_job["error"]
 
 
+def test_t54_keychain_composes_a_fused_attachment_loop_in_stl_and_3mf(tmp_path):
+    from manifold3d import Manifold
+    from meshory.mesh_boolean import _read_binary_stl_solid, subtract_closed_meshes
+
+    source = b'<svg><rect width="30" height="20"/></svg>'
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        recipe = {"sha256":digest,"width_mm":30,"height_mm":3,"template_id":"T54",
+                  "minimum_feature_width_mm":0.8,"composition":"keychain"}
+        response = client.post("/v1/print/svg", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["composition"] == "keychain"
+        assert job["result"]["components"] == 1
+        assert job["result"]["closed_manifold_output"] is True
+        assert job["result"]["dimensions_mm"] == pytest.approx([30, 31.5, 3])
+        attachment = job["result"]["keychain_attachment"]
+        assert attachment["hole_diameter_mm"] == 5
+        assert attachment["minimum_ring_wall_mm"] >= 0.8
+        mesh_path = tmp_path / "keychain.stl"
+        mesh_path.write_bytes(client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content)
+        solid = _read_binary_stl_solid(mesh_path, lambda:False, lambda _:None)
+        center_x, center_y = attachment["center_mm"]
+        hole = Manifold.cylinder(3.2, 2.4, circular_segments=64).translate((center_x, center_y, -0.1))
+        cut = subtract_closed_meshes(solid, [hole])
+        assert cut.volume() == pytest.approx(solid.volume(), rel=1e-6)
+
+        package = client.post("/v1/print/svg?format=3mf", headers=AUTH, json=recipe)
+        packaged = wait_for(client, package.json()["id"])
+        assert packaged["status"] == "completed", packaged["error"]
+        data = client.get("/v1/artifacts/" + packaged["result"]["sha256"], headers=AUTH).content
+        assert three_mf_dimensions(data) == pytest.approx([30, 31.5, 3])
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"width_mm":12}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"template_id":"X12"}).status_code == 422
+        disconnected = upload(client, b'<svg><rect width="10" height="10"/>'
+                              b'<rect x="15" width="10" height="10"/></svg>')
+        invalid_body = client.post("/v1/print/svg", headers=AUTH,
+                                   json={**recipe,"sha256":disconnected})
+        rejected_body = wait_for(client, invalid_body.json()["id"])
+        assert rejected_body["status"] == "failed"
+        assert "one connected line-art body" in rejected_body["error"]
+
+
 def test_minimum_width_offset_rejects_thin_spur_and_keeps_rounded_contours(tmp_path):
     from meshory.svg_extrude import normalized_polygons, verify_minimum_feature_width
 
@@ -830,13 +878,16 @@ def test_line_art_raster_flow_uses_vector_cleanup_and_closed_3mf(tmp_path):
         response = client.post("/v1/print/raster-stencil?format=3mf", headers=AUTH, json={
             "sha256": digest, "threshold": 128, "min_area_px": 1, "simplify_px": 0,
             "width_mm": 20, "height_mm": 3, "template_id": "T54",
-            "minimum_feature_width_mm": 0.8,
+            "minimum_feature_width_mm": 0.8, "composition": "keychain",
         })
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         assert job["result"]["template"] == "T54"
         assert job["result"]["format"] == "3mf"
+        assert job["result"]["composition"] == "keychain"
+        assert job["result"]["components"] == 1
+        assert job["result"]["keychain_attachment"]["hole_diameter_mm"] == 5
         assert job["result"]["closed_manifold_output"] is True
         assert job["result"]["feature_width_check"]["minimum_feature_width_mm"] == 0.8
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)

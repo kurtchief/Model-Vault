@@ -851,7 +851,8 @@ class Queue:
             elif request["operation"] == "svg_extrude":
                 result = extrude_svg(source, temp, request["width_mm"], request["height_mm"],
                                      progress, cancelled, request.get("bridge_mm", 0),
-                                     request.get("minimum_feature_width_mm"))
+                                     request.get("minimum_feature_width_mm"),
+                                     request.get("composition", "stencil"))
                 result["template"] = request.get("template_id", "X12")
             elif request["operation"] == "cookie_cutter":
                 result = create_cutter(source, temp, request["width_mm"], request["height_mm"], request["wall_mm"],
@@ -868,7 +869,8 @@ class Queue:
                 result = extrude_svg(
                     vector_temp, temp, request["width_mm"], request["height_mm"],
                     lambda value: report((0.25 + value * 0.75) * geometry_scale), cancelled,
-                    request.get("bridge_mm", 0), request.get("minimum_feature_width_mm"))
+                    request.get("bridge_mm", 0), request.get("minimum_feature_width_mm"),
+                    request.get("composition", "stencil"))
                 result["template"] = request.get("template_id", "X12")
                 result["vectorization"] = vector_report
             else:

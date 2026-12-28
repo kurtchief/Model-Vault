@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -58,6 +58,15 @@ describe('Studio workspace',()=>{
   expect(validPhotoReliefSettings(120,0.9,3,64)).toBe(false);
   expect(validPhotoReliefSettings(120,2,20.1,64)).toBe(false);
   expect(validPhotoReliefSettings(120,2,3,31)).toBe(false);
+ });
+ it('bounds T54 keychain composition width and line-art settings',()=>{
+  expect(validLineArtSettings(1,0.2,'stencil')).toBe(true);
+  expect(validLineArtSettings(12.99,0.8,'keychain')).toBe(false);
+  expect(validLineArtSettings(13,0.8,'keychain')).toBe(true);
+  expect(validLineArtSettings(500,10,'keychain')).toBe(true);
+  expect(validLineArtSettings(Number.NaN,0.8,'keychain')).toBe(false);
+  expect(validLineArtSettings(30,0.1,'keychain')).toBe(false);
+  expect(validLineArtSettings(30,10.1,'keychain')).toBe(false);
  });
  it('builds bounded settings for optional Blender mesh operations',()=>{
   expect(blenderEngineParameters('quad_remesh',{targetFaces:240})).toEqual({target_faces:240});

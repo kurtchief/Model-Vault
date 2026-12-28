@@ -6,7 +6,7 @@ import {BackgroundActivity} from './BackgroundActivity';
 import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowEditor';
 
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;mesh_engines?:{id:string;name?:string;status:'available'|'disabled';version?:string;capabilities?:string[]}[];background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
-type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;template?:string;engine_id?:string;engine_version?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;parts?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;compression_level?:number;compact_json?:boolean;glb_json_compacted_files?:number;glb_json_bytes_saved?:number;feature_width_check?:{minimum_feature_width_mm:number;maximum_sampled_boundary_deviation_mm:number;components:number;contours:number;samples_per_contour_edge:number};relief_report?:{method:string;width_mm:number;depth_mm:number;base_thickness_mm:number;relief_amplitude_mm:number;minimum_surface_height_mm:number;maximum_height_mm:number;configured_maximum_height_mm:number;grid_cells:number[];sample_pitch_mm:number[];invert:boolean};files?:{name:string;status:string;error?:string;input_bytes?:number;archive_member_bytes?:number;archive_member_bytes_saved?:number;archive_member_ratio?:number}[];validation?:{quad_faces?:number;target_quads?:number;quad_count_delta?:number;quality_gate?:{status:string;maximum?:number;sampled_maximum?:number};surface_deviation?:{status:string;reason?:string;sample_count?:number;max_distance?:number|null;rms_distance?:number|null;units?:string}};fit_report?:{fit_check?:string;device_width_mm?:number;device_thickness_mm?:number;stand_width_mm?:number;slot_width_mm?:number;fit_clearance_per_side_mm?:number;width_clearance_per_side_mm?:number;slot_clearance_per_side_mm?:number;cable_channel?:{side:string;width_mm:number;opening_height_mm:number;opens_to_slot:boolean}|null;light_strip_channel?:{orientation:string;strip_width_mm:number;strip_thickness_mm:number;channel_width_mm:number;channel_depth_mm:number;channel_length_mm:number;remaining_floor_mm:number}|null;service_access?:{side:string;width_mm:number;height_mm:number;cover_included:boolean}|null};degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;archive_bytes_saved?:number;archive_ratio?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[]}|null;error:string|null;events:{message:string;at:number}[]};
+type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;template?:string;engine_id?:string;engine_version?:string;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;parts?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;compression_level?:number;compact_json?:boolean;glb_json_compacted_files?:number;glb_json_bytes_saved?:number;feature_width_check?:{minimum_feature_width_mm:number;maximum_sampled_boundary_deviation_mm:number;components:number;contours:number;samples_per_contour_edge:number};relief_report?:{method:string;width_mm:number;depth_mm:number;base_thickness_mm:number;relief_amplitude_mm:number;minimum_surface_height_mm:number;maximum_height_mm:number;configured_maximum_height_mm:number;grid_cells:number[];sample_pitch_mm:number[];invert:boolean};files?:{name:string;status:string;error?:string;input_bytes?:number;archive_member_bytes?:number;archive_member_bytes_saved?:number;archive_member_ratio?:number}[];validation?:{quad_faces?:number;target_quads?:number;quad_count_delta?:number;quality_gate?:{status:string;maximum?:number;sampled_maximum?:number};surface_deviation?:{status:string;reason?:string;sample_count?:number;max_distance?:number|null;rms_distance?:number|null;units?:string}};fit_report?:{fit_check?:string;device_width_mm?:number;device_thickness_mm?:number;stand_width_mm?:number;slot_width_mm?:number;fit_clearance_per_side_mm?:number;width_clearance_per_side_mm?:number;slot_clearance_per_side_mm?:number;cable_channel?:{side:string;width_mm:number;opening_height_mm:number;opens_to_slot:boolean}|null;light_strip_channel?:{orientation:string;strip_width_mm:number;strip_thickness_mm:number;channel_width_mm:number;channel_depth_mm:number;channel_length_mm:number;remaining_floor_mm:number}|null;service_access?:{side:string;width_mm:number;height_mm:number;cover_included:boolean}|null};degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;archive_bytes_saved?:number;archive_ratio?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[];keychain_attachment?:{hole_diameter_mm:number;outer_diameter_mm:number;minimum_ring_wall_mm:number;connector_width_mm:number;center_mm:number[]}}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
@@ -33,6 +33,13 @@ export function svgTemplateSettings(templateId:'X12'|'T27'|'T54',minimumFeatureW
  if(templateId==='T54'&&(!Number.isFinite(minimumFeatureWidthMm)||minimumFeatureWidthMm<0.2||minimumFeatureWidthMm>10))
   throw Error('Minimum feature width must be between 0.2 and 10 mm');
  return {templateId,minimumFeatureWidthMm:templateId==='T54'?minimumFeatureWidthMm:null};
+}
+export type LineArtComposition='stencil'|'keychain';
+export function validLineArtSettings(widthMm:number,minimumFeatureWidthMm:number,composition:LineArtComposition):boolean{
+ if(!Number.isFinite(widthMm)||widthMm<1||widthMm>500||!Number.isFinite(minimumFeatureWidthMm)||
+    minimumFeatureWidthMm<0.2||minimumFeatureWidthMm>10)return false;
+ const connector=Math.max(3,minimumFeatureWidthMm);
+ return composition==='stencil'||widthMm>=2*(2.5+connector)+2;
 }
 type Schedule={id:string;enabled:boolean;interval_seconds:number;next_run:number};
 type SavedRecipe={id:string;name:string;version:number};
@@ -264,6 +271,7 @@ export function StudioWorkspace(){
  const [bridgeWidth,setBridgeWidth]=useState(2);
  const [printTemplateId,setPrintTemplateId]=useState<'X12'|'T27'|'T54'>('X12');
  const [minimumFeatureWidth,setMinimumFeatureWidth]=useState(0.8);
+ const [lineArtComposition,setLineArtComposition]=useState<LineArtComposition>('stencil');
  const [cutter,setCutter]=useState(false);
  const [cutterWall,setCutterWall]=useState(1.5);
  const [cutterTip,setCutterTip]=useState(0.5);
@@ -479,7 +487,7 @@ export function StudioWorkspace(){
  async function extrudeSvg(){
   if(!connected||!svgPath||!Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100||
    (bridgeEnabled&&(!Number.isFinite(bridgeWidth)||bridgeWidth<0.6||bridgeWidth>10))||
-   (printTemplateId==='T54'&&(!Number.isFinite(minimumFeatureWidth)||minimumFeatureWidth<0.2||minimumFeatureWidth>10||
+   (printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||
     (bridgeEnabled&&bridgeWidth<minimumFeatureWidth))))return;
   if(cutter&&(svgWidth>490||svgHeight<3||svgHeight>50||!Number.isFinite(cutterWall)||cutterWall<0.6||cutterWall>5||!Number.isFinite(cutterTip)||cutterTip<0.2||cutterTip>cutterWall))return;
   if(!confirm('Send a copy of this SVG to the local worker for extrusion?'))return;
@@ -487,6 +495,7 @@ export function StudioWorkspace(){
    const feature=svgTemplateSettings(cutter?'X12':printTemplateId,minimumFeatureWidth);
    await invoke('studio_extrude_svg',{token,svgPath,widthMm:svgWidth,heightMm:svgHeight,bridgeWidthMm:bridgeEnabled&&!cutter?bridgeWidth:0,
     templateId:feature.templateId,minimumFeatureWidthMm:feature.minimumFeatureWidthMm,
+    composition:feature.templateId==='T54'?lineArtComposition:'stencil',
     cutter:cutter?{wall_mm:cutterWall,tip_mm:cutterTip}:null,outputFormat:printFormat});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -507,7 +516,7 @@ export function StudioWorkspace(){
    !Number.isFinite(rasterSimplify)||rasterSimplify<0||rasterSimplify>5||
    !Number.isFinite(svgWidth)||svgWidth<1||svgWidth>500||!Number.isFinite(svgHeight)||svgHeight<0.1||svgHeight>100||
    (rasterBridgeEnabled&&(!Number.isFinite(rasterBridgeWidth)||rasterBridgeWidth<0.6||rasterBridgeWidth>10))||
-   (printTemplateId==='T54'&&(!Number.isFinite(minimumFeatureWidth)||minimumFeatureWidth<0.2||minimumFeatureWidth>10||
+   (printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||
     (rasterBridgeEnabled&&rasterBridgeWidth<minimumFeatureWidth))))return;
   if(!confirm('Convert this image to a stencil mesh? Inspect the completed mesh before printing.'))return;
   setBusy(true);setError('');try{
@@ -515,7 +524,8 @@ export function StudioWorkspace(){
    await invoke('studio_raster_stencil',{token,imagePath:rasterPath,threshold:rasterThreshold,
     minAreaPx:rasterMinArea,simplifyPx:rasterSimplify,widthMm:svgWidth,heightMm:svgHeight,
     bridgeMm:rasterBridgeEnabled?rasterBridgeWidth:0,templateId:feature.templateId,
-    minimumFeatureWidthMm:feature.minimumFeatureWidthMm,outputFormat:printFormat});
+    minimumFeatureWidthMm:feature.minimumFeatureWidthMm,
+    composition:feature.templateId==='T54'?lineArtComposition:'stencil',outputFormat:printFormat});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -530,7 +540,7 @@ export function StudioWorkspace(){
    case 'multicolor_logo':setImageOperation('multicolor_logo');setReliefWidth(120);setBaseMm(2);setReliefMm(1);setGrid(64);setInvert(false);setPrintFormat('3mf');setReliefLayerCount(3);setSection('Image Studio');return;
    case 'svg':setCutter(true);setSvgHeight(15);setSection('Printing Studio');return;
    case 'stencil':setPrintTemplateId('X12');setCutter(false);setSvgHeight(3);setBridgeEnabled(true);setBridgeWidth(2);setPrintFormat('3mf');setSection('Printing Studio');return;
-   case 'line_art':setPrintTemplateId('T54');setCutter(false);setSvgHeight(3);setBridgeEnabled(true);setBridgeWidth(2);setMinimumFeatureWidth(0.8);setPrintFormat('3mf');setSection('Printing Studio');return;
+   case 'line_art':setPrintTemplateId('T54');setCutter(false);setLineArtComposition('stencil');setSvgHeight(3);setBridgeEnabled(true);setBridgeWidth(2);setMinimumFeatureWidth(0.8);setPrintFormat('3mf');setSection('Printing Studio');return;
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
    case 'text':setShape('text_3d');setWidth(100);setDepth(30);break;
    case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
@@ -895,12 +905,14 @@ export function StudioWorkspace(){
    <label>Width (mm)<input type="number" min="1" max={cutter?490:500} step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
    <label>Height (mm)<input type="number" min={cutter?3:0.1} max={cutter?50:100} step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
    {printTemplateId==='T54'&&!cutter&&<><p>3D line-art mode checks that the outline survives an inward offset of half the requested width and returns within 0.01 mm when restored.</p>
+    <label>Composition<select value={lineArtComposition} onChange={e=>setLineArtComposition(e.target.value as LineArtComposition)}><option value="stencil">Stencil / line-art outline</option><option value="keychain">Keychain with 5 mm attachment hole</option></select></label>
+    {lineArtComposition==='keychain'&&<p>The worker adds a fused loop and connector. The source line art must form one connected body; inspect the hole and connector before printing.</p>}
     <label>Minimum feature width (mm)<input type="number" min="0.2" max="10" step="0.1" value={minimumFeatureWidth} onChange={e=>setMinimumFeatureWidth(Number(e.target.value))}/></label></>}
    {!cutter&&<><label><input type="checkbox" checked={bridgeEnabled} onChange={e=>setBridgeEnabled(e.target.checked)}/> Connect nested stencil islands</label>
     {bridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={bridgeWidth} onChange={e=>setBridgeWidth(Number(e.target.value))}/></label>}
     {printTemplateId==='T54'&&bridgeEnabled&&bridgeWidth<minimumFeatureWidth&&<p role="alert">Bridge width must meet the requested minimum feature width.</p>}</>}
    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
-   <button disabled={!connected||!svgPath||busy||(printTemplateId==='T54'&&(!Number.isFinite(minimumFeatureWidth)||minimumFeatureWidth<0.2||minimumFeatureWidth>10||(bridgeEnabled&&bridgeWidth<minimumFeatureWidth)))} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printTemplateId==='T54'?`Create ${printFormat.toUpperCase()} line-art mesh`:printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
+   <button disabled={!connected||!svgPath||busy||(printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||(bridgeEnabled&&bridgeWidth<minimumFeatureWidth)))} onClick={()=>void extrudeSvg()}>{cutter?'Create cookie cutter':printTemplateId==='T54'?`Create ${printFormat.toUpperCase()} ${lineArtComposition==='keychain'?'keychain':'line-art'} mesh`:printFormat==='3mf'?'Create stencil 3MF':'Extrude SVG copy'}</button>
   </section><section className="panel"><h3>Raster to SVG</h3>
    <p>Threshold a PNG or JPEG into bounded straight-edge contours. Transparent pixels are treated as white. Review the saved SVG before extrusion; diagonal-touching regions and highly complex outlines are rejected.</p>
    <button onClick={()=>void open({multiple:false,filters:[{name:'Raster image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setRasterPath(v)}).catch(e=>setError(String(e)))}>Choose PNG or JPEG</button>
@@ -910,13 +922,15 @@ export function StudioWorkspace(){
    <label>Contour simplification (pixels)<input type="number" min="0" max="5" step="0.1" value={rasterSimplify} onChange={e=>setRasterSimplify(Number(e.target.value))}/></label>
    <label>Stencil width (mm)<input type="number" min="1" max="500" step="any" value={svgWidth} onChange={e=>setSvgWidth(Number(e.target.value))}/></label>
    <label>Stencil depth (mm)<input type="number" min="0.1" max="100" step="any" value={svgHeight} onChange={e=>setSvgHeight(Number(e.target.value))}/></label>
-   {printTemplateId==='T54'&&<label>Minimum feature width (mm)<input type="number" min="0.2" max="10" step="0.1" value={minimumFeatureWidth} onChange={e=>setMinimumFeatureWidth(Number(e.target.value))}/></label>}
+   {printTemplateId==='T54'&&<><label>Composition<select value={lineArtComposition} onChange={e=>setLineArtComposition(e.target.value as LineArtComposition)}><option value="stencil">Stencil / line-art outline</option><option value="keychain">Keychain with 5 mm attachment hole</option></select></label>
+    {lineArtComposition==='keychain'&&<p>The converted image must form one connected body. The worker adds a fused loop and connector; inspect the result before printing.</p>}
+    <label>Minimum feature width (mm)<input type="number" min="0.2" max="10" step="0.1" value={minimumFeatureWidth} onChange={e=>setMinimumFeatureWidth(Number(e.target.value))}/></label></>}
    <label><input type="checkbox" checked={rasterBridgeEnabled} onChange={e=>setRasterBridgeEnabled(e.target.checked)}/> Connect nested island bridges</label>
    {rasterBridgeEnabled&&<label>Bridge width (mm)<input type="number" min="0.6" max="10" step="0.1" value={rasterBridgeWidth} onChange={e=>setRasterBridgeWidth(Number(e.target.value))}/></label>}
    {printTemplateId==='T54'&&rasterBridgeEnabled&&rasterBridgeWidth<minimumFeatureWidth&&<p role="alert">Bridge width must meet the requested minimum feature width.</p>}
    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
    <button disabled={!connected||!rasterPath||busy} onClick={()=>void vectorizeRaster()}>Create reviewable SVG</button>
-   <button disabled={!connected||!rasterPath||busy||(printTemplateId==='T54'&&(!Number.isFinite(minimumFeatureWidth)||minimumFeatureWidth<0.2||minimumFeatureWidth>10||(rasterBridgeEnabled&&rasterBridgeWidth<minimumFeatureWidth)))} onClick={()=>void createRasterStencil()}>Create {printFormat.toUpperCase()} {printTemplateId==='T54'?'line-art':'stencil'} mesh</button>
+   <button disabled={!connected||!rasterPath||busy||(printTemplateId==='T54'&&(!validLineArtSettings(svgWidth,minimumFeatureWidth,lineArtComposition)||(rasterBridgeEnabled&&rasterBridgeWidth<minimumFeatureWidth)))} onClick={()=>void createRasterStencil()}>Create {printFormat.toUpperCase()} {printTemplateId==='T54'&&lineArtComposition==='keychain'?'keychain':'stencil'} mesh</button>
   </section><section className="panel"><h3>Binary STL print checks</h3>
    <p>Checks edge topology and dimensions for up to 100,000 triangles. Wall thickness and self-intersections require separate inspection.</p>
    <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
@@ -981,6 +995,7 @@ export function StudioWorkspace(){
     {j.result?.reoriented_faces!==undefined&&<p>Winding adjusted on {j.result.reoriented_faces} triangle(s) · {j.result.closed_components} closed component(s) oriented outward.</p>}
     {j.result?.max_vertex_displacement!==undefined&&<p>Clustering vertex displacement · max {j.result.max_vertex_displacement.toFixed(5)} · RMS {j.result.rms_vertex_displacement?.toFixed(5)}</p>}
     {j.result?.feature_width_check&&<p>T54 minimum outline width passed · requested {j.result.feature_width_check.minimum_feature_width_mm.toFixed(2)} mm · maximum sampled boundary deviation {j.result.feature_width_check.maximum_sampled_boundary_deviation_mm.toFixed(5)} mm · {j.result.feature_width_check.samples_per_contour_edge} samples per contour edge.</p>}
+    {j.result?.keychain_attachment&&<p>T54 fused keychain loop · {j.result.keychain_attachment.hole_diameter_mm.toFixed(1)} mm clear hole · {j.result.keychain_attachment.outer_diameter_mm.toFixed(1)} mm outer diameter · {j.result.keychain_attachment.minimum_ring_wall_mm.toFixed(1)} mm ring wall and connector. Verify the opening and print strength for the selected material.</p>}
     {j.result?.relief_report&&<p>T55 grayscale 2.5D relief · {j.result.relief_report.width_mm.toFixed(1)} × {j.result.relief_report.depth_mm.toFixed(1)} mm · {j.result.relief_report.base_thickness_mm.toFixed(1)} mm base + {j.result.relief_report.relief_amplitude_mm.toFixed(1)} mm relief · surface height {j.result.relief_report.minimum_surface_height_mm.toFixed(2)}–{j.result.relief_report.maximum_height_mm.toFixed(2)} mm (configured ceiling {j.result.relief_report.configured_maximum_height_mm.toFixed(1)} mm) · {j.result.relief_report.grid_cells.join(' × ')} samples · {j.result.relief_report.method}</p>}
     {j.result?.lossless&&<p>Lossless archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · {((j.result.archive_ratio??1)*100).toFixed(1)}% of source size · SHA-256 {j.result.source_sha256}</p>}
     {j.result?.successful_files!==undefined&&<><p>Lossless GLB batch packaging · ZIP level {j.result.compression_level} · {j.result.successful_files} files · {j.result.failed_files} failed · {j.result.input_bytes?.toLocaleString()} input bytes → {j.result.archive_bytes?.toLocaleString()} ZIP bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · GLB JSON compaction saved {j.result.glb_json_bytes_saved?.toLocaleString()} bytes across {j.result.glb_json_compacted_files} files · SHA-256 {j.result.sha256}</p>{j.result.files?.filter(file=>file.status==='failed').map(file=><p key={file.name}>Failed: {file.name} · {file.error}</p>)}</>}

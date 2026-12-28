@@ -1731,17 +1731,21 @@ pub async fn studio_extrude_svg(
     bridge_width_mm: f64,
     template_id: Option<String>,
     minimum_feature_width_mm: Option<f64>,
+    composition: Option<String>,
     cutter: Option<CutterOptions>,
     output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let format = print_format(output_format)?;
     let template_id = template_id.unwrap_or_else(|| "X12".into());
+    let composition = composition.unwrap_or_else(|| "stencil".into());
     if !matches!(template_id.as_str(), "X12" | "T27" | "T54")
+        || !matches!(composition.as_str(), "stencil" | "keychain")
         || (template_id == "T54"
             && !minimum_feature_width_mm
                 .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
         || (template_id != "T54" && minimum_feature_width_mm.is_some())
+        || (composition == "keychain" && template_id != "T54")
         || (cutter.is_some() && template_id == "T54")
     {
         return Err("Invalid SVG template or minimum feature width".into());
@@ -1754,6 +1758,13 @@ pub async fn studio_extrude_svg(
         || !(0.0..=10.0).contains(&bridge_width_mm)
     {
         return Err("Invalid extrusion dimensions".into());
+    }
+    if composition == "keychain"
+        && width_mm < 2.0 * (2.5 + minimum_feature_width_mm.unwrap_or(0.2).max(3.0)) + 2.0
+    {
+        return Err(
+            "T54 keychain width must leave 1 mm clearance around its attachment loop".into(),
+        );
     }
     if cutter.is_some_and(|c| {
         width_mm > 490.0
@@ -1775,6 +1786,7 @@ pub async fn studio_extrude_svg(
         return Err("Choose an SVG up to 256 KiB".into());
     }
     let requested_template = template_id.clone();
+    let requested_composition = composition.clone();
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let mut bytes = Vec::new();
@@ -1799,7 +1811,8 @@ pub async fn studio_extrude_svg(
             ("print/cookie-cutter", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,"wall_mm":c.wall_mm,"tip_mm":c.tip_mm}))
         } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,
                                        "bridge_mm":bridge_width_mm,"template_id":requested_template,
-                                       "minimum_feature_width_mm":minimum_feature_width_mm})) };
+                                       "minimum_feature_width_mm":minimum_feature_width_mm,
+                                       "composition":requested_composition})) };
         let result = response_json(
             client
                 .post(format!("{BASE}/{endpoint}?format={format}"))
@@ -1819,7 +1832,7 @@ pub async fn studio_extrude_svg(
     let parameters =
         json!({"width_mm":width_mm,"height_mm":height_mm,"bridge_width_mm":bridge_width_mm,
                "template_id":template_id,"minimum_feature_width_mm":minimum_feature_width_mm,
-               "cutter":cutter,"format":format})
+               "composition":composition,"cutter":cutter,"format":format})
         .to_string();
     let operation = if cutter.is_some() {
         "cookie_cutter"
@@ -1992,16 +2005,20 @@ pub async fn studio_raster_stencil(
     bridge_mm: f64,
     template_id: Option<String>,
     minimum_feature_width_mm: Option<f64>,
+    composition: Option<String>,
     output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let format = print_format(output_format)?;
     let template_id = template_id.unwrap_or_else(|| "X12".into());
+    let composition = composition.unwrap_or_else(|| "stencil".into());
     if !matches!(template_id.as_str(), "X12" | "T54")
+        || !matches!(composition.as_str(), "stencil" | "keychain")
         || (template_id == "T54"
             && !minimum_feature_width_mm
                 .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
         || (template_id != "T54" && minimum_feature_width_mm.is_some())
+        || (composition == "keychain" && template_id != "T54")
     {
         return Err("Invalid raster stencil template or minimum feature width".into());
     }
@@ -2018,6 +2035,13 @@ pub async fn studio_raster_stencil(
     {
         return Err("Invalid raster stencil settings".into());
     }
+    if composition == "keychain"
+        && width_mm < 2.0 * (2.5 + minimum_feature_width_mm.unwrap_or(0.2).max(3.0)) + 2.0
+    {
+        return Err(
+            "T54 keychain width must leave 1 mm clearance around its attachment loop".into(),
+        );
+    }
     let path = Path::new(&image_path);
     let metadata = super::file_safety::regular(path)?;
     if metadata.len() > 64 * 1024 * 1024
@@ -2031,6 +2055,7 @@ pub async fn studio_raster_stencil(
     }
     let image_copy = image_path.clone();
     let requested_template = template_id.clone();
+    let requested_composition = composition.clone();
     let (result, hash) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let mut bytes = Vec::new();
@@ -2061,7 +2086,8 @@ pub async fn studio_raster_stencil(
                               "min_area_px":min_area_px,"simplify_px":simplify_px,
                               "width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_mm,
                               "template_id":requested_template,
-                              "minimum_feature_width_mm":minimum_feature_width_mm}))
+                              "minimum_feature_width_mm":minimum_feature_width_mm,
+                              "composition":requested_composition}))
                 .send()
                 .map_err(send_error)?,
         )?;
@@ -2076,7 +2102,8 @@ pub async fn studio_raster_stencil(
     let parameters = json!({"threshold":threshold,"min_area_px":min_area_px,
         "simplify_px":simplify_px,"width_mm":width_mm,"height_mm":height_mm,
         "bridge_mm":bridge_mm,"template_id":template_id,
-        "minimum_feature_width_mm":minimum_feature_width_mm,"format":format})
+        "minimum_feature_width_mm":minimum_feature_width_mm,"composition":composition,
+        "format":format})
     .to_string();
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",

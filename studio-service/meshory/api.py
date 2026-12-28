@@ -183,11 +183,18 @@ class SvgRequest(BaseModel):
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
     template_id: Literal["X12", "T27", "T54"] = "X12"
     minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
+    composition: Literal["stencil", "keychain"] = "stencil"
 
     @model_validator(mode="after")
     def validate_feature_width(self):
         if (self.template_id == "T54") != (self.minimum_feature_width_mm is not None):
             raise ValueError("T54 requires a minimum feature width; other SVG templates do not accept one")
+        if self.composition == "keychain" and self.template_id != "T54":
+            raise ValueError("Keychain composition is supported only by T54")
+        if self.composition == "keychain":
+            connector = max(3.0, self.minimum_feature_width_mm or 0.2)
+            if self.width_mm < 2 * (2.5 + connector) + 2:
+                raise ValueError("T54 keychain width must leave 1 mm clearance around its attachment loop")
         return self
 
 
@@ -201,11 +208,18 @@ class RasterStencilRequest(RasterVectorRequest):
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
     template_id: Literal["X12", "T54"] = "X12"
     minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
+    composition: Literal["stencil", "keychain"] = "stencil"
 
     @model_validator(mode="after")
     def validate_feature_width(self):
         if (self.template_id == "T54") != (self.minimum_feature_width_mm is not None):
             raise ValueError("T54 requires a minimum feature width; X12 does not accept one")
+        if self.composition == "keychain" and self.template_id != "T54":
+            raise ValueError("Keychain composition is supported only by T54")
+        if self.composition == "keychain":
+            connector = max(3.0, self.minimum_feature_width_mm or 0.2)
+            if self.width_mm < 2 * (2.5 + connector) + 2:
+                raise ValueError("T54 keychain width must leave 1 mm clearance around its attachment loop")
         return self
 
 
