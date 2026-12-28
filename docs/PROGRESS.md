@@ -3,40 +3,41 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  last published commit `59ff9202b6e0f85aa32ec2222a576ad5340a6662`; current
-  X14/X15 source, test and documentation changes are local. The RustSec zbus
+  last published commit `39f081002ef713a41d8dbaacb3dfe3820f3beade`; current
+  X11 test and documentation changes are local. The RustSec zbus
   fix is already pushed. The untracked `artifacts/` directory is user-owned
   and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are mutually exclusive: 76 not started, 4 partial, 12 with
+  classifications are mutually exclusive: 76 not started, 3 partial, 13 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Subtotals: reference 75 not started, 2 automated;
-  additional 1 not started, 4 partial, 10 automated. Shared engines: 2 not
+  additional 1 not started, 3 partial, 11 automated. Shared engines: 2 not
   started, 11 partial, 1 with automated validation; no real AI inference or
   optional mesh-engine execution is accepted. Functional estimate remains
   about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
 - **Latest validation:** Studio service suite passed 246/246 in 345.16 seconds;
-  X14/X15 focused regressions passed 6/6; Vitest passed 156/156; `npm run build`
+  X11 Gridfinity focused regressions passed 10/10 after the 3MF determinism
+  assertion; X14/X15 regressions passed 6/6; Vitest passed 156/156; `npm run build`
   passed with existing OCCT externalization and large-chunk warnings.
   The zbus update and Rust formatting check passed. Local `cargo audit` is
   unavailable, and full Cargo metadata validation is blocked by crates.io DNS;
   hosted audit is pending.
-- **Current task:** finish and publish the X14/X15 automated validation
-  increment, then continue the next P1 template or shared engine. X03
+- **Current task:** publish the X11 automated-validation update, then continue
+  the next P1 template or shared engine. X03
   supports Aileron CC0 and IBM Plex Sans OFL weights with provenance. X14
   exposes optional device-fit inputs and displays a dimension-only clearance
   report; physical stability and slicer acceptance remain open.
 - **Recovery:** the X12 checkpoint remains at
-  `refs/codex/recovery-stageb-x12-css-HEAD`; font/X14 code and the zbus fix are
-  protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `59ff920`.
-- **Next tasks:** commit and publish the X14/X15 increment, refresh draft PR #1,
-  review hosted checks and confirm the dependency audit, then continue with the
-  next P1 shared engine/template from the finite register.
+  `refs/codex/recovery-stageb-x12-css-HEAD`; font/X14 and zbus work is protected
+  at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`.
+- **Next tasks:** commit and publish the X11 update, refresh draft PR #1, review
+  hosted checks and confirm the dependency audit, then continue with the next
+  P1 shared engine/template from the finite register.
 - **Blockers:** the prior hosted dependency audit found RUSTSEC-2026-0724 on
   `zbus 5.19.0`; the lockfile is patched, but hosted audit proof is pending.
   Local audit is

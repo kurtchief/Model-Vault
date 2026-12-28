@@ -3508,6 +3508,10 @@ def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
         mesh = model.find(".//{*}mesh")
         assert mesh is not None
         assert len(mesh.findall("{*}triangles/{*}triangle")) > 0
+        repeated = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=body)
+        repeated_job = wait_for(client, repeated.json()["id"])
+        assert repeated_job["status"] == "completed", repeated_job["error"]
+        assert repeated_job["result"]["sha256"] == job["result"]["sha256"]
 
 
 def test_gridfinity_stacking_lip_is_closed_and_has_documented_height():

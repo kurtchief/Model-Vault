@@ -2436,3 +2436,21 @@ and Stage B/progress/synchronization documentation. No user data or generated
 preview is included. Ruff is not installed in the local Studio service venv,
 so Python lint could not run; the full service tests and TypeScript build
 passed.
+
+## X11 Gridfinity geometry validation — 2026-12-28
+
+The existing Gridfinity service tests now explicitly require identical hashes
+for two 3MF exports of the same recipe. The focused X11 suite passed 10/10
+after that assertion, confirming 42 mm pitch, 42n−0.5 mm body footprints,
+socket/foot profiles and per-side clearances, 7 mm height units, floor and
+stacking-lip geometry, 3×3 bounds, closed/manifold checks, optional M3 bores,
+cancellation, STL and valid 3MF packaging. X11 advances to automated
+validation complete. Baseplate, slicer and physical fit acceptance remain
+open; the documented dimensional report is not a physical-compatibility claim.
+
+Validation: from `studio-service/`, `.\.venv\Scripts\python.exe -m pytest
+tests/test_service.py -k gridfinity --basetemp=.pytest-temp-x11` passed 10/10
+(127 deselected) in 10.30 seconds. The full suite passed 246/246 in 345.16
+seconds immediately before this test-only 3MF determinism assertion. The
+outgoing increment changes the test and sanitized catalog/requirements,
+completion and progress documentation only; `artifacts/` remains excluded.
