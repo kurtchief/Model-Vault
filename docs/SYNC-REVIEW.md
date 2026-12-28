@@ -1,5 +1,23 @@
 # GitHub synchronization review
 
+## Stage B X14 phone-stand fit dimensions — 2026-12-28
+
+The phone-stand template accepts optional declared device width and thickness,
+checks per-side clearances against the stand width and slot, and reports a
+dimension-only compatibility result. The result does not claim physical
+stability. Changed files in commit `d5cdb0a` are `src-tauri/src/studio.rs`,
+`studio-service/meshory/phone_stand.py`,
+`studio-service/meshory/print_primitives.py`,
+`studio-service/tests/test_service.py`, `docs/STAGE-B-COMPLETION.md` and
+`docs/PROGRESS.md`. The untracked user-owned `artifacts/` directory is
+excluded; no user models, catalog data, credentials, private paths or
+generated artifacts are included in the commit.
+
+The focused service tests passed 2/2 and the Rust bridge test passed 1/1 at
+that checkpoint. The later full Studio service suite passed 243/243 with the
+X14 changes present. Slicer and physical stability acceptance remain open.
+The commit remains unpublished pending fresh command-specific review.
+
 ## Stage B X12 SVG CSS and relative units — 2026-12-28
 
 The existing SVG parser now accepts bounded percentage shape lengths against
