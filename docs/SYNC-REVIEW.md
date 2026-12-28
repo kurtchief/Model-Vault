@@ -2409,3 +2409,30 @@ Outgoing inventory is limited to `src-tauri/Cargo.lock` plus this security
 review and the live progress checkpoint. User-owned `artifacts/` remains
 excluded. Local Cargo resolution and missing audit tooling are environmental;
 hosted validation is the next verification step.
+
+## X14/X15 fit and export validation — 2026-12-28
+
+The phone stand result view now shows both measured per-side clearance and the
+minimum clearance requested by the user. The report still labels the check as
+dimension-only and does not imply device stability. New service coverage
+accepts a device exactly at the requested clearance boundary, confirms the
+fit report survives 3MF conversion, parses the packaged model to check its
+61 × 120 × 55 mm bounds, and confirms cancellation removes partial output.
+X15 service coverage now parses and verifies the diamond and ribbed 3MF
+packages, checks their 39.4 × 29.4 × 3 mm bounds and clearance report, and
+retains the cancellation cleanup check. Both template rows advance to
+automated validation complete; physical stability, representative slicer and
+physical opening-fit acceptance remain open.
+
+Validation: `studio-service/.venv/Scripts/python.exe -m pytest
+tests/test_service.py -k "phone_stand or decorative_insert"
+--basetemp=.pytest-temp-x14-x15` passed 6/6 (131 deselected) in 17.22 seconds.
+From `studio-service/`, `.\.venv\Scripts\python.exe -m pytest
+--basetemp=.pytest-temp-x14-x15-full` passed the full suite, 246/246, in
+345.16 seconds. Vitest passed 156/156. `npm run build` passed with the existing OCCT
+browser-externalization and large-chunk warnings. The outgoing source change is
+limited to X14 fit-result wording; the other changed files are service tests
+and Stage B/progress/synchronization documentation. No user data or generated
+preview is included. Ruff is not installed in the local Studio service venv,
+so Python lint could not run; the full service tests and TypeScript build
+passed.

@@ -76,6 +76,20 @@ def wait_for(client, job_id, statuses=("completed", "failed", "cancelled", "inte
     raise AssertionError("Job did not finish")
 
 
+def three_mf_dimensions(package_data):
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(package_data)) as package:
+        assert package.testzip() is None
+        model = ET.fromstring(package.read("3D/3dmodel.model"))
+    namespace = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
+    vertices = model.findall(f".//{namespace}vertex")
+    assert vertices
+    coordinates = [[float(vertex.get(axis)) for vertex in vertices] for axis in ("x", "y", "z")]
+    return [max(axis) - min(axis) for axis in coordinates]
+
+
 def upload(client, data):
     digest = hashlib.sha256(data).hexdigest()
     response = client.put("/v1/artifacts/" + digest, content=data, headers=AUTH)
@@ -1848,10 +1862,45 @@ def test_phone_stand_reports_declared_device_fit_and_rejects_mismatch(tmp_path):
         assert fit["fit_check"] == "dimension_only"
         assert fit["width_clearance_per_side_mm"] == pytest.approx(3)
         assert fit["slot_clearance_per_side_mm"] == pytest.approx(1)
+        assert fit["fit_clearance_per_side_mm"] == pytest.approx(0.5)
 
         for patch in ({"device_width":80}, {"device_thickness":14}, {"device_width":None}):
             bad = {**recipe, **patch}
             assert client.post("/v1/print/primitives", headers=AUTH, json=bad).status_code == 422
+
+
+def test_phone_stand_accepts_minimum_clearance_boundary_and_reports_3mf(tmp_path):
+    recipe = {"shape":"phone_stand", "width":61, "depth":120, "height":55,
+              "slot":11, "base":4, "wall":4, "lip":10, "tilt":15,
+              "device_width":60, "device_thickness":10, "fit_clearance":0.5}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["format"] == "3mf"
+        fit = result["fit_report"]
+        assert fit["fit_check"] == "dimension_only"
+        assert fit["fit_clearance_per_side_mm"] == pytest.approx(0.5)
+        assert fit["width_clearance_per_side_mm"] == pytest.approx(0.5)
+        assert fit["slot_clearance_per_side_mm"] == pytest.approx(0.5)
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH)
+        assert package.status_code == 200
+        assert three_mf_dimensions(package.content) == pytest.approx([61, 120, 55])
+
+
+def test_phone_stand_cancellation_removes_partial_output(tmp_path):
+    recipe = {"shape":"phone_stand", "width":60, "depth":120, "height":55,
+              "slot":12, "base":4, "wall":4, "lip":10, "tilt":15}
+    destination = tmp_path / "cancelled-phone-stand.stl"
+
+    def cancelled():
+        return True
+
+    with pytest.raises(Cancelled):
+        create_primitive(recipe, destination, lambda _: None, cancelled)
+    assert not destination.exists()
 
 
 def test_batch_is_validated_before_enqueue_and_retains_group_on_retry(tmp_path):
@@ -3115,8 +3164,12 @@ def test_decorative_insert_respects_opening_and_pattern(tmp_path):
             job = wait_for(client, response.json()["id"])
             assert job["status"] == "completed", job["error"]
             assert job["result"]["template"] == "X15"
+            assert job["result"]["format"] == "3mf"
             assert job["result"]["fit_report"] == pytest.approx({"width_mm":39.4,"depth_mm":29.4,
                                                                  "clearance_per_side_mm":0.3})
+            package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
+            assert package.status_code == 200
+            assert three_mf_dimensions(package.content) == pytest.approx([39.4,29.4,3])
             hashes.append(job["result"]["sha256"])
         assert hashes[0] != hashes[1]
         recipe["repeats"] = 11
