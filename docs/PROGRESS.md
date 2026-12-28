@@ -3,10 +3,9 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `84afebe` (T54 raised line-art plaque). Cached origin
-  is `e75c4b3`; the feature and checkpoint commits remain local pending a
-  fresh remote review. User-owned untracked `artifacts/` remains untouched and
-  excluded.
+  latest implementation `84afebe` (T54 raised line-art plaque); progress
+  checkpoint `00db578` is published and local/cached remote are synchronized.
+  User-owned untracked `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separate.
@@ -48,13 +47,15 @@
   `refs/codex/recovery-stageb-t54` (`58908b5`). X12 CSS/relative units and
   prior X14/font checkpoints remain in their existing recovery refs.
 - **Next tasks:** fetch and reconcile the authorized remote, update draft PR
-  #1 after public-safety review, then continue with the next unblocked Stage B
-  P1 requirement. Prioritize T54 contour editing where the bounded parser can
-  support a safe UI; inspect remaining partial templates before selecting a
-  reusable engine increment. Preserve X14 physical acceptance as external.
+  #1 already reflects the implementation checkpoint; continue with the next
+  unblocked Stage B P1 requirement. Prioritize T54 contour editing where the
+  bounded parser can support a safe UI; inspect remaining partial templates
+  before selecting a reusable engine increment. Preserve X14 physical
+  acceptance as external.
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
   signing and installer acceptance remain unvalidated. Hosted checks for the
-  new head have not been reviewed. Local Cargo audit remains unavailable and
+  Windows validation run `52406883166` and Dependency audit run `52406883267`
+  are in progress for head `00db578`. Local Cargo audit remains unavailable and
   crates.io DNS blocks full metadata validation. Ruff is not installed in the
   local service environment. The prior denied `create_blob` action remains
   unapproved and will not be retried. No user action is currently needed.
