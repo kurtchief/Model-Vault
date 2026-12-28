@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `58908b5` (T54 checked line-art STL/3MF path). Local is
-  ahead of cached `origin/codex/meshory-development` at `e53fef9`; draft PR #1
-  still points to `e53fef9` until the reviewed push. The T54 sync review and
-  live checkpoint are current. User-owned untracked `artifacts/` remains
-  untouched and excluded.
+  latest implementation `58908b5` (T54 checked line-art STL/3MF path); latest
+  published implementation checkpoint `67f31b9`. The T54 commits were
+  fast-forwarded after a fresh fetch, the draft PR #1 body was updated, and the
+  local/origin branch matched at publication. User-owned untracked `artifacts/`
+  remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -72,7 +72,9 @@
   provenance.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
-  external acceptance remain unvalidated. Local Cargo audit is unavailable and
+  external acceptance remain unvalidated. Hosted Windows validation run
+  `52391117405` and Dependency audit run `52391117438` are currently in
+  progress on checkpoint `67f31b9`. Local Cargo audit is unavailable and
   crates.io DNS blocked full metadata validation. Hosted Windows validation
   run `52383743739` and Dependency audit run `52383743667` passed for
   `020bbd4`; the previous X14 runs `52377396604` and `52377396638` also passed.
