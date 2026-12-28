@@ -849,6 +849,47 @@ def test_t54_keychain_composes_a_fused_attachment_loop_in_stl_and_3mf(tmp_path):
         assert "one connected line-art body" in rejected_body["error"]
 
 
+def test_t54_plaque_fuses_disconnected_line_art_and_reports_bounded_dimensions(tmp_path):
+    source = (b'<svg><rect width="10" height="20"/>'
+              b'<rect x="20" width="10" height="20"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        recipe = {"sha256":digest,"width_mm":30,"height_mm":0.8,"template_id":"T54",
+                  "minimum_feature_width_mm":0.8,"composition":"plaque",
+                  "plaque_base_thickness_mm":1.6}
+        response = client.post("/v1/print/svg", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["composition"] == "plaque"
+        assert job["result"]["components"] == 1
+        assert job["result"]["closed_manifold_output"] is True
+        assert job["result"]["dimensions_mm"] == pytest.approx([34, 24, 2.4])
+        assert job["result"]["plaque_report"] == {
+            "base_footprint_mm":[34,24],"base_thickness_mm":1.6,
+            "relief_height_mm":0.8,"border_margin_mm":2.0,"total_height_mm":2.4}
+        mesh_path = tmp_path / "plaque.stl"
+        mesh_path.write_bytes(client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content)
+        from meshory.mesh_boolean import _read_binary_stl_solid
+        assert len(_read_binary_stl_solid(mesh_path, lambda:False, lambda _:None).decompose()) == 1
+
+        package = client.post("/v1/print/svg?format=3mf", headers=AUTH, json=recipe)
+        packaged = wait_for(client, package.json()["id"])
+        assert packaged["status"] == "completed", packaged["error"]
+        data = client.get("/v1/artifacts/" + packaged["result"]["sha256"], headers=AUTH).content
+        assert three_mf_dimensions(data) == pytest.approx([34, 24, 2.4])
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"template_id":"X12"}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"height_mm":5.1}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"plaque_base_thickness_mm":0.79}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"composition":"stencil","plaque_base_thickness_mm":2}).status_code == 422
+
+
 def test_minimum_width_offset_rejects_thin_spur_and_keeps_rounded_contours(tmp_path):
     from meshory.svg_extrude import normalized_polygons, verify_minimum_feature_width
 
@@ -893,6 +934,18 @@ def test_line_art_raster_flow_uses_vector_cleanup_and_closed_3mf(tmp_path):
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH)
         with ZipFile(io.BytesIO(package.content)) as opened:
             assert "3D/3dmodel.model" in opened.namelist()
+        plaque = client.post("/v1/print/raster-stencil?format=3mf", headers=AUTH, json={
+            "sha256": digest, "threshold": 128, "min_area_px": 1, "simplify_px": 0,
+            "width_mm": 20, "height_mm": 0.8, "template_id": "T54",
+            "minimum_feature_width_mm": 0.8, "composition": "plaque",
+            "plaque_base_thickness_mm": 1.6,
+        })
+        plaque_job = wait_for(client, plaque.json()["id"])
+        assert plaque_job["status"] == "completed", plaque_job["error"]
+        assert plaque_job["result"]["composition"] == "plaque"
+        assert plaque_job["result"]["dimensions_mm"] == pytest.approx([24, 24, 2.4])
+        assert plaque_job["result"]["plaque_report"]["border_margin_mm"] == 2
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == encoded.getvalue()
 
 
 def test_diagnostics_require_auth_and_omit_local_paths(tmp_path):
@@ -3919,6 +3972,9 @@ def test_stencil_template_exposes_svg_schema(tmp_path):
         line_art = next(item for item in presets if item["id"] == "T54")
         assert line_art["editor"] == "line_art"
         assert {"template_id", "minimum_feature_width_mm"} <= set(line_art["parameter_schema"]["required"])
+        assert line_art["parameter_schema"]["properties"]["composition"]["enum"] == ["stencil", "keychain", "plaque"]
+        assert "plaque_base_thickness_mm" in line_art["parameter_schema"]["properties"]
+        assert "plaque_base_thickness_mm" not in stencil["parameter_schema"]["properties"]
 
 
 def test_svg_extrusion_supports_disconnected_contours_in_closed_3mf(tmp_path):

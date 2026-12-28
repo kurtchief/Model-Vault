@@ -1763,6 +1763,7 @@ pub async fn studio_extrude_svg(
     minimum_feature_width_mm: Option<f64>,
     composition: Option<String>,
     svg_source: Option<String>,
+    plaque_base_thickness_mm: Option<f64>,
     cutter: Option<CutterOptions>,
     output_format: Option<String>,
     db: State<'_, Database>,
@@ -1770,13 +1771,14 @@ pub async fn studio_extrude_svg(
     let format = print_format(output_format)?;
     let template_id = template_id.unwrap_or_else(|| "X12".into());
     let composition = composition.unwrap_or_else(|| "stencil".into());
+    let plaque_base_thickness_mm = plaque_base_thickness_mm.unwrap_or(1.6);
     if !matches!(template_id.as_str(), "X12" | "T27" | "T54")
-        || !matches!(composition.as_str(), "stencil" | "keychain")
+        || !matches!(composition.as_str(), "stencil" | "keychain" | "plaque")
         || (template_id == "T54"
             && !minimum_feature_width_mm
                 .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
         || (template_id != "T54" && minimum_feature_width_mm.is_some())
-        || (composition == "keychain" && template_id != "T54")
+        || (composition != "stencil" && template_id != "T54")
         || (cutter.is_some() && template_id == "T54")
     {
         return Err("Invalid SVG template or minimum feature width".into());
@@ -1796,6 +1798,13 @@ pub async fn studio_extrude_svg(
         return Err(
             "T54 keychain width must leave 1 mm clearance around its attachment loop".into(),
         );
+    }
+    if composition == "plaque"
+        && (!(0.8..=5.0).contains(&plaque_base_thickness_mm)
+            || !(0.2..=5.0).contains(&height_mm)
+            || plaque_base_thickness_mm + height_mm > 10.0)
+    {
+        return Err("Plaque base and relief heights exceed supported bounds".into());
     }
     if cutter.is_some_and(|c| {
         width_mm > 490.0
@@ -1851,7 +1860,8 @@ pub async fn studio_extrude_svg(
         } else { ("print/svg", json!({"sha256":hash,"width_mm":width_mm,"height_mm":height_mm,
                                        "bridge_mm":bridge_width_mm,"template_id":requested_template,
                                        "minimum_feature_width_mm":minimum_feature_width_mm,
-                                       "composition":requested_composition})) };
+                                       "composition":requested_composition,
+                                       "plaque_base_thickness_mm":plaque_base_thickness_mm})) };
         let result = response_json(
             client
                 .post(format!("{BASE}/{endpoint}?format={format}"))
@@ -1871,7 +1881,8 @@ pub async fn studio_extrude_svg(
     let parameters =
         json!({"width_mm":width_mm,"height_mm":height_mm,"bridge_width_mm":bridge_width_mm,
                "template_id":template_id,"minimum_feature_width_mm":minimum_feature_width_mm,
-               "composition":composition,"cutter":cutter,"format":format})
+               "composition":composition,"plaque_base_thickness_mm":plaque_base_thickness_mm,
+               "cutter":cutter,"format":format})
         .to_string();
     let operation = if cutter.is_some() {
         "cookie_cutter"
@@ -2045,19 +2056,21 @@ pub async fn studio_raster_stencil(
     template_id: Option<String>,
     minimum_feature_width_mm: Option<f64>,
     composition: Option<String>,
+    plaque_base_thickness_mm: Option<f64>,
     output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let format = print_format(output_format)?;
     let template_id = template_id.unwrap_or_else(|| "X12".into());
     let composition = composition.unwrap_or_else(|| "stencil".into());
+    let plaque_base_thickness_mm = plaque_base_thickness_mm.unwrap_or(1.6);
     if !matches!(template_id.as_str(), "X12" | "T54")
-        || !matches!(composition.as_str(), "stencil" | "keychain")
+        || !matches!(composition.as_str(), "stencil" | "keychain" | "plaque")
         || (template_id == "T54"
             && !minimum_feature_width_mm
                 .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
         || (template_id != "T54" && minimum_feature_width_mm.is_some())
-        || (composition == "keychain" && template_id != "T54")
+        || (composition != "stencil" && template_id != "T54")
     {
         return Err("Invalid raster stencil template or minimum feature width".into());
     }
@@ -2080,6 +2093,13 @@ pub async fn studio_raster_stencil(
         return Err(
             "T54 keychain width must leave 1 mm clearance around its attachment loop".into(),
         );
+    }
+    if composition == "plaque"
+        && (!(0.8..=5.0).contains(&plaque_base_thickness_mm)
+            || !(0.2..=5.0).contains(&height_mm)
+            || plaque_base_thickness_mm + height_mm > 10.0)
+    {
+        return Err("Plaque base and relief heights exceed supported bounds".into());
     }
     let path = Path::new(&image_path);
     let metadata = super::file_safety::regular(path)?;
@@ -2126,7 +2146,8 @@ pub async fn studio_raster_stencil(
                               "width_mm":width_mm,"height_mm":height_mm,"bridge_mm":bridge_mm,
                               "template_id":requested_template,
                               "minimum_feature_width_mm":minimum_feature_width_mm,
-                              "composition":requested_composition}))
+                              "composition":requested_composition,
+                              "plaque_base_thickness_mm":plaque_base_thickness_mm}))
                 .send()
                 .map_err(send_error)?,
         )?;
@@ -2142,6 +2163,7 @@ pub async fn studio_raster_stencil(
         "simplify_px":simplify_px,"width_mm":width_mm,"height_mm":height_mm,
         "bridge_mm":bridge_mm,"template_id":template_id,
         "minimum_feature_width_mm":minimum_feature_width_mm,"composition":composition,
+        "plaque_base_thickness_mm":plaque_base_thickness_mm,
         "format":format})
     .to_string();
     db.0.lock().map_err(db_err)?.execute(

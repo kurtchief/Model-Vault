@@ -784,17 +784,25 @@ def _keychain_attachment(polygons, body_width, height, minimum_feature_width_mm,
 
 
 def extrude_svg(source, destination, width, height, progress, cancelled, bridge_mm=0,
-                minimum_feature_width_mm=None, composition="stencil", keychain_hole_diameter_mm=5):
+                minimum_feature_width_mm=None, composition="stencil", keychain_hole_diameter_mm=5,
+                plaque_base_thickness_mm=1.6):
     if not math.isfinite(bridge_mm) or not 0 <= bridge_mm <= 10:
         raise ValueError("Stencil bridge width must be between 0 and 10 mm")
-    if composition not in ("stencil", "keychain"):
+    if composition not in ("stencil", "keychain", "plaque"):
         raise ValueError("Unsupported T54 line-art composition")
     if (minimum_feature_width_mm is not None
             and (not math.isfinite(minimum_feature_width_mm)
                  or not 0.2 <= minimum_feature_width_mm <= 10)):
         raise ValueError("Minimum feature width must be between 0.2 and 10 mm")
-    if composition == "keychain" and minimum_feature_width_mm is None:
-        raise ValueError("Keychain composition requires the T54 minimum feature width")
+    if composition in ("keychain", "plaque") and minimum_feature_width_mm is None:
+        raise ValueError("T54 composition requires the minimum feature width")
+    if composition == "plaque" and (
+            not math.isfinite(plaque_base_thickness_mm)
+            or not 0.8 <= plaque_base_thickness_mm <= 5
+            or not 0.2 <= height <= 5
+            or plaque_base_thickness_mm + height > 10):
+        raise ValueError("Plaque base and relief heights exceed supported bounds")
+    extrusion_height = height + (0.02 if composition == "plaque" else 0)
     polygons = normalized_polygons(source, width, cancelled)
     feature_report = (verify_minimum_feature_width(polygons, minimum_feature_width_mm, cancelled)
                       if minimum_feature_width_mm is not None else None)
@@ -803,7 +811,7 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
     for polygon_index, points in enumerate(polygons):
         if cancelled():
             raise Cancelled()
-        shell, _ = _extruded_polygon(points, height)
+        shell, _ = _extruded_polygon(points, extrusion_height)
         shells.append(shell)
         progress(0.65 * (polygon_index+1) / len(polygons))
     if cancelled():
@@ -837,13 +845,14 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
                 continue
             bridge = _bridge_polygon(polygons[island_index], polygons[parent_hole],
                                      polygons[enclosing], bridge_mm)
-            bridge_solids.append(_extruded_polygon(bridge, height)[0])
+            bridge_solids.append(_extruded_polygon(bridge, extrusion_height)[0])
     if bridge_solids:
         if (minimum_feature_width_mm is not None
                 and bridge_mm < minimum_feature_width_mm):
             raise ValueError("Stencil bridge is narrower than the requested minimum feature width")
         solid = union_closed_meshes((solid, *bridge_solids))
     attachment_report = None
+    plaque_report = None
     if composition == "keychain":
         section = CrossSection(polygons, FillRule.EvenOdd)
         for polygon in (_bridge_polygon(polygons[index], polygons[parent], polygons[parents[parent]], bridge_mm)
@@ -857,6 +866,33 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
         solid = union_closed_meshes((solid, attachment))
         if len(solid.decompose()) != 1:
             raise ValueError("Keychain attachment did not join the line-art body")
+    elif composition == "plaque":
+        if cancelled():
+            raise Cancelled()
+        min_x, min_y, max_x, max_y = CrossSection(polygons, FillRule.EvenOdd).bounds()
+        margin = 2.0
+        base_width = max_x - min_x + margin * 2
+        base_depth = max_y - min_y + margin * 2
+        base_contour = [
+            (min_x - margin, min_y - margin),
+            (max_x + margin, min_y - margin),
+            (max_x + margin, max_y + margin),
+            (min_x - margin, max_y + margin),
+        ]
+        base = CrossSection([base_contour], FillRule.EvenOdd).extrude(
+            plaque_base_thickness_mm)
+        overlap = 0.02
+        raised_line_art = solid.translate((0, 0, plaque_base_thickness_mm - overlap))
+        solid = union_closed_meshes((base, raised_line_art))
+        if len(solid.decompose()) != 1:
+            raise ValueError("Plaque line art did not fuse to the backing plate")
+        plaque_report = {
+            "base_footprint_mm": [base_width, base_depth],
+            "base_thickness_mm": plaque_base_thickness_mm,
+            "relief_height_mm": height,
+            "border_margin_mm": margin,
+            "total_height_mm": round(plaque_base_thickness_mm + height, 6),
+        }
     if solid.num_tri() > 1_000_000:
         raise ValueError("SVG extrusion exceeds the bounded triangle limit")
     triangles = list(to_triangles(solid))
@@ -879,5 +915,6 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             "solid_volume_mm3":solid.volume(), "closed_manifold_output":True,
             "dimensions_mm":dimensions_mm,
             "composition":composition,
+            **({"plaque_report": plaque_report} if plaque_report else {}),
             **({"keychain_attachment": attachment_report} if attachment_report else {}),
             **({"feature_width_check": feature_report} if feature_report else {})}

@@ -183,18 +183,25 @@ class SvgRequest(BaseModel):
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
     template_id: Literal["X12", "T27", "T54"] = "X12"
     minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
-    composition: Literal["stencil", "keychain"] = "stencil"
+    composition: Literal["stencil", "keychain", "plaque"] = "stencil"
+    plaque_base_thickness_mm: Annotated[float, Field(ge=0.8, le=5)] = 1.6
 
     @model_validator(mode="after")
     def validate_feature_width(self):
         if (self.template_id == "T54") != (self.minimum_feature_width_mm is not None):
             raise ValueError("T54 requires a minimum feature width; other SVG templates do not accept one")
-        if self.composition == "keychain" and self.template_id != "T54":
-            raise ValueError("Keychain composition is supported only by T54")
+        if self.composition != "stencil" and self.template_id != "T54":
+            raise ValueError("Line-art composition is supported only by T54")
+        if self.composition != "plaque" and self.plaque_base_thickness_mm != 1.6:
+            raise ValueError("Plaque base thickness is only configurable for T54 plaques")
         if self.composition == "keychain":
             connector = max(3.0, self.minimum_feature_width_mm or 0.2)
             if self.width_mm < 2 * (2.5 + connector) + 2:
                 raise ValueError("T54 keychain width must leave 1 mm clearance around its attachment loop")
+        if self.composition == "plaque" and (
+                not 0.2 <= self.height_mm <= 5
+                or self.plaque_base_thickness_mm + self.height_mm > 10):
+            raise ValueError("T54 plaque relief and base thickness exceed supported bounds")
         return self
 
 
@@ -208,18 +215,25 @@ class RasterStencilRequest(RasterVectorRequest):
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
     template_id: Literal["X12", "T54"] = "X12"
     minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
-    composition: Literal["stencil", "keychain"] = "stencil"
+    composition: Literal["stencil", "keychain", "plaque"] = "stencil"
+    plaque_base_thickness_mm: Annotated[float, Field(ge=0.8, le=5)] = 1.6
 
     @model_validator(mode="after")
     def validate_feature_width(self):
         if (self.template_id == "T54") != (self.minimum_feature_width_mm is not None):
             raise ValueError("T54 requires a minimum feature width; X12 does not accept one")
-        if self.composition == "keychain" and self.template_id != "T54":
-            raise ValueError("Keychain composition is supported only by T54")
+        if self.composition != "stencil" and self.template_id != "T54":
+            raise ValueError("Line-art composition is supported only by T54")
+        if self.composition != "plaque" and self.plaque_base_thickness_mm != 1.6:
+            raise ValueError("Plaque base thickness is only configurable for T54 plaques")
         if self.composition == "keychain":
             connector = max(3.0, self.minimum_feature_width_mm or 0.2)
             if self.width_mm < 2 * (2.5 + connector) + 2:
                 raise ValueError("T54 keychain width must leave 1 mm clearance around its attachment loop")
+        if self.composition == "plaque" and (
+                not 0.2 <= self.height_mm <= 5
+                or self.plaque_base_thickness_mm + self.height_mm > 10):
+            raise ValueError("T54 plaque relief and base thickness exceed supported bounds")
         return self
 
 

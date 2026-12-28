@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validEditableSvgSource, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validEditableSvgSource, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -61,6 +61,8 @@ describe('Studio workspace',()=>{
  });
  it('bounds T54 keychain composition width and line-art settings',()=>{
   expect(validLineArtSettings(1,0.2,'stencil')).toBe(true);
+  expect(validLineArtSettings(1,0.8,'plaque')).toBe(true);
+  expect(validLineArtSettings(500,10,'plaque')).toBe(true);
   expect(validLineArtSettings(12.99,0.8,'keychain')).toBe(false);
   expect(validLineArtSettings(13,0.8,'keychain')).toBe(true);
   expect(validLineArtSettings(500,10,'keychain')).toBe(true);
@@ -74,6 +76,16 @@ describe('Studio workspace',()=>{
   expect(validEditableSvgSource('x'.repeat(256*1024))).toBe(true);
   expect(validEditableSvgSource('x'.repeat(256*1024+1))).toBe(false);
   expect(validEditableSvgSource('é'.repeat(131_073))).toBe(false);
+ });
+ it('bounds T54 plaque base and raised artwork heights',()=>{
+  expect(validPlaqueSettings(1.6,0.8)).toBe(true);
+  expect(validPlaqueSettings(5,5)).toBe(true);
+  expect(validPlaqueSettings(0.79,1)).toBe(false);
+  expect(validPlaqueSettings(5.01,1)).toBe(false);
+  expect(validPlaqueSettings(1.6,0.19)).toBe(false);
+  expect(validPlaqueSettings(5,5.01)).toBe(false);
+  expect(validPlaqueSettings(5,5)).toBe(true);
+  expect(validPlaqueSettings(Number.NaN,1)).toBe(false);
  });
  it('builds bounded settings for optional Blender mesh operations',()=>{
   expect(blenderEngineParameters('quad_remesh',{targetFaces:240})).toEqual({target_faces:240});
