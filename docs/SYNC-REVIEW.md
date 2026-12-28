@@ -2654,9 +2654,10 @@ record document the increment. User-owned `artifacts/` remains excluded.
 Publication checkpoint: local commit `59629660a9c0b476009b34d7a7f27add057ff95d`
 was protected at `refs/codex/recovery-stageb-x06-service-access`, then pushed
 normally after fetching `origin` and confirming no remote-only commits. The
-local branch and `origin/codex/meshory-development` match. Draft PR #1 was
+local branch, origin and draft PR #1 match at `3f4768e`. The PR body was
 updated to the new head and records Windows validation run `52368426851`
-(in progress) and Dependency audit run `52368427011` (queued). No merge or
+passed on source commit `5962966` and Dependency audit run `52368427011`
+passed. No run was returned for the later test/register checkpoint. No merge or
 production release was performed.
 
 The 7/7 template-specific X06 service selection and typed Rust bridge test

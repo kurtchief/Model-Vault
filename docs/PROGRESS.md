@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest commit `5962966` (X06 bounded service access), based on the published
-  X10 SVG-profile increment. Local and `origin/codex/meshory-development`
-  match; draft PR #1 is updated to this head. Hosted Windows validation is in
-  progress and dependency audit is queued. The untracked `artifacts/` directory
-  is user-owned and excluded.
+  latest commit `3f4768e` (X06 template validation), based on the X06 service-
+  access implementation `5962966`. Local, origin and draft PR #1 match. Hosted
+  Windows validation and dependency audit passed on `5962966`; no run was
+  returned for the latest register/test checkpoint. The untracked `artifacts/`
+  directory is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -30,15 +30,12 @@
   test passed 1/1.
   Optional engine execution, real AI inference and external print acceptance
   remain untested.
-- **Current task:** X06 now supports a bounded paired left-side service opening
-  on the optional enclosure, opposite the cable exit and separate from the
-  light-strip floor channel. STL/3MF results report opening dimensions and no
-  included cover; the focused 7/7 X06 regression selection verifies bounds,
-  closed topology, source preservation and cancellation/failure behavior. X06
-  advances to automated validation complete; electrical/hardware fit, cover
-  design, slicer and physical acceptance remain open. X10 remains partial for
-  STEP input and physical fit; its STEP route is the next functional assessment
-  after hosted X06 checks.
+- **Current task:** assess the existing browser OCCT STEP importer as a route
+  for the remaining X10 STEP-reference workflow. X06 now supports a bounded
+  left-side service opening; its 7/7 focused tests cover bounds, closed
+  topology, reduced volume, source preservation and cancellation/failure. X06
+  is automated-validation complete; electrical/hardware fit, cover design,
+  slicer and physical acceptance remain open.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -52,9 +49,10 @@
   `refs/codex/recovery-stageb-x10-svg-profile` (`fac8a3b`).
   X06 service access is protected at
   `refs/codex/recovery-stageb-x06-service-access` (`5962966`).
-- **Next tasks:** review the X06 hosted checks, assess the X10 STEP input route,
-  then continue the next unblocked Stage B template or shared-engine requirement.
-  Keep physical acceptance separately open.
+- **Next tasks:** implement a bounded X10 STEP path only if the existing OCCT
+  importer can supply geometry with adequate provenance and acceptance tests;
+  otherwise continue the next unblocked Stage B template or shared-engine
+  requirement. Keep physical acceptance separately open.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
