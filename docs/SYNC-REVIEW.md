@@ -46,7 +46,9 @@ Commit `020bbd4a75a9e770e4ad85987a11efc6003c61d1`
 head `00b24d7a3724ba43ef0c89dd20ed49b7e20f72c1` was an ancestor with no
 remote-only commits. Public-safe review included only the listed source, tests
 and docs; the normal fast-forward push published `020bbd4`. Draft PR #1 was
-updated and remains open/draft/unmerged. Hosted Windows validation run
+updated at source commit `020bbd4`; follow-up progress/sync checkpoint
+`ffed4f3ca72373127fee259f43708c87660dcfcb` keeps the latest branch state
+documented. The PR remains open/draft/unmerged. Hosted Windows validation run
 `52383743739` and Dependency audit run `52383743667` are in progress. No
 production release or `main` merge is authorized.
 

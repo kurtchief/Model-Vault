@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  implementation head `020bbd4` (multilingual fonts and X11 native bridge).
-  Local, origin and draft PR #1 match at this commit. Its public-safe source,
-  tests and registers are published; the user-owned untracked `artifacts/`
-  directory remains untouched and excluded.
+  latest implementation `020bbd4` (multilingual fonts and X11 native bridge),
+  latest branch checkpoint `ffed4f3` (progress/sync docs). Local, origin and
+  draft PR #1 match at `ffed4f3`. User-owned untracked `artifacts/` remains
+  untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -42,7 +42,7 @@
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
   the previous font increment is protected at
   `refs/codex/recovery-stageb-font-latin` (`b49905c`); the current increment
-  is protected at `refs/codex/recovery-stageb-font-unicode-x11` (`020bbd4`).
+  is protected at `refs/codex/recovery-stageb-font-unicode-x11` (`ffed4f3`).
   X06 is protected at
   `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
   `refs/codex/recovery-stageb-x09-envelope`
