@@ -2385,3 +2385,27 @@ history remains unchanged. The outgoing diff is limited to UI help text and
 sanitized SVG architecture/requirements/completion/catalog documentation.
 `npm run build` and Vitest passed 156/156. No generated artifacts or user data
 are included.
+
+## Rust dependency vulnerability remediation — 2026-12-28
+
+The previously published lockfile pinned `zbus 5.19.0`, which the hosted Rust
+dependency audit reported as RUSTSEC-2026-0724. The primary RustSec record says
+`^5.19.1` is patched and describes a local denial-of-service where an unknown
+D-Bus message header field stops a connection from reading further messages:
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html).
+The targeted Cargo update resolved `zbus 5.19.1` and `zbus_macros 5.19.1`; the
+outgoing lockfile diff contains only those package versions and checksums.
+
+Validation completed locally: `cargo update --manifest-path
+src-tauri/Cargo.toml -p zbus --precise 5.19.1` succeeded,
+`cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` passed, and
+`git diff --check` passed. `cargo audit` is not installed in this environment.
+Full `cargo metadata --manifest-path src-tauri/Cargo.toml --locked
+--format-version 1` could not complete because the environment could not
+resolve `static.crates.io`; the lockfile-only remediation remains pending the
+hosted dependency-audit result after publication. No audit warning is ignored.
+
+Outgoing inventory is limited to `src-tauri/Cargo.lock` plus this security
+review and the live progress checkpoint. User-owned `artifacts/` remains
+excluded. Local Cargo resolution and missing audit tooling are environmental;
+hosted validation is the next verification step.

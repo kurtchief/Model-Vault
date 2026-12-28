@@ -3,10 +3,11 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  published implementation and checkpoint head `8228d38b74d0d4984a6782106cc04fdd2f49001f`;
-  the X12 UI/help and architecture evidence refresh is local and uncommitted.
-  The remote had no remote-only commits when fetched. The untracked `artifacts/`
-  directory is user-owned and excluded.
+  published head `aecc8a910b0a5af3f63bd2f0aa0e6ac03cb92ca2`;
+  the current local increment updates `zbus` and `zbus_macros` to the patched
+  `5.19.1` releases. The remote had no remote-only commits when fetched before
+  the preceding push. The untracked `artifacts/` directory is user-owned and
+  excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -27,19 +28,26 @@
   pytest temp root hit the known `.partial` artifact-path race; the trophy
   module passed 4/4 with a workspace-local basetemp and the full suite passed
   with its own isolated basetemp. The X12 UI/help accuracy update passed
-  `npm run build` and Vitest 156/156.
-- **Current task:** commit and publish the X12 UI/help accuracy update, then
-  continue the next P1 template or shared engine. X03 supports Aileron CC0 and
-  IBM Plex Sans OFL weights with provenance. X14 exposes optional device-fit inputs and displays
-  a dimension-only clearance report; physical stability and slicer acceptance
-  remain open.
+  `npm run build` and Vitest 156/156. The current lockfile security update
+  resolved `zbus 5.19.1`; Rust formatting and `git diff --check` passed. Local
+  `cargo audit` is unavailable, and full Cargo metadata validation is blocked
+  because this environment cannot resolve `static.crates.io`; hosted audit is
+  pending after publication.
+- **Current task:** publish the reviewed RustSec fix and confirm the hosted
+  dependency audit, then continue the next P1 template or shared engine. X03
+  supports Aileron CC0 and IBM Plex Sans OFL weights with provenance. X14
+  exposes optional device-fit inputs and displays a dimension-only clearance
+  report; physical stability and slicer acceptance remain open.
 - **Recovery:** the X12 checkpoint remains at
-  `refs/codex/recovery-stageb-x12-css-HEAD`; current font/X14 code is protected
-  at `refs/codex/recovery-stageb-font-x14-HEAD`.
-- **Next tasks:** publish the reviewed update and refresh draft PR #1; continue
-  with the next P1 partial shared engine/template from the finite register.
-- **Blockers:** hosted checks on `8228d38` are running for the last published
-  head. GPU engines, remote-worker transport, slicer and
+  `refs/codex/recovery-stageb-x12-css-HEAD`; font/X14 code is protected at
+  `refs/codex/recovery-stageb-font-x14-HEAD` through `aecc8a9`.
+- **Next tasks:** commit and publish the reviewed dependency fix, refresh draft
+  PR #1, review hosted checks, and continue with the next P1 partial shared
+  engine/template from the finite register.
+- **Blockers:** the prior hosted dependency audit found RUSTSEC-2026-0724 on
+  `zbus 5.19.0`; this local fix awaits hosted audit proof. Local audit is
+  blocked by missing `cargo-audit` and restricted crates.io DNS. GPU engines,
+  remote-worker transport, slicer and
   physical acceptance remain unvalidated.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
