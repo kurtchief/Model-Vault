@@ -1,5 +1,50 @@
 # GitHub synchronization review
 
+## Stage B E14 multilingual fonts and X11 native recipe bridge — 2026-12-28
+
+The shared licensed font engine now accepts bounded Basic Latin, Latin
+U+00C0–U+017F, Greek U+0370–U+03FF/U+1F00–U+1FFF, and Cyrillic
+U+0400–U+052F/U+2DE0–U+2DFF/U+A640–U+A69F text. Every explicit font selection
+is checked against the actual glyph map; missing glyphs fail before rendering
+or enqueue, without fallback. Service geometry tests exercise multilingual
+X01, X03 and X04 output, T28 masks, and a Greek X09 trophy inscription. The
+Tauri image and print payloads preserve the selected font for X01/X02/X03/X04/
+X05/X09/T28.
+
+The native Tauri print enum also accepts X11 Gridfinity parameters from the
+existing UI. Its defaults and validation mirror the service's bounds for grid
+cells, height units, mating clearance, compartment counts, walls and floor.
+The trophy recipe now accepts the UI's reduced payload and restores the same
+parametric defaults as the service. Serialization tests cover multilingual
+font selection, trophy defaults, a multi-cell Gridfinity recipe, service
+defaults and rejected out-of-range inputs. No physical baseplate fit is
+claimed.
+
+Outgoing source and tests: `studio-service/meshory/font_masks.py`,
+`studio-service/meshory/nameplate.py`, `studio-service/meshory/trophy.py`,
+`studio-service/tests/test_service.py`, `studio-service/tests/test_trophy.py`,
+`src-tauri/src/studio.rs`, and `src/StudioWorkspace.tsx`. Catalog, requirements,
+font licensing, completion evidence and progress updates are in
+`docs/FONT-CATALOG.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`, and
+`docs/PROGRESS.md`. User-owned untracked `artifacts/` remains excluded.
+
+Validation passed: full Studio service suite 253/253 in 429.97 seconds;
+`cargo test --lib` 224 passed, 0 failed, 8 ignored in 111.14 seconds, including
+the UI-shaped trophy payload/default test;
+`cargo fmt -- --check`; `npm test -- --run` 156/156; `npm run build` (existing
+OCCT browser externalization and large-chunk warnings); `npm run check:ipc`
+(176 commands, 211 literal payloads, zero unresolved dynamic calls); and
+`npm run test:cad`. Earlier hosted Windows validation run `52377396604` and
+Dependency audit run `52377396638` passed on the X14 source checkpoint; the
+new increment has not yet run in hosted CI. No external font provider, AI
+inference, slicer or physical acceptance is claimed.
+
+The reviewable source increment is ready for its local commit and recovery ref.
+Publication must follow a fresh remote-head check and public-safe outgoing
+inventory. Draft PR #1 remains open and unmerged; no production release or
+`main` merge is authorized.
+
 ## Stage B X10 SVG profile input — 2026-12-28
 
 The X10 spacer now accepts an optional bounded SVG cross-section with exactly

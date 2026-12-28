@@ -57,10 +57,13 @@ FONT_CHOICES = {
     },
 }
 
-# The service supports a deliberately bounded, precomposed Latin repertoire.
-# Pillow's bundled Aileron subset is narrower, so actual glyph availability is
-# checked against the selected licensed font before rendering or job enqueue.
-TEXT_PATTERN = r"^[A-Za-z0-9\u00C0-\u017F ._-]+$"
+# Bound text to supported Latin, Greek and Cyrillic letter blocks. The actual
+# glyph map is checked against the selected licensed font before a job starts.
+TEXT_PATTERN = (
+    r"^[A-Za-z0-9\u00C0-\u017F\u0370-\u03FF\u0400-\u052F"
+    r"\u1F00-\u1FFF\u2DE0-\u2DFF\uA640-\uA69F ._-]+$"
+)
+OPTIONAL_TEXT_PATTERN = TEXT_PATTERN.replace("+$", "*$")
 
 # Backward-compatible constants for callers that do not select a font.
 FONT_FAMILY = FONT_CHOICES["aileron_regular"]["family"]
@@ -101,8 +104,8 @@ def _load_font(font_id: str, size: int):
 def validate_font_text(text: str, font_id: str = "aileron_regular"):
     """Validate the shared text repertoire and selected font glyph coverage.
 
-    Only Basic Latin text plus precomposed alphabetic Latin-1/Extended-A
-    characters is accepted. Font substitution is never attempted.
+    Basic Latin and precomposed Latin, Greek and Cyrillic letters are accepted
+    when present in the selected font. Font substitution is never attempted.
     """
     info = font_info(font_id)
     if (not isinstance(text, str) or not 1 <= len(text) <= 24
@@ -110,8 +113,8 @@ def validate_font_text(text: str, font_id: str = "aileron_regular"):
             or not any(character.isalnum() for character in text)
             or any(ord(character) > 127 and not character.isalpha() for character in text)):
         raise ValueError(
-            "Text must contain 1 to 24 supported Latin letters, digits, spaces, "
-            "periods, underscores or hyphens"
+            "Text must contain 1 to 24 supported Latin, Greek or Cyrillic letters, "
+            "digits, spaces, periods, underscores or hyphens"
         )
 
     # Pillow uses the same .notdef mask for code points missing from a font.

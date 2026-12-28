@@ -2430,13 +2430,17 @@ def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):
 
 
 def test_nameplate_template_embosses_closed_geometry(tmp_path):
-    recipe = {"shape":"nameplate", "text":"Café Žlutý", "width":100, "depth":30, "base":2, "relief":1,
+    recipe = {"shape":"nameplate", "text":"Café Γειά Привет", "width":100, "depth":30, "base":2, "relief":1,
               "font":"ibm_plex_sans_semibold"}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         unsupported_default = client.post("/v1/print/primitives", headers=AUTH,
                                           json={**recipe, "font":"aileron_regular"})
         assert unsupported_default.status_code == 422
         assert "U+00E9" in unsupported_default.text
+        unsupported_greek = client.post("/v1/print/primitives", headers=AUTH,
+                                        json={**recipe,"text":"Γειά","font":"aileron_regular"})
+        assert unsupported_greek.status_code == 422
+        assert "U+0393" in unsupported_greek.text
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
@@ -2455,16 +2459,17 @@ def test_nameplate_template_embosses_closed_geometry(tmp_path):
 
 def test_font_to_3d_template_reports_licensed_font_and_closed_dimensions(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
-        recipe = {"shape":"text_3d", "text":"B8 Workshop", "width":80,
-                  "depth":24, "base":2, "relief":1, "font":"aileron_regular"}
+        recipe = {"shape":"text_3d", "text":"Γειά Привет", "width":80,
+                  "depth":24, "base":2, "relief":1, "font":"ibm_plex_sans_regular"}
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         assert response.status_code == 201, response.text
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         result = job["result"]
         assert result["template"] == "T28"
-        assert result["font"] == "Aileron Regular (Pillow bundled subset)"
-        assert result["font_license"] == "CC0 1.0"
+        assert result["font"] == "IBM Plex Sans"
+        assert result["font_id"] == "ibm_plex_sans_regular"
+        assert result["font_license"] == "SIL Open Font License 1.1"
         assert result["units"] == "mm" and result["triangles"] > 0
         check = client.post("/v1/jobs", headers=AUTH, json={
             "operation":"inspect_print", "sha256":result["sha256"]})
@@ -2478,7 +2483,7 @@ def test_font_to_3d_template_reports_licensed_font_and_closed_dimensions(tmp_pat
 def test_multicolor_sign_reuses_shared_bounded_text_mask(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json={
-            "shape":"multicolor_sign", "text":"B8", "width":80, "depth":24,
+            "shape":"multicolor_sign", "text":"Γειά Привет", "width":80, "depth":24,
             "base":2, "relief":1, "base_color":"#25324A", "text_color":"#F3C969",
             "font":"ibm_plex_sans_bold"})
         assert response.status_code == 201, response.text
@@ -2506,6 +2511,12 @@ def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
     assert regular.tobytes() != bold.tobytes()
     accented = render_text_mask("Café Žlutý", 90, 22, font_id="ibm_plex_sans_regular")
     assert accented.getbbox() is not None
+    for font_id in ("ibm_plex_sans_regular", "ibm_plex_sans_medium",
+                    "ibm_plex_sans_semibold", "ibm_plex_sans_bold"):
+        greek_cyrillic = render_text_mask("Μοντέλο Пример", 120, 24, font_id=font_id)
+        assert greek_cyrillic.getbbox() is not None
+    with pytest.raises(ValueError, match="supported Latin, Greek or Cyrillic"):
+        render_text_mask("漢字", 90, 22, font_id="ibm_plex_sans_regular")
     with pytest.raises(ValueError, match=r"U\+00E9"):
         render_text_mask("Café", 90, 22, font_id="aileron_regular")
     with pytest.raises(ValueError, match="supported Latin"):
@@ -2599,11 +2610,12 @@ def test_custom_magnet_generates_bounded_flat_backed_relief(tmp_path):
                 assert report["closed_consistent_edges"]
                 assert report["dimensions_mm"] == pytest.approx([60, 60, 2 + 1.5 * 128 / 255])
         overlay_response = client.post("/v1/images/process?format=stl", headers=AUTH, json={
-            "sha256": source, "recipe": {**recipe, "resolution":32, "overlay_text":"MV",
+            "sha256": source, "recipe": {**recipe, "resolution":32,
+                                           "overlay_text":"Γειά Привет",
                                            "overlay_font":"ibm_plex_sans_regular"}})
         overlay_job = wait_for(client, overlay_response.json()["id"])
         assert overlay_job["status"] == "completed", overlay_job["error"]
-        assert overlay_job["result"]["text_overlay"]["text"] == "MV"
+        assert overlay_job["result"]["text_overlay"]["text"] == "Γειά Привет"
         assert overlay_job["result"]["text_overlay"]["raised_by_brightness"] is True
         assert overlay_job["result"]["text_overlay"]["font_id"] == "ibm_plex_sans_regular"
         assert overlay_job["result"]["text_overlay"]["font_license"] == "SIL Open Font License 1.1"

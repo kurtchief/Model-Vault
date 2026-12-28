@@ -1,4 +1,4 @@
-"""Dimensioned embossed nameplate using Pillow's bundled Aileron font."""
+"""Dimensioned embossed nameplate using a selectable licensed bundled font."""
 
 from typing import Annotated, Literal
 

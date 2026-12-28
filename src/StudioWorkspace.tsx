@@ -39,7 +39,7 @@ function PrintFormatChoice({value,onChange}:{value:'stl'|'3mf';onChange:(v:'stl'
 function FontChoiceSelect({value,onChange,fonts}:{value:string;onChange:(v:string)=>void;fonts:FontChoice[]}){
  return <label>Licensed font<select value={value} onChange={e=>onChange(e.target.value)}>
   {fonts.map(font=><option key={font.id} value={font.id}>{font.name} · {font.license}</option>)}
- </select><small>IBM Plex Sans supports accented Latin letters. Unsupported glyphs are rejected without substitution.</small></label>;
+ </select><small>IBM Plex Sans supports accented Latin, Greek and Cyrillic glyphs when present. Unsupported glyphs are rejected without substitution.</small></label>;
 }
 
 export function validStudioTransform(scale:number,translation:number[]):boolean {
@@ -825,7 +825,7 @@ export function StudioWorkspace(){
      <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
      {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
-    {(shape==='nameplate'||shape==='text_3d')&&<><p>Use up to 24 supported Latin letters, digits or spaces and . _ -. Font and license are recorded with the result.</p>
+    {(shape==='nameplate'||shape==='text_3d')&&<><p>Use up to 24 supported Latin, Greek or Cyrillic letters, digits or spaces and . _ -. The selected font must contain every glyph. Font and license are recorded with the result.</p>
      <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
      <FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
      <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>

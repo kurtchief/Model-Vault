@@ -3,10 +3,9 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation commit `4796cb8` (X14 cable notch). Its code and this
-  follow-on progress checkpoint are published on the development branch; the
-  draft PR #1 body is updated. User-owned `artifacts/` remains untouched and
-  excluded.
+  published head `00b24d7` (X14 validation checkpoint). The working tree has a
+  validated, not-yet-committed font repertoire and Gridfinity native-bridge
+  increment. User-owned `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -21,25 +20,28 @@
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
 - **Latest validation:** complete `studio-service/tests` passed 253/253 in
-  403.09 seconds, including the real X14 Boolean notch and STL/3MF API tests.
-  `npm test` passed 156/156; `npm run build` passed with existing OCCT browser
-  externalization and large-chunk warnings. `cargo fmt -- --check` passed and
-  the X14 typed-recipe test passed 1/1. Focused X12 SVG and prior X06 lightbox
-  regressions remain recorded below.
-  Optional engine execution, real AI inference and external print acceptance
-  remain untested.
-- **Current task:** advance the shared, licensed font engine to support glyph-
-  checked Greek and Cyrillic text where the bundled IBM Plex Sans font has
-  glyphs. X14 can cut a centered 6–24 mm cable notch through the front lip
-  into the slot and retains at least 5 mm of material on each side. Connector/
-  device fit, stability and slicer acceptance remain external. The current
-  browser OCCT STEP reader produces tessellated viewer meshes without checked
-  profile provenance, so it does not yet meet X10's STEP-reference acceptance.
+  429.97 seconds with multilingual font consumers and the updated X12/X14
+  regressions. `npm test -- --run` passed 156/156; `npm run build` passed with
+  existing OCCT browser externalization and large-chunk warnings. `cargo test
+  --lib` passed 224, failed 0, ignored 8 in 111.14 seconds; `cargo fmt --
+  --check`, `npm run check:ipc` (176 commands, 211 literal payloads, 0
+  unresolved dynamic calls) and `npm run test:cad` passed. Optional engine
+  execution, real AI inference and external print acceptance remain untested.
+- **Current task:** the font engine now validates Latin, Greek and Cyrillic
+  code-point ranges against each selected bundled font; the native typed
+  payloads preserve font IDs across X01/X02/X03/X04/X05/X09/T28. X11 Gridfinity
+  now has a typed Tauri recipe matching the UI/service defaults and dimensional
+  bounds. The source and docs are ready for a local checkpoint and reviewed
+  publication. X14 cable-notch support is complete; connector/device fit,
+  stability and slicer acceptance remain external. The current browser OCCT
+  STEP reader still produces tessellated viewer meshes without checked profile
+  provenance, so it does not meet X10's STEP-reference acceptance.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
-  the current font increment is protected at
-  `refs/codex/recovery-stageb-font-latin` (`b49905c`). X06 is protected at
+  the previous font increment is protected at
+  `refs/codex/recovery-stageb-font-latin` (`b49905c`); the current increment
+  will receive its own recovery ref after commit. X06 is protected at
   `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
   `refs/codex/recovery-stageb-x09-envelope`
   (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`). X10's measured-fit
@@ -53,16 +55,18 @@
   support is protected at `refs/codex/recovery-stageb-x14-cable`
   (`4796cb8`).
 - **Next tasks:** expand shared, licensed font processing through glyph-aware
-  Greek and Cyrillic support where the bundled IBM Plex Sans font provides
-  those glyphs; then continue the next unblocked shared engine/template.
-  Revisit STEP profile extraction only with a tested geometry-provenance path.
+  geometry/outline workflows and continue the remaining partial templates,
+  starting with a feasibility audit of X10 STEP profile extraction and other
+  reusable mesh paths. Revisit STEP profile extraction only with a tested
+  geometry-provenance path.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
-  crates.io DNS blocked full metadata validation. Hosted Windows validation and
-  Dependency audit runs passed at `f97b768`; no run was returned for current
-  committed head `17df201` or the uncommitted X14 increment. Ruff is not a
-  project dependency in the local service environment.
+  crates.io DNS blocked full metadata validation. Hosted Windows validation
+  run `52377396604` and Dependency audit run `52377396638` passed for the X14
+  source checkpoint `4796cb8`; the new font/Gridfinity increment has not yet
+  been published or run in hosted CI. Ruff is not a project dependency in the
+  local service environment.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

@@ -154,11 +154,11 @@ def test_trophy_fit_report_includes_handles_past_the_cup_rim(tmp_path):
 
 def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
     destination = tmp_path / "inscribed.stl"
-    result = create_trophy({**recipe(), "inscription":"Café 2026",
+    result = create_trophy({**recipe(), "inscription":"Γειά 2026",
                             "inscription_font":"ibm_plex_sans_semibold"}, destination,
                            lambda _: None, lambda: False)
     assert result["fit_report"]["raised_inscription"] is True
-    assert result["fit_report"]["inscription_text"] == "Café 2026"
+    assert result["fit_report"]["inscription_text"] == "Γειά 2026"
     assert result["fit_report"]["inscription_font"] == "IBM Plex Sans"
     assert result["fit_report"]["inscription_font_id"] == "ibm_plex_sans_semibold"
     assert result["fit_report"]["inscription_font_license"] == "SIL Open Font License 1.1"

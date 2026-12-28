@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
-from .font_masks import FontId, TEXT_PATTERN, validate_font_text
+from .font_masks import FontId, OPTIONAL_TEXT_PATTERN, validate_font_text
 
 
 class Trophy(BaseModel):
@@ -25,7 +25,7 @@ class Trophy(BaseModel):
     handles: bool = False
     handle_projection: Annotated[float, Field(ge=8, le=24)] = 14
     handle_tube_diameter: Annotated[float, Field(ge=3, le=6)] = 4
-    inscription: Annotated[str, Field(max_length=16, pattern=r"^[A-Za-z0-9\u00C0-\u017F ._-]*$")] = ""
+    inscription: Annotated[str, Field(max_length=16, pattern=OPTIONAL_TEXT_PATTERN)] = ""
     inscription_font: FontId = "aileron_regular"
     inscription_style: Literal["raised", "recessed"] = "raised"
     inscription_height: Annotated[float, Field(ge=0.4, le=1.0)] = 0.6

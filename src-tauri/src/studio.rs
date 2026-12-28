@@ -184,6 +184,8 @@ pub struct ImageRecipe {
     magnet_count: u8,
     #[serde(default)]
     overlay_text: Option<String>,
+    #[serde(default = "default_font_id")]
+    overlay_font: String,
     #[serde(default)]
     logo_sha256: Option<String>,
 }
@@ -261,14 +263,11 @@ impl ImageRecipe {
                         >= f64::from(self.magnet_count) * (self.magnet_diameter_mm + 4.0)
                     && self.logo_sha256.as_deref().is_none_or(valid_digest)
                     && self.overlay_text.as_ref().is_none_or(|text| {
-                        !text.is_empty()
-                            && text.len() <= 24
-                            && text.bytes().any(|byte| byte.is_ascii_alphanumeric())
-                            && text
-                                .bytes()
-                                .all(|byte| byte.is_ascii_alphanumeric() || b" ._-".contains(&byte))
+                        valid_font_id(&self.overlay_font)
+                            && valid_text_characters(text, 24)
                             && self.resolution >= 24
                     })
+                    && (self.overlay_text.is_some() || self.overlay_font == "aileron_regular")
             }
             Some("X06") => {
                 self.operation == "relief"
@@ -372,6 +371,7 @@ impl ImageRecipe {
                     && self.magnet_depth_mm == 1.5
                     && self.magnet_count == 2
                     && self.overlay_text.is_none()
+                    && self.overlay_font == "aileron_regular"
                     && self.logo_sha256.is_none()))
             && [self.brightness, self.contrast, self.saturation]
                 .iter()
@@ -418,6 +418,8 @@ pub enum PrintRecipe {
         rim_width: f64,
         #[serde(default)]
         text: Option<String>,
+        #[serde(default = "default_font_id")]
+        font: String,
         #[serde(default = "default_text_height")]
         text_height: f64,
         #[serde(default = "raised_text_style")]
@@ -452,6 +454,8 @@ pub enum PrintRecipe {
         depth: f64,
         base: f64,
         relief: f64,
+        #[serde(default = "default_font_id")]
+        font: String,
         #[serde(default)]
         recessed: bool,
     },
@@ -463,6 +467,8 @@ pub enum PrintRecipe {
         edge: f64,
         #[serde(default)]
         text: Option<String>,
+        #[serde(default = "default_font_id")]
+        font: String,
         #[serde(default = "default_text_height")]
         text_height: f64,
         #[serde(default = "raised_text_style")]
@@ -471,6 +477,58 @@ pub enum PrintRecipe {
         image_sha256: Option<String>,
         #[serde(default = "default_art_relief")]
         art_relief: f64,
+    },
+    #[serde(rename = "text_3d")]
+    Text3d {
+        text: String,
+        width: f64,
+        depth: f64,
+        base: f64,
+        relief: f64,
+        #[serde(default = "default_font_id")]
+        font: String,
+    },
+    #[serde(rename = "multicolor_sign")]
+    MulticolorSign {
+        text: String,
+        width: f64,
+        depth: f64,
+        base: f64,
+        relief: f64,
+        base_color: String,
+        text_color: String,
+        #[serde(default = "default_font_id")]
+        font: String,
+    },
+    Trophy {
+        #[serde(default = "default_trophy_base_diameter")]
+        base_diameter: f64,
+        #[serde(default = "default_trophy_base_height")]
+        base_height: f64,
+        #[serde(default = "default_trophy_stem_diameter")]
+        stem_diameter: f64,
+        #[serde(default = "default_trophy_stem_height")]
+        stem_height: f64,
+        #[serde(default = "default_trophy_cup_diameter")]
+        cup_diameter: f64,
+        #[serde(default = "default_trophy_cup_height")]
+        cup_height: f64,
+        #[serde(default = "default_trophy_wall_thickness")]
+        wall_thickness: f64,
+        #[serde(default)]
+        handles: bool,
+        #[serde(default = "default_trophy_handle_projection")]
+        handle_projection: f64,
+        #[serde(default = "default_trophy_handle_tube_diameter")]
+        handle_tube_diameter: f64,
+        #[serde(default)]
+        inscription: String,
+        #[serde(default = "default_font_id")]
+        inscription_font: String,
+        #[serde(default = "raised_text_style")]
+        inscription_style: String,
+        #[serde(default = "default_trophy_inscription_height")]
+        inscription_height: f64,
     },
     Spacer {
         outer_diameter: f64,
@@ -494,6 +552,28 @@ pub enum PrintRecipe {
         pattern: String,
         repeats: u8,
     },
+    Gridfinity {
+        #[serde(default = "default_grid_cells")]
+        cells_x: u8,
+        #[serde(default = "default_grid_cells")]
+        cells_y: u8,
+        #[serde(default = "default_grid_height_units")]
+        height_units: u8,
+        #[serde(default = "default_grid_clearance")]
+        xy_clearance_mm: f64,
+        #[serde(default)]
+        include_stacking_lip: bool,
+        #[serde(default)]
+        include_screw_holes: bool,
+        #[serde(default = "default_grid_cells")]
+        compartments_x: u8,
+        #[serde(default = "default_grid_cells")]
+        compartments_y: u8,
+        #[serde(default = "default_grid_wall")]
+        wall_mm: f64,
+        #[serde(default = "default_grid_floor")]
+        floor_mm: f64,
+    },
 }
 
 fn default_text_height() -> f64 {
@@ -516,15 +596,116 @@ fn default_phone_fit_clearance() -> f64 {
     0.4
 }
 
-fn valid_print_text(text: &Option<String>, height: f64, style: &str) -> bool {
+fn default_font_id() -> String {
+    "aileron_regular".into()
+}
+
+fn default_trophy_inscription_height() -> f64 {
+    0.6
+}
+
+fn default_trophy_base_diameter() -> f64 {
+    48.0
+}
+
+fn default_trophy_base_height() -> f64 {
+    4.0
+}
+
+fn default_trophy_stem_diameter() -> f64 {
+    9.0
+}
+
+fn default_trophy_stem_height() -> f64 {
+    24.0
+}
+
+fn default_trophy_cup_diameter() -> f64 {
+    38.0
+}
+
+fn default_trophy_cup_height() -> f64 {
+    28.0
+}
+
+fn default_trophy_wall_thickness() -> f64 {
+    1.6
+}
+
+fn default_trophy_handle_projection() -> f64 {
+    14.0
+}
+
+fn default_trophy_handle_tube_diameter() -> f64 {
+    4.0
+}
+
+fn default_grid_cells() -> u8 {
+    1
+}
+
+fn default_grid_height_units() -> u8 {
+    3
+}
+
+fn default_grid_clearance() -> f64 {
+    0.25
+}
+
+fn default_grid_wall() -> f64 {
+    1.2
+}
+
+fn default_grid_floor() -> f64 {
+    0.8
+}
+
+fn valid_font_id(font: &str) -> bool {
+    matches!(
+        font,
+        "aileron_regular"
+            | "ibm_plex_sans_regular"
+            | "ibm_plex_sans_medium"
+            | "ibm_plex_sans_semibold"
+            | "ibm_plex_sans_bold"
+    )
+}
+
+fn valid_text_characters(text: &str, maximum: usize) -> bool {
+    let supported_letter_or_digit = |character: char| {
+        character.is_ascii_alphanumeric()
+            || (character.is_alphabetic()
+                && matches!(
+                    u32::from(character),
+                    0x00c0..=0x017f
+                        | 0x0370..=0x03ff
+                        | 0x0400..=0x052f
+                        | 0x1f00..=0x1fff
+                        | 0x2de0..=0x2dff
+                        | 0xa640..=0xa69f
+                ))
+    };
+    let mut characters = text.chars();
+    let count = characters.clone().count();
+    (1..=maximum).contains(&count)
+        && characters.clone().any(supported_letter_or_digit)
+        && characters.all(|character| {
+            supported_letter_or_digit(character) || matches!(character, ' ' | '.' | '_' | '-')
+        })
+}
+
+fn valid_color(color: &str) -> bool {
+    color.len() == 7
+        && color.as_bytes()[0] == b'#'
+        && color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+}
+
+fn valid_print_text(text: &Option<String>, font: &str, height: f64, style: &str) -> bool {
     match text {
-        None => height == 0.8 && style == "raised",
+        None => font == "aileron_regular" && height == 0.8 && style == "raised",
         Some(value) => {
-            (1..=24).contains(&value.len())
-                && value.bytes().any(|c| c.is_ascii_alphanumeric())
-                && value
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b" ._-".contains(&c))
+            valid_font_id(font)
+                && valid_text_characters(value, 24)
                 && height.is_finite()
                 && (0.4..=2.0).contains(&height)
                 && matches!(style, "raised" | "recessed")
@@ -577,6 +758,7 @@ impl PrintRecipe {
                 rim_height,
                 rim_width,
                 text,
+                font,
                 text_height,
                 text_style,
                 image_sha256,
@@ -588,7 +770,7 @@ impl PrintRecipe {
                     && range(rim_height, 0.0, 3.0)
                     && range(rim_width, 1.0, 12.0)
                     && h + rim_height <= 10.0
-                    && valid_print_text(&text, text_height, &text_style)
+                    && valid_print_text(&text, &font, text_height, &text_style)
                     && image_sha256.as_deref().is_none_or(valid_digest)
                     && if image_sha256.is_some() {
                         range(art_relief, 0.4, 2.0)
@@ -645,18 +827,95 @@ impl PrintRecipe {
                 depth,
                 base,
                 relief,
+                font,
                 ..
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
-                (1..=24).contains(&text.len())
-                    && text.bytes().any(|c| c.is_ascii_alphanumeric())
-                    && text
-                        .bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || b" ._-".contains(&c))
+                valid_font_id(&font)
+                    && valid_text_characters(&text, 24)
                     && range(width, 10.0, 300.0)
                     && range(depth, 8.0, 150.0)
                     && range(base, 0.8, 20.0)
                     && range(relief, 0.4, 10.0)
+            }
+            Self::Text3d {
+                text,
+                width,
+                depth,
+                base,
+                relief,
+                font,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                valid_font_id(&font)
+                    && valid_text_characters(&text, 24)
+                    && range(width, 10.0, 300.0)
+                    && range(depth, 8.0, 150.0)
+                    && range(base, 0.8, 20.0)
+                    && range(relief, 0.4, 10.0)
+            }
+            Self::MulticolorSign {
+                text,
+                width,
+                depth,
+                base,
+                relief,
+                base_color,
+                text_color,
+                font,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                valid_font_id(&font)
+                    && valid_text_characters(&text, 24)
+                    && range(width, 30.0, 300.0)
+                    && range(depth, 15.0, 150.0)
+                    && range(base, 0.8, 10.0)
+                    && range(relief, 0.4, 3.0)
+                    && valid_color(&base_color)
+                    && valid_color(&text_color)
+                    && !base_color.eq_ignore_ascii_case(&text_color)
+            }
+            Self::Trophy {
+                base_diameter,
+                base_height,
+                stem_diameter,
+                stem_height,
+                cup_diameter,
+                cup_height,
+                wall_thickness,
+                handles: _,
+                handle_projection,
+                handle_tube_diameter,
+                inscription,
+                inscription_font,
+                inscription_style,
+                inscription_height,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                let inscription_valid = if inscription.is_empty() {
+                    inscription_font == "aileron_regular"
+                        && inscription_style == "raised"
+                        && inscription_height == 0.6
+                } else {
+                    valid_font_id(&inscription_font)
+                        && valid_text_characters(&inscription, 16)
+                        && matches!(inscription_style.as_str(), "raised" | "recessed")
+                        && range(inscription_height, 0.4, 1.0)
+                        && base_diameter >= 44.0
+                };
+                range(base_diameter, 30.0, 80.0)
+                    && range(base_height, 2.0, 8.0)
+                    && range(stem_diameter, 5.0, 18.0)
+                    && range(stem_height, 8.0, 50.0)
+                    && range(cup_diameter, 24.0, 100.0)
+                    && range(cup_height, 12.0, 60.0)
+                    && range(wall_thickness, 1.0, 4.0)
+                    && range(handle_projection, 8.0, 24.0)
+                    && range(handle_tube_diameter, 3.0, 6.0)
+                    && stem_diameter + 2.0 * wall_thickness < base_diameter.min(cup_diameter)
+                    && cup_height > 3.0 * wall_thickness
+                    && base_height + stem_height + cup_height <= 120.0
+                    && inscription_valid
             }
             Self::Keychain {
                 width,
@@ -665,6 +924,7 @@ impl PrintRecipe {
                 hole_diameter,
                 edge,
                 text,
+                font,
                 text_height,
                 text_style,
                 image_sha256,
@@ -678,7 +938,7 @@ impl PrintRecipe {
                     && range(edge, 0.8, 10.0)
                     && hole_diameter + 2.0 * edge < depth
                     && hole_diameter + 2.0 * edge < width
-                    && valid_print_text(&text, text_height, &text_style)
+                    && valid_print_text(&text, &font, text_height, &text_style)
                     && image_sha256.as_deref().is_none_or(valid_digest)
                     && if image_sha256.is_some() {
                         text.is_none()
@@ -731,6 +991,36 @@ impl PrintRecipe {
                     && range(relief, 0.4, 5.0)
                     && matches!(pattern.as_str(), "diamond" | "ribs")
                     && (2..=10).contains(&repeats)
+            }
+            Self::Gridfinity {
+                cells_x,
+                cells_y,
+                height_units,
+                xy_clearance_mm,
+                include_stacking_lip: _,
+                include_screw_holes: _,
+                compartments_x,
+                compartments_y,
+                wall_mm,
+                floor_mm,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                let width = cells_x as f64 * 42.0 - 0.5;
+                let depth = cells_y as f64 * 42.0 - 0.5;
+                (1..=3).contains(&cells_x)
+                    && (1..=3).contains(&cells_y)
+                    && cells_x * cells_y <= 9
+                    && (2..=8).contains(&height_units)
+                    && range(xy_clearance_mm, 0.1, 0.5)
+                    && (1..=3).contains(&compartments_x)
+                    && (1..=3).contains(&compartments_y)
+                    && compartments_x <= cells_x
+                    && compartments_y <= cells_y
+                    && range(wall_mm, 1.0, 3.0)
+                    && range(floor_mm, 0.8, 3.0)
+                    && width > (compartments_x as f64 + 1.0) * wall_mm
+                    && depth > (compartments_y as f64 + 1.0) * wall_mm
+                    && floor_mm < height_units as f64 * 7.0
             }
         }
     }
@@ -2132,16 +2422,17 @@ pub async fn studio_create_print(
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let requested_format = print_format(output_format)?;
-    let format = if matches!(
-        &recipe,
-        PrintRecipe::Plate {
-            materials: Some(_),
-            ..
-        } | PrintRecipe::Disc {
-            materials: Some(_),
-            ..
-        }
-    ) {
+    let format = if matches!(&recipe, PrintRecipe::MulticolorSign { .. })
+        || matches!(
+            &recipe,
+            PrintRecipe::Plate {
+                materials: Some(_),
+                ..
+            } | PrintRecipe::Disc {
+                materials: Some(_),
+                ..
+            }
+        ) {
         "3mf"
     } else {
         requested_format
@@ -2658,6 +2949,119 @@ mod tests {
     }
 
     #[test]
+    fn licensed_font_recipes_accept_unicode_and_preserve_selected_font() {
+        let recipes = [
+            json!({"shape":"nameplate","text":"Café Γειά Привет","width":100,
+                "depth":30,"base":2,"relief":1,"font":"ibm_plex_sans_semibold"}),
+            json!({"shape":"text_3d","text":"Μοντέλο Пример","width":80,
+                "depth":24,"base":2,"relief":1,"font":"ibm_plex_sans_regular"}),
+            json!({"shape":"multicolor_sign","text":"Γειά Привет","width":80,
+                "depth":24,"base":2,"relief":1,"base_color":"#25324A",
+                "text_color":"#F3C969","font":"ibm_plex_sans_bold"}),
+            json!({"shape":"coaster","text":"Γειά","font":"ibm_plex_sans_medium",
+                "diameter":100,"height":4,"rim_height":1.2,"rim_width":2.5}),
+            json!({"shape":"keychain","text":"Привет","font":"ibm_plex_sans_regular",
+                "width":35,"depth":18,"height":3,"hole_diameter":4,"edge":2}),
+            json!({"shape":"trophy","handles":false,"handle_projection":14,
+                "handle_tube_diameter":4,"inscription":"Γειά Привет",
+                "inscription_font":"ibm_plex_sans_semibold","inscription_style":"raised",
+                "inscription_height":0.6}),
+        ];
+        let expected_fonts = [
+            "ibm_plex_sans_semibold",
+            "ibm_plex_sans_regular",
+            "ibm_plex_sans_bold",
+            "ibm_plex_sans_medium",
+            "ibm_plex_sans_regular",
+            "ibm_plex_sans_semibold",
+        ];
+        let expected_shapes = [
+            "nameplate",
+            "text_3d",
+            "multicolor_sign",
+            "coaster",
+            "keychain",
+            "trophy",
+        ];
+        for ((payload, expected_font), expected_shape) in
+            recipes.into_iter().zip(expected_fonts).zip(expected_shapes)
+        {
+            let recipe: PrintRecipe = serde_json::from_value(payload).unwrap();
+            assert!(recipe.clone().valid());
+            let serialized = serde_json::to_value(recipe).unwrap();
+            assert_eq!(serialized["shape"], expected_shape);
+            assert_eq!(
+                serialized["font"]
+                    .as_str()
+                    .or_else(|| serialized["inscription_font"].as_str()),
+                Some(expected_font)
+            );
+        }
+        assert!(valid_text_characters("Γειά Привет", 16));
+        assert!(!valid_text_characters("name🙂", 24));
+        assert!(!valid_text_characters("漢字", 24));
+        assert!(!valid_text_characters(&"a".repeat(25), 24));
+
+        let trophy: PrintRecipe = serde_json::from_value(json!({
+            "shape":"trophy", "handles":false, "handle_projection":14,
+            "handle_tube_diameter":4, "inscription":"Γειά Привет",
+            "inscription_font":"ibm_plex_sans_semibold",
+            "inscription_style":"raised", "inscription_height":0.6
+        }))
+        .unwrap();
+        assert!(trophy.clone().valid());
+        let trophy_payload = serde_json::to_value(trophy).unwrap();
+        assert_eq!(trophy_payload["base_diameter"], 48.0);
+        assert_eq!(trophy_payload["base_height"], 4.0);
+        assert_eq!(trophy_payload["stem_diameter"], 9.0);
+        assert_eq!(trophy_payload["stem_height"], 24.0);
+        assert_eq!(trophy_payload["cup_diameter"], 38.0);
+        assert_eq!(trophy_payload["cup_height"], 28.0);
+        assert_eq!(trophy_payload["wall_thickness"], 1.6);
+    }
+
+    #[test]
+    fn gridfinity_recipe_matches_service_bounds_and_defaults() {
+        let recipe: PrintRecipe = serde_json::from_value(json!({
+            "shape":"gridfinity", "cells_x":2, "cells_y":3, "height_units":4,
+            "xy_clearance_mm":0.25, "include_stacking_lip":true,
+            "include_screw_holes":false, "compartments_x":2,
+            "compartments_y":3, "wall_mm":1.2, "floor_mm":0.8
+        }))
+        .unwrap();
+        assert!(recipe.clone().valid());
+        let serialized = serde_json::to_value(recipe).unwrap();
+        assert_eq!(serialized["shape"], "gridfinity");
+        assert_eq!(serialized["cells_x"], 2);
+        assert_eq!(serialized["cells_y"], 3);
+        assert_eq!(serialized["include_stacking_lip"], true);
+
+        let defaults: PrintRecipe = serde_json::from_value(json!({"shape":"gridfinity"})).unwrap();
+        assert!(defaults.clone().valid());
+        let serialized_defaults = serde_json::to_value(defaults).unwrap();
+        assert_eq!(serialized_defaults["cells_x"], 1);
+        assert_eq!(serialized_defaults["height_units"], 3);
+        assert_eq!(serialized_defaults["xy_clearance_mm"], 0.25);
+        assert_eq!(serialized_defaults["wall_mm"], 1.2);
+        assert_eq!(serialized_defaults["floor_mm"], 0.8);
+
+        for invalid in [
+            json!({"shape":"gridfinity","cells_x":1,"cells_y":1,
+                "height_units":3,"xy_clearance_mm":0.25,"compartments_x":2,
+                "compartments_y":1,"wall_mm":1.2,"floor_mm":0.8}),
+            json!({"shape":"gridfinity","cells_x":1,"cells_y":1,
+                "height_units":3,"xy_clearance_mm":0.05,"compartments_x":1,
+                "compartments_y":1,"wall_mm":1.2,"floor_mm":0.8}),
+            json!({"shape":"gridfinity","cells_x":1,"cells_y":1,
+                "height_units":1,"xy_clearance_mm":0.25,"compartments_x":1,
+                "compartments_y":1,"wall_mm":1.2,"floor_mm":3.0}),
+        ] {
+            let recipe: PrintRecipe = serde_json::from_value(invalid).unwrap();
+            assert!(!recipe.valid());
+        }
+    }
+
+    #[test]
     fn exposes_mesh_orientation_and_archive_operations_without_transforms() {
         assert!(studio_operation_allowed("orient_stl"));
         assert!(studio_operation_allowed("compress_stl"));
@@ -2848,10 +3252,22 @@ mod tests {
             "resolution":96, "invert":false, "normal_strength":1.0,
             "template_id":"X01", "border_mm":6.0,
             "magnet_diameter_mm":6.0, "magnet_depth_mm":1.5,
-            "magnet_count":2, "overlay_text":"Sample Name"
+            "magnet_count":2, "overlay_text":"Sample Name",
+            "overlay_font":"ibm_plex_sans_semibold"
         }))
         .unwrap();
         assert!(x01.valid());
+        assert_eq!(x01.overlay_font, "ibm_plex_sans_semibold");
+        assert_eq!(
+            serde_json::to_value(&x01).unwrap()["overlay_font"],
+            "ibm_plex_sans_semibold"
+        );
+        let mut unsupported_font = x01.clone();
+        unsupported_font.overlay_font = "system".into();
+        assert!(!unsupported_font.valid());
+        let mut unused_font = x01.clone();
+        unused_font.overlay_text = None;
+        assert!(!unused_font.valid());
         let mut logo_recipe = x01.clone();
         logo_recipe.logo_sha256 = Some("a".repeat(64));
         assert!(logo_recipe.valid());
