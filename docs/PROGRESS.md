@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local implementation `bff98d4` (T54 fused line-art keychains); source
-  and checkpoint commits through `1a25af3` are published and synchronized.
-  This progress/sync publication update is the current local docs change.
+  latest local implementation `0e18fc9` (T54 editable SVG source); cached
+  published head `f7be99c` includes the earlier keychain feature. The editor
+  commit is local and awaits fresh-fetch review and fast-forward publication.
   User-owned untracked `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -21,26 +21,28 @@
   Stage B functional estimate remains about 26%.
 - **Overall estimate:** about 45% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** focused T54 service regressions passed 4/4 in 12.52
-  seconds, including SVG STL and 3MF, raster 3MF, connected topology, clear
-  5 mm hole, disconnected-body rejection and source preservation. Recovered
-  X12 CSS/class regressions passed 2/2. Full Vitest passed 159/159; the
-  workspace-focused selection passed 7/7. `npm run build` passed with existing
-  OCCT browser externalization and large-chunk warnings. `npm run check:ipc`
-  passed (176 registered commands, 211 literal payloads, 26 typed-helper
-  payloads, zero unresolved dynamic calls). Cargo validation passed 224 Rust
-  unit tests plus the event-bus integration test; 8 ignored tests remain
-  environment/benchmark gated. `cargo fmt --all -- --check` and
+- **Latest validation:** T54 keychain service regressions passed 4/4 in 12.52
+  seconds; recovered X12 CSS/class tests passed 2/2. T54 editor UI selection
+  passed 8/8 and the full Vitest suite passed 160/160. `npm run build` passed
+  with existing OCCT browser externalization and large-chunk warnings.
+  `npm run check:ipc` passed (177 registered commands, 212 literal payloads,
+  26 typed-helper payloads, zero unresolved dynamic calls). All 16
+  `studio::tests` passed, including bounded editor reads, original-file
+  preservation and UTF-8 byte limits; prior full Cargo validation passed 224
+  Rust unit tests plus the event-bus integration test, with 8 environment or
+  benchmark-gated tests ignored. `cargo fmt --all -- --check` and
   `git diff --check` passed. Cargo target usage was 11.19 GiB before and 11.01
-  GiB after validation; no cleanup was run.
-- **Current task:** T54 now offers a fused keychain loop on connected SVG or
-  raster-derived line art. The worker reports hole diameter, ring/connector
-  widths and final dimensions; automated tests inspect the open hole and
-  single-component output. T54 remains partial because plaque/stamp variants,
-  interactive path cleanup and slicer/physical acceptance are open. T55 remains
-  partial pending learned depth estimation and slicer acceptance. X14 device
-  and connector fit, stability and slicer acceptance remain external. X10 STEP
-  input still lacks analytic profile provenance.
+  GiB after the full validation; no cleanup was run.
+- **Current task:** T54 now offers a fused keychain loop and an editable SVG
+  source panel. The worker reports hole diameter, ring/connector widths and
+  final dimensions; automated tests inspect the open hole and connected
+  output. Edited source is bounded and submitted as a copy through the existing
+  restricted parser, leaving the selected file untouched. T54 remains partial
+  because plaque/stamp variants, visual point/contour manipulation and
+  slicer/physical acceptance are open. T55 remains partial pending learned
+  depth estimation and slicer acceptance. X14 device and connector fit,
+  stability and slicer acceptance remain external. X10 STEP input still lacks
+  analytic profile provenance.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -61,13 +63,14 @@
   support is protected at `refs/codex/recovery-stageb-x14-cable`
   (`4796cb8`).
   T54 is protected at `refs/codex/recovery-stageb-t54` (`58908b5`); the T54
-  keychain increment is protected at
-  `refs/codex/recovery-stageb-t54-keychain` (`bff98d4`); T55 is protected at
+  keychain checkpoint is at `refs/codex/recovery-stageb-t54-keychain`
+  (`f7be99c`); the editable-source increment is protected at
+  `refs/codex/recovery-stageb-t54-svg-editor` (`0e18fc9`); T55 is protected at
   `refs/codex/recovery-stageb-t55` (`b28e92e`).
-- **Next tasks:** review remaining partial template workflows and implement
-  the next locally executable shared-engine consumer; continue T54 path cleanup
-  and plaque/stamp composition where the existing geometry supports verifiable
-  output. Revisit X10 STEP only with checked analytic-profile provenance.
+- **Next tasks:** inspect the remaining partial template workflows and choose
+  the next locally executable shared-engine increment. Continue T54 visual
+  contour editing and plaque/stamp composition where the existing geometry can
+  be validated. Revisit X10 STEP only with checked analytic-profile provenance.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Hosted runs for the new T54 head have

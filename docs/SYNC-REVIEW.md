@@ -40,6 +40,38 @@ was updated and remains open/draft/unmerged. No hosted workflow runs have been
 returned for head `1a25af3` yet. The previous denied `create_blob` action was
 not retried.
 
+## Stage B T54 editable SVG source — 2026-12-28
+
+The T54 UI now loads a selected SVG through a native bounded file-read command
+and presents its UTF-8 markup in an editable source panel. Submitted text is
+limited by UTF-8 byte count, sent to the existing authenticated artifact/job
+path as the exact displayed copy, and parsed by the same restricted SVG engine
+as X12/T54 source files. A failed editor read clears the current selection;
+the app never writes editor changes to the selected file. The visual UI does
+not yet provide point dragging, contour selection or geometry repair.
+
+Outgoing files: `src-tauri/src/lib.rs`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`,
+`studio-service/meshory/print_gallery.py`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/AI-STUDIO-ARCHITECTURE.md`, and
+`docs/MESH-PROCESSING-ENGINES.md`. User-owned untracked `artifacts/` is
+excluded.
+
+Validation passed: Studio workspace Vitest 8/8, full Vitest 160/160,
+`npm run build` (existing OCCT browser externalization and large-chunk
+warnings), IPC check (177 registered commands, 212 literal payloads, 26
+typed-helper payloads, no unresolved dynamic calls), and all 16 `studio::tests`
+including UTF-8/size rejection and reading without source mutation.
+`cargo fmt --all -- --check` and `git diff --check` passed. No visual editing,
+slicer or physical acceptance is claimed.
+
+Implementation commit `0e18fc9` (`feat(studio): add editable line-art SVG
+source`) is protected by `refs/codex/recovery-stageb-t54-svg-editor`. It is
+pending fresh-fetch review, public-safe outgoing inventory and normal
+fast-forward publication. The keychain checkpoint remains at
+`refs/codex/recovery-stageb-t54-keychain` (`f7be99c`). The prior denied
+`create_blob` action was not retried.
+
 ## Stage B E14 multilingual fonts and X11 native recipe bridge — 2026-12-28
 
 The shared licensed font engine now accepts bounded Basic Latin, Latin
