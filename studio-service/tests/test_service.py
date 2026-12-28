@@ -2864,6 +2864,14 @@ def test_lightbox_service_access_is_bounded_and_preserves_closed_mesh(tmp_path):
               "service_access_height_mm":8}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         source = upload(client, encoded.getvalue())
+        baseline_response = client.post("/v1/images/process", headers=AUTH,
+                                        json={"sha256":source, "recipe":base})
+        baseline = wait_for(client, baseline_response.json()["id"])
+        assert baseline["status"] == "completed", baseline["error"]
+        baseline_check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":baseline["result"]["sha256"]})
+        baseline_report = wait_for(client, baseline_check.json()["id"])["result"]
+
         response = client.post("/v1/images/process", headers=AUTH,
                                json={"sha256":source, "recipe":recipe})
         job = wait_for(client, response.json()["id"])
@@ -2881,6 +2889,7 @@ def test_lightbox_service_access_is_bounded_and_preserves_closed_mesh(tmp_path):
         report = wait_for(client, check.json()["id"])["result"]
         assert report["closed_consistent_edges"] and report["manifold_valid"]
         assert report["dimensions_mm"][0] == pytest.approx(120, abs=0.02)
+        assert report["signed_volume_mm3"] < baseline_report["signed_volume_mm3"]
 
         package_response = client.post("/v1/images/process?format=3mf", headers=AUTH,
                                        json={"sha256":source, "recipe":recipe})

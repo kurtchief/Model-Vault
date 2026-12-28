@@ -12,10 +12,10 @@
   implementation); provisional baseline and production acceptance remain
   separately tracked.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are mutually exclusive: 76 not started, 2 partial, 14 with
+  classifications are mutually exclusive: 76 not started, 1 partial, 15 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Subtotals: reference 75 not started, 2 automated;
-  additional 1 not started, 2 partial, 12 automated. Shared engines: 2 not
+  additional 1 not started, 1 partial, 13 automated. Shared engines: 2 not
   started, 11 partial, 1 with automated validation; no real AI inference or
   optional mesh-engine execution is accepted. Functional estimate remains
   about 25%.
@@ -33,11 +33,12 @@
 - **Current task:** X06 now supports a bounded paired left-side service opening
   on the optional enclosure, opposite the cable exit and separate from the
   light-strip floor channel. STL/3MF results report opening dimensions and no
-  included cover; automated tests check bounds, closed topology, source
-  preservation and cancellation/failure behavior. X06 remains partial because
-  cover design, electrical/hardware fit, slicer and physical acceptance remain
-  open. X10 remains partial for STEP input and physical fit; its remaining STEP
-  route is the next functional assessment after hosted X06 checks.
+  included cover; the focused 7/7 X06 regression selection verifies bounds,
+  closed topology, source preservation and cancellation/failure behavior. X06
+  advances to automated validation complete; electrical/hardware fit, cover
+  design, slicer and physical acceptance remain open. X10 remains partial for
+  STEP input and physical fit; its STEP route is the next functional assessment
+  after hosted X06 checks.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
