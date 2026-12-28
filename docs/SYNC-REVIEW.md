@@ -40,10 +40,15 @@ Dependency audit run `52377396638` passed on the X14 source checkpoint; the
 new increment has not yet run in hosted CI. No external font provider, AI
 inference, slicer or physical acceptance is claimed.
 
-The reviewable source increment is ready for its local commit and recovery ref.
-Publication must follow a fresh remote-head check and public-safe outgoing
-inventory. Draft PR #1 remains open and unmerged; no production release or
-`main` merge is authorized.
+Commit `020bbd4a75a9e770e4ad85987a11efc6003c61d1`
+(`feat(studio): add multilingual fonts and gridfinity bridge`) is protected by
+`refs/codex/recovery-stageb-font-unicode-x11`. A fresh fetch confirmed remote
+head `00b24d7a3724ba43ef0c89dd20ed49b7e20f72c1` was an ancestor with no
+remote-only commits. Public-safe review included only the listed source, tests
+and docs; the normal fast-forward push published `020bbd4`. Draft PR #1 was
+updated and remains open/draft/unmerged. Hosted Windows validation run
+`52383743739` and Dependency audit run `52383743667` are in progress. No
+production release or `main` merge is authorized.
 
 ## Stage B X10 SVG profile input — 2026-12-28
 

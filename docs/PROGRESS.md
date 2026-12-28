@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  published head `00b24d7` (X14 validation checkpoint). The working tree has a
-  validated, not-yet-committed font repertoire and Gridfinity native-bridge
-  increment. User-owned `artifacts/` remains untouched and excluded.
+  implementation head `020bbd4` (multilingual fonts and X11 native bridge).
+  Local, origin and draft PR #1 match at this commit. Its public-safe source,
+  tests and registers are published; the user-owned untracked `artifacts/`
+  directory remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -31,8 +32,8 @@
   code-point ranges against each selected bundled font; the native typed
   payloads preserve font IDs across X01/X02/X03/X04/X05/X09/T28. X11 Gridfinity
   now has a typed Tauri recipe matching the UI/service defaults and dimensional
-  bounds. The source and docs are ready for a local checkpoint and reviewed
-  publication. X14 cable-notch support is complete; connector/device fit,
+  bounds. This increment is committed and published. X14 cable-notch support
+  is complete; connector/device fit,
   stability and slicer acceptance remain external. The current browser OCCT
   STEP reader still produces tessellated viewer meshes without checked profile
   provenance, so it does not meet X10's STEP-reference acceptance.
@@ -41,7 +42,8 @@
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
   the previous font increment is protected at
   `refs/codex/recovery-stageb-font-latin` (`b49905c`); the current increment
-  will receive its own recovery ref after commit. X06 is protected at
+  is protected at `refs/codex/recovery-stageb-font-unicode-x11` (`020bbd4`).
+  X06 is protected at
   `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
   `refs/codex/recovery-stageb-x09-envelope`
   (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`). X10's measured-fit
@@ -54,19 +56,19 @@
   `refs/codex/recovery-stageb-x12-polyline` (`17df201`). X14 cable-notch
   support is protected at `refs/codex/recovery-stageb-x14-cable`
   (`4796cb8`).
-- **Next tasks:** expand shared, licensed font processing through glyph-aware
-  geometry/outline workflows and continue the remaining partial templates,
-  starting with a feasibility audit of X10 STEP profile extraction and other
-  reusable mesh paths. Revisit STEP profile extraction only with a tested
-  geometry-provenance path.
+- **Next tasks:** continue with the highest-priority remaining partial
+  template using an existing engine. Start by auditing X10 STEP profile
+  extraction against actual parser outputs and provenance needs, then proceed
+  with another feasible shared-engine consumer if STEP requires an unavailable
+  kernel. Revisit STEP profile extraction only with a tested geometry-provenance
+  path.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
   crates.io DNS blocked full metadata validation. Hosted Windows validation
-  run `52377396604` and Dependency audit run `52377396638` passed for the X14
-  source checkpoint `4796cb8`; the new font/Gridfinity increment has not yet
-  been published or run in hosted CI. Ruff is not a project dependency in the
-  local service environment.
+  run `52383743739` and Dependency audit run `52383743667` are running for
+  `020bbd4`; the previous X14 runs `52377396604` and `52377396638` passed.
+  Ruff is not a project dependency in the local service environment.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 
