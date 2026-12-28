@@ -2771,3 +2771,37 @@ Commit `4796cb85f6feb2cea31518e01bd781da17694943` was protected at
 present. Draft PR #1 now points to `4796cb8` and its body records the exact
 validation. The pull request remains open and unmerged. The earlier denied
 `create_blob` route was not used.
+
+## B6-T54 checked line-art flow — 2026-12-28
+
+The local T54 increment is committed as `58908b5` and protected at
+`refs/codex/recovery-stageb-t54`. The worker accepts SVG or PNG/JPEG input,
+uses the shared bounded vectorizer/parser and Manifold extrusion path, validates
+a requested minimum width with 2D offset/restoration plus sampled boundary
+deviation, and returns closed STL/3MF with the check report. Generated bridges
+below the same width are rejected. T54 remains partial: keychain/plaque/stamp
+composition, an interactive path-cleanup editor, slicer and physical print
+acceptance remain open.
+
+Public-safe outgoing inventory reviewed for this increment:
+
+- `studio-service/meshory/svg_extrude.py`, `api.py`, `queue.py`,
+  `print_gallery.py`
+- `studio-service/tests/test_service.py`
+- `src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+  `src/StudioWorkspace.test.tsx`
+- `docs/AI-STUDIO-ARCHITECTURE.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+  `docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
+  `docs/studio-api.md`, `docs/studio-service.md`, `docs/PROGRESS.md`,
+  `docs/SYNC-REVIEW.md`
+
+No generated artifact, local data or credential file is part of the outgoing
+set. `artifacts/` remains untracked and excluded. Full service validation
+passed 256/256 before the final sample-report/bridge guard refinement; the
+final focused SVG/raster selection passed 12/12. Vitest passed 157/157, the
+frontend build passed with existing OCCT/chunk warnings, Rust library tests
+passed 224 with 8 ignored, Rust formatting, IPC/CAD checks and diff checks
+passed. The local branch was at `e53fef9` before the implementation commit;
+fetch and inspect remote divergence before the regular non-force publication.
+Do not use the previously denied GitHub `create_blob` action. Draft PR #1
+remains open and unmerged.

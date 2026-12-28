@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `020bbd4` (multilingual fonts and X11 native bridge),
-  latest branch checkpoint `ffed4f3` (progress/sync docs). Local, origin and
-  draft PR #1 match at `ffed4f3`. User-owned untracked `artifacts/` remains
+  latest implementation `58908b5` (T54 checked line-art STL/3MF path). Local is
+  ahead of cached `origin/codex/meshory-development` at `e53fef9`; draft PR #1
+  still points to `e53fef9` until the reviewed push. The T54 sync review and
+  live checkpoint are current. User-owned untracked `artifacts/` remains
   untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -16,27 +17,34 @@
   and 0 externally accepted. Subtotals: reference 75 not started, 2 automated;
   additional 1 not started, 1 partial, 13 automated. Shared engines: 2 not
   started, 11 partial, 1 with automated validation; no real AI inference or
-  optional mesh-engine execution is accepted. Functional estimate remains
-  about 25%.
+  optional mesh-engine execution is accepted. T54 is a tool-register partial
+  and is not counted as one of the 92 printing/game/product/branding templates.
+  Functional estimate remains about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** complete `studio-service/tests` passed 253/253 in
-  429.97 seconds with multilingual font consumers and the updated X12/X14
-  regressions. `npm test -- --run` passed 156/156; `npm run build` passed with
-  existing OCCT browser externalization and large-chunk warnings. `cargo test
-  --lib` passed 224, failed 0, ignored 8 in 111.14 seconds; `cargo fmt --
-  --check`, `npm run check:ipc` (176 commands, 211 literal payloads, 0
-  unresolved dynamic calls) and `npm run test:cad` passed. Optional engine
-  execution, real AI inference and external print acceptance remain untested.
-- **Current task:** the font engine now validates Latin, Greek and Cyrillic
-  code-point ranges against each selected bundled font; the native typed
-  payloads preserve font IDs across X01/X02/X03/X04/X05/X09/T28. X11 Gridfinity
-  now has a typed Tauri recipe matching the UI/service defaults and dimensional
-  bounds. This increment is committed and published. X14 cable-notch support
-  is complete; connector/device fit,
-  stability and slicer acceptance remain external. The current browser OCCT
-  STEP reader still produces tessellated viewer meshes without checked profile
-  provenance, so it does not meet X10's STEP-reference acceptance.
+- **Latest validation:** full `studio-service/tests` passed 256/256 in 557.82
+  seconds before the final T54 sampled-deviation/bridge refinement; the final
+  SVG/raster selection passed 12/12 in 42.62 seconds. `npm test -- --run`
+  passed 157/157 and `npm run build` passed with existing OCCT browser
+  externalization and large-chunk warnings. `cargo test --manifest-path
+  src-tauri/Cargo.toml --lib` passed 224, failed 0, ignored 8 in 185.09
+  seconds; `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`,
+  `npm run check:ipc` (176 commands, 211 literal payloads, 26 typed-helper
+  payloads, 0 dynamic calls requiring manual review), `npm run test:cad` and
+  `git diff --check` passed. No optional engine or external print acceptance
+  is claimed.
+- **Current task:** T54 routes SVG or PNG/JPEG line art through the shared
+  vectorizer, SVG parser, Manifold offset/Boolean engine and STL/3MF exporters.
+  A requested width is checked by half-width inward offset and restoration;
+  the report includes sampled boundary deviation, and narrow generated bridges
+  fail. Thin bar/spur rejection, a curved outline, raster 3MF, source retention
+  and closed output have synthetic coverage. T54 remains partial because
+  keychain/plaque/stamp composition and an interactive path-cleanup editor are
+  missing; no real slicer or print acceptance is claimed. X14 cable-notch
+  support is complete while connector/device fit, stability and slicer
+  acceptance remain external. The browser OCCT STEP reader still exposes
+  tessellated viewer meshes without profile provenance, so it does not meet
+  X10's STEP-reference acceptance.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -56,12 +64,12 @@
   `refs/codex/recovery-stageb-x12-polyline` (`17df201`). X14 cable-notch
   support is protected at `refs/codex/recovery-stageb-x14-cable`
   (`4796cb8`).
-- **Next tasks:** continue with the highest-priority remaining partial
-  template using an existing engine. Start by auditing X10 STEP profile
-  extraction against actual parser outputs and provenance needs, then proceed
-  with another feasible shared-engine consumer if STEP requires an unavailable
-  kernel. Revisit STEP profile extraction only with a tested geometry-provenance
-  path.
+  T54 is protected at `refs/codex/recovery-stageb-t54` (`58908b5`).
+- **Next tasks:** advance T55 through the existing deterministic height-field
+  engine with explicit scale/base/relief reporting, labeled as grayscale
+  2.5D rather than inferred photo depth. Then continue remaining shared-engine
+  consumers and revisit X10 STEP only with checked analytic-profile
+  provenance.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
