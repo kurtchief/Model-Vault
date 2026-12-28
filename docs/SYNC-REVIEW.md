@@ -1,5 +1,41 @@
 # GitHub synchronization review
 
+## Stage B T54 fused keychain composition — 2026-12-28
+
+T54 now supports a fused keychain loop for connected SVG line art and
+raster-derived line art. The shared Manifold cross-section engine adds a
+5 mm clear hole and a ring/connector at least 3 mm wide, or wider when the
+requested line-art minimum is larger. STL and 3MF jobs report the hole, wall,
+connector and final bounds. SVG/raster request validation and the Tauri bridge
+carry the composition choice; stencil remains the default. Plaque/stamp
+variants, interactive path cleanup, slicer validation and physical acceptance
+remain open.
+
+Outgoing files: `studio-service/meshory/svg_extrude.py`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/meshory/print_gallery.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/AI-STUDIO-ARCHITECTURE.md`, and `docs/MESH-PROCESSING-ENGINES.md`.
+User-owned untracked `artifacts/` is excluded.
+
+Validation passed: focused T54 service cases 4/4 in 12.52 seconds, recovered
+X12 CSS/class cases 2/2 in 3.84 seconds, full Vitest 159/159, focused workspace
+Vitest 7/7, `npm run build` (existing OCCT browser externalization and large
+chunk warnings), `npm run check:ipc` (176 commands, 211 literal payloads, 26
+typed-helper payloads, no unresolved dynamic calls), Cargo validation (224
+unit tests and one event-bus harness test; 8 ignored), `cargo fmt --all --
+--check`, and `git diff --check`. Cargo target usage measured 11.19 GiB before
+and 11.01 GiB after validation; no cleanup was run. No slicer, printer or
+physical keychain acceptance is claimed.
+
+Source commit `bff98d4` (`feat(studio): add fused line-art keychains`) is
+protected by `refs/codex/recovery-stageb-t54-keychain`. Publication is pending
+a fresh fetch, outgoing-history/file review and the normal fast-forward push
+approval. Draft PR #1 remains unmerged; its body will be updated after a
+permitted push. The previous denied `create_blob` action was not retried.
+
 ## Stage B E14 multilingual fonts and X11 native recipe bridge — 2026-12-28
 
 The shared licensed font engine now accepts bounded Basic Latin, Latin
