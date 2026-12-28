@@ -2127,6 +2127,22 @@ def test_svg_extrusion_is_a_bounded_workflow_source_and_preserves_input(tmp_path
         round_job = wait_for(client, round_response.json()["id"])
         assert round_job["status"] == "completed", round_job["error"]
         assert round_job["result"]["contours"] == 2
+
+        polyline_data = (b'<svg viewBox="0 0 8 8"><style>.outline { fill: #222; }</style>'
+                         b'<polyline class="outline" points="0,0 8,0 8,4 4,8 0,8"/></svg>')
+        polyline_source = upload(client, polyline_data)
+        polyline_response = client.post("/v1/print/svg", headers=AUTH,
+                                        json={"sha256":polyline_source,"width_mm":20,"height_mm":3})
+        polyline_job = wait_for(client, polyline_response.json()["id"])
+        assert polyline_job["status"] == "completed", polyline_job["error"]
+        assert polyline_job["result"]["contours"] == 1
+        polyline_check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":polyline_job["result"]["sha256"]})
+        polyline_report = wait_for(client, polyline_check.json()["id"])["result"]
+        assert polyline_report["closed_consistent_edges"] and polyline_report["manifold_valid"]
+        assert polyline_report["dimensions_mm"] == pytest.approx([20,20,3])
+        assert client.get("/v1/artifacts/" + polyline_source, headers=AUTH).content == polyline_data
+
         unit_svg = upload(client, b'<svg><rect x="1in" y="25.4mm" width="2.54cm" '
                           b'height="72pt" rx="2.54mm"/></svg>')
         unit_response = client.post("/v1/print/svg", headers=AUTH,

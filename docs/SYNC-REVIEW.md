@@ -2667,3 +2667,17 @@ partial and 15 automated-validation complete (0 functionally complete without
 automated validation; 0 externally accepted). Subtotals: reference 75 not
 started and 2 automated; additional 1 not started, 1 partial and 13 automated.
 X06 electrical/hardware, slicer and physical acceptance remain open.
+
+## X12 filled polyline support — 2026-12-28
+
+The shared SVG extrusion engine now accepts filled `polyline` elements and
+closes their contour according to SVG fill semantics. Existing fill/fill-rule,
+local CSS class, transform and vertex limits continue to apply. Unsupported
+stroke-only lines, text, unit-bearing path data and other SVG features remain
+rejected.
+
+The focused test was added to the bounded SVG workflow regression and passed
+end to end: the class-styled, implicitly closed polyline exports a closed
+manifold with expected 20×20×3 mm bounds, and its source SVG remains unchanged.
+The complete SVG-focused service selection passed 15/15. The full Studio
+service suite has not been rerun after this change.

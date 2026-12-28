@@ -23,7 +23,8 @@
   release readiness are tracked separately.
 - **Latest validation:** the full Studio suite passed 251/251 in 356.54
   seconds using a short pytest base under the ignored local Python environment.
-  X12 SVG tests passed 15/15; shared font/X14 consumers passed 11/11; the X06
+  X12 SVG tests passed 15/15, including filled polyline export; shared font/X14
+  consumers passed 11/11; the X06
   lightbox suite passed 7/7 after the final X06 edits. Vitest passed 156/156;
   `npm run build` passed with existing OCCT browser externalization and large-
   chunk warnings. `cargo fmt --check` passed; the targeted X06 typed-recipe

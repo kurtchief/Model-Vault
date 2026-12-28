@@ -331,10 +331,14 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
                     angle = start + step * math.pi / 16
                     points.append((center_x + rx * math.cos(angle),
                                    center_y + ry * math.sin(angle)))
-    elif shape.tag in ("polygon", NS+"polygon") and "points" in shape.attrib and "d" not in shape.attrib:
+    elif (
+        shape.tag in ("polygon", NS + "polygon", "polyline", NS + "polyline")
+        and "points" in shape.attrib
+        and "d" not in shape.attrib
+    ):
         values = [number(t) for t in tokens(shape.attrib["points"])]
         if len(values) % 2:
-            raise ValueError("Polygon requires coordinate pairs")
+            raise ValueError("SVG point shapes require coordinate pairs")
         points = list(zip(values[::2],values[1::2]))
     elif shape.tag in ("path", NS+"path") and "d" in shape.attrib and "points" not in shape.attrib:
         values = tokens(shape.attrib["d"])
@@ -397,7 +401,7 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         if not values or values[-1] != "Z":
             raise ValueError("SVG path must end with Z")
     else:
-        raise ValueError("SVG must contain a polygon or closed absolute path")
+        raise ValueError("SVG must contain a supported filled shape or closed absolute path")
     if len(points) > 1 and points[0] == points[-1]:
         points.pop()
     if not 3 <= len(points) <= 256 or len(set(points)) != len(points):
