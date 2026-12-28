@@ -66,11 +66,14 @@ including UTF-8/size rejection and reading without source mutation.
 slicer or physical acceptance is claimed.
 
 Implementation commit `0e18fc9` (`feat(studio): add editable line-art SVG
-source`) is protected by `refs/codex/recovery-stageb-t54-svg-editor`. It is
-pending fresh-fetch review, public-safe outgoing inventory and normal
-fast-forward publication. The keychain checkpoint remains at
-`refs/codex/recovery-stageb-t54-keychain` (`f7be99c`). The prior denied
-`create_blob` action was not retried.
+source`) and checkpoint `3ae2807` are protected by
+`refs/codex/recovery-stageb-t54-svg-editor`. A fresh fetch found no remote-only
+commits; the two commits were reviewed and pushed as a fast-forward from
+`f7be99c` to `3ae2807`. The outgoing inventory listed only the files above; a
+credential-pattern scan found no matches and user-owned `artifacts/` stayed
+excluded. Draft PR #1 was updated and remains open/draft/unmerged. GitHub has
+not returned workflow runs for head `3ae2807`. The prior denied `create_blob`
+action was not retried.
 
 ## Stage B E14 multilingual fonts and X11 native recipe bridge — 2026-12-28
 

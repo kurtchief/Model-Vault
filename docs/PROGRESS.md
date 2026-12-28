@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local implementation `0e18fc9` (T54 editable SVG source); cached
-  published head `f7be99c` includes the earlier keychain feature. The editor
-  commit is local and awaits fresh-fetch review and fast-forward publication.
+  latest implementation `0e18fc9` (T54 editable SVG source); feature and
+  checkpoint commits through `3ae2807` are published. The current sync update
+  records that publication. User-owned untracked `artifacts/` remains untouched
+  and excluded.
   User-owned untracked `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -73,7 +74,7 @@
   be validated. Revisit X10 STEP only with checked analytic-profile provenance.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
-  external acceptance remain unvalidated. Hosted runs for the new T54 head have
+  external acceptance remain unvalidated. Hosted runs for head `3ae2807` have
   not been returned. Earlier hosted Windows validation run `52391717830` and
   Dependency audit run `52391717804` passed on checkpoint `d0b7a5a`. Local Cargo audit is
   unavailable and crates.io DNS blocked full metadata validation. Hosted Windows validation
