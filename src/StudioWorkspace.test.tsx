@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -15,7 +15,8 @@ describe('Studio workspace',()=>{
    {id:'X12',name:'Stencil',version:1,editor:'stencil',description:'Closed SVG outline to STL or 3MF'},
    {id:'T54',name:'3D line-art maker',version:1,editor:'line_art',description:'Line drawing to checked 3D stencil'},
    {id:'X11',name:'Gridfinity organizer',version:1,editor:'gridfinity',description:'Grid compatible organizer'},
-   {id:'X13',name:'Multicolor logo',version:1,editor:'multicolor_logo',description:'Palette-separated logo plaque'}];
+   {id:'X13',name:'Multicolor logo',version:1,editor:'multicolor_logo',description:'Palette-separated logo plaque'},
+   {id:'T55',name:'Grayscale photo relief',version:1,editor:'photo_relief',description:'Deterministic 2.5D height field'}];
   expect(filterPrintTemplates(presets,' x02 ',[],false)).toEqual([presets[0]]);
   expect(filterPrintTemplates(presets,'TEXT',[],false)).toEqual([presets[1]]);
   expect(filterPrintTemplates(presets,' x05 ',[],false)).toEqual([presets[2]]);
@@ -25,6 +26,7 @@ describe('Studio workspace',()=>{
   expect(filterPrintTemplates(presets,'t54',[],false)).toEqual([presets[6]]);
   expect(filterPrintTemplates(presets,'x11',[],false)).toEqual([presets[7]]);
   expect(filterPrintTemplates(presets,'x13',[],false)).toEqual([presets[8]]);
+  expect(filterPrintTemplates(presets,'t55',[],false)).toEqual([presets[9]]);
   expect(filterPrintTemplates(presets,'',['print:X03'],true)).toEqual([presets[1]]);
  });
  it('starts disconnected and communicates unavailable generation',()=>{
@@ -47,6 +49,15 @@ describe('Studio workspace',()=>{
   expect(svgTemplateSettings('T54',0.8)).toEqual({templateId:'T54',minimumFeatureWidthMm:0.8});
   expect(()=>svgTemplateSettings('T54',0.1)).toThrow();
   expect(()=>svgTemplateSettings('T54',10.1)).toThrow();
+ });
+ it('bounds T55 grayscale relief dimensions and sampling',()=>{
+  expect(validPhotoReliefSettings(120,2,3,64)).toBe(true);
+  expect(validPhotoReliefSettings(20,1,0.4,32)).toBe(true);
+  expect(validPhotoReliefSettings(300,10,20,96)).toBe(true);
+  expect(validPhotoReliefSettings(19,2,3,64)).toBe(false);
+  expect(validPhotoReliefSettings(120,0.9,3,64)).toBe(false);
+  expect(validPhotoReliefSettings(120,2,20.1,64)).toBe(false);
+  expect(validPhotoReliefSettings(120,2,3,31)).toBe(false);
  });
  it('builds bounded settings for optional Blender mesh operations',()=>{
   expect(blenderEngineParameters('quad_remesh',{targetFaces:240})).toEqual({target_faces:240});

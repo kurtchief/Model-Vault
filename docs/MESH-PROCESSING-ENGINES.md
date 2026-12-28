@@ -118,7 +118,7 @@ separately in the requirement and template registers.
 | Raster-to-vector | Thresholding, component filtering, simplification and deterministic polygon SVG | X12, T54 | More image formats and external print acceptance |
 | Parametric geometry | CPU primitives and dimensioned profile builders | X02, X05, X09, X10, X11, X14, X15 | Remaining template shapes and physical fit |
 | Text and font processing | Explicit licensed font masks with glyph checks and raised/recessed relief | X01, X02, X03, X04, X05, X09, T28 | Vector font outlines, more fonts/languages and curved-surface text |
-| Image relief | Bounded grayscale and quantized height fields | P11, X01, X05, X06, X07, X13 | T55-specific depth controls and representative slicer checks |
+| Image relief | Bounded grayscale and quantized height fields; T55 reports aspect-preserving dimensions, base thickness, relief amplitude, maximum height and grid pitch | P11, T55, X01, X05, X06, X07, X13 | T55 learned depth-map inference and representative slicer checks |
 | Boolean operations | Pinned Manifold3D union, subtraction and offset operations | P31, X01, X05, X06, X10, X11, X12, X14, X15, T54 | Broader repair/boolean inputs and external geometry acceptance |
 | Surface wrapping | Not implemented | Planned for T28, X03, X04 and T54 stamp/plaque variants | Select and validate a supported engine and define distortion/UV limits |
 | Material assignment and multicolor 3MF | Closed mesh shells and per-facet material assignment | X04, X07, X13 | Representative slicer interoperability and physical prints |

@@ -39,7 +39,7 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11", "X01", "X06", "X07", "X13"] | None = None
+    template_id: Literal["P11", "T55", "X01", "X06", "X07", "X13"] | None = None
     border_mm: Annotated[float, Field(ge=3, le=20)] = 6
     mounting_holes: bool = False
     mount_hole_diameter_mm: Annotated[float, Field(ge=2, le=4)] = 2.4
@@ -173,6 +173,18 @@ class ImageRecipe(BaseModel):
                     "Multicolor logo requires 20–200 mm width, a 1–10 mm base, "
                     "0.4–3 mm relief, a 32–96 cell grid, and two to four distinct palette colors"
                 )
+        if self.template_id == "T55" and (
+            self.operation != "relief"
+            or self.invert
+            or not 20 <= self.width_mm <= 300
+            or not 1 <= self.base_mm <= 10
+            or not 0.4 <= self.relief_mm <= 20
+            or not 32 <= self.resolution <= 96
+        ):
+            raise ValueError(
+                "T55 grayscale relief requires 20–300 mm width, a 1–10 mm base, "
+                "0.4–20 mm relief, and a 32–96 cell grid"
+            )
         return self
 
 
@@ -533,10 +545,35 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         result = process_stl(destination, None, 1, (0,0,0), lambda p: progress(0.8+0.2*p), cancelled)
         if result["degenerate_triangles"]:
             raise ValueError("Relief dimensions exceed STL precision")
+        relief_report = None
+        if recipe.get("template_id") == "T55":
+            rows = max(2, min(96, round(recipe["resolution"] * image.height / image.width)))
+            depth_mm = recipe["width_mm"] * image.height / image.width
+            if depth_mm > 500:
+                raise ValueError("Relief depth exceeds 500 mm")
+            luminance_min, luminance_max = image.convert("L").resize(
+                (recipe["resolution"], rows), Image.Resampling.LANCZOS
+            ).getextrema()
+            relief_report = {
+                "method": "deterministic grayscale luminance height field; no inferred photo depth",
+                "width_mm": recipe["width_mm"],
+                "depth_mm": depth_mm,
+                "base_thickness_mm": recipe["base_mm"],
+                "relief_amplitude_mm": recipe["relief_mm"],
+                "luminance_range": [luminance_min, luminance_max],
+                "minimum_surface_height_mm": recipe["base_mm"] + recipe["relief_mm"] * luminance_min / 255,
+                "maximum_height_mm": recipe["base_mm"] + recipe["relief_mm"] * luminance_max / 255,
+                "configured_maximum_height_mm": recipe["base_mm"] + recipe["relief_mm"],
+                "grid_cells": [recipe["resolution"], rows],
+                "sample_pitch_mm": [recipe["width_mm"] / (recipe["resolution"] - 1),
+                                    depth_mm / (rows - 1)],
+                "invert": recipe["invert"],
+            }
         return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id"),
                 **({"magnet_pockets": magnet_report} if magnet_report else {}),
                 **({"logo_overlay": logo_report} if logo_report else {}),
-                **({"text_overlay": text_report} if text_report else {})}
+                **({"text_overlay": text_report} if text_report else {}),
+                **({"relief_report": relief_report} if relief_report else {})}
     if operation == "resize":
         height = max(2, round(recipe["width"] * image.height / image.width))
         if height > 2048 or recipe["width"] * height > MAX_PIXELS:

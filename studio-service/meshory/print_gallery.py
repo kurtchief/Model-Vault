@@ -19,7 +19,11 @@ def print_gallery(cutter_schema, svg_schema):
     line_art_schema["properties"]["minimum_feature_width_mm"].update({"minimum": 0.2, "maximum": 10})
     line_art_schema["required"] = sorted(set(line_art_schema.get("required", []))
                                          | {"template_id", "minimum_feature_width_mm"})
+    photo_relief_schema = copy.deepcopy(ImageRecipe.model_json_schema())
+    photo_relief_schema["properties"]["template_id"] = {"const": "T55", "type": "string"}
+    photo_relief_schema["required"] = sorted(set(photo_relief_schema.get("required", [])) | {"template_id"})
     presets = [
+        ("T55", "3D grayscale photo relief", "photo_relief", "Deterministic grayscale 2.5D height field with reported base thickness and scale; it does not infer hidden photo depth.", photo_relief_schema),
         ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
         ("X01", "Custom photo magnet", "magnet", "Photo relief with optional composited PNG/JPEG logo or raised text and separately attached magnet inserts.", ImageRecipe.model_json_schema()),
         ("X06", "Lightbox diffuser panel", "lightbox", "Grayscale backlit image panel with a bounded thick perimeter. Enclosure and lighting hardware are separate.", ImageRecipe.model_json_schema()),

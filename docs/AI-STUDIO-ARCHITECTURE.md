@@ -68,6 +68,14 @@ closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall
 report. Handles, engraving, structural strength and physical acceptance remain
 unverified.
 
+T55 adds a bounded image-to-relief path on the shared Pillow height-field
+engine. Grayscale luminance sets the surface height while width, aspect-preserved
+depth, base thickness, relief amplitude, maximum height, sample grid and pitch
+are recorded in the job result. STL and 3MF outputs are checked by the existing
+mesh pipeline and the uploaded source remains unchanged. This is deterministic
+2.5D relief; it does not infer hidden depth from a photograph. Learned depth
+estimation and representative slicer acceptance remain open.
+
 Optional mesh-engine discovery and an isolated subprocess boundary are being
 implemented for B5. See the [mesh processing engine evaluation](MESH-PROCESSING-ENGINES.md)
 for candidate quality, licensing and packaging tradeoffs. Synthetic provider
