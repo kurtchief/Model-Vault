@@ -29,7 +29,10 @@ count. SVG quadratic and cubic paths flatten to eight segments per curve,
 while elliptical arcs use at most 22.5-degree subdivisions; all contours have
 a 256-vertex ceiling. The shared parser also supports bounded root/group/shape
 affine transforms, rectangles, circles, ellipses and absolute numeric shape
-lengths. Relative CSS lengths and other SVG shape types remain unsupported.
+lengths. Percentages use the viewBox or viewport extents; em/ex/rem use
+documented deterministic CSS-pixel bases. The restricted local CSS subset only
+accepts fill and fill-rule. Unit-bearing path coordinates and other SVG shape
+types remain unsupported.
 Imported meshes must already be closed and oriented for this kernel; broader
 untrusted-mesh repair remains a separate B5 task.
 

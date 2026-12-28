@@ -3,11 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  validated implementation commit `1011861f5d0ba59ff04ab29d405db2ebd71e9fca`;
-  fetched remote remains at `21119c4b4d3a29925eb01b74afae985b10b8c40d` with no
-  remote-only commits. Publication and draft PR #1 refresh are pending the
-  normal reviewed push. The untracked `artifacts/` directory is user-owned and
-  excluded.
+  published implementation and checkpoint head `8228d38b74d0d4984a6782106cc04fdd2f49001f`;
+  the X12 UI/help and architecture evidence refresh is local and uncommitted.
+  The remote had no remote-only commits when fetched. The untracked `artifacts/`
+  directory is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -27,19 +26,20 @@
   full suite was 243/243. A concurrent focused run under the sandbox-managed
   pytest temp root hit the known `.partial` artifact-path race; the trophy
   module passed 4/4 with a workspace-local basetemp and the full suite passed
-  with its own isolated basetemp.
-- **Current task:** synchronize the reviewed font/X14 increment, then continue
-  with the next P1 template or shared engine. X03 now supports Aileron CC0 and IBM Plex
-  Sans OFL weights with provenance. X14 exposes optional device-fit inputs and displays
+  with its own isolated basetemp. The X12 UI/help accuracy update passed
+  `npm run build` and Vitest 156/156.
+- **Current task:** commit and publish the X12 UI/help accuracy update, then
+  continue the next P1 template or shared engine. X03 supports Aileron CC0 and
+  IBM Plex Sans OFL weights with provenance. X14 exposes optional device-fit inputs and displays
   a dimension-only clearance report; physical stability and slicer acceptance
   remain open.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; current font/X14 code is protected
   at `refs/codex/recovery-stageb-font-x14-HEAD`.
-- **Next tasks:** publish the reviewed commit and update draft PR #1; continue
+- **Next tasks:** publish the reviewed update and refresh draft PR #1; continue
   with the next P1 partial shared engine/template from the finite register.
-- **Blockers:** hosted checks on `21119c4` have not been refreshed for the
-  current implementation commit. GPU engines, remote-worker transport, slicer and
+- **Blockers:** hosted checks on `8228d38` are running for the last published
+  head. GPU engines, remote-worker transport, slicer and
   physical acceptance remain unvalidated.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.

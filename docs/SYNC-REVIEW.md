@@ -2373,3 +2373,15 @@ A simultaneous focused `test_trophy.py` run under the sandbox-managed shared
 temporary root hit a `FileNotFoundError` while moving a generated `.partial`
 artifact. The same module passed 4/4 with a project-local `--basetemp`, and
 the full Studio suite passed 244/244 with its own project-local `--basetemp`.
+
+## Stage B X12 user-facing SVG capability description — 2026-12-28
+
+The Printing Studio help text and AI Studio architecture page now describe the
+implemented bounded curves, transforms, relative shape lengths and restricted
+local fill/fill-rule CSS. They also identify unsupported elements, CSS,
+external resources and unit-bearing path coordinates. The active requirements
+and completion records now reference the latest 244-test suite result; older
+history remains unchanged. The outgoing diff is limited to UI help text and
+sanitized SVG architecture/requirements/completion/catalog documentation.
+`npm run build` and Vitest passed 156/156. No generated artifacts or user data
+are included.
