@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  last published source commit `e2ee85a0b7cedf2cd759a801473f270159ec6b3f`.
-  The local font increment is validated and in its commit/publication
-  checkpoint. Before this increment, local and origin were synced at `e2ee85a`.
+  latest published source commit `b49905c00e48726c42e347b41a330cf10765ae9f`.
+  Local and origin are synced at `b49905c`; draft PR #1 was refreshed and
+  current Windows validation and Dependency audit runs are pending.
   The untracked `artifacts/` directory is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -30,23 +30,25 @@
   the preceding `e2ee85a` source checkpoint. Rust formatting passed; local
   `cargo audit` is unavailable and full Cargo metadata validation was blocked
   by crates.io DNS.
-- **Current task:** commit and publish checked Latin font coverage for the
-  shared E04/E14 engine and X03/X09 plus related text consumers. X03 generates
-  accented IBM Plex Sans text; missing glyphs fail request validation with no
-  substitution. X14 exposes optional device-fit inputs and reports measured
-  versus requested clearance; physical stability and slicer acceptance remain
-  open.
+- **Current task:** advance X06's lightbox enclosure with a bounded, dimensioned
+  light-strip channel using the existing Manifold Boolean engine, and keep its
+  hardware-fit claim explicitly dimension-only. The E04/E14 font increment is
+  published: X03/X09 generate accented IBM Plex Sans text; missing glyphs fail
+  request validation with no substitution. X14 still reports measured versus
+  requested clearance; physical stability and slicer acceptance remain open.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
-  protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`.
-  The new font increment will receive a recovery ref after its commit.
-- **Next tasks:** finish publication review for the font increment and refresh
-  draft PR #1; then advance X06's bounded lightbox hardware interface and
-  continue the remaining partially implemented templates and shared engines.
+  protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
+  the current font increment is protected at
+  `refs/codex/recovery-stageb-font-latin` (`b49905c`).
+- **Next tasks:** monitor the current hosted checks; implement and test the X06
+  light-strip channel; then continue X09/X10 and the other remaining partially
+  implemented templates and shared engines.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
-  external acceptance remain unvalidated. Local Cargo audit is unavailable and
-  crates.io DNS blocked full metadata validation; hosted audit is green.
+  external acceptance remain unvalidated. The current Windows validation and
+  dependency audit are pending. Local Cargo audit is unavailable and crates.io
+  DNS blocked full metadata validation; the previous hosted audit is green.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

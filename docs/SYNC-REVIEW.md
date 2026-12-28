@@ -31,10 +31,12 @@ are not involved in these tests.
 
 Hosted Windows validation run `52343964621` passed frontend, Studio service and
 backend jobs at the prior source checkpoint. Hosted dependency audit run
-`52343964566` passed JavaScript and Rust jobs after the zbus patch. This font
-increment is locally validated and awaiting its normal reviewed publication;
-it does not include user models, catalog data, credentials, deployment files
-or generated preview artifacts.
+`52343964566` passed JavaScript and Rust jobs after the zbus patch. After a
+fresh fetch confirmed `e2ee85a` was the remote head and an ancestor of the
+local branch, the normal fast-forward push published this increment as
+`b49905c00e48726c42e347b41a330cf10765ae9f`. Draft PR #1 was refreshed to that
+head. Current Windows validation run `52349293052` and Dependency audit run
+`52349293086` are pending; their conclusions will be recorded after completion.
 
 ## Stage B X14 phone-stand fit dimensions — 2026-12-28
 
