@@ -1,54 +1,41 @@
 # Development progress
 
-## Live checkpoint — 2026-12-24
+## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest committed local and remote head `c59a543118309dc13b0e0545b299f216b892d7a4`
-  (`docs: checkpoint X06 cable opening`); 0 committed changes are unpublished.
-  The next B5 direct-job increment is being implemented locally. `artifacts/`
-  is user-owned and excluded. Draft PR #1 is current and remains a draft.
+  committed HEAD `d5cdb0a983349cf7600c5990e50e22b43cc63576`, cached remote
+  `673022c6ba5a24fedca8e4a7deee1308ec8b424e`; one earlier local commit is
+  unpublished and the validated X12 source/test/doc increment is being
+  recorded. The untracked `artifacts/` directory is user-owned and excluded.
+  Draft PR #1 remains open.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
-  separately tracked. Stage B remains active after the approved transition.
-- **Stage B:** no milestone is fully accepted yet (0/17). The 92 template
-  classifications are mutually exclusive: 76 not started, 8 partial, 8 with
+  separately tracked.
+- **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
+  classifications are mutually exclusive: 76 not started, 7 partial, 9 with
   automated validation, 0 functionally complete without automated validation,
   and 0 externally accepted. Shared engines: 2 not started, 11 partial, 1 with
-  automated validation; 0 externally accepted. Functional estimate remains
-  about 25%; no real AI inference or optional mesh-engine execution is accepted.
+  automated validation; no real AI inference or optional mesh-engine execution
+  is accepted. Functional estimate remains about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
-  release readiness are tracked separately and remain lower.
-- **Latest validation:** the B5 direct mesh-provider/gate selection passed 9/9;
-  the Rust mesh-option bridge test passed 1/1; `cargo fmt --check` passed.
-  Vitest passed 156/156 and the frontend production build passed (13.60 s)
-  with existing OCCT path/crypto externalization and large-chunk warnings. A
-  broad Studio service run using sandbox-managed temp storage had 232 passed
-  and 7 artifact-upload failures when `.partial` files disappeared at atomic
-  replace; all seven failed cases passed when rerun with workspace-local pytest
-  temp storage. The cargo target was last measured at 11.18 GiB after the prior
-  rebuild; it is above the 10 GiB target and below the 15 GiB review trigger,
-  so no cleanup ran. No installer was built.
-- **Current task:** X14 phone stand now accepts optional device width and
-  thickness, validates per-side clearance against stand width and slot, and
-  returns a dimension-only fit report. Focused service tests passed 2/2 and
-  Rust bridge validation passed 1/1; no physical stability claim is made.
-  X14 remains partial. The next P1 work is an applicable shared SVG or mesh
-  capability integration; font choices remain blocked on adding licensed,
-  portable font assets. Template classifications remain 76 not started,
-  8 partial, 8 automated-validation complete, 0 externally accepted.
-- **Next tasks:** inspect the latest GitHub Actions for this increment, then
-  continue the next P1 shared-engine/template integration. Keep Blender
-  discovery and real-engine acceptance separate; do not spend another cycle
-  on unchanged audits.
-  Check for an isolated Blender executable before requesting any external
-  installation; no Blender executable was found in PATH or the checked common
-  per-machine install roots. Preserve the separate external-engine acceptance
-  state. Recovery ref: `refs/codex/recovery-stageb-x01-logo-HEAD` at `abafcc7`.
-- **Blockers:** Blender, Instant Meshes and AutoRemesher are not installed or
-  executed here; remote-worker transport remains unvalidated. GitHub connector
-  and normal reviewed push succeeded at `c59a543`; no user action is required
-  for the next local work. Use a workspace-local pytest temp directory because
-  the sandbox-managed temp root reproducibly loses upload `.partial` files.
+  release readiness are tracked separately.
+- **Latest validation:** recovered X12 CSS implementation: the focused SVG
+  service suite passed 13/13; full Studio service suite passed 243/243 in
+  354.93 seconds using an isolated workspace pytest temp directory. No frontend
+  or Rust source changed in this increment; no installer or hosted check was
+  run.
+- **Current task:** X12 supports percentage lengths against viewBox/viewport,
+  deterministic em/ex/rem lengths, and a bounded fill/fill-rule inline and
+  local class CSS subset. Its automated validation is complete; physical fit
+  and slicer acceptance remain open. X12 source, tests and registers are being
+  committed.
+- **Next tasks:** implement licensed reusable font selection and processing
+  for X03 and applicable X04/X09/T28 workflows; advance X14 phone-stand
+  functionality; continue the highest-priority shared engines and templates.
+- **Blockers:** GPU engines and remote-worker transport remain unvalidated.
+  Publication needs a fresh command-specific review; the earlier denied
+  `create_blob` action remains unapproved and will not be retried. No user
+  action is needed for local implementation.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 

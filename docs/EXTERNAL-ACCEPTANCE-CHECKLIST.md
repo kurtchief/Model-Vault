@@ -133,6 +133,9 @@ non-system test volume. Never fill the physical Windows system drive.
 - [ ] Test each Tesla T4 independently. Record CPU fallback and out-of-memory
   recovery. Do not assume the two devices share VRAM.
 - [ ] Validate outputs in representative slicers and supported DCC tools.
+- [ ] Validate X12 stencil STL/3MF exports in representative slicers and a
+  physical print, including nested holes/islands, bridged islands, small
+  printable details and fit against the intended use case.
 - [ ] Validate X11 organizer dimensions in a target slicer and with a physical
   1×1 (or 2×1) bin/baseplate test pair. Mating feet and an optional stacking
   interface are implemented, with automated dimensional/manifold checks, but

@@ -1,5 +1,28 @@
 # GitHub synchronization review
 
+## Stage B X12 SVG CSS and relative units — 2026-12-28
+
+The existing SVG parser now accepts bounded percentage shape lengths against
+the `viewBox` or a deterministic standalone viewport, plus `em`, `ex` and
+`rem` lengths. It accepts inline declarations and local simple class rules for
+`fill` and `fill-rule`, including inheritance from groups. Duplicate
+declarations, unknown classes, selectors outside the class subset, external
+paint URLs, unsupported CSS properties and nonpositive viewports are rejected.
+Unit-bearing path data and other unsupported SVG elements remain rejected.
+
+Outgoing source/test files are `studio-service/meshory/svg_extrude.py` and
+`studio-service/tests/test_service.py`; requirement, template, external
+acceptance and progress evidence is in the related docs. The existing
+untracked `artifacts/` directory is user-owned and excluded. The increment
+contains no user models, catalog data, credentials, private paths, generated
+artifacts or deployment information.
+
+The focused SVG service suite passed 13/13 and the full Studio service suite
+passed 243/243 in 354.93 seconds. The outgoing local history also contains the
+previous X14 phone-stand commit; it remains unpublished pending a new
+command-specific publication review. The prior `create_blob` denial was not
+retried and is not covered by this review.
+
 ## Stage B T22 segmentation manifest lineage
 
 Edge-connected STL segmentation now includes the exact source SHA-256 and

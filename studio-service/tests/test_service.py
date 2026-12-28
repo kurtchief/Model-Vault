@@ -2216,9 +2216,11 @@ def test_svg_affine_transform_functions_follow_list_order_and_bounds(tmp_path):
     unit_points = _read_shape(absolute_units)
     assert all(point == pytest.approx(expected) for point, expected in zip(
         unit_points, [(96, 96), (192, 96), (192, 192), (96, 192)]))
-    for attrs in ('width="50%" height="2"', 'width="2em" height="2"'):
+    for attrs in ('width="50%" height="2"', 'width="2vw" height="2"'):
         with pytest.raises(ValueError):
             _read_shape(ET.fromstring(f'<rect {attrs}/>'))
+    em_shape = _read_shape(ET.fromstring('<rect x="1em" y="1ex" width="2rem" height="2ex"/>'))
+    assert em_shape == [(16, 8), (48, 8), (48, 24), (16, 24)]
     affine = ET.fromstring('<polygon transform="matrix(1 0.5 0 1 2 3)" '
                            'points="0,0 2,0 2,2 0,2"/>')
     assert _read_shape(affine) == [(2, 3), (4, 4), (4, 6), (2, 5)]
@@ -2228,6 +2230,82 @@ def test_svg_affine_transform_functions_follow_list_order_and_bounds(tmp_path):
                                'points="0,0 2,0 2,2 0,2"/>')
         with pytest.raises(ValueError):
             _read_shape(unsafe)
+
+
+def test_svg_relative_shape_units_use_viewbox_or_standalone_viewport(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "relative.svg"
+    source.write_text('<svg viewBox="-10 20 100 50"><rect x="10%" y="20%" '
+                      'width="50%" height="40%"/></svg>')
+    assert read_polygons(source) == [[(0, 30), (50, 30), (50, 50), (0, 50)]]
+
+    source.write_text('<svg width="50%" height="50%"><rect width="50%" height="50%"/></svg>')
+    assert read_polygons(source) == [[(0, 0), (75, 0), (75, 37.5), (0, 37.5)]]
+
+    source.write_text('<svg viewBox="0 0 100 50"><circle r="10%"/></svg>')
+    circle = read_polygons(source)[0]
+    radius = math.hypot(100, 50) / math.sqrt(2) * 0.1
+    assert [min(point[0] for point in circle), min(point[1] for point in circle),
+            max(point[0] for point in circle), max(point[1] for point in circle)] == pytest.approx(
+                [-radius, -radius, radius, radius])
+
+    for svg in ('<svg viewBox="0 0 0 50"><rect width="1" height="1"/></svg>',
+                '<svg viewBox="0 0 100"><rect width="1" height="1"/></svg>',
+                '<svg width="0"><rect width="1" height="1"/></svg>'):
+        source.write_text(svg)
+        with pytest.raises(ValueError):
+            read_polygons(source)
+
+
+def test_svg_css_class_subset_inherits_and_rejects_unsupported_rules(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "classes.svg"
+    source.write_text('<svg><style>.visible { fill: #fff; } .contour { fill-rule: evenodd; }</style>'
+                      '<g class="visible"><polygon class="contour" '
+                      'points="0,0 10,0 10,10 0,10"/></g></svg>')
+    assert read_polygons(source) == [[(0, 0), (10, 0), (10, 10), (0, 10)]]
+    source.write_text('<svg><style>.hidden { fill: none; } .visible { fill: #fff; }</style>'
+                      '<polygon class="visible hidden" points="0,0 10,0 10,10"/></svg>')
+    assert read_polygons(source) == [[(0, 0), (10, 0), (10, 10)]]
+
+    invalid_svgs = (
+        '<svg><style>.hidden { fill: none; }</style><polygon class="hidden" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.bad { fill-rule: inherit; }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.bad { stroke: red; }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.bad { fill: url(#paint); }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>polygon.bad { fill: #000; }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.known { fill: #fff; }</style><polygon class="missing" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.same { fill: #fff; fill: #000; }</style><polygon class="same" points="0,0 1,0 1,1"/></svg>',
+        '<svg><polygon style="fill:#fff; fill:#000" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.visible { fill: #fff; }</style><polygon class="visible" fill="#000" '
+        'style="fill:#f00" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.same { fill: #fff; }</style><style>.same { fill: #000; }</style>'
+        '<polygon class="same" points="0,0 1,0 1,1"/></svg>',
+    )
+    for svg in invalid_svgs:
+        source.write_text(svg)
+        with pytest.raises(ValueError):
+            read_polygons(source)
+
+
+def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        svg = upload(client, b'<svg viewBox="0 0 100 50"><style>.stencil { fill: #222; '
+                     b'fill-rule: evenodd; }</style><rect class="stencil" x="10%" y="10%" '
+                     b'width="50%" height="40%"/></svg>')
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":svg,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["closed_consistent_edges"] and report["manifold_valid"]
+        assert report["dimensions_mm"] == pytest.approx([20, 8, 3])
 
 
 def test_nameplate_template_embosses_closed_geometry(tmp_path):

@@ -10,10 +10,12 @@ from .mesh_boolean import from_triangles, subtract_closed_meshes, union_closed_m
 from .mesh_edit import normal
 
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
-LENGTH = re.compile(r"^\s*(" + NUMBER + r")\s*(px|in|cm|mm|pt|pc|q)?\s*$")
+LENGTH = re.compile(r"^\s*(" + NUMBER + r")\s*(px|in|cm|mm|pt|pc|q|rem|em|ex|%)?\s*$")
 TOKEN = re.compile(NUMBER + r"|[A-Za-z]")
 TRANSFORM_FUNCTION = re.compile(r"([A-Za-z]+)\s*\(([^()]*)\)")
 TRANSFORM_SEPARATOR = re.compile(r"\s*(?:,\s*|\s+)\s*")
+CSS_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
+CSS_RULE = re.compile(r"\s*\.([A-Za-z_][A-Za-z0-9_-]{0,63})\s*\{([^{}]*)\}")
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -39,15 +41,119 @@ def number(token):
     return value
 
 
-def length(token):
-    """Parse a bounded SVG shape length and normalize absolute units to px."""
+def length(token, percent_base=None, percent_origin=0):
+    """Parse a bounded SVG length, including deterministic relative units."""
     match = LENGTH.fullmatch(token)
     if not match:
-        raise ValueError("SVG shape lengths must use bounded absolute units")
+        raise ValueError("SVG length uses an unsupported or unbounded unit")
     value = number(match.group(1))
+    unit = match.group(2)
+    if unit == "%":
+        if percent_base is None:
+            raise ValueError("SVG percentage length requires a viewport")
+        return number(str(percent_origin + value * percent_base / 100))
     factor = {None: 1.0, "px": 1.0, "in": 96.0, "cm": 96 / 2.54,
-              "mm": 96 / 25.4, "pt": 96 / 72, "pc": 16.0, "q": 96 / 101.6}[match.group(2)]
+              "mm": 96 / 25.4, "pt": 96 / 72, "pc": 16.0, "q": 96 / 101.6,
+              "em": 16.0, "rem": 16.0, "ex": 8.0}[unit]
     return number(str(value * factor))
+
+
+def _shape_length(token, unit_context, axis, position=False):
+    if unit_context is None:
+        return length(token)
+    base = unit_context[axis]
+    origin = unit_context["origin_" + axis] if position else 0
+    return length(token, base, origin)
+
+
+def _unit_context(root):
+    # Standalone SVGs without a declared viewport use the common 300 × 150 px
+    # initial viewport. Percentages in a viewBox use its user-space extents.
+    viewport_width = length(root.attrib.get("width", "300"), 300)
+    viewport_height = length(root.attrib.get("height", "150"), 150)
+    if viewport_width <= 0 or viewport_height <= 0:
+        raise ValueError("SVG viewport dimensions must be positive")
+    view_box = root.attrib.get("viewBox")
+    if view_box is None:
+        origin_x = origin_y = 0.0
+        width, height = viewport_width, viewport_height
+    else:
+        values = [number(value) for value in tokens(view_box)]
+        if len(values) != 4 or values[2] <= 0 or values[3] <= 0:
+            raise ValueError("SVG viewBox requires a finite origin and positive dimensions")
+        origin_x, origin_y, width, height = values
+    return {"origin_x": origin_x, "origin_y": origin_y, "x": width, "y": height}
+
+
+def _parse_declarations(text):
+    properties = {}
+    for declaration in text.split(";"):
+        if not declaration.strip():
+            continue
+        if ":" not in declaration:
+            raise ValueError("Invalid inline SVG CSS declaration")
+        key, value = (part.strip() for part in declaration.split(":", 1))
+        if key not in ("fill", "fill-rule") or not value or key in properties:
+            raise ValueError("Unsupported or duplicate SVG CSS declaration")
+        if "url(" in value.lower() or "!important" in value.lower():
+            raise ValueError("Unsupported SVG CSS value")
+        properties[key] = value
+    return properties
+
+
+def _class_styles(root):
+    styles = {}
+    rule_count = 0
+    for element in root:
+        if element.tag not in ("style", NS + "style"):
+            continue
+        if set(element.attrib) - {"type"} or element.attrib.get("type", "text/css") != "text/css" or len(element):
+            raise ValueError("SVG stylesheet uses unsupported attributes or content")
+        text = element.text or ""
+        cursor = 0
+        for match in CSS_RULE.finditer(text):
+            if text[cursor:match.start()].strip():
+                raise ValueError("SVG stylesheet supports simple class selectors only")
+            name, declarations = match.groups()
+            if name in styles:
+                raise ValueError("Duplicate SVG CSS class rule")
+            styles[name] = _parse_declarations(declarations)
+            rule_count += 1
+            if rule_count > 64:
+                raise ValueError("SVG stylesheet exceeds 64 class rules")
+            cursor = match.end()
+        if cursor == 0 or text[cursor:].strip():
+            raise ValueError("SVG stylesheet supports simple class selectors only")
+    return styles
+
+
+def _paint_properties(element, inherited, class_styles):
+    properties = dict(inherited or {})
+    for name in ("fill", "fill-rule"):
+        if name in element.attrib:
+            properties[name] = element.attrib[name]
+    classes = element.attrib.get("class", "").split()
+    if len(classes) > 16 or len(set(classes)) != len(classes):
+        raise ValueError("SVG element has an invalid class list")
+    for name in classes:
+        if not CSS_CLASS.fullmatch(name) or name not in class_styles:
+            raise ValueError("SVG class must have a supported local stylesheet rule")
+    # Equal-specificity class rules follow stylesheet order, independent of the
+    # order of tokens in an element's class attribute.
+    for name, declarations in class_styles.items():
+        if name in classes:
+            properties.update(declarations)
+    if "style" in element.attrib:
+        inline = _parse_declarations(element.attrib["style"])
+        if "fill" in inline and "fill" in element.attrib:
+            raise ValueError("SVG fill cannot be specified twice")
+        properties.update(inline)
+    fill = properties.get("fill", "black")
+    if fill.strip().lower() == "none" or "url(" in fill.lower():
+        raise ValueError("SVG fill must be a solid, visible paint")
+    if properties.get("fill-rule", "nonzero") not in ("nonzero", "evenodd"):
+        raise ValueError("Unsupported SVG fill rule")
+    return properties
 
 
 def _transform_arguments(text):
@@ -164,27 +270,35 @@ def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
     return points
 
 
-def _read_shape(shape, inherited_transform=""):
-    allowed = {"id", "fill", "points", "d", "transform"}
+def _read_shape(shape, inherited_transform="", inherited_paint=None,
+                class_styles=None, unit_context=None):
+    _paint_properties(shape, inherited_paint, class_styles or {})
+    allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform"}
     if shape.tag in ("rect", NS + "rect"):
-        allowed = {"id", "fill", "x", "y", "width", "height", "rx", "ry", "transform"}
+        allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y", "width", "height", "rx", "ry", "transform"}
     elif shape.tag in ("circle", NS + "circle"):
-        allowed = {"id", "fill", "cx", "cy", "r", "transform"}
+        allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "r", "transform"}
     elif shape.tag in ("ellipse", NS + "ellipse"):
-        allowed = {"id", "fill", "cx", "cy", "rx", "ry", "transform"}
-    if len(shape) or set(shape.attrib) - allowed or shape.attrib.get("fill") == "none":
+        allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "rx", "ry", "transform"}
+    if len(shape) or set(shape.attrib) - allowed:
         raise ValueError("SVG styles and nested shapes are unsupported")
     if shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
-        center_x = length(shape.attrib.get("cx", "0"))
-        center_y = length(shape.attrib.get("cy", "0"))
+        center_x = _shape_length(shape.attrib.get("cx", "0"), unit_context, "x", True)
+        center_y = _shape_length(shape.attrib.get("cy", "0"), unit_context, "y", True)
         if shape.tag in ("circle", NS + "circle"):
             if "r" not in shape.attrib:
                 raise ValueError("SVG circles require a radius")
-            radius_x = radius_y = length(shape.attrib["r"])
+            radius = shape.attrib["r"]
+            if radius.strip().endswith("%") and unit_context is not None:
+                diagonal = math.hypot(unit_context["x"], unit_context["y"]) / math.sqrt(2)
+                radius_x = radius_y = length(radius, diagonal)
+            else:
+                radius_x = radius_y = length(radius)
         else:
             if "rx" not in shape.attrib or "ry" not in shape.attrib:
                 raise ValueError("SVG ellipses require horizontal and vertical radii")
-            radius_x, radius_y = length(shape.attrib["rx"]), length(shape.attrib["ry"])
+            radius_x = _shape_length(shape.attrib["rx"], unit_context, "x")
+            radius_y = _shape_length(shape.attrib["ry"], unit_context, "y")
         if radius_x <= 0 or radius_y <= 0:
             raise ValueError("SVG circle and ellipse radii must be positive")
         points = [(center_x + radius_x * math.cos(math.tau * step / 64),
@@ -193,12 +307,14 @@ def _read_shape(shape, inherited_transform=""):
     elif shape.tag in ("rect", NS + "rect"):
         if "width" not in shape.attrib or "height" not in shape.attrib:
             raise ValueError("SVG rectangles require width and height")
-        x, y = length(shape.attrib.get("x", "0")), length(shape.attrib.get("y", "0"))
-        width, height = length(shape.attrib["width"]), length(shape.attrib["height"])
+        x = _shape_length(shape.attrib.get("x", "0"), unit_context, "x", True)
+        y = _shape_length(shape.attrib.get("y", "0"), unit_context, "y", True)
+        width = _shape_length(shape.attrib["width"], unit_context, "x")
+        height = _shape_length(shape.attrib["height"], unit_context, "y")
         if width <= 0 or height <= 0:
             raise ValueError("SVG rectangle dimensions must be positive")
-        rx, ry = length(shape.attrib.get("rx", shape.attrib.get("ry", "0"))), \
-            length(shape.attrib.get("ry", shape.attrib.get("rx", "0")))
+        rx = _shape_length(shape.attrib.get("rx", shape.attrib.get("ry", "0")), unit_context, "x")
+        ry = _shape_length(shape.attrib.get("ry", shape.attrib.get("rx", "0")), unit_context, "y")
         if rx < 0 or ry < 0:
             raise ValueError("SVG rectangle corner radii cannot be negative")
         if rx == 0 or ry == 0:
@@ -303,11 +419,15 @@ def read_polygons(source):
     except (UnicodeError, ET.ParseError):
         raise ValueError("Invalid UTF-8 SVG") from None
     if (root.tag not in ("svg", NS+"svg") or
-            set(root.attrib) - {"width", "height", "viewBox", "version", "transform"}):
+            set(root.attrib) - {"width", "height", "viewBox", "version", "transform",
+                                "fill", "fill-rule", "style", "class"}):
         raise ValueError("SVG must contain supported elements and attributes")
+    class_styles = _class_styles(root)
+    unit_context = _unit_context(root)
+    root_paint = _paint_properties(root, {}, class_styles)
     polygons, nodes = [], 0
 
-    def visit(element, inherited_transform, depth):
+    def visit(element, inherited_transform, inherited_paint, depth):
         nonlocal nodes
         nodes += 1
         if nodes > 64 or depth > 8:
@@ -315,18 +435,22 @@ def read_polygons(source):
         own_transform = element.attrib.get("transform", "")
         transform = " ".join(value for value in (inherited_transform, own_transform) if value)
         if element.tag in ("g", NS+"g"):
-            if set(element.attrib) - {"id", "transform"} or not len(element):
+            if set(element.attrib) - {"id", "class", "fill", "fill-rule", "style", "transform"} or not len(element):
                 raise ValueError("SVG groups must be non-empty and use supported attributes")
+            paint = _paint_properties(element, inherited_paint, class_styles)
             for child in element:
-                visit(child, transform, depth + 1)
+                visit(child, transform, paint, depth + 1)
             return
-        polygons.append(_read_shape(element, inherited_transform))
+        polygons.append(_read_shape(element, inherited_transform, inherited_paint,
+                                    class_styles, unit_context))
         if len(polygons) > 16:
             raise ValueError("SVG must contain at most 16 polygons or paths")
 
     root_transform = root.attrib.get("transform", "")
     for child in root:
-        visit(child, root_transform, 0)
+        if child.tag in ("style", NS + "style"):
+            continue
+        visit(child, root_transform, root_paint, 0)
     if not 1 <= len(polygons) <= 16:
         raise ValueError("SVG must contain 1 to 16 polygons or paths")
     if sum(map(len, polygons)) > 512:
