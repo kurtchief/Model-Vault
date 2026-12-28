@@ -16,7 +16,8 @@ generated artifacts are included in the commit.
 The focused service tests passed 2/2 and the Rust bridge test passed 1/1 at
 that checkpoint. The later full Studio service suite passed 243/243 with the
 X14 changes present. Slicer and physical stability acceptance remain open.
-The commit remains unpublished pending fresh command-specific review.
+Commit `d5cdb0a` was included in the subsequent reviewed fast-forward push to
+the development branch recorded below.
 
 ## Stage B X12 SVG CSS and relative units — 2026-12-28
 
@@ -37,11 +38,17 @@ artifacts or deployment information.
 
 The focused SVG service suite passed 13/13 and the full Studio service suite
 passed 243/243 in 354.93 seconds. The outgoing local history also contains the
-previous X14 phone-stand commit. This X12 increment is committed locally at
-`a0bd78e`; cached `origin/codex/meshory-development` remains at `673022c`.
-Both local commits remain unpublished pending a new command-specific
-publication review. The prior `create_blob` denial was not retried and is not
-covered by this review.
+previous X14 phone-stand commit. This X12 increment is committed at `a0bd78e`;
+the progress checkpoint is `19f8a7d`. The prior `create_blob` denial was not
+retried and is not covered by this review.
+
+The outgoing range was reviewed and fetched before publication; the remote
+was unchanged at `673022c`, with no remote-only commits. The non-force push
+advanced `codex/meshory-development` to `e779604`. Draft PR #1 remains open
+against `main`; its checkpoint body was refreshed with the new template counts
+and validation evidence. At the post-push check query, Rust, Studio service,
+frontend and JavaScript checks were in progress, with backend queued. Hosted
+checks have not been claimed as passed.
 
 ## Stage B T22 segmentation manifest lineage
 

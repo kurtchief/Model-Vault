@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation commit `a0bd78e1a4940587db2abe39c726771be0914173`,
-  cached remote `673022c6ba5a24fedca8e4a7deee1308ec8b424e`; two implementation
-  commits (X14 and X12) are unpublished. The untracked `artifacts/` directory
-  is user-owned and excluded.
+  last reviewed/published branch head `e77960465a4416529f44b4a69c2b7242cd2faf8c`;
+  local and cached remote heads matched after the fast-forward push, and draft
+  PR #1 was refreshed. The untracked `artifacts/` directory is user-owned and
+  excluded.
   Draft PR #1 remains open.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
@@ -34,10 +34,10 @@
 - **Next tasks:** implement licensed reusable font selection and processing
   for X03 and applicable X04/X09/T28 workflows; advance X14 phone-stand
   functionality; continue the highest-priority shared engines and templates.
-- **Blockers:** GPU engines and remote-worker transport remain unvalidated.
-  Publication needs a fresh command-specific review; the earlier denied
-  `create_blob` action remains unapproved and will not be retried. No user
-  action is needed for local implementation.
+- **Blockers:** hosted checks on `e779604` are in progress. GPU engines,
+  remote-worker transport, slicer and physical acceptance remain unvalidated.
+  The earlier denied `create_blob` action remains unapproved and will not be
+  retried. No user action is needed for local implementation.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 
