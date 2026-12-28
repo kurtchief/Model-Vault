@@ -4,10 +4,10 @@
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
   latest local source commit `fac8a3b` (X10 SVG profile), based on
-  `237372a` (X10 measured spacer fit report). Two local commits are ahead of
-  the cached remote; fetch, review and publication are pending. Draft PR #1
-  remains open. The untracked `artifacts/` directory is user-owned and
-  excluded.
+  `237372a` (X10 measured spacer fit report). The X10 implementation is
+  synchronized with origin and draft PR #1; hosted Windows validation and
+  dependency audit are in progress. The untracked `artifacts/` directory is
+  user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -45,20 +45,19 @@
   `refs/codex/recovery-stageb-font-latin` (`b49905c`). X06 is protected at
   `refs/codex/recovery-stageb-x06` (`be514f2`); X09 is protected at
   `refs/codex/recovery-stageb-x09-envelope`
--  (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`). X10's measured-fit
+  (`5ae003eefafeb7ba1e5f8be5f1d4282edfd9c008`). X10's measured-fit
   checkpoint is `refs/codex/recovery-stageb-x10-fit-report`
-  (`bfaa3e6`); its SVG-profile source checkpoint is `fac8a3b` and will be
-  preserved under a named recovery ref before sync.
-- **Next tasks:** fetch and reconcile the development remote, publish the
-  reviewed X10 increment and refresh PR #1. Then assess the remaining STEP
-  route and continue the highest-priority unblocked Stage B template/engine
-  requirement. Keep X10 partial until its essential STEP scope is resolved and
-  physical acceptance remains separately open.
+  (`bfaa3e6`); its SVG-profile source checkpoint is protected at
+  `refs/codex/recovery-stageb-x10-svg-profile` (`fac8a3b`).
+- **Next tasks:** review the current hosted checks. Then assess the remaining
+  STEP route and continue the highest-priority unblocked Stage B template or
+  engine requirement. Keep physical acceptance separately open.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other
   external acceptance remain unvalidated. Local Cargo audit is unavailable and
-  crates.io DNS blocked full metadata validation. Hosted checks will run on the
-  published X10 increment.
+  crates.io DNS blocked full metadata validation. Windows validation run
+  `52364301606` and Dependency audit run `52364301642` are in progress at
+  `c578727`.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

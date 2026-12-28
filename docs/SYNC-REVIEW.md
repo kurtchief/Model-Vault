@@ -34,11 +34,14 @@ suite. This is an invocation-path limitation and did not require application
 changes. Optional engine execution, real AI inference, slicer use and physical
 fit are not claimed.
 
-Commit `fac8a3b` (`feat(studio): add SVG profile spacers`) is committed locally.
-Before publication, fetch the development remote, review any divergence and
-the outgoing file inventory, push only this public-safe reviewed content via
-the authorized normal Git workflow, refresh draft PR #1 and inspect hosted
-checks. Do not retry the earlier denied `create_blob` action.
+Commit `fac8a3b` (`feat(studio): add SVG profile spacers`) is protected by
+`refs/codex/recovery-stageb-x10-svg-profile`. Fetch confirmed remote head
+`237372a6d4ce2d9ff2f3df64b24194966b8cc5c4` was an ancestor, with no
+remote-only commits. The reviewed public-safe range was pushed normally to
+`c57872737905d6b96d21b9f2427145905110ab7b`; draft PR #1 remains open and in
+draft state at that head. Windows validation run `52364301606` and Dependency
+audit run `52364301642` are in progress. The earlier denied `create_blob`
+action was not retried.
 
 ## Stage B E04/E14 checked Latin font coverage — 2026-12-28
 
