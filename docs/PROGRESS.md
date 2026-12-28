@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest local source commit `fac8a3b` (X10 SVG profile), based on
-  `237372a` (X10 measured spacer fit report). The X10 implementation is
-  synchronized with origin and draft PR #1; hosted Windows validation and
-  dependency audit are in progress. The untracked `artifacts/` directory is
-  user-owned and excluded.
+  latest commit `5962966` (X06 bounded service access), based on the published
+  X10 SVG-profile increment. Local and `origin/codex/meshory-development`
+  match; draft PR #1 is updated to this head. Hosted Windows validation is in
+  progress and dependency audit is queued. The untracked `artifacts/` directory
+  is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -24,9 +24,10 @@
 - **Latest validation:** the full Studio suite passed 251/251 in 356.54
   seconds using a short pytest base under the ignored local Python environment.
   X12 SVG tests passed 15/15; shared font/X14 consumers passed 11/11; the X06
-  lightbox suite passed 7/7. Vitest passed 156/156, `npm run build` passed with
-  existing OCCT browser externalization and large-chunk warnings, `cargo
-  fmt --check` passed, and the targeted X06 typed-recipe test passed 1/1.
+  lightbox suite passed 7/7 after the final X06 edits. Vitest passed 156/156;
+  `npm run build` passed with existing OCCT browser externalization and large-
+  chunk warnings. `cargo fmt --check` passed; the targeted X06 typed-recipe
+  test passed 1/1.
   Optional engine execution, real AI inference and external print acceptance
   remain untested.
 - **Current task:** X06 now supports a bounded paired left-side service opening
@@ -35,7 +36,8 @@
   included cover; automated tests check bounds, closed topology, source
   preservation and cancellation/failure behavior. X06 remains partial because
   cover design, electrical/hardware fit, slicer and physical acceptance remain
-  open. X10 remains partial for STEP input and physical fit.
+  open. X10 remains partial for STEP input and physical fit; its remaining STEP
+  route is the next functional assessment after hosted X06 checks.
 - **Recovery:** the X12 checkpoint remains at
   `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
   protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`;
@@ -47,9 +49,10 @@
   checkpoint is `refs/codex/recovery-stageb-x10-fit-report`
   (`bfaa3e6`); its SVG-profile source checkpoint is protected at
   `refs/codex/recovery-stageb-x10-svg-profile` (`fac8a3b`).
-- **Next tasks:** complete the X06 integration validation, commit and protect
-  this increment, review hosted checks, then assess the remaining X10 STEP route
-  and continue the next unblocked Stage B template or shared-engine requirement.
+  X06 service access is protected at
+  `refs/codex/recovery-stageb-x06-service-access` (`5962966`).
+- **Next tasks:** review the X06 hosted checks, assess the X10 STEP input route,
+  then continue the next unblocked Stage B template or shared-engine requirement.
   Keep physical acceptance separately open.
 - **Blockers:** no user action is needed for local implementation. GPU engines,
   remote-worker transport, slicer, physical, signing, installer and other

@@ -2651,3 +2651,10 @@ The source and UI inventory is `studio-service/meshory/image_tools.py`,
 `studio-service/tests/test_service.py`, `src-tauri/src/studio.rs` and
 `src/StudioWorkspace.tsx`; X06/E06, catalog, requirements, progress and this
 record document the increment. User-owned `artifacts/` remains excluded.
+Publication checkpoint: local commit `59629660a9c0b476009b34d7a7f27add057ff95d`
+was protected at `refs/codex/recovery-stageb-x06-service-access`, then pushed
+normally after fetching `origin` and confirming no remote-only commits. The
+local branch and `origin/codex/meshory-development` match. Draft PR #1 was
+updated to the new head and records Windows validation run `52368426851`
+(in progress) and Dependency audit run `52368427011` (queued). No merge or
+production release was performed.
