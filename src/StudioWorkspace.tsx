@@ -10,6 +10,13 @@ type Job={id:string;batch_id?:string|null;status:string;progress:number;request:
 type Model={id:number;name:string;format:string;available:boolean};
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
+type SpacerFitReport={outer_diameter_mm:number;nominal_bore_mm:number;bore_diameter_mm:number;radial_wall_mm:number;diametral_clearance_mm:number;flange_diameter_mm:number|null;flange_height_mm:number;overall_envelope_mm:number[];overall_height_mm:number};
+function spacerFitSummary(value:unknown){
+ const report=value as Partial<SpacerFitReport>|null|undefined;
+ if(!report||typeof report.bore_diameter_mm!=='number'||typeof report.nominal_bore_mm!=='number'||typeof report.radial_wall_mm!=='number'||typeof report.diametral_clearance_mm!=='number'||!report.overall_envelope_mm)return null;
+ const flange=typeof report.flange_diameter_mm==='number'?`${report.flange_diameter_mm.toFixed(1)} mm flange · ${report.flange_height_mm?.toFixed(1)} mm tall`:'no flange';
+ return <p>Replacement spacer fit report · {report.outer_diameter_mm?.toFixed(1)} mm outer diameter · {report.nominal_bore_mm.toFixed(2)} mm nominal bore → {report.bore_diameter_mm.toFixed(2)} mm target bore with {report.diametral_clearance_mm>=0?'+':''}{report.diametral_clearance_mm.toFixed(2)} mm diametral clearance · {report.radial_wall_mm.toFixed(2)} mm radial wall · {flange} · overall {report.overall_envelope_mm.map(value=>value.toFixed(2)).join(' × ')} mm. Declared dimensions only; verify mating fit with a test print.</p>;
+}
 type FontChoice={id:string;name:string;family:string;license:string;source:string;weight:number};
 export function filterPrintTemplates(templates:PrintTemplate[],query:string,favorites:string[],favoritesOnly:boolean){
  const term=query.trim().toLowerCase();
@@ -934,6 +941,7 @@ export function StudioWorkspace(){
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
      {j.result.fit_report?.fit_check==='dimension_only'&&<p>Phone fit check · {j.result.fit_report.device_width_mm} mm device in {j.result.fit_report.stand_width_mm} mm stand: {j.result.fit_report.width_clearance_per_side_mm?.toFixed(2)} mm per side (requested at least {j.result.fit_report.fit_clearance_per_side_mm?.toFixed(2)} mm) · {j.result.fit_report.device_thickness_mm} mm device in {j.result.fit_report.slot_width_mm} mm slot: {j.result.fit_report.slot_clearance_per_side_mm?.toFixed(2)} mm per side (requested at least {j.result.fit_report.fit_clearance_per_side_mm?.toFixed(2)} mm). Declared dimensions only; stability is not assessed.</p>}
      {j.result.fit_report?.light_strip_channel&&<p>Light-strip channel · {j.result.fit_report.light_strip_channel.orientation} · {j.result.fit_report.light_strip_channel.channel_length_mm.toFixed(1)} mm long × {j.result.fit_report.light_strip_channel.channel_width_mm.toFixed(1)} mm wide × {j.result.fit_report.light_strip_channel.channel_depth_mm.toFixed(1)} mm deep · {j.result.fit_report.light_strip_channel.remaining_floor_mm.toFixed(1)} mm floor remains. Declared dimensions only; strip and wiring fit are not verified.</p>}
+     {spacerFitSummary(j.result?.fit_report)}
      <p>{j.result.closed_consistent_edges?'Closed, consistently wound edges':'Topology needs review'} · {j.result.boundary_edges} boundary edges · {j.result.nonmanifold_edges} nonmanifold edges · {j.result.inconsistent_winding_edges} winding errors</p>
      {j.result.manifold_valid!==undefined&&<p>{j.result.manifold_valid?'Manifold backend: valid':'Manifold backend: rejected'}{j.result.manifold_valid&&j.result.manifold_volume_mm3!==undefined?` · ${j.result.manifold_components} component(s) · ${j.result.manifold_volume_mm3.toFixed(2)} mm³`:''}</p>}
      {j.result.manifold_error&&<p>{j.result.manifold_error}</p>}

@@ -394,12 +394,19 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
             "artwork":coaster_art}}
     elif recipe["shape"] == "spacer":
         bore = recipe["nominal_bore"] + recipe["clearance"]
-        details = {"template":"X10", "fit_report":{"bore_diameter_mm":bore,
+        envelope = [result["bounds_max"][axis] - result["bounds_min"][axis]
+                    for axis in range(3)]
+        details = {"template":"X10", "dimensions_mm":envelope, "fit_report":{
+                   "fit_check":"dimension_only",
+                   "outer_diameter_mm":recipe["outer_diameter"],
+                   "nominal_bore_mm":recipe["nominal_bore"],
+                   "bore_diameter_mm":bore,
                    "radial_wall_mm":(recipe["outer_diameter"]-bore)/2,
                    "diametral_clearance_mm":recipe["clearance"],
                    "flange_diameter_mm":recipe.get("flange_diameter", 0) or None,
                    "flange_height_mm":recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0,
-                   "overall_height_mm":recipe["height"] + (recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0)}}
+                   "overall_envelope_mm":envelope,
+                   "overall_height_mm":envelope[2]}}
     elif recipe["shape"] == "phone_stand" and recipe.get("device_width") is not None:
         details = {"template":"X14", "fit_report":{
             "device_width_mm":recipe["device_width"],

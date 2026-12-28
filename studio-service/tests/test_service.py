@@ -3174,10 +3174,16 @@ def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
         assert job["status"] == "completed", job["error"]
         assert job["result"]["template"] == "X10"
         fit = job["result"]["fit_report"]
-        assert {key:value for key,value in fit.items() if key != "flange_diameter_mm"} == pytest.approx({
+        assert {key:value for key,value in fit.items()
+                if key not in ("flange_diameter_mm", "fit_check", "overall_envelope_mm")} == pytest.approx({
+            "outer_diameter_mm":12,
+            "nominal_bore_mm":6,
             "bore_diameter_mm":6.2,"radial_wall_mm":2.9,"diametral_clearance_mm":0.2,
             "flange_height_mm":0,"overall_height_mm":8})
         assert fit["flange_diameter_mm"] is None
+        assert fit["fit_check"] == "dimension_only"
+        assert fit["overall_envelope_mm"] == pytest.approx([12,12,8])
+        assert job["result"]["dimensions_mm"] == pytest.approx([12,12,8])
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         job = wait_for(client, response.json()["id"])
         check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print",
@@ -3190,15 +3196,26 @@ def test_spacer_reports_bore_clearance_and_rejects_thin_walls(tmp_path):
 
 
 def test_spacer_optional_flange_is_fused_and_reports_fit_envelope(tmp_path):
+    import io
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer","outer_diameter":12,"nominal_bore":6,
                   "clearance":0.2,"height":8,"flange_diameter":24,"flange_height":2}
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
-        assert job["result"]["fit_report"] == pytest.approx({
+        fit = job["result"]["fit_report"]
+        assert {key:value for key,value in fit.items()
+                if key not in ("fit_check", "overall_envelope_mm")} == pytest.approx({
+            "outer_diameter_mm":12,
+            "nominal_bore_mm":6,
             "bore_diameter_mm":6.2,"radial_wall_mm":2.9,"diametral_clearance_mm":0.2,
             "flange_diameter_mm":24,"flange_height_mm":2,"overall_height_mm":10})
+        assert fit["fit_check"] == "dimension_only"
+        assert fit["overall_envelope_mm"] == pytest.approx([24,24,10])
+        assert job["result"]["dimensions_mm"] == pytest.approx([24,24,10])
         check = client.post("/v1/jobs", headers=AUTH, json={
             "operation":"inspect_print","sha256":job["result"]["sha256"]})
         report = wait_for(client, check.json()["id"])["result"]
@@ -3206,6 +3223,24 @@ def test_spacer_optional_flange_is_fused_and_reports_fit_envelope(tmp_path):
         assert report["dimensions_mm"] == pytest.approx([24,24,10])
         assert client.post("/v1/print/primitives", headers=AUTH,
                            json={**recipe,"flange_diameter":13}).status_code == 422
+        package_response = client.post("/v1/print/primitives?format=3mf", headers=AUTH,
+                                       json=recipe)
+        package_job = wait_for(client, package_response.json()["id"], timeout_seconds=60)
+        assert package_job["status"] == "completed", package_job["error"]
+        assert package_job["result"]["format"] == "3mf"
+        assert package_job["result"]["fit_report"]["overall_envelope_mm"] == pytest.approx([24,24,10])
+        package = client.get("/v1/artifacts/" + package_job["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            assert set(archive.namelist()) == {
+                "[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            model = ET.fromstring(archive.read("3D/3dmodel.model"))
+        namespace = {"m":"http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+        assert model.attrib["unit"] == "millimeter"
+        vertices = model.findall(".//m:vertex", namespace)
+        bounds = [max(float(vertex.attrib[axis]) for vertex in vertices)
+                  - min(float(vertex.attrib[axis]) for vertex in vertices)
+                  for axis in ("x", "y", "z")]
+        assert bounds == pytest.approx([24,24,10])
 
 
 def test_spacer_cancellation_removes_partial_output(tmp_path):
