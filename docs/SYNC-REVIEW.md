@@ -1,5 +1,41 @@
 # GitHub synchronization review
 
+## Stage B E04/E14 checked Latin font coverage — 2026-12-28
+
+The shared licensed-font renderer now accepts Basic Latin plus precomposed
+alphabetic Latin-1 and Latin Extended-A characters, validates each selected
+font's actual glyph coverage, and reports a missing code point before rendering
+or job enqueue. It does not substitute fonts. The service schemas for X01, X02,
+X03, X04, X05, X09 and T28 use the shared check. X03 and X09 now have accented
+Latin generation coverage; the UI identifies the IBM Plex Sans choice for
+available Latin accents.
+
+The outgoing source and test files are `studio-service/meshory/font_masks.py`,
+`image_tools.py`, `multicolor_sign.py`, `nameplate.py`,
+`print_primitives.py`, `trophy.py`, `tests/test_service.py`,
+`tests/test_trophy.py`, and `src/StudioWorkspace.tsx`. Font catalog, template,
+requirements and completion evidence is in `docs/FONT-CATALOG.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/AI-STUDIO-REQUIREMENTS.md` and
+`docs/STAGE-B-COMPLETION.md`. The untracked user-owned `artifacts/` directory
+is excluded. Only the five exact pytest basetemp directories created during
+this increment were removed after confirming no Python or pytest process was
+active; Cargo output and protected artifacts were not cleaned.
+
+Focused font/API regressions passed 3/3; the service API module passed 138/138
+in 314.32 seconds; the full Studio test directory passed 247/247 in 346.40
+seconds, including the recovered X12 CSS and relative-unit cases and accented
+X09 plaque geometry. `npm test -- --run` passed 156/156. `npm run build` passed
+with existing OCCT browser externalization and large-chunk warnings. Real font
+provider use, GPU inference, slicer acceptance and physical print acceptance
+are not involved in these tests.
+
+Hosted Windows validation run `52343964621` passed frontend, Studio service and
+backend jobs at the prior source checkpoint. Hosted dependency audit run
+`52343964566` passed JavaScript and Rust jobs after the zbus patch. This font
+increment is locally validated and awaiting its normal reviewed publication;
+it does not include user models, catalog data, credentials, deployment files
+or generated preview artifacts.
+
 ## Stage B X14 phone-stand fit dimensions — 2026-12-28
 
 The phone-stand template accepts optional declared device width and thickness,

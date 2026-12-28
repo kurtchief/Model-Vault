@@ -18,7 +18,7 @@ from .textures import make_texture_package
 from .layered_relief import create_layered_relief
 from .multicolor_logo import create_multicolor_logo
 from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
-from .font_masks import FontId, font_info, render_text_mask
+from .font_masks import FontId, TEXT_PATTERN, font_info, render_text_mask, validate_font_text
 
 MAX_PIXELS = 4_194_304
 
@@ -54,7 +54,7 @@ class ImageRecipe(BaseModel):
     magnet_diameter_mm: Annotated[float, Field(ge=3, le=12)] = 6
     magnet_depth_mm: Annotated[float, Field(ge=0.5, le=5)] = 1.5
     magnet_count: Annotated[int, Field(ge=1, le=4)] = 2
-    overlay_text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    overlay_text: Annotated[str, Field(max_length=24, pattern=TEXT_PATTERN)] | None = None
     overlay_font: FontId = "aileron_regular"
     logo_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
 
@@ -87,6 +87,8 @@ class ImageRecipe(BaseModel):
         if self.overlay_text is not None and (self.template_id != "X01" or self.resolution < 24
                                                or not any(c.isalnum() for c in self.overlay_text)):
             raise ValueError("Magnet text requires X01, 24 or more grid cells and supported letters or digits")
+        if self.overlay_text is not None:
+            validate_font_text(self.overlay_text, self.overlay_font)
         if self.overlay_text is None and self.overlay_font != "aileron_regular":
             raise ValueError("Font selection requires magnet text")
         if self.logo_sha256 is not None and (self.template_id != "X01" or self.operation != "relief"):

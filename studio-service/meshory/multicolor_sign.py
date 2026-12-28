@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .image_tools import relief_triangles
 from .mesh import Cancelled
 from .text_geometry import render_text_mask
-from .font_masks import FontId, font_info
+from .font_masks import FontId, TEXT_PATTERN, font_info, validate_font_text
 
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -16,7 +16,7 @@ Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 class MulticolorSign(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=True)
     shape: Literal["multicolor_sign"]
-    text: Annotated[str, Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")]
+    text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)]
     width: Annotated[float, Field(ge=30, le=300)]
     depth: Annotated[float, Field(ge=15, le=150)]
     base: Annotated[float, Field(ge=0.8, le=10)]
@@ -27,10 +27,9 @@ class MulticolorSign(BaseModel):
 
     @model_validator(mode="after")
     def validate_sign(self):
+        validate_font_text(self.text, self.font)
         if self.base_color.lower() == self.text_color.lower():
             raise ValueError("Sign body and lettering need different material colors")
-        if not any(character.isalnum() for character in self.text):
-            raise ValueError("Sign text needs at least one letter or digit")
         return self
 
 

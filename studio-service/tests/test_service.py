@@ -2358,9 +2358,13 @@ def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):
 
 
 def test_nameplate_template_embosses_closed_geometry(tmp_path):
-    recipe = {"shape":"nameplate", "text":"Workshop 12", "width":100, "depth":30, "base":2, "relief":1,
+    recipe = {"shape":"nameplate", "text":"Café Žlutý", "width":100, "depth":30, "base":2, "relief":1,
               "font":"ibm_plex_sans_semibold"}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
+        unsupported_default = client.post("/v1/print/primitives", headers=AUTH,
+                                          json={**recipe, "font":"aileron_regular"})
+        assert unsupported_default.status_code == 422
+        assert "U+00E9" in unsupported_default.text
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
@@ -2428,6 +2432,12 @@ def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
     bold = render_text_mask("Meshory 42", 90, 22, font_id="ibm_plex_sans_bold")
     assert regular.size == bold.size
     assert regular.tobytes() != bold.tobytes()
+    accented = render_text_mask("Café Žlutý", 90, 22, font_id="ibm_plex_sans_regular")
+    assert accented.getbbox() is not None
+    with pytest.raises(ValueError, match=r"U\+00E9"):
+        render_text_mask("Café", 90, 22, font_id="aileron_regular")
+    with pytest.raises(ValueError, match="supported Latin"):
+        render_text_mask("模型", 90, 22, font_id="ibm_plex_sans_regular")
     with pytest.raises(ValueError, match="supported licensed font catalog"):
         render_text_mask("Meshory", 90, 22, font_id="host_system_font")
     with TestClient(create_app(tmp_path, TOKEN)) as client:
@@ -2436,6 +2446,35 @@ def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
         api_fonts = response.json()["fonts"]
         assert [font["id"] for font in api_fonts] == list(catalog)
         assert all("path" not in font for font in api_fonts)
+
+
+def test_accented_font_validation_is_shared_across_text_consumers():
+    from pydantic import ValidationError
+
+    from meshory.image_tools import ImageRecipe
+    from meshory.multicolor_sign import MulticolorSign
+    from meshory.nameplate import Nameplate
+    from meshory.print_primitives import Coaster, Keychain, TextMesh
+    from meshory.trophy import Trophy
+
+    factories = (
+        lambda font: Nameplate(shape="nameplate", text="Café", width=100, depth=30,
+                               base=2, relief=1, font=font),
+        lambda font: Coaster(shape="coaster", diameter=80, height=4, text="Café", font=font),
+        lambda font: Keychain(shape="keychain", width=50, depth=25, height=3,
+                              hole_diameter=4, edge=2, text="Café", font=font),
+        lambda font: TextMesh(shape="text_3d", text="Café", width=80, depth=24,
+                              base=2, relief=1, font=font),
+        lambda font: MulticolorSign(shape="multicolor_sign", text="Café", width=80,
+                                    depth=24, base=2, relief=1, font=font),
+        lambda font: Trophy(shape="trophy", inscription="Café", inscription_font=font),
+        lambda font: ImageRecipe(operation="relief", template_id="X01", overlay_text="Café",
+                                 overlay_font=font),
+    )
+    for create_text_recipe in factories:
+        assert create_text_recipe("ibm_plex_sans_regular")
+        with pytest.raises(ValidationError, match=r"U\+00E9"):
+            create_text_recipe("aileron_regular")
 
 
 def test_lithophane_template_requires_inverted_relief(tmp_path):

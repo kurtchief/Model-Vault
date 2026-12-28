@@ -57,6 +57,11 @@ FONT_CHOICES = {
     },
 }
 
+# The service supports a deliberately bounded, precomposed Latin repertoire.
+# Pillow's bundled Aileron subset is narrower, so actual glyph availability is
+# checked against the selected licensed font before rendering or job enqueue.
+TEXT_PATTERN = r"^[A-Za-z0-9\u00C0-\u017F ._-]+$"
+
 # Backward-compatible constants for callers that do not select a font.
 FONT_FAMILY = FONT_CHOICES["aileron_regular"]["family"]
 FONT_LICENSE = FONT_CHOICES["aileron_regular"]["license"]
@@ -93,14 +98,42 @@ def _load_font(font_id: str, size: int):
     return font
 
 
+def validate_font_text(text: str, font_id: str = "aileron_regular"):
+    """Validate the shared text repertoire and selected font glyph coverage.
+
+    Only Basic Latin text plus precomposed alphabetic Latin-1/Extended-A
+    characters is accepted. Font substitution is never attempted.
+    """
+    info = font_info(font_id)
+    if (not isinstance(text, str) or not 1 <= len(text) <= 24
+            or not re.fullmatch(TEXT_PATTERN, text)
+            or not any(character.isalnum() for character in text)
+            or any(ord(character) > 127 and not character.isalpha() for character in text)):
+        raise ValueError(
+            "Text must contain 1 to 24 supported Latin letters, digits, spaces, "
+            "periods, underscores or hyphens"
+        )
+
+    # Pillow uses the same .notdef mask for code points missing from a font.
+    # Compare each unique glyph once; spaces have no ink by design.
+    font = _load_font(font_id, 32)
+    missing = font.getmask("\0")
+    missing_size, missing_bytes = missing.size, bytes(missing)
+    for character in sorted(set(text), key=ord):
+        if character.isspace():
+            continue
+        glyph = font.getmask(character)
+        if glyph.size == missing_size and bytes(glyph) == missing_bytes:
+            raise ValueError(
+                f"{info['name']} does not contain U+{ord(character):04X}; "
+                "choose a font with that glyph or change the text"
+            )
+
+
 def render_text_mask(text: str, width_mm: float, depth_mm: float,
                      max_dimension: int = 152, font_id: str = "aileron_regular"):
     """Center bounded Latin text in a pixel field preserving physical aspect."""
-    font_info(font_id)
-    if (not isinstance(text, str) or not 1 <= len(text) <= 24
-            or not re.fullmatch(r"[A-Za-z0-9 ._-]+", text)
-            or not any(character.isalnum() for character in text)):
-        raise ValueError("Text must contain 1 to 24 supported Latin characters")
+    validate_font_text(text, font_id)
     if (not 2 <= max_dimension <= 256 or not 0 < width_mm <= 500
             or not 0 < depth_mm <= 500):
         raise ValueError("Text mask dimensions exceed the supported bounds")

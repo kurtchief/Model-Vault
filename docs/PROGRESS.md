@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  last published commit `39f081002ef713a41d8dbaacb3dfe3820f3beade`; current
-  X11 test and documentation changes are local. The RustSec zbus
-  fix is already pushed. The untracked `artifacts/` directory is user-owned
-  and excluded.
+  last published source commit `e2ee85a0b7cedf2cd759a801473f270159ec6b3f`.
+  The local font increment is validated and in its commit/publication
+  checkpoint. Before this increment, local and origin were synced at `e2ee85a`.
+  The untracked `artifacts/` directory is user-owned and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separately tracked.
@@ -20,30 +20,33 @@
   about 25%.
 - **Overall estimate:** about 44% functional implementation; acceptance and
   release readiness are tracked separately.
-- **Latest validation:** Studio service suite passed 246/246 in 345.16 seconds;
-  X11 Gridfinity focused regressions passed 10/10 after the 3MF determinism
-  assertion; X14/X15 regressions passed 6/6; Vitest passed 156/156; `npm run build`
-  passed with existing OCCT externalization and large-chunk warnings.
-  The zbus update and Rust formatting check passed. Local `cargo audit` is
-  unavailable, and full Cargo metadata validation is blocked by crates.io DNS;
-  hosted audit is pending.
-- **Current task:** publish the X11 automated-validation update, then continue
-  the next P1 template or shared engine. X03
-  supports Aileron CC0 and IBM Plex Sans OFL weights with provenance. X14
-  exposes optional device-fit inputs and displays a dimension-only clearance
-  report; physical stability and slicer acceptance remain open.
+- **Latest validation:** the full Studio test directory passed 247/247 in
+  346.40 seconds, including X12 CSS/relative units and accented X09 plaque
+  geometry; the focused font/API cases passed 3/3 and the service API module
+  passed 138/138. Vitest passed 156/156; `npm run build` passed with existing
+  OCCT browser externalization and large-chunk warnings. X11 focused regressions
+  passed 10/10, and X14/X15 regressions passed 6/6. Hosted Windows validation
+  run `52343964621` and dependency audit run `52343964566` passed all jobs on
+  the preceding `e2ee85a` source checkpoint. Rust formatting passed; local
+  `cargo audit` is unavailable and full Cargo metadata validation was blocked
+  by crates.io DNS.
+- **Current task:** commit and publish checked Latin font coverage for the
+  shared E04/E14 engine and X03/X09 plus related text consumers. X03 generates
+  accented IBM Plex Sans text; missing glyphs fail request validation with no
+  substitution. X14 exposes optional device-fit inputs and reports measured
+  versus requested clearance; physical stability and slicer acceptance remain
+  open.
 - **Recovery:** the X12 checkpoint remains at
-  `refs/codex/recovery-stageb-x12-css-HEAD`; font/X14 and zbus work is protected
-  at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`.
-- **Next tasks:** commit and publish the X11 update, refresh draft PR #1, review
-  hosted checks and confirm the dependency audit, then continue with the next
-  P1 shared engine/template from the finite register.
-- **Blockers:** the prior hosted dependency audit found RUSTSEC-2026-0724 on
-  `zbus 5.19.0`; the lockfile is patched, but hosted audit proof is pending.
-  Local audit is
-  blocked by missing `cargo-audit` and restricted crates.io DNS. GPU engines,
-  remote-worker transport, slicer and
-  physical acceptance remain unvalidated.
+  `refs/codex/recovery-stageb-x12-css-HEAD`; the prior font/X14 and zbus work is
+  protected at `refs/codex/recovery-stageb-font-x14-HEAD` through `39f0810`.
+  The new font increment will receive a recovery ref after its commit.
+- **Next tasks:** finish publication review for the font increment and refresh
+  draft PR #1; then advance X06's bounded lightbox hardware interface and
+  continue the remaining partially implemented templates and shared engines.
+- **Blockers:** no user action is needed for local implementation. GPU engines,
+  remote-worker transport, slicer, physical, signing, installer and other
+  external acceptance remain unvalidated. Local Cargo audit is unavailable and
+  crates.io DNS blocked full metadata validation; hosted audit is green.
   The earlier denied `create_blob` action remains unapproved and will not be
   retried. No user action is needed for local implementation.
 

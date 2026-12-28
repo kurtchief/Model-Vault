@@ -30,7 +30,7 @@ function PrintFormatChoice({value,onChange}:{value:'stl'|'3mf';onChange:(v:'stl'
 function FontChoiceSelect({value,onChange,fonts}:{value:string;onChange:(v:string)=>void;fonts:FontChoice[]}){
  return <label>Licensed font<select value={value} onChange={e=>onChange(e.target.value)}>
   {fonts.map(font=><option key={font.id} value={font.id}>{font.name} · {font.license}</option>)}
- </select></label>;
+ </select><small>IBM Plex Sans supports accented Latin letters. Unsupported glyphs are rejected without substitution.</small></label>;
 }
 
 export function validStudioTransform(scale:number,translation:number[]):boolean {

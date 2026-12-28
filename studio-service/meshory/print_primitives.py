@@ -18,7 +18,7 @@ from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
 from .mesh_boolean import from_triangles, to_triangles, union_closed_meshes
 from .text_overlay import add_text_overlay, subtract_text_cut
-from .font_masks import FontId
+from .font_masks import FontId, TEXT_PATTERN, validate_font_text
 from .image_overlay import add_image_relief
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
@@ -76,7 +76,7 @@ class Coaster(BaseModel):
     height: Annotated[float, Field(ge=2, le=8)]
     rim_height: Annotated[float, Field(ge=0, le=3)] = 1.2
     rim_width: Annotated[float, Field(ge=1, le=12)] = 2.5
-    text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    text: Annotated[str, Field(max_length=24, pattern=TEXT_PATTERN)] | None = None
     font: FontId = "aileron_regular"
     text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
@@ -95,6 +95,8 @@ class Coaster(BaseModel):
             raise ValueError("Text style requires coaster text")
         if self.text is not None and not any(character.isalnum() for character in self.text):
             raise ValueError("Coaster text needs at least one letter or digit")
+        if self.text is not None:
+            validate_font_text(self.text, self.font)
         if self.image_sha256 is None and self.art_relief != 1.0:
             raise ValueError("Art relief depth requires a coaster image")
         return self
@@ -108,7 +110,7 @@ class Keychain(BaseModel):
     height: Annotated[float, Field(ge=1, le=15)]
     hole_diameter: Annotated[float, Field(ge=2, le=12)]
     edge: Annotated[float, Field(ge=0.8, le=10)]
-    text: Annotated[str, Field(max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")] | None = None
+    text: Annotated[str, Field(max_length=24, pattern=TEXT_PATTERN)] | None = None
     font: FontId = "aileron_regular"
     text_height: Annotated[float, Field(ge=0.4, le=2)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
@@ -139,6 +141,7 @@ class Keychain(BaseModel):
             if (not any(character.isalnum() for character in self.text)
                     or available_width < 8 or self.depth - 2 * (self.edge + 2) < 5):
                 raise ValueError("Keychain text needs a printable region clear of the attachment hole")
+            validate_font_text(self.text, self.font)
         return self
 
 
@@ -167,7 +170,7 @@ class Spacer(BaseModel):
 class TextMesh(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     shape: Literal["text_3d"]
-    text: Annotated[str, Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9 ._-]+$")]
+    text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)]
     width: Annotated[float, Field(ge=10, le=300)]
     depth: Annotated[float, Field(ge=8, le=150)]
     base: Annotated[float, Field(ge=0.8, le=20)]
@@ -176,8 +179,7 @@ class TextMesh(BaseModel):
 
     @model_validator(mode="after")
     def check_text(self):
-        if not any(character.isalnum() for character in self.text):
-            raise ValueError("Text needs at least one letter or digit")
+        validate_font_text(self.text, self.font)
         return self
 
 
