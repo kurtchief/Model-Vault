@@ -3,11 +3,9 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `03361a4` (T54 contour and point editing). The
-  published checkpoint is `6047615`; local head `d4ef65a` has two reviewed
-  commits ahead. A fresh fetch found no remote-only commits; fast-forward
-  publication review is pending. User-owned untracked `artifacts/` remains
-  untouched and excluded.
+  latest implementation `03361a4` (T54 contour and point editing); published
+  sync checkpoint `eeefb38` is synchronized with the remote. User-owned
+  untracked `artifacts/` remains untouched and excluded.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separate.
@@ -60,9 +58,8 @@
   additional template registers after each tested increment.
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
   signing and installer acceptance remain unvalidated. Hosted Windows
-  validation run `52407719659` and Dependency audit run `52407719736` were
-  started for head `6047615`; the new feature has not yet been published.
-  Local Cargo audit remains unavailable and
+  validation run `52411956906` and Dependency audit run `52411956920` are in
+  progress for head `eeefb38`. Local Cargo audit remains unavailable and
   crates.io DNS blocks full metadata validation. Ruff is not installed in the
   local service environment. The prior denied `create_blob` action remains
   unapproved and will not be retried. No user action is currently needed.
