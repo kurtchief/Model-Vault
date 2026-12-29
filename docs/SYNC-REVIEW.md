@@ -1,5 +1,29 @@
 # GitHub synchronization review
 
+## Stage B X10 sampled STEP bore checks — 2026-12-29
+
+The X10 STEP path now uses the shared Manifold sectioner to check a unique
+circular bore at five interior Z planes and confirm an opening near both ends.
+It reports an approximate diameter, sampled minimum wall, diameter spread,
+and axis shift. If the detected bore differs from the requested size beyond
+0.15 mm or 0.5% of target (whichever is greater), the job fails rather than
+publishing a spacer with the wrong declared fit. A cube fixture has no detected
+bore and remains explicitly unchecked; ambiguous/multiple/non-circular bore
+sections also remain unverified. The locked `sg1-c5-214.stp` fixture measured
+20.957 mm for the 20.96 mm target with 0.018 mm section spread and about
+9.45 mm sampled minimum wall. This is a tessellation estimate, not analytic CAD
+measurement or physical fit evidence.
+
+Validation: X10 service selection passed 4/4 (188 deselected, 15.97s), covering
+SVG compatibility, cancellation, no-bore reporting, the circular-bore STEP
+fixture, STL/3MF output and mismatch rejection. The focused workspace test
+passed 1/1 (22 skipped); `npm run build` passed with existing OCCT
+externalization and large-chunk warnings. The focused service/test/build checks
+ran after the five-section change. Implementation commit `a1bbba6` is protected
+by `refs/codex/recovery-stageb-x10-step-bore`. The section contour and
+bidirectional wall-distance work are capped to 512 points per contour in the
+follow-up safety commit `10f34a8`.
+
 ## Stage B X10 bounded STEP profile input — 2026-12-29
 
 X10 now accepts an optional STEP/STP artifact through the local service when

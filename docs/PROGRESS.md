@@ -3,13 +3,14 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Current head `44a837a` is synchronized with fetched origin. The X10 STEP
-  source commit `77191e1` and documentation checkpoint `44a837a` are protected
-  by `refs/codex/recovery-stageb-x10-step-checkpoint`. PR #1 is open, draft,
-  unmerged and updated to head `44a837a`; Windows validation and Dependency
-  audit are in progress. The earlier GitHub `create_blob` denial was not
-  retried. User `artifacts/` and all existing pytest directories are preserved
-  and unstaged.
+  X10 bore implementation commit `a1bbba6` and section-sampling safety commit
+  `10f34a8` are protected by `refs/codex/recovery-stageb-x10-step-bore`.
+  Local is three commits ahead of cached origin/codex/meshory-development at
+  `14bfb4c`; the register update and publication review are in progress. PR #1
+  remains open, draft and unmerged at `14bfb4c`; its Windows validation and
+  Dependency audit were in progress at that head. The earlier GitHub
+  `create_blob` denial was not retried. User artifacts and all existing pytest
+  directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -22,26 +23,26 @@
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
 - **Latest validation:** X10 STEP/SVG/cancellation service selection passed
-  4/4 (187 deselected, 18.14s), including locked STEP fixture tessellation
-  through local Node.js `occt-import-js`, closed Manifold output, and STL/3MF
-  artifacts. Focused native Tauri recipe test passed 1/1 (242 filtered), the
-  focused Studio workspace file passed 23/23, and `npm run build` passed with
-  existing OCCT externalization and large-chunk warnings. Cargo formatting and
-  `git diff --check` passed. Broader suite history remains recorded below.
-- **Latest increment:** X10 accepts an optional STEP/STP profile when the local
-  Node.js/OCCT adapter is available. Input size, time, heap and triangle counts
-  are bounded; the tessellated solid must be closed, and the bore axis must
-  align with Z. The profile scales to requested width/height, and the source
-  digest and measured output envelope are reported. Bore diameter and radial
-  wall are not inferred from tessellation, so X10 remains partial.
-- **Current task:** evaluate reliable X10 bore/axis validation from STEP
-  tessellation and move to another partial template/shared engine if no robust
-  method can be established. X14 phone stand and X03 shared-font workflows
-  already have automated-validation completion; device fit, connector fit,
-  stability, slicer behavior and physical acceptance remain external.
-- **Next major tasks:** improve other partial workflows such as X08 where real
-  inference is available, then advance shared-engine consumers and the verified
-  reference catalog.
+  4/4 (188 deselected, 15.97s), including an unmeasured cube path, a locked
+  circular-bore STEP fixture, five-section diameter/wall estimates, two
+  near-end checks, STL/3MF output and mismatch rejection. The focused
+  workspace explanation/summary test passed 1/1 (22 skipped); `npm run build`
+  passed with existing OCCT externalization and large-chunk warnings. Cargo
+  formatting and `git diff --check` passed at the earlier X10 increment.
+- **Latest increment:** X10 measures one unique circular STEP bore at five
+  interior Z sections, checks openings near both ends and bounded axis/diameter
+  consistency, estimates minimum wall and rejects a detected diameter mismatch.
+  Section contours are capped at 512 points and wall distance checks are
+  bounded. Multiple, ambiguous, non-circular or larger sections stay explicitly
+  unverified. Measurements come from tessellation, not analytic CAD or physical
+  fit evidence. X10 remains partial.
+- **Current task:** advance the next implementable Stage B workflow using the
+  existing shared image-relief engine. P15 Relief Wall Art is cataloged but
+  not started; X14 phone stand and X03 shared-font workflows already have
+  automated-validation completion.
+- **Next major tasks:** implement and validate P15; review other partial
+  workflows such as X08 where real inference is available; advance shared
+  engine consumers and the verified reference catalog.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and
