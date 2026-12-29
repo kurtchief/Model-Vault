@@ -184,8 +184,10 @@ class SvgRequest(BaseModel):
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
     template_id: Literal["X12", "T27", "T54"] = "X12"
     minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
-    composition: Literal["stencil", "keychain", "plaque"] = "stencil"
+    composition: Literal["stencil", "keychain", "plaque", "stamp"] = "stencil"
     plaque_base_thickness_mm: Annotated[float, Field(ge=0.8, le=5)] = 1.6
+    stamp_head_thickness_mm: Annotated[float, Field(ge=3, le=10)] = 4.0
+    stamp_handle_height_mm: Annotated[float, Field(ge=8, le=40)] = 18.0
 
     @model_validator(mode="after")
     def validate_feature_width(self):
@@ -195,6 +197,11 @@ class SvgRequest(BaseModel):
             raise ValueError("Line-art composition is supported only by T54")
         if self.composition != "plaque" and self.plaque_base_thickness_mm != 1.6:
             raise ValueError("Plaque base thickness is only configurable for T54 plaques")
+        if self.composition != "stamp" and (
+                self.stamp_head_thickness_mm != 4.0 or self.stamp_handle_height_mm != 18.0):
+            raise ValueError("Stamp dimensions are only configurable for T54 stamps")
+        if self.composition in {"plaque", "stamp"} and self.bridge_mm != 0:
+            raise ValueError("Island bridges cannot be combined with backed T54 compositions")
         if self.composition == "keychain":
             connector = max(3.0, self.minimum_feature_width_mm or 0.2)
             if self.width_mm < 2 * (2.5 + connector) + 2:
@@ -203,6 +210,9 @@ class SvgRequest(BaseModel):
                 not 0.2 <= self.height_mm <= 5
                 or self.plaque_base_thickness_mm + self.height_mm > 10):
             raise ValueError("T54 plaque relief and base thickness exceed supported bounds")
+        if self.composition == "stamp" and (
+                not 10 <= self.width_mm <= 150 or not 0.2 <= self.height_mm <= 2):
+            raise ValueError("T54 stamp width and relief are outside supported bounds")
         return self
 
 
@@ -222,8 +232,10 @@ class RasterStencilRequest(RasterVectorRequest):
     bridge_mm: Annotated[float, Field(ge=0, le=10)] = 0
     template_id: Literal["X12", "T54"] = "X12"
     minimum_feature_width_mm: Annotated[float, Field(ge=0.2, le=10)] | None = None
-    composition: Literal["stencil", "keychain", "plaque"] = "stencil"
+    composition: Literal["stencil", "keychain", "plaque", "stamp"] = "stencil"
     plaque_base_thickness_mm: Annotated[float, Field(ge=0.8, le=5)] = 1.6
+    stamp_head_thickness_mm: Annotated[float, Field(ge=3, le=10)] = 4.0
+    stamp_handle_height_mm: Annotated[float, Field(ge=8, le=40)] = 18.0
 
     @model_validator(mode="after")
     def validate_feature_width(self):
@@ -233,6 +245,11 @@ class RasterStencilRequest(RasterVectorRequest):
             raise ValueError("Line-art composition is supported only by T54")
         if self.composition != "plaque" and self.plaque_base_thickness_mm != 1.6:
             raise ValueError("Plaque base thickness is only configurable for T54 plaques")
+        if self.composition != "stamp" and (
+                self.stamp_head_thickness_mm != 4.0 or self.stamp_handle_height_mm != 18.0):
+            raise ValueError("Stamp dimensions are only configurable for T54 stamps")
+        if self.composition in {"plaque", "stamp"} and self.bridge_mm != 0:
+            raise ValueError("Island bridges cannot be combined with backed T54 compositions")
         if self.composition == "keychain":
             connector = max(3.0, self.minimum_feature_width_mm or 0.2)
             if self.width_mm < 2 * (2.5 + connector) + 2:
@@ -241,6 +258,9 @@ class RasterStencilRequest(RasterVectorRequest):
                 not 0.2 <= self.height_mm <= 5
                 or self.plaque_base_thickness_mm + self.height_mm > 10):
             raise ValueError("T54 plaque relief and base thickness exceed supported bounds")
+        if self.composition == "stamp" and (
+                not 10 <= self.width_mm <= 150 or not 0.2 <= self.height_mm <= 2):
+            raise ValueError("T54 stamp width and relief are outside supported bounds")
         return self
 
 

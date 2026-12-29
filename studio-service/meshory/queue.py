@@ -853,7 +853,9 @@ class Queue:
                                      progress, cancelled, request.get("bridge_mm", 0),
                                      request.get("minimum_feature_width_mm"),
                                      request.get("composition", "stencil"),
-                                     plaque_base_thickness_mm=request.get("plaque_base_thickness_mm", 1.6))
+                                     plaque_base_thickness_mm=request.get("plaque_base_thickness_mm", 1.6),
+                                     stamp_head_thickness_mm=request.get("stamp_head_thickness_mm", 4.0),
+                                     stamp_handle_height_mm=request.get("stamp_handle_height_mm", 18.0))
                 result["template"] = request.get("template_id", "X12")
             elif request["operation"] == "cookie_cutter":
                 result = create_cutter(source, temp, request["width_mm"], request["height_mm"], request["wall_mm"],
@@ -872,7 +874,9 @@ class Queue:
                     lambda value: report((0.25 + value * 0.75) * geometry_scale), cancelled,
                     request.get("bridge_mm", 0), request.get("minimum_feature_width_mm"),
                     request.get("composition", "stencil"),
-                    plaque_base_thickness_mm=request.get("plaque_base_thickness_mm", 1.6))
+                    plaque_base_thickness_mm=request.get("plaque_base_thickness_mm", 1.6),
+                    stamp_head_thickness_mm=request.get("stamp_head_thickness_mm", 4.0),
+                    stamp_handle_height_mm=request.get("stamp_handle_height_mm", 18.0))
                 result["template"] = request.get("template_id", "X12")
                 result["vectorization"] = vector_report
             else:

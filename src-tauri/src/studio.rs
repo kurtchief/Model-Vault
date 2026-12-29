@@ -1752,6 +1752,38 @@ fn validate_edited_svg_source(source: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_t54_stamp_settings(
+    composition: &str,
+    width_mm: f64,
+    relief_height_mm: f64,
+    head_thickness_mm: f64,
+    handle_height_mm: f64,
+) -> Result<(), String> {
+    if composition == "stamp" {
+        if !width_mm.is_finite()
+            || !(10.0..=150.0).contains(&width_mm)
+            || !relief_height_mm.is_finite()
+            || !(0.2..=2.0).contains(&relief_height_mm)
+            || !head_thickness_mm.is_finite()
+            || !(3.0..=10.0).contains(&head_thickness_mm)
+            || !handle_height_mm.is_finite()
+            || !(8.0..=40.0).contains(&handle_height_mm)
+        {
+            return Err("Stamp width, relief, head and handle are outside supported bounds".into());
+        }
+    } else if head_thickness_mm != 4.0 || handle_height_mm != 18.0 {
+        return Err("Stamp dimensions are only configurable for T54 stamps".into());
+    }
+    Ok(())
+}
+
+fn validate_t54_backed_bridge(composition: &str, bridge_width_mm: f64) -> Result<(), String> {
+    if matches!(composition, "plaque" | "stamp") && bridge_width_mm != 0.0 {
+        return Err("Island bridges cannot be combined with backed T54 compositions".into());
+    }
+    Ok(())
+}
+
 fn validate_svg_preview_input(source: &str, width_mm: f64) -> Result<(), String> {
     if !width_mm.is_finite() || !(1.0..=500.0).contains(&width_mm) {
         return Err("SVG preview width must be between 1 and 500 mm".into());
@@ -1810,6 +1842,8 @@ pub async fn studio_extrude_svg(
     composition: Option<String>,
     svg_source: Option<String>,
     plaque_base_thickness_mm: Option<f64>,
+    stamp_head_thickness_mm: Option<f64>,
+    stamp_handle_height_mm: Option<f64>,
     cutter: Option<CutterOptions>,
     output_format: Option<String>,
     db: State<'_, Database>,
@@ -1818,8 +1852,20 @@ pub async fn studio_extrude_svg(
     let template_id = template_id.unwrap_or_else(|| "X12".into());
     let composition = composition.unwrap_or_else(|| "stencil".into());
     let plaque_base_thickness_mm = plaque_base_thickness_mm.unwrap_or(1.6);
+    let stamp_head_thickness_mm = stamp_head_thickness_mm.unwrap_or(4.0);
+    let stamp_handle_height_mm = stamp_handle_height_mm.unwrap_or(18.0);
+    validate_t54_stamp_settings(
+        &composition,
+        width_mm,
+        height_mm,
+        stamp_head_thickness_mm,
+        stamp_handle_height_mm,
+    )?;
     if !matches!(template_id.as_str(), "X12" | "T27" | "T54")
-        || !matches!(composition.as_str(), "stencil" | "keychain" | "plaque")
+        || !matches!(
+            composition.as_str(),
+            "stencil" | "keychain" | "plaque" | "stamp"
+        )
         || (template_id == "T54"
             && !minimum_feature_width_mm
                 .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
@@ -1838,6 +1884,7 @@ pub async fn studio_extrude_svg(
     {
         return Err("Invalid extrusion dimensions".into());
     }
+    validate_t54_backed_bridge(&composition, bridge_width_mm)?;
     if composition == "keychain"
         && width_mm < 2.0 * (2.5 + minimum_feature_width_mm.unwrap_or(0.2).max(3.0)) + 2.0
     {
@@ -1907,7 +1954,9 @@ pub async fn studio_extrude_svg(
                                        "bridge_mm":bridge_width_mm,"template_id":requested_template,
                                        "minimum_feature_width_mm":minimum_feature_width_mm,
                                        "composition":requested_composition,
-                                       "plaque_base_thickness_mm":plaque_base_thickness_mm})) };
+                                       "plaque_base_thickness_mm":plaque_base_thickness_mm,
+                                       "stamp_head_thickness_mm":stamp_head_thickness_mm,
+                                       "stamp_handle_height_mm":stamp_handle_height_mm})) };
         let result = response_json(
             client
                 .post(format!("{BASE}/{endpoint}?format={format}"))
@@ -1928,6 +1977,8 @@ pub async fn studio_extrude_svg(
         json!({"width_mm":width_mm,"height_mm":height_mm,"bridge_width_mm":bridge_width_mm,
                "template_id":template_id,"minimum_feature_width_mm":minimum_feature_width_mm,
                "composition":composition,"plaque_base_thickness_mm":plaque_base_thickness_mm,
+               "stamp_head_thickness_mm":stamp_head_thickness_mm,
+               "stamp_handle_height_mm":stamp_handle_height_mm,
                "cutter":cutter,"format":format})
         .to_string();
     let operation = if cutter.is_some() {
@@ -2103,6 +2154,8 @@ pub async fn studio_raster_stencil(
     minimum_feature_width_mm: Option<f64>,
     composition: Option<String>,
     plaque_base_thickness_mm: Option<f64>,
+    stamp_head_thickness_mm: Option<f64>,
+    stamp_handle_height_mm: Option<f64>,
     output_format: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
@@ -2110,8 +2163,20 @@ pub async fn studio_raster_stencil(
     let template_id = template_id.unwrap_or_else(|| "X12".into());
     let composition = composition.unwrap_or_else(|| "stencil".into());
     let plaque_base_thickness_mm = plaque_base_thickness_mm.unwrap_or(1.6);
+    let stamp_head_thickness_mm = stamp_head_thickness_mm.unwrap_or(4.0);
+    let stamp_handle_height_mm = stamp_handle_height_mm.unwrap_or(18.0);
+    validate_t54_stamp_settings(
+        &composition,
+        width_mm,
+        height_mm,
+        stamp_head_thickness_mm,
+        stamp_handle_height_mm,
+    )?;
     if !matches!(template_id.as_str(), "X12" | "T54")
-        || !matches!(composition.as_str(), "stencil" | "keychain" | "plaque")
+        || !matches!(
+            composition.as_str(),
+            "stencil" | "keychain" | "plaque" | "stamp"
+        )
         || (template_id == "T54"
             && !minimum_feature_width_mm
                 .is_some_and(|v| v.is_finite() && (0.2..=10.0).contains(&v)))
@@ -2133,6 +2198,7 @@ pub async fn studio_raster_stencil(
     {
         return Err("Invalid raster stencil settings".into());
     }
+    validate_t54_backed_bridge(&composition, bridge_mm)?;
     if composition == "keychain"
         && width_mm < 2.0 * (2.5 + minimum_feature_width_mm.unwrap_or(0.2).max(3.0)) + 2.0
     {
@@ -2193,7 +2259,9 @@ pub async fn studio_raster_stencil(
                               "template_id":requested_template,
                               "minimum_feature_width_mm":minimum_feature_width_mm,
                               "composition":requested_composition,
-                              "plaque_base_thickness_mm":plaque_base_thickness_mm}))
+                              "plaque_base_thickness_mm":plaque_base_thickness_mm,
+                              "stamp_head_thickness_mm":stamp_head_thickness_mm,
+                              "stamp_handle_height_mm":stamp_handle_height_mm}))
                 .send()
                 .map_err(send_error)?,
         )?;
@@ -2210,6 +2278,8 @@ pub async fn studio_raster_stencil(
         "bridge_mm":bridge_mm,"template_id":template_id,
         "minimum_feature_width_mm":minimum_feature_width_mm,"composition":composition,
         "plaque_base_thickness_mm":plaque_base_thickness_mm,
+        "stamp_head_thickness_mm":stamp_head_thickness_mm,
+        "stamp_handle_height_mm":stamp_handle_height_mm,
         "format":format})
     .to_string();
     db.0.lock().map_err(db_err)?.execute(
@@ -2999,6 +3069,24 @@ mod tests {
         assert!(validate_svg_preview_input("<svg/>", f64::NAN).is_err());
         assert!(validate_svg_preview_input("", 10.0).is_err());
         assert!(validate_svg_preview_input(&"x".repeat(256 * 1024 + 1), 10.0).is_err());
+    }
+
+    #[test]
+    fn t54_stamp_settings_are_finite_and_bounded() {
+        assert!(validate_t54_stamp_settings("stamp", 10.0, 0.2, 3.0, 8.0).is_ok());
+        assert!(validate_t54_stamp_settings("stamp", 150.0, 2.0, 10.0, 40.0).is_ok());
+        assert!(validate_t54_stamp_settings("stamp", 9.9, 0.8, 4.0, 18.0).is_err());
+        assert!(validate_t54_stamp_settings("stamp", 40.0, f64::NAN, 4.0, 18.0).is_err());
+        assert!(validate_t54_stamp_settings("stencil", 40.0, 0.8, 4.1, 18.0).is_err());
+    }
+
+    #[test]
+    fn t54_backed_compositions_reject_island_bridges() {
+        assert!(validate_t54_backed_bridge("plaque", 0.0).is_ok());
+        assert!(validate_t54_backed_bridge("stamp", 0.0).is_ok());
+        assert!(validate_t54_backed_bridge("plaque", 0.6).is_err());
+        assert!(validate_t54_backed_bridge("stamp", 0.6).is_err());
+        assert!(validate_t54_backed_bridge("stencil", 0.6).is_ok());
     }
 
     #[test]

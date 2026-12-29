@@ -53,7 +53,7 @@ independently published. Diagonally touching boundaries and excessive
 contour/vertex counts are rejected instead of silently emitting ambiguous
 print geometry.
 
-The partial T54 3D line-art flow consumes the same raster-to-vector and SVG
+The T54 3D line-art flow consumes the same raster-to-vector and SVG
 extrusion engines from either a source SVG or PNG/JPEG. It checks a declared
 minimum outline width by offsetting the 2D filled cross-section inward by half
 the requested width and restoring it; vanished/split components, changed hole
@@ -67,13 +67,16 @@ the selected file. Every edit still passes through the same restricted SVG
 parser. The durable result records the selected composition and width report
 before optional 3MF conversion. A raised plaque variant adds a 2 mm rectangular
 border around the line-art bounds and fuses the shapes into a backing plate,
-so separated contours form one printable body. Base thickness and raised-art
-height are bounded independently, and the report includes footprint, thickness
-and total height. The local worker exposes a bounded SVG contour preview that
+so separated contours form one printable body. A mirrored hand stamp similarly
+fuses raised contours onto a rectangular head with a centered handle. Its
+report includes the mirror axis, face footprint, relief and total height.
+Plaque and stamp requests reject island bridges because their backing already
+joins the line art. Base/head thickness, relief and handle height are bounded.
+The local worker exposes a bounded SVG contour preview that
 returns parsed coordinates, nesting depth and parent links. In-app contour and
 point controls write a new polygon-only SVG copy; users can recheck it through
 the same restricted parser before extrusion. The selected input file remains
-unchanged. Stamp composition and external slicer/print acceptance remain open.
+unchanged. Slicer and physical print acceptance remain open.
 
 The print gallery also exposes the partial X09 trophy template. It builds a
 closed, dimensioned cup-and-base mesh in STL or 3MF with an opening and wall

@@ -804,18 +804,34 @@ def _keychain_attachment(polygons, body_width, height, minimum_feature_width_mm,
     }
 
 
+def _mirror_polygons_x(polygons):
+    """Mirror closed contours around their shared vertical centerline."""
+    min_x = min(point[0] for polygon in polygons for point in polygon)
+    max_x = max(point[0] for polygon in polygons for point in polygon)
+    axis_x = (min_x + max_x) / 2
+    mirrored = [[(2 * axis_x - x, y) for x, y in polygon] for polygon in polygons]
+    for polygon in mirrored:
+        area = sum(polygon[index][0] * polygon[(index + 1) % len(polygon)][1]
+                   - polygon[(index + 1) % len(polygon)][0] * polygon[index][1]
+                   for index in range(len(polygon)))
+        if area < 0:
+            polygon.reverse()
+    return mirrored, axis_x
+
+
 def extrude_svg(source, destination, width, height, progress, cancelled, bridge_mm=0,
                 minimum_feature_width_mm=None, composition="stencil", keychain_hole_diameter_mm=5,
-                plaque_base_thickness_mm=1.6):
+                plaque_base_thickness_mm=1.6, stamp_head_thickness_mm=4.0,
+                stamp_handle_height_mm=18.0):
     if not math.isfinite(bridge_mm) or not 0 <= bridge_mm <= 10:
         raise ValueError("Stencil bridge width must be between 0 and 10 mm")
-    if composition not in ("stencil", "keychain", "plaque"):
+    if composition not in ("stencil", "keychain", "plaque", "stamp"):
         raise ValueError("Unsupported T54 line-art composition")
     if (minimum_feature_width_mm is not None
             and (not math.isfinite(minimum_feature_width_mm)
                  or not 0.2 <= minimum_feature_width_mm <= 10)):
         raise ValueError("Minimum feature width must be between 0.2 and 10 mm")
-    if composition in ("keychain", "plaque") and minimum_feature_width_mm is None:
+    if composition in ("keychain", "plaque", "stamp") and minimum_feature_width_mm is None:
         raise ValueError("T54 composition requires the minimum feature width")
     if composition == "plaque" and (
             not math.isfinite(plaque_base_thickness_mm)
@@ -823,10 +839,23 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             or not 0.2 <= height <= 5
             or plaque_base_thickness_mm + height > 10):
         raise ValueError("Plaque base and relief heights exceed supported bounds")
-    extrusion_height = height + (0.02 if composition == "plaque" else 0)
+    if composition == "stamp" and (
+            not 10 <= width <= 150 or not 0.2 <= height <= 2
+            or not math.isfinite(stamp_head_thickness_mm)
+            or not 3 <= stamp_head_thickness_mm <= 10
+            or not math.isfinite(stamp_handle_height_mm)
+            or not 8 <= stamp_handle_height_mm <= 40):
+        raise ValueError("Stamp width, relief, head and handle are outside supported bounds")
+    if composition != "stamp" and (
+            stamp_head_thickness_mm != 4.0 or stamp_handle_height_mm != 18.0):
+        raise ValueError("Stamp dimensions are only configurable for T54 stamps")
+    extrusion_height = height + (0.02 if composition in ("plaque", "stamp") else 0)
     polygons = normalized_polygons(source, width, cancelled)
     feature_report = (verify_minimum_feature_width(polygons, minimum_feature_width_mm, cancelled)
                       if minimum_feature_width_mm is not None else None)
+    stamp_mirror_axis_x = None
+    if composition == "stamp":
+        polygons, stamp_mirror_axis_x = _mirror_polygons_x(polygons)
     parents, depths = _contour_depths(polygons)
     shells = []
     for polygon_index, points in enumerate(polygons):
@@ -874,6 +903,7 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
         solid = union_closed_meshes((solid, *bridge_solids))
     attachment_report = None
     plaque_report = None
+    stamp_report = None
     if composition == "keychain":
         section = CrossSection(polygons, FillRule.EvenOdd)
         for polygon in (_bridge_polygon(polygons[index], polygons[parent], polygons[parents[parent]], bridge_mm)
@@ -914,6 +944,40 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             "border_margin_mm": margin,
             "total_height_mm": round(plaque_base_thickness_mm + height, 6),
         }
+    elif composition == "stamp":
+        section = CrossSection(polygons, FillRule.EvenOdd)
+        min_x, min_y, max_x, max_y = section.bounds()
+        margin = 2.0
+        base_width = max_x - min_x + margin * 2
+        base_depth = max_y - min_y + margin * 2
+        handle_radius = min(6.0, min(base_width, base_depth) / 2 - 1.0)
+        if handle_radius < 3.0:
+            raise ValueError("Stamp line art needs at least 8 mm of head depth for a supported handle")
+        base_contour = [
+            (min_x - margin, min_y - margin),
+            (max_x + margin, min_y - margin),
+            (max_x + margin, max_y + margin),
+            (min_x - margin, max_y + margin),
+        ]
+        head = CrossSection([base_contour], FillRule.EvenOdd).extrude(
+            stamp_head_thickness_mm).translate((0, 0, height))
+        handle = CrossSection.circle(handle_radius, circular_segments=64).extrude(
+            stamp_handle_height_mm).translate(
+                ((min_x + max_x) / 2, (min_y + max_y) / 2,
+                 height + stamp_head_thickness_mm - 0.02))
+        solid = union_closed_meshes((solid, head, handle))
+        if len(solid.decompose()) != 1:
+            raise ValueError("Stamp relief and handle did not fuse into one body")
+        stamp_report = {
+            "face_footprint_mm": [base_width, base_depth],
+            "head_thickness_mm": stamp_head_thickness_mm,
+            "relief_height_mm": height,
+            "border_margin_mm": margin,
+            "mirrored_x": True,
+            "mirror_axis_x_mm": stamp_mirror_axis_x,
+            "handle_diameter_mm": round(handle_radius * 2, 6),
+            "handle_height_mm": stamp_handle_height_mm,
+        }
     if solid.num_tri() > 1_000_000:
         raise ValueError("SVG extrusion exceeds the bounded triangle limit")
     triangles = list(to_triangles(solid))
@@ -929,6 +993,8 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
         raise ValueError("SVG dimensions exceed STL precision")
     bounds = solid.bounding_box()
     dimensions_mm = [bounds[index + 3] - bounds[index] for index in range(3)]
+    if stamp_report:
+        stamp_report["total_height_mm"] = dimensions_mm[2]
     return {**result,"format":"stl","units":"mm","contours":len(polygons),
             "holes":sum(depth % 2 for depth in depths),
             "bridges":len(bridge_solids), "bridge_width_mm":bridge_mm,
@@ -937,5 +1003,6 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             "dimensions_mm":dimensions_mm,
             "composition":composition,
             **({"plaque_report": plaque_report} if plaque_report else {}),
+            **({"stamp_report": stamp_report} if stamp_report else {}),
             **({"keychain_attachment": attachment_report} if attachment_report else {}),
             **({"feature_width_check": feature_report} if feature_report else {})}

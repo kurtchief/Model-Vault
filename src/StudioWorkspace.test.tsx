@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validEditableSvgSource, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -86,6 +86,22 @@ describe('Studio workspace',()=>{
   expect(validPlaqueSettings(5,5.01)).toBe(false);
   expect(validPlaqueSettings(5,5)).toBe(true);
   expect(validPlaqueSettings(Number.NaN,1)).toBe(false);
+ });
+ it('bounds mirrored T54 stamp relief, head, handle and footprint',()=>{
+  expect(validLineArtSettings(40,0.4,'stamp')).toBe(true);
+  expect(validLineArtSettings(9.9,0.4,'stamp')).toBe(false);
+  expect(validStampSettings(40,0.8,4,18)).toBe(true);
+  expect(validStampSettings(10,0.2,3,8)).toBe(true);
+  expect(validStampSettings(150,2,10,40)).toBe(true);
+  expect(validStampSettings(40,2.1,4,18)).toBe(false);
+  expect(validStampSettings(40,0.8,2.9,18)).toBe(false);
+  expect(validStampSettings(40,0.8,4,40.1)).toBe(false);
+ });
+ it('allows island bridges only for stencil and keychain compositions',()=>{
+  expect(lineArtCompositionSupportsBridges('stencil')).toBe(true);
+  expect(lineArtCompositionSupportsBridges('keychain')).toBe(true);
+  expect(lineArtCompositionSupportsBridges('plaque')).toBe(false);
+  expect(lineArtCompositionSupportsBridges('stamp')).toBe(false);
  });
  it('moves selected T54 contours and points into a safe editable SVG copy',()=>{
   const contours=[

@@ -890,6 +890,91 @@ def test_t54_plaque_fuses_disconnected_line_art_and_reports_bounded_dimensions(t
                            json={**recipe,"composition":"stencil","plaque_base_thickness_mm":2}).status_code == 422
 
 
+def test_t54_stamp_mirrors_line_art_and_fuses_a_bounded_handle(tmp_path):
+    from meshory.svg_extrude import _mirror_polygons_x
+
+    mirrored, axis = _mirror_polygons_x([[(0, 0), (4, 0), (3, 1), (0, 2)]])
+    assert axis == pytest.approx(2)
+    assert set(mirrored[0]) == {(4, 0), (0, 0), (1, 1), (4, 2)}
+    assert sum(mirrored[0][index][0] * mirrored[0][(index + 1) % 4][1]
+               - mirrored[0][(index + 1) % 4][0] * mirrored[0][index][1]
+               for index in range(4)) > 0
+
+    source = b'<svg><polygon points="0,0 30,0 25,12 4,20 0,10"/></svg>'
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        recipe = {"sha256":digest,"width_mm":40,"height_mm":0.8,"template_id":"T54",
+                  "minimum_feature_width_mm":0.4,"composition":"stamp",
+                  "stamp_head_thickness_mm":4,"stamp_handle_height_mm":18}
+        response = client.post("/v1/print/svg", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["composition"] == "stamp"
+        assert result["components"] == 1
+        assert result["closed_manifold_output"] is True
+        report = result["stamp_report"]
+        assert report["mirrored_x"] is True
+        assert report["mirror_axis_x_mm"] == pytest.approx(20)
+        assert report["face_footprint_mm"] == pytest.approx([44, 30.6666667])
+        assert report["head_thickness_mm"] == 4
+        assert report["relief_height_mm"] == 0.8
+        assert report["border_margin_mm"] == 2
+        assert report["handle_diameter_mm"] == 12
+        assert report["handle_height_mm"] == 18
+        assert report["total_height_mm"] == pytest.approx(22.78)
+        assert result["dimensions_mm"] == pytest.approx([44, 30.6666667, 22.78])
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+
+        packaged = client.post("/v1/print/svg?format=3mf", headers=AUTH, json=recipe)
+        packaged_job = wait_for(client, packaged.json()["id"])
+        assert packaged_job["status"] == "completed", packaged_job["error"]
+        data = client.get("/v1/artifacts/" + packaged_job["result"]["sha256"], headers=AUTH).content
+        assert three_mf_dimensions(data) == pytest.approx([44, 30.6666667, 22.78])
+        assert packaged_job["result"]["stamp_report"]["mirrored_x"] is True
+
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"width_mm":9}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"height_mm":2.1}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"stamp_head_thickness_mm":2.9}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"stamp_handle_height_mm":40.1}).status_code == 422
+        assert client.post("/v1/print/svg", headers=AUTH,
+                           json={**recipe,"bridge_mm":0.6}).status_code == 422
+
+
+def test_t54_raster_stamp_exports_closed_3mf_and_preserves_source(tmp_path):
+    image = Image.new("L", (64, 64), 255)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((4, 4, 60, 60), fill=0)
+    draw.rectangle((18, 18, 46, 46), fill=255)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    source = encoded.getvalue()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        recipe = {"sha256":digest,"threshold":128,"min_area_px":1,"simplify_px":0,
+                  "width_mm":40,"height_mm":0.8,"template_id":"T54",
+                  "minimum_feature_width_mm":0.4,"composition":"stamp",
+                  "stamp_head_thickness_mm":4,"stamp_handle_height_mm":18}
+        response = client.post("/v1/print/raster-stencil?format=3mf", headers=AUTH, json=recipe)
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["composition"] == "stamp"
+        assert job["result"]["components"] == 1
+        assert job["result"]["closed_manifold_output"] is True
+        assert job["result"]["stamp_report"]["mirrored_x"] is True
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+        data = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
+        assert three_mf_dimensions(data) == pytest.approx([44, 44, 22.78])
+        assert client.post("/v1/print/raster-stencil", headers=AUTH,
+                           json={**recipe,"bridge_mm":0.6}).status_code == 422
+
+
 def test_svg_preview_returns_bounded_nested_contours_without_modifying_source(tmp_path):
     source = (b'<svg viewBox="0 0 30 20"><rect width="30" height="20"/>'
               b'<rect x="5" y="5" width="20" height="10"/>'
@@ -3997,9 +4082,12 @@ def test_stencil_template_exposes_svg_schema(tmp_path):
         line_art = next(item for item in presets if item["id"] == "T54")
         assert line_art["editor"] == "line_art"
         assert {"template_id", "minimum_feature_width_mm"} <= set(line_art["parameter_schema"]["required"])
-        assert line_art["parameter_schema"]["properties"]["composition"]["enum"] == ["stencil", "keychain", "plaque"]
+        assert line_art["parameter_schema"]["properties"]["composition"]["enum"] == ["stencil", "keychain", "plaque", "stamp"]
         assert "plaque_base_thickness_mm" in line_art["parameter_schema"]["properties"]
         assert "plaque_base_thickness_mm" not in stencil["parameter_schema"]["properties"]
+        assert "stamp_head_thickness_mm" in line_art["parameter_schema"]["properties"]
+        assert "stamp_handle_height_mm" in line_art["parameter_schema"]["properties"]
+        assert "stamp_head_thickness_mm" not in stencil["parameter_schema"]["properties"]
 
 
 def test_svg_extrusion_supports_disconnected_contours_in_closed_3mf(tmp_path):

@@ -20,9 +20,11 @@ def print_gallery(cutter_schema, svg_schema):
         "type": "string", "enum": ["stencil"], "default": "stencil"
     }
     svg_schema["properties"].pop("plaque_base_thickness_mm", None)
+    svg_schema["properties"].pop("stamp_head_thickness_mm", None)
+    svg_schema["properties"].pop("stamp_handle_height_mm", None)
     line_art_schema["properties"]["template_id"] = {"const": "T54", "type": "string"}
     line_art_schema["properties"]["composition"] = {
-        "type": "string", "enum": ["stencil", "keychain", "plaque"], "default": "stencil"
+        "type": "string", "enum": ["stencil", "keychain", "plaque", "stamp"], "default": "stencil"
     }
     line_art_schema["properties"]["minimum_feature_width_mm"].update({"minimum": 0.2, "maximum": 10})
     line_art_schema["required"] = sorted(set(line_art_schema.get("required", []))
@@ -39,7 +41,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),
         ("P31", "Instant cookie cutter maker", "svg", "Bounded concave or nested SVG contours with tapered cutter walls.", cutter_schema),
         ("X12", "Stencil", "stencil", "Up to 16 closed polygon/path contours extruded to STL or 3MF; nested contours become through-holes and nested islands follow even-odd fill.", svg_schema),
-        ("T54", "3D line-art maker", "line_art", "Raster PNG/JPEG or editable SVG source to checked closed STL/3MF stencil geometry, a fused single-body keychain loop, or a raised line-art plaque with a 2 mm border. Keychain line art must be one connected component; plaque backing fuses separated contours.", line_art_schema),
+        ("T54", "3D line-art maker", "line_art", "Raster PNG/JPEG or editable SVG source to checked closed STL/3MF stencil geometry, a fused single-body keychain loop, a raised line-art plaque, or a mirrored hand stamp with an integrated handle. Keychain and stamp line art must meet the minimum feature width; the stamp head and handle fuse into one body.", line_art_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),
         ("X03", "Nameplate", "nameplate", "Embossed text using a selectable licensed bundled font.", Nameplate.model_json_schema()),
         ("T28", "Font to 3D", "text", "Create a dimensioned text relief from the selectable licensed bundled font catalog; provenance and license are reported.", TextMesh.model_json_schema()),
