@@ -2,12 +2,11 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  X10 source-axis implementation/test commit `36b8222`; locked-fixture regression
-  commit `494dbe6`. Branches are synchronized through checkpoint `4c326ce`.
-  PR #1 is open, draft and unmerged. Windows validation and Dependency audit
-  passed at `94fa680`; no hosted workflow runs were returned for `4c326ce`.
-- **Stage A:** 19/19 original functional packages complete; provisional
+- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. The
+  current X12 automatic-tspan-flow increment is validated locally and awaits a
+  checkpoint commit/publication. PR #1 remains open, draft and unmerged; the
+  previously published head is `09b6504`.
+- **Stage A:** 19/19 original functional packages complete; the provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
   71 Not started, 4 Partially implemented, 17 Automated validation complete,
@@ -17,22 +16,17 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 exposes a user-identified STEP source X/Y/Z axis
-  hint to constrain bore measurement; automatic ambiguity rejection remains.
-  The selected axis still must pass section and clearance checks.
-- **Latest validation:** Studio spacer selection passed 20/20 (196 deselected,
-  34.31s), including explicit-axis selection and rejection when the chosen axis
-  has no stable bore. Locked local STEP fixture with explicit Z hint passed
-  1/1 (215 deselected, 9.72s). Tauri recipe test passed 1/1; StudioWorkspace passed
-  29/29; frontend build and `cargo fmt --check` passed. The build emitted the
-  existing OCCT externalization and chunk-size warnings.
-  P21 theme/label selection passed 6/6 (206 deselected, 17.97s). X10 spacer
-  selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand selection
-  passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
-- **Current task:** continue with the next unblocked shared-engine/template
-  requirement after the X10 axis-hint and E15 rigid-transform increments.
-- **Next major tasks:** address X08 real-inference environment constraints and
-  other unblocked partial requirements; continue shared processing engines;
+- **Latest increment:** X12 accepts up to four SVG tspan lines with paired
+  explicit x/y coordinates or automatic baseline flow from parent text x/y at
+  1.2 times the selected font size. Mixed positioning modes reject. Dashed
+  strokes over a fill remain rejected after Boolean output included detached
+  fragments.
+- **Latest validation:** `pytest -q tests/test_service.py -k "svg"` passed
+  29/29 (187 deselected, 57.39s) with a repository-local basetemp. The focused
+  tspan and fill-stroke selection passed 2/2. No full Studio suite ran.
+- **Current task:** continue the next unblocked partial shared-engine/template
+  requirement after X12 baseline recovery and automatic tspan flow.
+- **Next major tasks:** address remaining feasible P21/X10/shared-engine gaps;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
   Representative slicer/physical, installer, network-share, reparse-point,

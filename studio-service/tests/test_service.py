@@ -4054,6 +4054,34 @@ def test_svg_tspan_multiline_text_uses_licensed_fonts_and_exports_closed_mesh(tm
     text_y = [point[1] for contour in contours for point in contour]
     assert max(text_y) - min(text_y) > 20
 
+    source.write_text(
+        '<svg viewBox="0 0 120 60"><text x="12" y="12" font-size="16">'
+        '<tspan>FIRST</tspan><tspan>SECOND</tspan></text></svg>',
+        encoding="utf-8")
+    flowed = read_polygons(source)
+    source.write_text(
+        '<svg viewBox="0 0 120 60"><text font-size="16">'
+        '<tspan x="12" y="12">FIRST</tspan>'
+        '<tspan x="12" y="31.2">SECOND</tspan></text></svg>',
+        encoding="utf-8")
+    explicit = read_polygons(source)
+    assert len(flowed) == len(explicit)
+    contour_bounds = lambda contour: [min(point[0] for point in contour),
+                                      min(point[1] for point in contour),
+                                      max(point[0] for point in contour),
+                                      max(point[1] for point in contour)]
+    for actual, expected in zip(flowed, explicit):
+        assert contour_bounds(actual) == pytest.approx(contour_bounds(expected), abs=1e-6)
+    source.write_text('<svg><text><tspan>O</tspan></text></svg>', encoding="utf-8")
+    assert len(read_polygons(source)) == 2
+
+    source.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">'
+        '<style>.label { fill: #fff; }</style>'
+        '<text class="label" font-family="IBM Plex Sans" font-weight="500" font-size="18">'
+        '<tspan x="60" y="20" text-anchor="middle">ZONE 1</tspan>'
+        '<tspan x="60" y="46" text-anchor="middle" font-family="Aileron" '
+        'font-weight="400">KEEPER</tspan></text></svg>', encoding="utf-8")
     with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
         digest = upload(client, source.read_bytes())
         response = client.post("/v1/print/svg", headers=AUTH,
@@ -4077,6 +4105,8 @@ def test_svg_tspan_multiline_text_uses_licensed_fonts_and_exports_closed_mesh(tm
 
     for invalid in (
         '<svg><text><tspan y="10">MISSING X</tspan></text></svg>',
+        '<svg><text><tspan x="10" y="10">POSITIONED</tspan>'
+        '<tspan>FLOWED</tspan></text></svg>',
         '<svg><text><tspan x="10" y="10"><tspan x="10" y="20">NESTED</tspan>'
         '</tspan></text></svg>',
         '<svg><text>' + ''.join(
@@ -4129,7 +4159,6 @@ def test_svg_text_uses_licensed_font_contours_and_reports_provenance(tmp_path):
         '<svg><text text-anchor="justify">A</text></svg>',
         '<svg><text font-size="129">A</text></svg>',
         '<svg><text fill="none">A</text></svg>',
-        '<svg><text><tspan>O</tspan></text></svg>',
     ):
         source.write_text(unsupported, encoding="utf-8")
         with pytest.raises(ValueError):

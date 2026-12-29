@@ -1,5 +1,19 @@
 # GitHub synchronization review
 
+## Stage B X12 automatic tspan flow — 2026-12-29
+
+X12 now accepts up to four tspan lines either with paired explicit x/y positions
+or with automatic line flow from the parent text position at 1.2 times the
+selected font size. Mixed explicit and automatic positions reject. A focused
+regression compares flowed output with equivalent explicit baselines and retains
+licensed per-line font and provenance coverage. The focused tspan/filled-stroke
+focused selection passed 2/2 and the full SVG selection passed 29/29 (187 deselected, 57.39s).
+
+A separate filled-plus-dashed experiment remained unsafe: the Boolean output
+contained one expected main contour and four detached fragments. The explicit
+rejection and its regression remain. Existing user artifacts and pytest
+basetemp directories were preserved.
+
 ## Stage B P15 relief wall art — 2026-12-29
 
 The P15 grayscale relief plaque workflow is recorded in commit

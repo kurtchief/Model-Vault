@@ -660,17 +660,24 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
         return [_transform_points(points, transform) for points in polygons], {font_id}
 
     if (shape.text and shape.text.strip()) or len(shape) > 4:
-        raise ValueError("SVG text supports at most four explicitly positioned tspan lines")
+        raise ValueError("SVG text supports at most four tspan lines")
     polygons = []
     tspan_allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y",
                      "font-size", "font-family", "font-weight", "text-anchor",
                      "transform"}
     font_ids = set()
+    flow_baseline = _shape_length(shape.attrib.get("y", "0"), unit_context, "y", True)
+    flow_x = _shape_length(shape.attrib.get("x", "0"), unit_context, "x", True)
+    positioning_mode = None
     for tspan in shape:
+        has_x, has_y = "x" in tspan.attrib, "y" in tspan.attrib
+        mode = "explicit" if has_x and has_y else "flow" if not has_x and not has_y else "invalid"
         if (tspan.tag not in ("tspan", NS + "tspan") or len(tspan)
-                or set(tspan.attrib) - tspan_allowed or "x" not in tspan.attrib
-                or "y" not in tspan.attrib or (tspan.tail and tspan.tail.strip())):
-            raise ValueError("SVG tspan lines require explicit x/y positions and no nested elements")
+                or set(tspan.attrib) - tspan_allowed or mode == "invalid"
+                or (positioning_mode is not None and positioning_mode != mode)
+                or (tspan.tail and tspan.tail.strip())):
+            raise ValueError("SVG tspan lines need paired x/y positions or consistent automatic flow")
+        positioning_mode = mode
         line_paint = _paint_properties(tspan, paint, class_styles)
         if (any(name in line_paint for name in ("stroke", "stroke-width", "stroke-linecap",
                                                 "stroke-linejoin"))
@@ -682,8 +689,12 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
         line_font_id = _svg_font_id(
             tspan.attrib.get("font-family", shape.attrib.get("font-family", "Aileron")),
             tspan.attrib.get("font-weight", shape.attrib.get("font-weight", "400")))
-        x = _shape_length(tspan.attrib["x"], unit_context, "x", True)
-        y = _shape_length(tspan.attrib["y"], unit_context, "y", True)
+        if mode == "explicit":
+            x = _shape_length(tspan.attrib["x"], unit_context, "x", True)
+            y = _shape_length(tspan.attrib["y"], unit_context, "y", True)
+        else:
+            x, y = flow_x, flow_baseline
+            flow_baseline += font_size * 1.2
         anchor = tspan.attrib.get("text-anchor", shape.attrib.get("text-anchor", "start"))
         line_transform = " ".join(value for value in (transform, tspan.attrib.get("transform", ""))
                                    if value)
