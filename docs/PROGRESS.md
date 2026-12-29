@@ -3,11 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, Model-Vault 1.2.0.
-  T23 is published through `dfe2b84`; X12 percentage support is committed at
-  `7a9e773` and awaits the required sync checkpoint and publication review.
-  PR #1 is open, draft and unmerged; its body is being refreshed. The previous
-  GitHub `create_blob` denial remains in force and will not be retried.
-  Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
+  Local and origin are synchronized at `fb7fcb6`; X12 source commit `7a9e773`
+  is published. PR #1 remains open, draft and unmerged; its body is current at
+  this head. A hosted workflow query returned no runs and the commit status is
+  pending with zero status records; hosted validation is not claimed passed.
+  The prior GitHub `create_blob` denial was not retried. User `artifacts/` and
+  `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -32,11 +33,11 @@
   Commit `7a9e773` is protected by
   `refs/codex/recovery-stageb-x12-percent-dashes`. X12/T27 remains partial for
   other restricted SVG features and external print acceptance.
-- **Current task:** record the outgoing review, fetch and publish the X12
-  increment if permitted, update draft PR #1 and inspect hosted checks. Then
-  continue the highest-priority independent Stage B requirement. X03 font
-  processing and X14 phone-stand functionality are already implemented; their
-  external checks remain separate.
+- **Current task:** continue the highest-priority independent Stage B gap.
+  Remaining local X12 scope includes bounded line joins and non-line strokes;
+  X03 font processing and X14 phone-stand functionality are already present.
+  Hosted checks for `fb7fcb6` have not appeared yet. Physical fit, slicer and
+  other external checks remain separate.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
   STEP conversion and physical fit remain open. Windows installer,
