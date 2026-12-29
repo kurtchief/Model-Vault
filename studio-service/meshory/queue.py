@@ -35,6 +35,7 @@ from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
 from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
 from .blender_adapter import run_blender_operation
+from .photo_bust import add_print_base
 
 
 class QueueCapacityError(RuntimeError):
@@ -331,7 +332,7 @@ class Queue:
     def resource_claims(self, request):
         operation = request.get("operation")
         provider_resources = ("provider", *self.cuda_devices)
-        if operation == "image_to_3d":
+        if operation in ("image_to_3d", "photo_bust"):
             device = request.get("device", "cpu")
             if device in self.cuda_devices:
                 return (device,)
@@ -432,6 +433,8 @@ class Queue:
             return mesh_outputs * MAX_BYTES
         if operation in ("analyze_stl", "inspect_print"):
             return 0
+        if operation == "photo_bust":
+            return (3 if request.get("output_format") == "3mf" else 2) * MAX_BYTES
         if operation == "text_to_3d" or request.get("output_format") == "3mf":
             return 2 * MAX_BYTES
         return MAX_BYTES
@@ -614,6 +617,7 @@ class Queue:
         engine_input = self.artifacts / (uuid.uuid4().hex + ".obj")
         converted = self.artifacts / (uuid.uuid4().hex + ".partial")
         vector_temp = self.artifacts / (uuid.uuid4().hex + ".svg.partial")
+        generated_mesh = self.artifacts / (uuid.uuid4().hex + ".stl.partial")
         lease = None
         last_progress = -1
 
@@ -656,6 +660,17 @@ class Queue:
                 result = self.generator.generate(
                     self.artifacts, request, progress, cancelled,
                     publish=lambda path, checksum: self.artifact_store.publish_existing(path, checksum, lease))
+            elif request["operation"] == "photo_bust":
+                if self.generator is None:
+                    raise ValueError("Generation provider is unavailable")
+                generated = self.generator.generate_photo_bust(
+                    self.artifacts, request, generated_mesh, progress, cancelled)
+                result = add_print_base(
+                    generated_mesh, temp, request["width_mm"], request["base_width_mm"],
+                    request["base_height_mm"], progress, cancelled)
+                result.update({"template": "X08", "engine": generated["engine"],
+                               "source_sha256": request["sha256"],
+                               "generation_triangles": generated["triangles"]})
             elif request["operation"] == "quad_remesh":
                 engine_id = request.get("remesher", "autoremesher")
                 engine = next((item for item in self.mesh_engines
@@ -886,7 +901,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "quad_remesh", "blender_mesh"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "photo_bust", "quad_remesh", "blender_mesh"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -915,6 +930,7 @@ class Queue:
                 engine_input.unlink(missing_ok=True)
                 converted.unlink(missing_ok=True)
                 vector_temp.unlink(missing_ok=True)
+                generated_mesh.unlink(missing_ok=True)
             except OSError:
                 error = "Temporary artifact cleanup failed"
             if lease:

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import time
 import uuid
@@ -166,3 +167,55 @@ class TripoAdapter:
                     process.kill()
                     process.wait()
             temporary.unlink(missing_ok=True)
+
+    def generate_photo_bust(self, root: Path, request: dict, output: Path, progress, cancelled):
+        """Generate a bounded, scaled binary STL for the X08 print workflow."""
+        device = request["device"]
+        if device not in {item["id"] for item in self.devices}:
+            raise ValueError("Requested generation device is unavailable")
+        command = [str(self.python), "-I", str(RUNNER), "--image", str(root / request["sha256"]),
+                   "--weights", str(self.weights), "--output", str(output), "--device", device,
+                   "--resolution", "128", "--seed", str(request["seed"]), "--photo-bust",
+                   "--width-mm", str(request["width_mm"])]
+        process = None
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       env=self.environment())
+            deadline = time.monotonic() + 1800
+            progress(0.05)
+            while process.poll() is None:
+                if cancelled():
+                    raise Cancelled()
+                if time.monotonic() >= deadline:
+                    raise ValueError("Generation exceeded the 30 minute limit")
+                try:
+                    if output.stat().st_size > MAX_BYTES:
+                        raise ValueError("Generated photo bust exceeds the artifact size limit")
+                except FileNotFoundError:
+                    pass
+                time.sleep(0.2)
+            if process.returncode == 42:
+                raise ValueError("Generation ran out of GPU memory. Retry on another device or CPU")
+            if process.returncode != 0:
+                raise ValueError("TripoSR photo-bust generation failed. Check the engine and input image")
+            size = output.stat().st_size
+            if not 84 <= size <= MAX_BYTES:
+                raise ValueError("Generated photo bust exceeds the artifact size limit")
+            with output.open("rb") as stream:
+                header = stream.read(84)
+            triangles = struct.unpack_from("<I", header, 80)[0]
+            if not 0 < triangles <= 50_000 or size != 84 + triangles * 50:
+                raise ValueError("Engine did not produce a bounded binary STL")
+            progress(0.2)
+            return {"engine": "triposr", "format": "stl", "triangles": triangles}
+        except BaseException:
+            output.unlink(missing_ok=True)
+            raise
+        finally:
+            if process is not None and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()

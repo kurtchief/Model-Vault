@@ -98,6 +98,23 @@ class GenerationRequest(BaseModel):
     seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
 
 
+class PhotoBustRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
+    seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
+    width_mm: Annotated[float, Field(ge=30, le=100)] = 60
+    base_width_mm: Annotated[float, Field(ge=40, le=130)] = 72
+    base_height_mm: Annotated[float, Field(ge=2, le=10)] = 4
+    output_format: Literal["stl", "3mf"] = "stl"
+
+    @model_validator(mode="after")
+    def validate_base(self):
+        if self.base_width_mm < self.width_mm * 1.05:
+            raise ValueError("Photo-bust base must be at least 5% wider than the bust")
+        return self
+
+
 class TextSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     prompt: Annotated[str, Field(min_length=1, max_length=2048)]
@@ -335,7 +352,7 @@ def create_app(root: Path | None = None, token: str | None = None,
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
                            ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
                              for d in generator.devices if d["id"] != "cpu"] if generator else []),
-                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "quad_remesh", "blender_mesh", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil"], "max_artifact_bytes": MAX_BYTES,
+                "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "quad_remesh", "blender_mesh", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "photo_bust"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
                 "background_removal_available": background_remover is not None,
                 "text_image_available": text_provider is not None,
@@ -479,6 +496,15 @@ def create_app(root: Path | None = None, token: str | None = None,
             raise HTTPException(422, "Requested device is unavailable")
         require_artifact(body.sha256)
         return queue.create({"operation": "image_to_3d", **body.model_dump(mode="json")})
+
+    @app.post("/v1/print/photo-bust", status_code=201)
+    def create_photo_bust(body: PhotoBustRequest):
+        if generator is None:
+            raise HTTPException(503, "TripoSR is unavailable")
+        if body.device not in {device["id"] for device in generator.devices}:
+            raise HTTPException(422, "Requested device is unavailable")
+        require_artifact(body.sha256)
+        return queue.create({"operation": "photo_bust", **body.model_dump(mode="json")})
 
     @app.post("/v1/generation/text-image", status_code=201)
     def generate_text_image(body: TextImageRequest):

@@ -175,7 +175,10 @@ export function StudioWorkspace(){
  const [editSeed,setEditSeed]=useState(0);
  const [editSteps,setEditSteps]=useState(20);
  const [styleStrength,setStyleStrength]=useState(0.65);
- const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'photo_relief'|'texture'|'lithophane'|'magnet'|'lightbox'|'layered_relief'|'multicolor_logo'|'remove_background'|'upscale'>('resize');
+ const [imageOperation,setImageOperation]=useState<'resize'|'adjust'|'chroma_key'|'relief'|'photo_relief'|'photo_bust'|'texture'|'lithophane'|'magnet'|'lightbox'|'layered_relief'|'multicolor_logo'|'remove_background'|'upscale'>('resize');
+ const [photoBustWidth,setPhotoBustWidth]=useState(60);
+ const [photoBustBaseWidth,setPhotoBustBaseWidth]=useState(72);
+ const [photoBustBaseHeight,setPhotoBustBaseHeight]=useState(4);
  const [upscaleFactor,setUpscaleFactor]=useState<2|4>(2);
  const [imageWidth,setImageWidth]=useState(512);
  const [brightness,setBrightness]=useState(1);
@@ -626,6 +629,7 @@ export function StudioWorkspace(){
   switch(template.editor){
    case 'image':setImageOperation('lithophane');setBaseMm(0.8);setReliefMm(1.6);setGrid(96);setInvert(true);setSection('Image Studio');return;
    case 'photo_relief':setImageOperation('photo_relief');setReliefWidth(120);setBaseMm(2);setReliefMm(3);setGrid(64);setInvert(false);setPrintFormat('3mf');setSection('Image Studio');return;
+   case 'photo_bust':setImageOperation('photo_bust');setPhotoBustWidth(60);setPhotoBustBaseWidth(72);setPhotoBustBaseHeight(4);setSection('Image Studio');return;
    case 'magnet':setImageOperation('magnet');setReliefWidth(60);setBaseMm(2);setReliefMm(1.5);setGrid(96);setInvert(false);setSection('Image Studio');return;
    case 'lightbox':setImageOperation('lightbox');setReliefWidth(120);setBaseMm(1.2);setReliefMm(1.8);setLightboxBorderMm(6);setGrid(96);setInvert(true);setSection('Image Studio');return;
    case 'layered_relief':setImageOperation('layered_relief');setReliefWidth(120);setBaseMm(2);setReliefMm(1.2);setGrid(64);setInvert(false);setPrintFormat('3mf');setSection('Image Studio');return;
@@ -665,6 +669,18 @@ export function StudioWorkspace(){
   if(!confirm('Send the selected image to the local TripoSR worker for generation?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_generate',{token,imagePath,device,resolution,seed});
+   await refreshJobs();setSection('Processing Center');
+  }catch(e){setError(String(e))}finally{setBusy(false)}
+ }
+ async function processPhotoBust(){
+  if(!connected||!health?.generation_available||!imagePath||!Number.isInteger(seed)||seed<0||seed>2147483647||
+   !Number.isFinite(photoBustWidth)||photoBustWidth<30||photoBustWidth>100||
+   !Number.isFinite(photoBustBaseWidth)||photoBustBaseWidth<40||photoBustBaseWidth>130||photoBustBaseWidth<photoBustWidth*1.05||
+   !Number.isFinite(photoBustBaseHeight)||photoBustBaseHeight<2||photoBustBaseHeight>10)return;
+  if(!confirm('Send a copy of the selected portrait to the configured local TripoSR worker to create a dimensioned photo bust?'))return;
+  setBusy(true);setError('');try{
+   await invoke('studio_generate_photo_bust',{token,imagePath,device,seed,widthMm:photoBustWidth,
+    baseWidthMm:photoBustBaseWidth,baseHeightMm:photoBustBaseHeight,outputFormat:printFormat});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -801,7 +817,7 @@ export function StudioWorkspace(){
      <option value="resize">Resize</option><option value="adjust">Color adjustment</option><option value="chroma_key">Remove a solid color</option>
      <option value="upscale">Upscale image</option>
      <option value="remove_background" disabled={!health?.background_removal_available}>Remove background with U²-Net</option>
-     <option value="relief">Print relief</option><option value="photo_relief">3D grayscale photo relief · T55</option><option value="lithophane">Lithophane · P11</option><option value="magnet">Custom photo magnet · X01</option><option value="lightbox">Lightbox diffuser panel · X06</option><option value="layered_relief">Layered filament relief · X07</option><option value="multicolor_logo">Multicolor logo plaque · X13</option><option value="texture">PBR texture package</option>
+     <option value="relief">Print relief</option><option value="photo_relief">3D grayscale photo relief · T55</option><option value="photo_bust">Photo bust · X08</option><option value="lithophane">Lithophane · P11</option><option value="magnet">Custom photo magnet · X01</option><option value="lightbox">Lightbox diffuser panel · X06</option><option value="layered_relief">Layered filament relief · X07</option><option value="multicolor_logo">Multicolor logo plaque · X13</option><option value="texture">PBR texture package</option>
    </select></label>
     {!health?.background_removal_available&&<p>Semantic background removal requires the optional local rembg provider.</p>}
    {imageOperation==='resize'&&<label>Width (pixels)<input type="number" min="2" max="2048" value={imageWidth} onChange={e=>setImageWidth(Number(e.target.value))}/></label>}
@@ -814,6 +830,14 @@ export function StudioWorkspace(){
    {imageOperation==='adjust'&&<>{([['Brightness',brightness,setBrightness],['Contrast',contrast,setContrast],['Saturation',saturation,setSaturation]] as const).map(([name,value,change])=><label key={name}>{name}<input type="number" min="0.1" max="3" step="0.1" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}</>}
    {imageOperation==='chroma_key'&&<><label>Key color<input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label>
     <label>Tolerance<input type="number" min="0" max="255" value={tolerance} onChange={e=>setTolerance(Number(e.target.value))}/></label></>}
+   {imageOperation==='photo_bust'&&<p>X08 uses the optional local TripoSR worker to infer a single-view mesh, scales it to the requested width, and fuses it to a round print base. Portrait depth is inferred from one image; review the result before printing. Color and texture are not preserved.</p>}
+   {imageOperation==='photo_bust'&&<>
+    {([['Bust width (mm)',photoBustWidth,setPhotoBustWidth,30,100],['Base width (mm)',photoBustBaseWidth,setPhotoBustBaseWidth,40,130],['Base thickness (mm)',photoBustBaseHeight,setPhotoBustBaseHeight,2,10]] as const).map(([label,value,change,min,max])=><label key={label}>{label}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+    <p>The base must be at least 5% wider than the bust. One fused closed body is required.</p>
+    <label>Generation device<select value={device} onChange={e=>setDevice(e.target.value)}>{health?.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
+    <label>Seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
+    <PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>
+   </>}
    {(imageOperation==='relief'||imageOperation==='photo_relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo')&&<><p>{imageOperation==='photo_relief'?'Deterministic grayscale 2.5D relief: brightness controls height. Hidden photo depth is not inferred. Base thickness, scale and sampled grid are reported with the output.':imageOperation==='lithophane'?'Dark pixels become thicker. Check the result with your intended filament and light source.':imageOperation==='magnet'?'Creates a closed image relief with configurable underside pockets for separate press-fit or adhesive magnets. Verify the insert fit and polarity/adhesive choice before printing; inserts are not included.':imageOperation==='lightbox'?'Creates a grayscale diffuser panel and optional rear shell. A declared light-strip profile can cut a shallow channel into the enclosure floor. The strip, power supply, wiring and mounting hardware are separate; verify the channel against actual parts.':imageOperation==='layered_relief'?'Brightness is quantized into discrete Z layers with real 3MF material assignments. Use a multicolor slicer, inspect the material transitions, and verify the result before printing.':imageOperation==='multicolor_logo'?'The raster image is reduced to a bounded grid and mapped to the nearest selected colors. The 3MF contains a base plaque and closed color shells. Verify color regions in a compatible multicolor slicer.':'Brighter pixels become higher surfaces. The closed STL preserves image aspect ratio.'}</p>
     {([['Width (mm)',reliefWidth,setReliefWidth,imageOperation==='photo_relief'?20:imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?20:1,imageOperation==='photo_relief'?300:imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?200:imageOperation==='magnet'?150:imageOperation==='lightbox'?300:500],['Base (mm)',baseMm,setBaseMm,imageOperation==='photo_relief'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?1:0.1,imageOperation==='photo_relief'||imageOperation==='magnet'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?10:50],['Relief (mm)',reliefMm,setReliefMm,imageOperation==='photo_relief'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?0.4:imageOperation==='lightbox'?0.2:0.1,imageOperation==='photo_relief'?20:imageOperation==='layered_relief'?20:imageOperation==='multicolor_logo'?3:imageOperation==='magnet'?5:imageOperation==='lightbox'?3:50],['Grid width',grid,setGrid,imageOperation==='photo_relief'||imageOperation==='lightbox'||imageOperation==='layered_relief'||imageOperation==='multicolor_logo'?32:2,imageOperation==='photo_relief'?96:imageOperation==='layered_relief'?64:96]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step={name==='Grid width'?1:'any'} value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     {imageOperation==='lightbox'&&<><label>Perimeter border (mm)<input type="number" min="3" max="20" step="any" value={lightboxBorderMm} onChange={e=>setLightboxBorderMm(Number(e.target.value))}/></label>
@@ -837,7 +861,7 @@ export function StudioWorkspace(){
      <p>{imageOperation==='multicolor_logo'?'Each visible raster cell is assigned to its nearest palette color. Unused palette colors are omitted.':'The base color fills the bottom slab. Relief colors are assigned in ascending height bands. Palette entries without visible facets are omitted from the exported 3MF.'}</p></>}
     {imageOperation==='relief'&&<label><input type="checkbox" checked={invert} onChange={e=>setInvert(e.target.checked)}/> Invert brightness</label>}</>}
    {(imageOperation==='relief'||imageOperation==='photo_relief'||imageOperation==='lithophane'||imageOperation==='magnet'||imageOperation==='lightbox')&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
-   <button disabled={!connected||!imagePath||busy||!validMagnet||!validLightbox||!validLayeredRelief||!validMulticolorLogo||!validPhotoRelief} onClick={()=>void processImage()}>{imageOperation==='photo_relief'?'Create T55 photo relief':imageOperation==='lightbox'?'Create lightbox panel':imageOperation==='layered_relief'?'Create layered 3MF relief':imageOperation==='multicolor_logo'?'Create multicolor logo 3MF':'Process image copy'}</button>
+   <button disabled={!connected||!imagePath||busy||!validMagnet||!validLightbox||!validLayeredRelief||!validMulticolorLogo||!validPhotoRelief||imageOperation==='photo_bust'&&(!health?.generation_available||photoBustBaseWidth<photoBustWidth*1.05||seed<0||seed>2147483647)} onClick={()=>void(imageOperation==='photo_bust'?processPhotoBust():processImage())}>{imageOperation==='photo_bust'?'Create X08 photo bust':imageOperation==='photo_relief'?'Create T55 photo relief':imageOperation==='lightbox'?'Create lightbox panel':imageOperation==='layered_relief'?'Create layered 3MF relief':imageOperation==='multicolor_logo'?'Create multicolor logo 3MF':'Process image copy'}</button>
    <h3>Local masked image editing</h3>{health?.text_image_available?<>
     <p>Select matching-size images. White areas in the mask are regenerated and gray areas are blended. Black areas preserve the original pixels.</p>
     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Mask image',extensions:['png','jpg','jpeg']}]}).then(v=>{if(typeof v==='string')setMaskPath(v)}).catch(e=>setError(String(e)))}>Choose mask</button>

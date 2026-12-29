@@ -580,6 +580,7 @@ pub fn run() {
             studio::studio_recipes,
             studio::studio_schedules,
             studio::studio_generate,
+            studio::studio_generate_photo_bust,
             studio::studio_generate_text,
             studio::studio_process_image,
             studio::studio_inpaint,

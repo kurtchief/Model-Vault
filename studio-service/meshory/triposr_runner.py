@@ -17,6 +17,8 @@ def main():
     parser.add_argument("--device", choices=("cpu", "cuda:0", "cuda:1"), default="cpu")
     parser.add_argument("--resolution", type=int, choices=(128, 256), default=128)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--photo-bust", action="store_true")
+    parser.add_argument("--width-mm", type=float)
     args = parser.parse_args()
 
     import numpy as np
@@ -72,9 +74,31 @@ def main():
         with torch.no_grad():
             codes = model([image], device=args.device)
             mesh = model.extract_mesh(codes, True, resolution=args.resolution)[0]
-        data = mesh.export(file_type="glb")
+        if args.photo_bust:
+            if args.resolution != 128 or not args.width_mm or not 30 <= args.width_mm <= 100:
+                return 2
+            if not mesh.is_watertight or not mesh.is_winding_consistent or not mesh.is_volume:
+                return 5
+            x_extent = float(mesh.bounds[1][0] - mesh.bounds[0][0])
+            if not 0 < x_extent < float("inf"):
+                return 5
+            mesh.apply_scale(args.width_mm / x_extent)
+            mesh.apply_translation((
+                -(mesh.bounds[0][0] + mesh.bounds[1][0]) / 2,
+                -(mesh.bounds[0][1] + mesh.bounds[1][1]) / 2,
+                -mesh.bounds[0][2],
+            ))
+            data = mesh.export(file_type="stl")
+            if not isinstance(data, bytes) or not 84 <= len(data) <= 64 * 1024 * 1024:
+                return 4
+            count = struct.unpack_from("<I", data, 80)[0]
+            if not 0 < count <= 50_000 or len(data) != 84 + count * 50:
+                return 4
+        else:
+            data = mesh.export(file_type="glb")
         if not isinstance(data, bytes) or not 12 <= len(data) <= 64 * 1024 * 1024 or data[:4] != b"glTF":
-            return 4
+            if not args.photo_bust:
+                return 4
         with open(args.output, "xb") as output:
             output.write(data)
         return 0

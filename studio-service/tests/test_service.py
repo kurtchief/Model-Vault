@@ -1291,6 +1291,82 @@ def test_optional_generation_adapter_protocol(tmp_path, monkeypatch):
         assert job["status"] == "failed" and "memory" in job["error"]
 
 
+def test_triposr_photo_bust_adapter_accepts_bounded_binary_stl(tmp_path, monkeypatch):
+    import meshory.generation as generation
+
+    runner = tmp_path / "runner.py"
+    runner.write_text(
+        "import struct,sys\n"
+        "p=sys.argv[sys.argv.index('--output')+1]\n"
+        "v=((0,0,0),(60,0,0),(0,60,0),(0,0,60))\n"
+        "f=((0,2,1),(0,1,3),(0,3,2),(1,2,3))\n"
+        "d=bytearray(b'photo bust'.ljust(80,b'\\0')+struct.pack('<I',4))\n"
+        "for face in f:d.extend(struct.pack('<12fH',0,0,0,*(x for i in face for x in v[i]),0))\n"
+        "open(p,'xb').write(d)\n", encoding="utf-8")
+    monkeypatch.setattr(generation, "RUNNER", runner)
+    adapter = generation.TripoAdapter(sys.executable, tmp_path, [{"id": "cpu", "kind": "cpu"}])
+    image = b"portrait fixture"
+    digest = hashlib.sha256(image).hexdigest()
+    (tmp_path / digest).write_bytes(image)
+    output = tmp_path / "photo-bust.stl.partial"
+    result = adapter.generate_photo_bust(
+        tmp_path, {"sha256": digest, "device": "cpu", "seed": 17, "width_mm": 60},
+        output, lambda _value: None, lambda: False)
+    assert result == {"engine": "triposr", "format": "stl", "triangles": 4}
+    assert output.stat().st_size == 84 + 4 * 50
+
+
+@pytest.mark.parametrize("output_format", ["stl", "3mf"])
+def test_x08_photo_bust_fuses_base_and_preserves_source(tmp_path, monkeypatch, output_format):
+    from types import SimpleNamespace
+    from meshory.generation import TripoAdapter
+
+    def generate_photo_bust(_root, request, output, progress, cancelled):
+        output.write_bytes(closed_tetrahedron_stl(scale=request["width_mm"]))
+        progress(1)
+        return {"engine": "triposr", "triangles": 4}
+
+    generator = SimpleNamespace(
+        devices=[{"id": "cpu", "kind": "cpu"}],
+        generate_photo_bust=generate_photo_bust,
+    )
+    monkeypatch.setattr(TripoAdapter, "from_environment", lambda: generator)
+    with TestClient(create_app(tmp_path / output_format, TOKEN)) as client:
+        source = b"synthetic portrait; no model inference performed"
+        digest = upload(client, source)
+        invalid = client.post("/v1/print/photo-bust", headers=AUTH, json={
+            "sha256": digest, "width_mm": 60, "base_width_mm": 62,
+        })
+        assert invalid.status_code == 422
+        response = client.post("/v1/print/photo-bust", headers=AUTH, json={
+            "sha256": digest, "width_mm": 60, "base_width_mm": 72,
+            "base_height_mm": 4, "output_format": output_format,
+        })
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["template"] == "X08" and result["engine"] == "triposr"
+        assert result["components"] == 1 and result["closed_manifold_output"]
+        assert result["body_width_mm"] == pytest.approx(60)
+        assert result["base_width_mm"] == 72 and result["base_height_mm"] == 4
+        assert result["source_preserved"] and result["sha256"]
+        artifact = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        assert (artifact[:4] == b"PK\x03\x04") if output_format == "3mf" else (
+            len(artifact) >= 84 and artifact[:4] != b"PK\x03\x04")
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+
+
+def test_x08_photo_bust_reports_provider_unavailable(tmp_path, monkeypatch):
+    from meshory.generation import TripoAdapter
+
+    monkeypatch.setattr(TripoAdapter, "from_environment", lambda: None)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, b"synthetic portrait")
+        response = client.post("/v1/print/photo-bust", headers=AUTH, json={"sha256": digest})
+        assert response.status_code == 503
+
+
 def test_generation_is_disabled_without_opt_in(tmp_path, monkeypatch):
     monkeypatch.delenv("MESHORY_TRIPOSR_ENABLED", raising=False)
     with TestClient(create_app(tmp_path, TOKEN)) as client:
@@ -4064,7 +4140,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P31","T28","T54","T55","X01","X02","X03","X04","X05","X06","X07","X09","X10","X11","X12","X13","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P31","T28","T54","T55","X01","X02","X03","X04","X05","X06","X07","X08","X09","X10","X11","X12","X13","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
         photo_relief = next(item for item in presets if item["id"] == "T55")

@@ -161,5 +161,5 @@ The current TripoSR probe retains CPU as an available device and reports at
 most cuda:0 and cuda:1 independently. Device identity, compute capability,
 total VRAM, PyTorch version, and CUDA runtime version are capability metadata.
 They do not prove a model fits, report current free VRAM, or establish driver
-compatibility. The T4 matrix, actual driver version, inference benchmarks,
+compatibility. X08 requests a 128-resolution, width-scaled closed STL from this adapter and fuses a declared round base before STL/3MF publication. Synthetic tests cover request bounds, output topology, provenance and staging; model inference was not run here. The T4 matrix, actual driver version, inference benchmarks,
 concurrency behavior, and OOM recovery remain external acceptance work.
