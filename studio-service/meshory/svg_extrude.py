@@ -709,8 +709,9 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         stroke = paint.get("stroke", "").strip().lower()
         if not stroke or stroke == "none" or "url(" in stroke:
             raise ValueError("Closed SVG shapes require a visible solid stroke")
-        if paint.get("fill", "black").strip().lower() != "none":
-            raise ValueError("Closed SVG strokes require fill=none")
+        fill = paint.get("fill", "black").strip().lower()
+        if not fill or "url(" in fill:
+            raise ValueError("Closed SVG shapes require a bounded solid fill")
         dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"),
                                             unit_context)
         dash_offset = _stroke_dash_offset(paint.get("stroke-dashoffset", "0"),
@@ -728,6 +729,8 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         if (dash_pattern is not None
                 and any(gap <= stroke_width for gap in dash_pattern[1::2])):
             raise ValueError("SVG dash gaps must exceed stroke width for closed shapes")
+        if fill != "none" and dash_pattern is not None:
+            raise ValueError("Filled closed SVG shapes with dashed strokes are unsupported")
     if shape.tag in ("line", NS + "line"):
         stroke = paint.get("stroke", "").strip().lower()
         if not stroke or stroke == "none" or "url(" in stroke:
@@ -962,6 +965,17 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
             if (not 1 <= len(contours) <= 16
                     or sum(map(len, contours)) > 512):
                 raise ValueError("Dashed closed SVG stroke exceeds the bounded contour limit")
+        if fill != "none":
+            fill_rule = paint.get("fill-rule", "nonzero").strip().lower()
+            rule = FillRule.EvenOdd if fill_rule == "evenodd" else FillRule.NonZero
+            try:
+                filled = CrossSection([points], rule)
+                outline = CrossSection(contours, FillRule.EvenOdd)
+                contours = (filled + outline).to_polygons()
+            except (RuntimeError, TypeError, ValueError):
+                raise ValueError("Filled SVG stroke could not be composed safely") from None
+            if not 1 <= len(contours) <= 16 or sum(map(len, contours)) > 512:
+                raise ValueError("Filled SVG stroke exceeds the bounded contour limit")
         return [_transform_points(contour, transform) for contour in contours]
     return _transform_points(points, transform)
 

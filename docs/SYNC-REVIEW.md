@@ -4950,3 +4950,11 @@ and real inference remain untested. Commit `a35bdbb` was fast-forwarded after
 fresh fetch and outgoing marker review. PR #1 remains open/draft/unmerged with
 its body refreshed. GitHub returned no push workflow runs and zero status
 checks for the head; hosted validation is unverified.
+
+## X12 solid filled-plus-stroke composition — 2026-12-29
+
+Closed filled shapes can now union their solid fill with the bounded outline
+before extrusion. Filled plus dashed stroke remains explicitly rejected after
+an integration test showed self-touching contours at the join. Focused SVG
+selection passed 28/28 (184 deselected, 50.37s). Gradient paints and external
+slicer/physical acceptance remain unsupported/open.

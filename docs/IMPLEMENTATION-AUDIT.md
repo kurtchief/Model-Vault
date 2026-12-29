@@ -1024,3 +1024,19 @@ end, in addition to count and five-section shape checks. Validation rerun:
 "spacer" --basetemp=.pytest-x10-end-shape-check` passed 18/18 (193 deselected,
 31.34s). This remains tessellation-based shape evidence and does not certify
 nominal or physical fit.
+
+## X12 solid filled-plus-stroke SVG composition, 2026-12-29
+
+The bounded SVG engine now accepts a closed polygon/path/rect/circle/ellipse
+with both a visible solid fill and visible stroke. It unions the filled area
+with the bounded stroke section before returning contours, so the extrusion
+represents one continuous 2D solid. Solid and dashed outlines with `fill=none`
+remain supported. Filled shapes with dashed strokes are explicitly rejected:
+the current bounded contour union can produce self-touching contours that the
+extruder correctly refuses. Gradient paints remain unsupported.
+
+Validation: the focused SVG selection passed 28/28 (184 deselected, 50.37s),
+including class-based fill/stroke resolution, dimensional outer bounds, and a
+closed manifold exported from a solid filled-and-stroked shape. The first
+attempt exposed and corrected legacy expectations and dashed-fill topology;
+those failed runs were not counted as validation.

@@ -3521,7 +3521,7 @@ def test_svg_css_class_subset_inherits_and_rejects_unsupported_rules(tmp_path):
     invalid_svgs = (
         '<svg><style>.hidden { fill: none; }</style><polygon class="hidden" points="0,0 1,0 1,1"/></svg>',
         '<svg><style>.bad { fill-rule: inherit; }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
-        '<svg><style>.bad { stroke: red; }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
+        '<svg><style>.bad { stroke: url(#paint); }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
         '<svg><style>.bad { fill: url(#paint); }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
         '<svg><style>polygon.bad { fill: #000; }</style><polygon class="bad" points="0,0 1,0 1,1"/></svg>',
         '<svg><style>.known { fill: #fff; }</style><polygon class="missing" points="0,0 1,0 1,1"/></svg>',
@@ -3934,7 +3934,8 @@ def test_svg_closed_shape_strokes_create_bounded_outline_meshes(tmp_path):
         assert 1 <= len(read_polygons(source)) <= 16
 
     for svg, reason in (
-        ('<svg><rect width="10" height="8" stroke="black"/></svg>', "fill=none"),
+        ('<svg><rect width="10" height="8" fill="url(#paint)" stroke="black"/></svg>',
+         "solid paint"),
         ('<svg><circle r="5" fill="none" stroke="black" stroke-width="2" '
          'stroke-linecap="round" stroke-dasharray="4 2"/></svg>',
          "dash gaps must exceed stroke width"),
@@ -3960,6 +3961,42 @@ def test_svg_closed_shape_strokes_create_bounded_outline_meshes(tmp_path):
         digest = upload(client, valid_svg.encode())
         response = client.post("/v1/print/svg", headers=AUTH,
                                json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+
+
+def test_svg_filled_closed_strokes_compose_fill_and_outline(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "filled-outline.svg"
+    source.write_text(
+        '<svg viewBox="0 0 100 100"><style>.badge { fill: #fff; '
+        'stroke: #000; stroke-width: 4; stroke-linejoin: round; }</style>'
+        '<circle class="badge" cx="50" cy="50" r="20"/></svg>',
+        encoding="utf-8")
+    contours = read_polygons(source)
+    assert len(contours) == 1
+    bounds = [min(point[0] for point in contours[0]),
+              min(point[1] for point in contours[0]),
+              max(point[0] for point in contours[0]),
+              max(point[1] for point in contours[0])]
+    assert bounds == pytest.approx([28, 28, 72, 72], abs=0.1)
+
+    source.write_text(
+        '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="20" '
+        'style="fill:#fff;stroke:#000;stroke-width:4;stroke-dasharray:10 8;"/>'
+        '</svg>', encoding="utf-8")
+    with pytest.raises(ValueError, match="dashed strokes are unsupported"):
+        read_polygons(source)
+    source.write_text(
+        '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="20" '
+        'style="fill:#fff;stroke:#000;stroke-width:4;"/></svg>', encoding="utf-8")
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        digest = upload(client, source.read_bytes())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest, "width_mm":40, "height_mm":3})
+        assert response.status_code == 201, response.text
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         assert job["result"]["closed_manifold_output"] is True

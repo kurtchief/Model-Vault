@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `a35bdbb`; local and remote development branches are
-  synchronized. PR #1 remains open, draft and unmerged. GitHub returned no push
-  workflow runs and zero reported status checks for this head.
+  Published head `11f901b`; local X12 implementation/tests/docs are in progress.
+  PR #1 remains open, draft and unmerged. Hosted checks returned no push runs
+  and zero reported status checks for the last published head.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,19 +16,19 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 stable non-circular and mixed circular/polygon
-  STEP openings report typed shape measurements across sections without fit
-  claims. X12 CSS/units recovery tests passed. X14 stand and cable-channel
-  functionality is automated-validated; physical acceptance remains open.
-- **Latest validation:** X10 spacer selection passed 18/18 (193 deselected,
-  31.34s), including the locally available locked STEP fixture and synthetic
-  square/mixed-opening geometry. X14 phone-stand selection passed 5/5
-  (206 deselected, 9.85s). X12 CSS/path recovery selection passed 4/4
-  (206 deselected, 3.32s). No full Studio suite ran for these increments.
-- **Current task:** inspect the remaining partial templates and select the
-  next unblocked shared-engine implementation.
-- **Next major tasks:** address X08 real-inference environment constraints
-  and other unblocked partial requirements; continue shared processing engines;
+- **Latest increment:** X10 stable non-circular and mixed circular/polygon STEP
+  openings report typed section measurements without fit claims. X12 now
+  supports solid filled closed-shape strokes through a bounded 2D union;
+  filled dashed strokes remain rejected after topology validation.
+- **Latest validation:** SVG-focused selection passed 28/28 (184 deselected,
+  50.37s), including solid CSS-class fill/stroke composition and a closed
+  exported mesh. X10 spacer selection passed 18/18 (193 deselected, 31.34s).
+  X14 phone-stand selection passed 5/5 (206 deselected, 9.85s). No full Studio
+  suite ran for these increments.
+- **Current task:** update the remaining X12/T27 completion evidence, then
+  continue with the next unblocked shared-engine/template requirement.
+- **Next major tasks:** address X08 real-inference environment constraints and
+  other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
   Representative slicer/physical, installer, network-share, reparse-point,
