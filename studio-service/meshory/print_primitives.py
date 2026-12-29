@@ -282,6 +282,9 @@ def resolve_dice_tray_theme(theme: str, prompt: str | None):
     normalized = source_prompt.casefold()
     if not source_prompt:
         raise ValueError("Dice-tray theme prompt must not be blank")
+    if re.search(r"\b(?:no|not|without|avoid|exclude|excluding|except|instead\s+of)\b",
+                 normalized):
+        raise ValueError("Negative theme wording is unsupported; describe only motifs to add")
     if theme != "plain":
         raise ValueError("Choose a theme prompt or a wall theme, not both")
     matches = set()

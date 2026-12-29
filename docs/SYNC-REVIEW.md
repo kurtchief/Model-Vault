@@ -1,5 +1,14 @@
 # GitHub synchronization review
 
+## Stage B P21 motif prompt safety — 2026-12-29
+
+The bounded P21 description resolver now rejects negative prompt wording
+(`no`, `not`, `without`, `avoid`, `exclude`, `excluding`, `except`, and
+`instead of`) before motif classification. This prevents a description from
+activating details the user asked to omit. Existing positive one-to-three-family
+resolution is unchanged. The focused selection passed 3/3 (214 deselected,
+10.95s).
+
 ## Stage B X12 automatic tspan flow — 2026-12-29
 
 X12 now accepts up to four tspan lines either with paired explicit x/y positions

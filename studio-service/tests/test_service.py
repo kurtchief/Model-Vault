@@ -6284,6 +6284,15 @@ def test_dice_tray_prompt_resolves_bounded_wall_motif_and_preserves_description(
     assert report["style"] == "wave" and report["theme_prompt"] == "wavy ocean current"
 
 
+def test_dice_tray_prompt_rejects_unsupported_negative_motif_language():
+    from meshory.print_primitives import DiceTray
+
+    for prompt in ("No waves", "not dragon scales", "runes without rivets",
+                   "avoid brickwork", "waves instead of runes"):
+        with pytest.raises(ValueError, match="Negative theme wording is unsupported"):
+            DiceTray(shape="dice_tray", theme_prompt=prompt)
+
+
 def test_dice_tray_prompt_combines_three_bounded_motif_families_reproducibly(tmp_path):
     from meshory.print_primitives import DiceTray, create_primitive
 

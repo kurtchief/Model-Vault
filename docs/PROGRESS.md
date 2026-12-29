@@ -17,16 +17,16 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X12 accepts up to four SVG tspan lines with paired
-  explicit x/y coordinates or automatic baseline flow from parent text x/y at
-  1.2 times the selected font size. Mixed positioning modes reject. Dashed
-  strokes over a fill remain rejected after Boolean output included detached
-  fragments.
-- **Latest validation:** `pytest -q tests/test_service.py -k "svg"` passed
-  29/29 (187 deselected, 57.39s) with a repository-local basetemp. The focused
-  tspan and fill-stroke selection passed 2/2. No full Studio suite ran.
-- **Current task:** continue the next unblocked partial shared-engine/template
-  requirement after X12 baseline recovery and automatic tspan flow.
+- **Latest increment:** P21 deterministic motif prompts now reject negative
+  wording such as “no waves”, “without rivets” or “instead of runes” rather
+  than enabling a motif that the user asked to avoid. Three positive motif
+  families and bounded output remain unchanged. X12 automatic tspan flow is
+  also published at `f01818e`.
+- **Latest validation:** P21 motif-prompt selection passed 3/3 (214 deselected,
+  10.95s). X12 SVG selection passed 29/29 (187 deselected, 57.39s). No full
+  Studio suite ran.
+- **Current task:** complete the focused P21 checkpoint, publish its reviewed
+  increment and continue the next unblocked shared-engine/template requirement.
 - **Next major tasks:** address remaining feasible P21/X10/shared-engine gaps;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
