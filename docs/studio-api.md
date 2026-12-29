@@ -86,6 +86,13 @@ bounded converter into a temporary STL before executing the shared workflow;
 conversion provenance is included in the result and the original artifact
 remains unchanged.
 
+The `split_stl` job accepts binary STL with no `source_format`, or supported
+OBJ/PLY when `source_format` is set to `obj` or `ply`. Converted inputs use the
+bounded T24 converter and record the original SHA-256, converted-geometry
+SHA-256, conversion triangle count and byte sizes in the job result and ZIP
+manifest. Segmentation reports geometric connectivity or crease regions; it
+does not assign semantic object labels.
+
 Image recipes support resize, adjustment, color keying, relief and texture
 packages. The service validates bounds and rejects unsupported inputs. HTTP 401
 indicates missing or invalid authentication, 404 a missing artifact or job,

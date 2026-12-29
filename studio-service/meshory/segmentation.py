@@ -10,13 +10,20 @@ from .mesh import Cancelled
 from .mesh_edit import MAX_EDIT_TRIANGLES, normal
 
 
-def split_stl(source, destination, progress, cancelled, segmentation_angle_degrees=None):
+def split_stl(source, destination, progress, cancelled, segmentation_angle_degrees=None,
+              *, source_format="stl", source_sha256=None, source_conversion=None):
     """Write deterministic STL parts, optionally separating sharp geometric creases.
 
     An omitted angle retains exact shared-edge connectivity. With an angle, adjacent
     facets join only when their winding-corrected plane angle is at most the limit.
     This creates geometric regions and makes no semantic-label claim.
     """
+    if source_format not in ("stl", "obj", "ply"):
+        raise ValueError("Segmentation source format is unsupported")
+    if source_format == "stl" and source_conversion is not None:
+        raise ValueError("STL segmentation cannot declare a format conversion")
+    if source_format != "stl" and (source_conversion is None or source_sha256 is None):
+        raise ValueError("Converted segmentation inputs require source lineage")
     if segmentation_angle_degrees is not None and (
             isinstance(segmentation_angle_degrees, bool) or
             not isinstance(segmentation_angle_degrees, (int, float)) or
@@ -107,7 +114,10 @@ def split_stl(source, destination, progress, cancelled, segmentation_angle_degre
             package.writestr(info,json.dumps({"version":1,"connectivity":mode,
                                              "segmentation_mode":mode,
                                              "segmentation_angle_degrees":segmentation_angle_degrees,
-                                             "source_sha256":source_digest.hexdigest(),
+                                             "source_format":source_format,
+                                             "source_sha256":source_sha256 or source_digest.hexdigest(),
+                                             "source_geometry_sha256":source_digest.hexdigest(),
+                                             "source_conversion":source_conversion,
                                              "source_triangles":count,
                                              "output_triangles":sum(part["triangles"] for part in manifest),
                                              "parts":manifest},
@@ -119,4 +129,6 @@ def split_stl(source, destination, progress, cancelled, segmentation_angle_degre
     progress(1)
     return {"format":"zip","parts":len(parts),"triangles":count,
             "segmentation_mode":mode,"segmentation_angle_degrees":segmentation_angle_degrees,
-            "source_sha256":source_digest.hexdigest()}
+            "source_format":source_format,
+            "source_conversion":source_conversion,
+            "source_sha256":source_sha256 or source_digest.hexdigest()}

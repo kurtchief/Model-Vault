@@ -50,7 +50,7 @@ class JobRequest(BaseModel):
     remesher: Literal["autoremesher", "instant_meshes"] = "autoremesher"
     engine_operation: Literal["quad_remesh", "decimate", "smooth", "transform", "uv_unwrap", "cleanup"] | None = None
     engine_parameters: dict = Field(default_factory=dict)
-    source_format: Literal["glb", "zip"] | None = None
+    source_format: Literal["glb", "zip", "obj", "ply"] | None = None
     compression_level: Annotated[int, Field(ge=1, le=9)] = 6
     compact_glb_json: bool = False
 
@@ -82,8 +82,14 @@ class JobRequest(BaseModel):
             blender_settings(self.engine_operation, self.engine_parameters)
         elif self.engine_operation is not None or self.engine_parameters:
             raise ValueError("Blender settings require a Blender mesh operation")
-        if (self.operation == "compress_glb_batch") != (self.source_format is not None):
-            raise ValueError("Source format requires GLB batch compression")
+        if self.operation == "compress_glb_batch":
+            if self.source_format not in ("glb", "zip"):
+                raise ValueError("GLB batch compression requires a GLB or ZIP source format")
+        elif self.operation == "split_stl":
+            if self.source_format not in (None, "obj", "ply"):
+                raise ValueError("Segmentation accepts binary STL, supported OBJ, or supported PLY")
+        elif self.source_format is not None:
+            raise ValueError("Source format is not used by this operation")
         if self.operation != "compress_glb_batch" and self.compression_level != 6:
             raise ValueError("Compression level requires GLB batch compression")
         if self.operation != "compress_glb_batch" and self.compact_glb_json:

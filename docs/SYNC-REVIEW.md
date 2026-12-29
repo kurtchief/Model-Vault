@@ -3335,3 +3335,24 @@ matches. Commit `039c999` was pushed fast-forward and PR #1's description was
 refreshed. Windows validation run `52441983462` and Dependency audit run
 `52441983459` are in progress for the source head; hosted results are not yet
 available.
+
+## B5-T22 supported OBJ/PLY segmentation — 2026-12-29
+
+The direct segmentation operation now accepts STL, OBJ or PLY model assets.
+OBJ/PLY uses the existing bounded T24 converter, verifies the uploaded digest,
+removes its temporary STL after processing, and records source format/hash,
+converted-geometry hash, triangle count and byte sizes in both the result and
+manifest. Exact-edge and angle-bounded region modes work on the converted
+geometry. The UI and Tauri path checks expose only these supported formats.
+Semantic object labels and additional formats remain open.
+
+Validation passed: from `studio-service`,
+`.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k
+"segmentation_exports or geometric_segmentation" --basetemp
+..\.pytest-tmp\t22-cross-format-retry` returned 4 passed and 162 deselected
+in 12.53s. `cargo test --locked --manifest-path src-tauri/Cargo.toml
+segmentation_source_paths_accept_only_stl_obj_and_ply` passed 1/1.
+`npm test -- --run src/StudioWorkspace.test.tsx` passed 18/18;
+`npm run build` and `npm run check:ipc` passed; `cargo fmt --manifest-path
+src-tauri/Cargo.toml -- --check` passed. Existing OCCT externalization and
+large-chunk build warnings remain.

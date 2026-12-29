@@ -3108,7 +3108,13 @@ pub async fn studio_submit(
     } else {
         operation.clone()
     };
-    let source_format = if path.to_ascii_lowercase().ends_with(".zip") {
+    let source_format = if operation == "split_stl" {
+        match batch_workflow_source_format(&path)? {
+            "obj" => Some("obj"),
+            "ply" => Some("ply"),
+            _ => None,
+        }
+    } else if path.to_ascii_lowercase().ends_with(".zip") {
         Some("zip")
     } else if path.to_ascii_lowercase().ends_with(".glb") {
         Some("glb")
@@ -3186,6 +3192,8 @@ fn studio_source_path_allowed(operation: &str, path: &str) -> bool {
     let lower_path = path.to_ascii_lowercase();
     if operation == "compress_glb_batch" {
         lower_path.ends_with(".glb") || lower_path.ends_with(".zip")
+    } else if operation == "split_stl" {
+        lower_path.ends_with(".stl") || lower_path.ends_with(".obj") || lower_path.ends_with(".ply")
     } else if matches!(operation, "ply_to_stl" | "ply_to_obj") {
         lower_path.ends_with(".ply")
     } else if matches!(operation, "obj_to_stl" | "obj_to_ply") {
@@ -3237,6 +3245,15 @@ mod tests {
         assert!(!valid_segmentation_edit_options(Some(options(0.0))));
         assert!(!valid_segmentation_edit_options(Some(options(90.1))));
         assert!(!valid_segmentation_edit_options(Some(options(f64::NAN))));
+    }
+
+    #[test]
+    fn segmentation_source_paths_accept_only_stl_obj_and_ply() {
+        assert!(studio_source_path_allowed("split_stl", "part.stl"));
+        assert!(studio_source_path_allowed("split_stl", "part.OBJ"));
+        assert!(studio_source_path_allowed("split_stl", "part.Ply"));
+        assert!(!studio_source_path_allowed("split_stl", "part.glb"));
+        assert!(!studio_source_path_allowed("split_stl", "part.3mf"));
     }
 
     #[test]

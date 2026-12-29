@@ -824,8 +824,39 @@ class Queue:
                     mesh_engines=tuple(self.mesh_engines),
                     timeout_seconds=self.mesh_engine_timeout_seconds)
             elif request["operation"] == "split_stl":
-                result = split_stl(source, temp, progress, cancelled,
-                                   request.get("segmentation_angle_degrees"))
+                source_format = request.get("source_format")
+                if source_format in ("obj", "ply"):
+                    converted = self.artifacts / (uuid.uuid4().hex + ".source.stl.partial")
+                    converter = obj_to_stl if source_format == "obj" else ply_to_stl
+                    try:
+                        conversion = converter(source, converted,
+                                               lambda value: progress(value * 0.35), cancelled)
+                        if conversion.get("source_sha256") != request["sha256"]:
+                            raise ValueError("Source changed during segmentation input conversion")
+                        geometry_digest = hashlib.sha256()
+                        with converted.open("rb") as stream:
+                            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                if cancelled():
+                                    raise Cancelled()
+                                geometry_digest.update(chunk)
+                        lineage = {"source_format": source_format,
+                                   "input_sha256": request["sha256"],
+                                   "output_sha256": geometry_digest.hexdigest(),
+                                   "triangles": conversion["triangles"],
+                                   "input_bytes": conversion["input_bytes"],
+                                   "output_bytes": conversion["output_bytes"]}
+                        result = split_stl(
+                            converted, temp,
+                            lambda value: progress(0.35 + value * 0.65), cancelled,
+                            request.get("segmentation_angle_degrees"),
+                            source_format=source_format,
+                            source_sha256=request["sha256"],
+                            source_conversion=lineage)
+                    finally:
+                        converted.unlink(missing_ok=True)
+                else:
+                    result = split_stl(source, temp, progress, cancelled,
+                                       request.get("segmentation_angle_degrees"))
             elif request["operation"] == "compress_stl":
                 result = compress_stl(source, temp, progress, cancelled)
             elif request["operation"] == "stl_to_obj":

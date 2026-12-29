@@ -13,7 +13,8 @@
   in runs 52441983459 and 52441983462 are in progress for 039c999. T49
   implementation commit c85be21 is protected by
   refs/codex/recovery-stageb-t49-silhouette-report. T20/T25 cross-format
-  workflow improvements are published.
+  workflow improvements are published. T22's STL/OBJ/PLY extension is validated
+  in the working tree, pending commit and publication.
   T20/T21 source commit
   e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
   the documentation checkpoint is 4cc8fae. Windows validation and dependency
@@ -31,37 +32,21 @@
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
   11 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** T25 service regressions verified OBJ and PLY repair,
-  capping, manifold recheck and source preservation: 2 passed, 162 deselected
-  in 6.21s. StudioWorkspace tests passed 17/17; `npm run build` passed with
-  existing OCCT externalization and large-chunk warnings. T22 exact-edge/crease
-  segmentation service regressions passed 2/2; Rust edit-option validation
-  passed 1/1; focused StudioWorkspace tests passed 16/16. `npm run build` and `npm run check:ipc` passed (existing
-  OCCT externalization and large-chunk warnings remain). Full Studio service
-  suite passed 271/271 in 436.72s on a fresh workspace-local pytest temp base.
-  After the final progress-pacing refinement, 10 focused simplification,
-  mixed-format batch and LOD tests passed. StudioWorkspace tests passed 15/15.
-  `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings; `git diff --check` and the outgoing credential/private-key scan
-  passed. Prior T20/T21 validation: full Cargo suite passed 230 library tests
-  and one integration test; 8 diagnostics
-  were ignored. The focused Rust export-scope test passed 1/1. Vitest passed
-  166/166, IPC/CSP passed (179 registered commands, 152 literal frontend
-  commands, 214 literal payloads and 26 typed-helper payloads), and Cargo
-  formatting passed after the final Rust edit.
-  Focused service tests cover mixed-format batch simplification, OBJ/PLY
-  two-level LODs, workflow skip pass-through and the isolated X05 case.
-- **Current task:** T20 custom single-workflow source selection now accepts
-  only the chosen STL/OBJ/PLY format while template workflows remain STL-only.
-  T25's existing bounded OBJ/PLY-to-STL path now has end-to-end repair tests:
-  both inputs cap a simple planar hole, produce manifold STL and preserve the
-  uploaded source. It remains partial for broader topology repair, more formats
-  and slicer acceptance. T22 offers exact-edge component segmentation and an
-  opt-in 1–90° winding-corrected crease threshold for deterministic geometric
-  regions. The manifest records mode/angle, per-part checksums/bounds and
-  reconciled source triangle totals. Exact-edge compatibility and source
-  preservation remain; tests split a sharp crease while grouping coplanar
-  neighbors. It does not assign semantic labels and remains partial.
+- **Latest validation:** T22 service tests cover exact-edge and crease modes
+  across STL/OBJ/PLY: 4 passed, 162 deselected in 12.53s. The focused Rust
+  source-path test passed 1/1; StudioWorkspace tests passed 18/18. Build, IPC
+  and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed;
+  existing OCCT externalization and large-chunk warnings remain. T20/T25
+  service tests passed 2/2; StudioWorkspace 17/17 and
+  build passed. Earlier integration validation includes 271/271 Studio service
+  tests, 230 Cargo library tests plus one integration test, and 166/166 Vitest.
+- **Current task:** T22 accepts supported STL/OBJ/PLY; bounded conversion
+  lineage records original and converted hashes, conversion counts/bytes, mode
+  and part metadata while preserving uploaded sources. Semantic labels, other
+  formats and external acceptance remain open. T20 custom single-workflow
+  source selection matches the selected STL/OBJ/PLY format while built-in
+  templates remain STL-only. T25 has end-to-end OBJ/PLY repair tests; broad
+  topology repair and slicer acceptance remain open.
 - **Recent work:** T49 is published at c85be21: built-in simplification and
   every LOD report a bounded 96×96 orthographic raster IoU mismatch for valid
   principal-axis projections, with per-view and max/mean error. UI summaries
@@ -72,9 +57,9 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** monitor hosted T20/T25 checks, then add supported OBJ/PLY
-  segmentation through the shared conversion engine before continuing the next
-  feasible P1 partial mesh workflow and shared engine.
+- **Next tasks:** commit and publish T22 cross-format segmentation, monitor
+  hosted T20/T25 checks, then continue with the next feasible P1 partial mesh
+  workflow and shared engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is

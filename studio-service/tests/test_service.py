@@ -4990,6 +4990,54 @@ def test_geometric_segmentation_splits_sharp_creases_and_preserves_exact_mode(tm
             "segmentation_angle_degrees":30}).status_code == 422
 
 
+@pytest.mark.parametrize("source_format", ("obj", "ply"))
+def test_geometric_segmentation_accepts_obj_and_ply_sources_with_lineage(tmp_path, source_format):
+    import io
+    import json
+    from zipfile import ZipFile
+    from meshory.mesh_convert import stl_to_obj, stl_to_ply
+
+    a, b, c = (0,0,0), (1,0,0), (0,1,0)
+    d, e = (1,1,0), (1,0,1)
+    triangles = ((a,b,c), (b,d,c), (d,b,e))
+    source_stl_bytes = b"crease fixture".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+        struct.pack("<12fH", 0,0,1, *(value for point in triangle for value in point), 0)
+        for triangle in triangles)
+    source_stl = tmp_path / "crease.stl"
+    source_path = tmp_path / ("crease." + source_format)
+    source_stl.write_bytes(source_stl_bytes)
+    converter = stl_to_obj if source_format == "obj" else stl_to_ply
+    converter(source_stl, source_path, lambda _value: None, lambda: False)
+    source_bytes = source_path.read_bytes()
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        digest = upload(client, source_bytes)
+        response = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"split_stl", "sha256":digest,
+            "source_format":source_format, "segmentation_angle_degrees":30})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job.get("error")
+        result = job["result"]
+        assert result["parts"] == 2 and result["source_format"] == source_format
+        assert result["source_sha256"] == digest
+        assert result["source_conversion"]["input_sha256"] == digest
+        assert result["source_conversion"]["triangles"] == 3
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            assert manifest["source_format"] == source_format
+            assert manifest["source_sha256"] == digest
+            assert manifest["source_geometry_sha256"] == result["source_conversion"]["output_sha256"]
+            assert manifest["source_conversion"]["input_sha256"] == digest
+            assert manifest["source_triangles"] == manifest["output_triangles"] == 3
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source_bytes
+        assert not list((tmp_path / "service" / "artifacts").glob("*.source.stl.partial"))
+        assert client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"split_stl", "sha256":digest,
+            "source_format":"glb"}).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

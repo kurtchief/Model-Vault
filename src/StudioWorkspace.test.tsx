@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -70,6 +70,13 @@ describe('Studio workspace',()=>{
   expect(workflowSourceMatches(true,'stl','obj')).toBe(false);
   expect(workflowSourceMatches(false,'stl')).toBe(true);
   expect(workflowSourceMatches(false,'obj')).toBe(false);
+ });
+ it('limits segmentation to the validated STL, OBJ and PLY source formats',()=>{
+  expect(segmentationSourceSupported('STL')).toBe(true);
+  expect(segmentationSourceSupported('obj')).toBe(true);
+  expect(segmentationSourceSupported('Ply')).toBe(true);
+  expect(segmentationSourceSupported('glb')).toBe(false);
+  expect(segmentationSourceSupported(undefined)).toBe(false);
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);
