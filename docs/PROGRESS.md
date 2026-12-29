@@ -4,9 +4,9 @@
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
   1.2.0. P21 source commit `c5dcd3c` and documentation checkpoint `fa6e1f5`
-  are pushed. Tested X12 commit `4f70180` and documentation checkpoint
-  `936111b` are local, two commits ahead of the remote; the final pre-publish
-  fetch found no remote-only commits. PR #1 still reflects `fa6e1f5` and
+  are pushed. The tested X12 source and its review checkpoints are local and
+  queued for reviewed publication; the final pre-publish fetch found no
+  remote-only commits. PR #1 still reflects `fa6e1f5` and
   remains open, draft and unmerged. Hosted Windows validation and
   dependency audit are in progress for the P21 source in runs 52453125507 and
   52453125600. The earlier GitHub `create_blob` denial remains in force and

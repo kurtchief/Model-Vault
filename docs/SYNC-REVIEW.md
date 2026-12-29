@@ -3568,9 +3568,8 @@ private email addresses or private-network addresses in the listed files; the
 untracked user `artifacts/` and `.pytest-tmp/` directories were excluded. A
 final pre-publication fetch found no remote-only commits. Commit `4f70180` is
 protected by `refs/codex/recovery-stageb-x12-relative-paths`; documentation
-checkpoint `936111b` is protected by
-`refs/codex/recovery-stageb-x12-sync-checkpoint`. Both commits await the
-reviewed push after the final pre-publication fetch, which found no
-remote-only commits. P21 remains published at the prior checkpoint; this
+checkpoints `936111b` and `c75b7ad` cover the validation and sync-state review.
+The final pre-publication fetch found no remote-only commits. P21 remains
+published at the prior checkpoint; this
 increment does not change the open external slicer,
 printer, GPU or X10 STEP acceptance gates.
