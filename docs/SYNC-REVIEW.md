@@ -4669,3 +4669,56 @@ The three commits were published at `5e46181` by normal fast-forward. The
 workflow-run connector returned no push runs for that head, so hosted checks
 are unverified. PR #1 remains open, draft and unmerged; its body update to the
 new branch head is pending.
+
+## Stage B B4/B13 selected-step workflow reruns — 2026-12-29
+
+Commit `fa71d78` adds a guarded rerun path for completed durable workflows.
+The service rebuilds a one-step workflow from the selected step's recorded
+input artifact and stored settings, keeps template provenance, validates that
+the persisted step history matches the original request, and refuses skipped
+steps and Boolean steps that need two inputs. The Tauri bridge records the new
+job's lineage in `studio_runs`. The Processing Center offers supported steps
+from completed jobs and discloses that conditional gates are bypassed for the
+rerun. Style profiles, Boolean-step editing and broader typed workflow ports
+remain open; B4 and B13 remain partial and template classifications do not
+change.
+
+Validation evidence:
+
+- From `studio-service/`, the focused pytest selection passed 2/2 (198
+  deselected, 3.10s):
+
+      .\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k "completed_workflow_can_rerun_a_step_from_its_recorded_input or workflow_step_rerun_rejects_skipped_and_two_input_steps" --basetemp=.pytest-b4-rerun-verified
+- `npm test -- src/StudioWorkspace.test.tsx` passed 27/27.
+- `npm run build` passed with the existing OCCT browser-externalization and
+  large-chunk warnings.
+- `cargo fmt --check` passed and `cargo test --locked
+  workflow_step_ids_match_the_service_path_bounds` passed 1/1 (243 filtered).
+- `npm run check:ipc` passed: 180 registered commands, 153 literal frontend
+  commands, CSP/capability checks, and 215 literal plus 26 typed-helper payloads.
+- `git diff --check` passed. The outgoing diff contained no private-key or
+  credential-token marker matches. The full Cargo and service suites were not
+  rerun for this increment.
+
+The outgoing tracked inventory is:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    src-tauri/src/lib.rs
+    src-tauri/src/studio.rs
+    src/StudioWorkspace.test.tsx
+    src/StudioWorkspace.tsx
+    studio-service/meshory/api.py
+    studio-service/meshory/workflows.py
+    studio-service/tests/test_service.py
+
+The source checkpoint is protected by
+`refs/codex/recovery-stageb-b4-step-reruns`. A fetch found no remote-only
+commits; normal fast-forward published `fa71d78`, and local and remote heads
+now match. PR #1's body was updated to that head and it remains open, draft and
+unmerged. The workflow-run connector returned no push runs or combined statuses
+for `fa71d78`, so hosted validation is unverified. Existing `artifacts/`,
+`.pytest-tmp/`, and all pytest basetemp directories, including
+`.pytest-b4-rerun-verified/`, remain preserved and unstaged. The earlier GitHub
+`create_blob` denial was not retried.

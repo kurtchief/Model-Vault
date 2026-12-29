@@ -3,9 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published head is `49491bd`, pushed by normal fast-forward from `5e46181`.
-  Local and remote were synchronized before the current B4/B13 rerun increment;
-  its source and documentation changes are under validation. X10
+  Implementation head `fa71d78` was published by normal fast-forward from
+  `49491bd`; local and remote matched after push. The source checkpoint is
+  protected by `refs/codex/recovery-stageb-b4-step-reruns`. PR #1's body was
+  refreshed for `fa71d78` and remains open, draft and unmerged. No hosted push
+  run or combined status was returned. X10
   source `7a842a0` and its
   docs checkpoint are published. P22 source
   `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
@@ -17,15 +19,14 @@
   docs checkpoint `add6988` is published. X12 closed-dash source `fbc354e` is
   protected by `refs/codex/recovery-stageb-x12-closed-dashes`; workflow
   artifact source `5d3faf7` is protected by
-  `refs/codex/recovery-stageb-workflow-step-artifacts`. PR #1 remains open,
-  draft and unmerged; its body was updated for `49491bd`.
+  `refs/codex/recovery-stageb-workflow-step-artifacts`.
   Windows validation run `52532097858` and
   Dependency audit run `52532097933` passed for P22 head `533b5bc`.
   The workflow-run connector returned no X10 hosted runs; hosted validation is
   unverified here.
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
-  The workflow-run connector returned no push runs for `49491bd`; current
+  The workflow-run connector returned no push runs for `fa71d78`; current
   hosted validation is unverified.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
@@ -55,9 +56,8 @@
   passed. Service rerun tests passed 2/2 before UI integration. The full
   SVG-focused selection passed 27/27 in 49.52s. X10's final focused selection
   passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** commit and publish the validated selected-step rerun path,
-  then implement style profiles for B13. X08 real inference remains
-  environment-dependent.
+- **Current task:** implement reusable style profiles for B13. X08 real
+  inference remains environment-dependent.
 - **Next major tasks:** style profiles; continue verified shared-engine gaps
   and remaining templates; STEP interpretation beyond aligned circular bores
   remains open.
