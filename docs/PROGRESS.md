@@ -3,16 +3,17 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  Published head 867f1e4 is synchronized with origin and PR #1 is refreshed,
-  open, draft and unmerged. T22 source commit 698b37f and sync checkpoint
-  b2b6961 are published. The T22 checkpoint is protected by
+  T20/T25 source commit 039c999 is published and synchronized with origin;
+  PR #1 is refreshed at that code head, open, draft and unmerged. It is
+  protected by refs/codex/recovery-stageb-t25-cross-format-repair. T22 source
+  commit 698b37f and sync checkpoint b2b6961 are published. The T22 checkpoint is protected by
   refs/codex/recovery-stageb-t22-geometric-segmentation; fresh fetch found no
-  remote-only commits before publication. Windows validation 52440671074 and
-  dependency audit 52440671087 are in progress for source head b2b6961; no
-  additional runs were listed for latest docs-only head 867f1e4. T49
+  remote-only commits before publication. T22 Windows validation 52440671074
+  and dependency audit 52440671087 passed. Windows/service/frontend/Rust checks
+  in runs 52441983459 and 52441983462 are in progress for 039c999. T49
   implementation commit c85be21 is protected by
   refs/codex/recovery-stageb-t49-silhouette-report. T20/T25 cross-format
-  workflow improvements are being implemented locally.
+  workflow improvements are published.
   T20/T21 source commit
   e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
   the documentation checkpoint is 4cc8fae. Windows validation and dependency
@@ -71,9 +72,9 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** finish and publish the T20/T25 checkpoint, monitor hosted T22
-  checks, then continue the next feasible P1 partial mesh workflow and shared
-  engine.
+- **Next tasks:** monitor hosted T20/T25 checks, then add supported OBJ/PLY
+  segmentation through the shared conversion engine before continuing the next
+  feasible P1 partial mesh workflow and shared engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is

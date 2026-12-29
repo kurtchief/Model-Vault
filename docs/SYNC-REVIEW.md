@@ -3299,9 +3299,9 @@ The outgoing credential/private-key scan found no matches. The previous GitHub
 
 Source commit `698b37f` and sync checkpoint `b2b6961` were pushed fast-forward
 to `codex/meshory-development` after the final fetch and review. Hosted Windows
-validation run `52440671074` and Dependency audit run `52440671087` are in
-progress for `b2b6961`. PR #1 remains open, draft and unmerged; its description
-refresh is the next sync action.
+validation run `52440671074` and Dependency audit run `52440671087` passed for
+`b2b6961`. PR #1's description has since been refreshed with T22 and subsequent
+T20/T25 evidence; it remains open, draft and unmerged.
 
 ## T20/T25 cross-format custom workflow repair — 2026-12-29
 
@@ -3321,5 +3321,17 @@ returned 2 passed and 162 deselected in 6.21s. `npm test -- --run
 src/StudioWorkspace.test.tsx` passed 17/17. `npm run build` passed with the
 existing OCCT externalization and large-chunk warnings. `git diff --check`
 passed. The repository venv supplied pytest; the bare `pytest` command was not
-on this shell's PATH. Outgoing inventory, credential scan, fresh fetch and
-publication will be recorded after committing the increment.
+on this shell's PATH.
+
+Source commit `039c999` is protected by
+`refs/codex/recovery-stageb-t25-cross-format-repair`. The reviewed inventory
+from fetched origin `867f1e4` was exactly `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/PROGRESS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`,
+`src/StudioWorkspace.test.tsx`, `src/StudioWorkspace.tsx`, and
+`studio-service/tests/test_service.py`. Fetch found no remote-only commits;
+`git diff --check` passed; the outgoing credential/private-key scan had no
+matches. Commit `039c999` was pushed fast-forward and PR #1's description was
+refreshed. Windows validation run `52441983462` and Dependency audit run
+`52441983459` are in progress for the source head; hosted results are not yet
+available.
