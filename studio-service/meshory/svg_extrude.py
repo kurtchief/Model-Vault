@@ -657,13 +657,15 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
         y = _shape_length(shape.attrib.get("y", "0"), unit_context, "y", True)
         anchor = shape.attrib.get("text-anchor", "start")
         polygons = render_font_contours(text, font_id, font_size, x, y, anchor, cancelled)
-        return [_transform_points(points, transform) for points in polygons], font_id
+        return [_transform_points(points, transform) for points in polygons], {font_id}
 
     if (shape.text and shape.text.strip()) or len(shape) > 4:
         raise ValueError("SVG text supports at most four explicitly positioned tspan lines")
     polygons = []
     tspan_allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y",
-                     "font-size", "text-anchor", "transform"}
+                     "font-size", "font-family", "font-weight", "text-anchor",
+                     "transform"}
+    font_ids = set()
     for tspan in shape:
         if (tspan.tag not in ("tspan", NS + "tspan") or len(tspan)
                 or set(tspan.attrib) - tspan_allowed or "x" not in tspan.attrib
@@ -677,17 +679,21 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
         font_size = _shape_length(
             tspan.attrib.get("font-size", shape.attrib.get("font-size", "16")),
             unit_context, "x")
+        line_font_id = _svg_font_id(
+            tspan.attrib.get("font-family", shape.attrib.get("font-family", "Aileron")),
+            tspan.attrib.get("font-weight", shape.attrib.get("font-weight", "400")))
         x = _shape_length(tspan.attrib["x"], unit_context, "x", True)
         y = _shape_length(tspan.attrib["y"], unit_context, "y", True)
         anchor = tspan.attrib.get("text-anchor", shape.attrib.get("text-anchor", "start"))
         line_transform = " ".join(value for value in (transform, tspan.attrib.get("transform", ""))
                                    if value)
         line_polygons = render_font_contours(
-            tspan.text or "", font_id, font_size, x, y, anchor, cancelled)
+            tspan.text or "", line_font_id, font_size, x, y, anchor, cancelled)
         polygons.extend(_transform_points(points, line_transform) for points in line_polygons)
+        font_ids.add(line_font_id)
     if not polygons:
         raise ValueError("SVG tspan text produced no visible glyph contours")
-    return polygons, font_id
+    return polygons, font_ids
 
 
 def _read_shape(shape, inherited_transform="", inherited_paint=None,
@@ -1052,12 +1058,13 @@ def _read_svg(source, cancelled=lambda: False):
                 visit(child, transform, paint, depth + 1)
             return
         if element.tag in ("text", NS + "text"):
-            text_polygons, font_id = _read_text_shape(
+            text_polygons, font_ids = _read_text_shape(
                 element, inherited_transform, inherited_paint,
                 class_styles, unit_context, cancelled)
             polygons.extend(text_polygons)
-            text_fonts[font_id] = {**font_info(font_id),
-                                   "geometry_method": "4x_raster_contours"}
+            for font_id in sorted(font_ids):
+                text_fonts[font_id] = {**font_info(font_id),
+                                       "geometry_method": "4x_raster_contours"}
         else:
             shape_polygons = _read_shape(element, inherited_transform, inherited_paint,
                                          class_styles, unit_context)

@@ -4011,7 +4011,9 @@ def test_svg_tspan_multiline_text_uses_licensed_fonts_and_exports_closed_mesh(tm
         '<style>.label { fill: #fff; }</style>'
         '<text class="label" font-family="IBM Plex Sans" font-weight="500" font-size="18">'
         '<tspan x="60" y="20" text-anchor="middle">ZONE 1</tspan>'
-        '<tspan x="60" y="46" text-anchor="middle">KEEPER</tspan></text></svg>',
+        '<tspan x="60" y="46" text-anchor="middle" font-family="Aileron" '
+        'font-weight="400">'
+        'KEEPER</tspan></text></svg>',
         encoding="utf-8")
     contours = read_polygons(source)
     assert len(contours) >= 2
@@ -4028,6 +4030,11 @@ def test_svg_tspan_multiline_text_uses_licensed_fonts_and_exports_closed_mesh(tm
         result = job["result"]
         assert result["closed_manifold_output"] is True
         assert result["text_fonts"] == [{
+            "id":"aileron_regular", "name":"Aileron Regular",
+            "family":"Aileron Regular (Pillow bundled subset)", "license":"CC0 1.0",
+            "source":"Pillow bundled font subset; Aileron by dotcolon", "weight":400,
+            "geometry_method":"4x_raster_contours",
+        }, {
             "id":"ibm_plex_sans_medium", "name":"IBM Plex Sans Medium",
             "family":"IBM Plex Sans", "license":"SIL Open Font License 1.1",
             "source":"Google Fonts IBM Plex Sans variable font", "weight":500,

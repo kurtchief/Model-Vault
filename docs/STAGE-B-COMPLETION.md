@@ -27,9 +27,11 @@ units, absolute and relative path commands, a restricted fill/fill-rule
 inline and class stylesheet subset, visible line strokes from attributes, inline
 CSS and local classes with bounded widths, butt/square/round caps, and limited
 positive dash arrays converted to separate bounded contours. One-line licensed
-font SVG text converts to raster-derived closed contours with provenance.
-Multiline text and fill-and-stroke compositions remain unsupported; X12 dashed
-closed-shape outlines have bounded seam-aware phase and gap validation. Physical
+font SVG text converts to raster-derived closed contours with provenance; up to
+four explicitly positioned tspan lines can independently select licensed font
+family and weight with deterministic per-font provenance. Solid fill-and-stroke
+closed shapes and dashed closed-shape outlines have bounded seam-aware phase
+and gap validation; filled-plus-dashed compositions remain unsupported. Physical
 acceptance remains external.
 No gallery entry by itself counts as implemented. The Stage A
 functional baseline is fixed and preserved; external Stage A production

@@ -5006,3 +5006,18 @@ private-key or token patterns. PR #1 remains open, draft, and unmerged with the
 four-line feature and 29/29 SVG result recorded. GitHub returned no push
 workflow runs and zero reported status checks for this head. Automatic text
 flow and filled dashed strokes remain unsupported.
+## X12 per-line licensed font selection — 2026-12-29
+
+SVG text now permits each of up to four explicitly positioned `<tspan>` lines
+to select a family and weight from the bundled licensed font catalog. The
+parent text family/weight supplies defaults; unsupported family/weight pairs
+still fail closed. Provenance lists are emitted once per used font in stable
+ID order. The regression mixes IBM Plex Sans Medium and Aileron Regular in one
+SVG, then checks authenticated extrusion, closed output and both license
+records. The complete SVG-focused selection passed 29/29 (184 deselected,
+53.78s). This does not add automatic text flow or native glyph outlines.
+
+The source/test changes are in `studio-service/meshory/svg_extrude.py` and
+`studio-service/tests/test_service.py`; this entry and the public B0/T27/X12
+register refresh describe the increment. No user assets, model files,
+credentials or generated outputs are included.
