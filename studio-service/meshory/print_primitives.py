@@ -200,7 +200,7 @@ class DiceTray(BaseModel):
     wall_mm: Annotated[float, Field(ge=1.2, le=6)] = 2
     compartments_x: Annotated[int, Field(ge=1, le=4)] = 2
     compartments_y: Annotated[int, Field(ge=1, le=4)] = 2
-    theme: Literal["plain", "brick", "rune", "panel"] = "plain"
+    theme: Literal["plain", "brick", "rune", "panel", "chevron"] = "plain"
     text: Annotated[str, Field(min_length=1, max_length=MULTILINE_TEXT_MAX_LENGTH,
                                pattern=MULTILINE_TEXT_PATTERN)] | None = None
     font: FontId = "aileron_regular"
@@ -240,7 +240,7 @@ def dice_tray_cell_dimensions(recipe: dict) -> tuple[float, float]:
 def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
     """Build shallow outer-wall details for the finite P21 theme catalog."""
     theme = recipe.get("theme", "plain")
-    if theme not in ("plain", "brick", "rune", "panel"):
+    if theme not in ("plain", "brick", "rune", "panel", "chevron"):
         raise ValueError("Choose a supported dice-tray wall theme")
     if theme == "plain":
         return [], {"style": theme, "surface": "outer_walls", "feature_count": 0,
@@ -253,16 +253,38 @@ def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
         raise ValueError("Dice-tray wall theme needs at least 0.8 mm wall beneath its relief")
     cutters = []
 
-    def cut(side, center_u, center_z, span_u, span_z):
+    def cut(side, center_u, center_z, span_u, span_z, rotation_degrees=0):
         if cancelled():
             raise Cancelled()
         side_length = width if side in ("front", "back") else depth
+        radians = math.radians(rotation_degrees)
+        rotated_u = abs(span_u * math.cos(radians)) + abs(span_z * math.sin(radians))
+        rotated_z = abs(span_z * math.cos(radians)) + abs(span_u * math.sin(radians))
         if (span_u <= 0 or span_z <= 0 or span_u > side_length - 3
-                or abs(center_u) + span_u / 2 > side_length / 2 - 1.5
-                or center_z - span_z / 2 < 1.5
-                or center_z + span_z / 2 > height - 1.5):
+                or abs(center_u) + rotated_u / 2 > side_length / 2 - 1.5
+                or center_z - rotated_z / 2 < 1.5
+                or center_z + rotated_z / 2 > height - 1.5):
             return
         outside = 0.01
+        if rotation_degrees:
+            if side in ("left", "right"):
+                dimensions = (relief + outside, span_u, span_z)
+                center_x = (-width / 2 + (relief - outside) / 2 if side == "left"
+                            else width / 2 + (outside - relief) / 2)
+                cutter = manifold3d.Manifold.cube(dimensions).translate(
+                    tuple(-value / 2 for value in dimensions)
+                ).rotate((rotation_degrees, 0, 0)).translate(
+                    (center_x, center_u, center_z))
+            else:
+                dimensions = (span_u, relief + outside, span_z)
+                center_y = (-depth / 2 + (relief - outside) / 2 if side == "front"
+                            else depth / 2 + (outside - relief) / 2)
+                cutter = manifold3d.Manifold.cube(dimensions).translate(
+                    tuple(-value / 2 for value in dimensions)
+                ).rotate((0, rotation_degrees, 0)).translate(
+                    (center_u, center_y, center_z))
+            cutters.append(cutter)
+            return
         if side == "left":
             cutter = manifold3d.Manifold.cube((relief + outside, span_u, span_z)).translate(
                 (-width / 2 - outside, center_u - span_u / 2, center_z - span_z / 2))
@@ -303,13 +325,26 @@ def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
                 for delta_z in (-1.4, 1.4):
                     cut(side, center_u, center_z + delta_z, 2 * half_bar, 0.8)
                 cut(side, center_u, center_z - 0.6, 1.4, 0.8)
-        else:
+        elif theme == "panel":
             panels = max(1, min(8, int(side_length // 30)))
             panel_width = min(18.0, side_length / (panels + 1) * 0.62)
             panel_height = min(8.0, height - 4)
             for index in range(panels):
                 center_u = -side_length / 2 + side_length * (index + 1) / (panels + 1)
                 cut(side, center_u, height / 2, panel_width, panel_height)
+        else:
+            motifs = max(1, min(8, int(side_length // 28)))
+            rows = max(1, min(3, int(height // 10)))
+            span_u = min(7.0, side_length / (motifs + 1) * 0.55,
+                         (height - 3) * 0.65)
+            for row in range(rows):
+                center_z = height * (row + 1) / (rows + 1)
+                for index in range(motifs):
+                    center_u = -side_length / 2 + side_length * (index + 1) / (motifs + 1)
+                    cut(side, center_u - span_u / 4, center_z + span_u / 4,
+                        span_u, 0.8, 45)
+                    cut(side, center_u + span_u / 4, center_z + span_u / 4,
+                        span_u, 0.8, -45)
 
     return cutters, {"style": theme, "surface": "outer_walls",
                      "feature_count": len(cutters), "relief_depth_mm": relief}

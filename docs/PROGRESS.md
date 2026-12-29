@@ -3,9 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Latest commit 6820a2c (P21 multiline licensed-font labels) is protected by
-  `refs/codex/recovery-stageb-p21-multiline-labels`; current X10 editor work is
-  locally validated and uncommitted. The local branch is one commit ahead of
+  Latest commit 84474cf (X10 SVG profile guidance) is protected by
+  `refs/codex/recovery-stageb-x10-svg-guidance`; P21 multiline labels are
+  protected at `refs/codex/recovery-stageb-p21-multiline-labels`. The current
+  P21 chevron-theme increment is locally validated and uncommitted. The local
+  branch is two commits ahead of
   cached origin/codex/meshory-development at 6591444. A fresh remote query
   could not resolve github.com, so live sync is unverified. PR #1 remains open,
   draft and unmerged at the last confirmed head 6591444. On that head, four
@@ -25,24 +27,23 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** complete Studio service suite `299 passed` in
-  467.80s using `-m pytest -q studio-service/tests --basetemp
-  studio-service/.pytest-all-modules-multiline`; focused P21 cases passed
-  4/4. The latest X10 editor regression file passed 23/23 and the production
-  frontend build passed with existing OCCT externalization and chunk-size
-  warnings. JavaScript passed 174/174; targeted native font/P21 recipe test
-  passed 1/1 (242 filtered). Cargo fmt check, Python compileall and git
-  diff --check passed.
-- **Latest increment:** P21 accepts up to four centered licensed-font label
-  lines with the same 1–24 supported characters per line used by X03, X04 and
-  T28. Both raised and recessed compositions share the multiline mask, report
-  line-count and font/license provenance, and reject blank or overlong blocks.
-  The UI uses a four-row text area; the Tauri typed recipe enforces the same
-  character set. The full service suite also covers and fixes the hosted
-  X04 schema assertion that still expected 24 total characters. No assets or
+- **Latest validation:** the focused dice-tray service selection passed 4/4
+  in 21.35s; the focused P21/X10 workspace regression file passed 23/23; the
+  targeted native P21 recipe test passed 1/1 (242 filtered); production build
+  passed with existing OCCT externalization and chunk-size warnings; Cargo fmt
+  check and `git diff --check` passed. The complete Studio service suite passed
+  299/299 in 467.80s at the P21 multiline-label checkpoint, and full JavaScript
+  passed 174/174 there.
+- **Latest increment:** P21 adds a bounded chevron-carving theme to the
+  existing plain/brick/rune/panel wall options. It uses angled cutters with
+  wall, edge and height bounds, reports generated feature count, and produces
+  closed STL/3MF with the selected motif. Native and UI recipe bounds match.
+  P21 remains partial while prompt-driven sculpted themes and external print
+  acceptance remain open. The preceding P21 increment added four-line
+  licensed-font labels with line-count/font/license provenance. No assets or
   dependencies were added.
-- **Current task:** checkpoint the X10 editor's one-to-four SVG bore guidance
-  and continue investigating a supported STEP profile path. X14 phone-stand software
+- **Current task:** checkpoint the P21 chevron theme, then continue the open
+  P21 prompt workflow and review remaining shared-engine consumers. X14 phone-stand software
   is automated-validation complete; physical fit and stability remain external.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10

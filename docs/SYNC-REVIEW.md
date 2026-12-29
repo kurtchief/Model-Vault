@@ -60,12 +60,44 @@ externalization and large-chunk warnings; `git diff --check` passed. The
 existing four-bore service regression remains covered by the full local
 Studio suite at the preceding P21 checkpoint (299/299).
 
-The X10 workspace change follows committed P21 source checkpoint `6820a2c`,
-protected by `refs/codex/recovery-stageb-p21-multiline-labels`. The most recent
-confirmed remote is still `6591444`; a fresh remote query failed because
-github.com could not be resolved. Untracked user artifacts and pytest output
-remain unstaged. No publication or PR update is claimed for these local
-changes.
+The X10 workspace change was committed as `84474cf` and is protected by
+`refs/codex/recovery-stageb-x10-svg-guidance`; it follows P21 source checkpoint
+`6820a2c`, protected by `refs/codex/recovery-stageb-p21-multiline-labels`.
+The most recent confirmed remote is still `6591444`; a fresh remote query
+failed because github.com could not be resolved. Untracked user artifacts and
+pytest output remain unstaged. No publication or PR update is claimed for
+these local changes.
+
+## Stage B P21 bounded chevron wall relief — 2026-12-29
+
+P21 now offers a bounded chevron-carving exterior theme alongside plain,
+brick, rune and inset-panel walls. The two angled cutter legs use the shared
+Manifold geometry, and rotated extents are checked against wall, edge and
+vertical clearances before subtraction. The theme feature count is included
+in the fit report. Its supported dimension range, STL/3MF pipeline and native
+recipe validation remain aligned. P21 is still partial because arbitrary
+prompt-driven sculpted themes and slicer/physical acceptance remain open.
+
+Outgoing tracked inventory: `studio-service/meshory/print_primitives.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/TEMPLATE-CATALOG.md`, `docs/PROGRESS.md`, and this review. The focused
+service selection `python -m pytest -q studio-service/tests/test_service.py
+-k dice_tray` passed 4/4 in 21.35s, covering both output formats and minimum
+dimensions. The focused Tauri recipe test passed 1 with 242 filtered, the
+workspace test file passed 23/23, `npm run build` passed with existing OCCT
+externalization and chunk-size warnings, and Cargo formatting plus
+`git diff --check` passed. The complete Studio suite remains recorded at
+299/299 for the immediately preceding P21 multiline-font increment; the
+current change has focused geometry and export coverage.
+
+This increment follows `84474cf` (X10 profile guidance) and `6820a2c` (P21
+multiline labels), protected by `refs/codex/recovery-stageb-x10-svg-guidance`
+and `refs/codex/recovery-stageb-p21-multiline-labels`. The most recent
+confirmed remote is still `6591444`; github.com DNS resolution failed on the
+last remote query. No user artifacts or pytest output are staged, and no
+publication is claimed.
 
 ## Stage B T54 mirrored hand stamp — 2026-12-28
 

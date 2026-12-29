@@ -1168,7 +1168,10 @@ impl PrintRecipe {
                     && range(wall_mm, 1.2, 6.0)
                     && (1..=4).contains(&compartments_x)
                     && (1..=4).contains(&compartments_y)
-                    && matches!(theme.as_str(), "plain" | "brick" | "rune" | "panel")
+                    && matches!(
+                        theme.as_str(),
+                        "plain" | "brick" | "rune" | "panel" | "chevron"
+                    )
                     && tray_height - floor_mm >= 4.0
                     && cell_width >= 20.0
                     && cell_depth >= 20.0
@@ -3810,6 +3813,13 @@ mod tests {
         assert_eq!(serialized["text"], "A7");
         assert_eq!(serialized["font"], "ibm_plex_sans_medium");
         assert_eq!(serialized["theme"], "rune");
+
+        let chevron: PrintRecipe = serde_json::from_value(json!({
+            "shape":"dice_tray", "theme":"chevron", "width":120, "depth":90,
+            "height":16, "floor_mm":2, "wall_mm":2
+        }))
+        .unwrap();
+        assert!(chevron.valid());
 
         for invalid in [
             json!({"shape":"dice_tray", "compartments_x":5}),

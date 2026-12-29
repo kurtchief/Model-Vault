@@ -5322,7 +5322,8 @@ def test_svg_path_coordinates_accept_bounded_units_and_percentages(tmp_path):
 
 def test_dice_tray_p21_exports_closed_stl_and_3mf_with_dimension_report(tmp_path):
     recipe = {"shape":"dice_tray", "width":120, "depth":90, "height":16,
-              "floor_mm":2, "wall_mm":2, "compartments_x":2, "compartments_y":2}
+              "floor_mm":2, "wall_mm":2, "compartments_x":2, "compartments_y":2,
+              "theme":"chevron"}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         gallery = client.get("/v1/templates", headers=AUTH).json()["print_templates"]
         preset = next(item for item in gallery if item["id"] == "P21")
@@ -5341,6 +5342,8 @@ def test_dice_tray_p21_exports_closed_stl_and_3mf_with_dimension_report(tmp_path
             assert fit["cell_width_mm"] == pytest.approx(57)
             assert fit["cell_depth_mm"] == pytest.approx(42)
             assert fit["floor_thickness_mm"] == 2 and fit["wall_thickness_mm"] == 2
+            assert fit["theme_style"] == "chevron"
+            assert fit["theme_geometry"]["feature_count"] > 0
             package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
             if output_format == "stl":
                 check = client.post("/v1/jobs", headers=AUTH, json={
@@ -5403,7 +5406,7 @@ def test_dice_tray_wall_themes_make_bounded_closed_geometry():
     assert plain_report == {"style":"plain", "surface":"outer_walls",
                             "feature_count":0, "relief_depth_mm":0.0}
     expected_bounds = plain_solid.bounding_box()
-    for theme in ("brick", "rune", "panel"):
+    for theme in ("brick", "rune", "panel", "chevron"):
         themed = {**recipe, "theme":theme}
         triangles, solid, report = dice_tray_triangles(themed)
         assert solid.status() == Error.NoError

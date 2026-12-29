@@ -351,7 +351,7 @@ export function StudioWorkspace(){
  const [gridScrewHoles,setGridScrewHoles]=useState(false);
  const [diceTrayColumns,setDiceTrayColumns]=useState(2);
  const [diceTrayRows,setDiceTrayRows]=useState(2);
- const [diceTrayTheme,setDiceTrayTheme]=useState<'plain'|'brick'|'rune'|'panel'>('plain');
+ const [diceTrayTheme,setDiceTrayTheme]=useState<'plain'|'brick'|'rune'|'panel'|'chevron'>('plain');
  const [diceTrayWall,setDiceTrayWall]=useState(2);
  const [diceTrayFloor,setDiceTrayFloor]=useState(2);
  const [diceTrayText,setDiceTrayText]=useState('');
@@ -1067,7 +1067,7 @@ export function StudioWorkspace(){
      <label>Compartments deep<input type="number" min="1" max="4" step="1" value={diceTrayRows} onChange={e=>setDiceTrayRows(Number(e.target.value))}/></label>
      <label>Wall thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayWall} onChange={e=>setDiceTrayWall(Number(e.target.value))}/></label>
      <label>Floor thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayFloor} onChange={e=>setDiceTrayFloor(Number(e.target.value))}/></label>
-     <label>Outer wall theme<select value={diceTrayTheme} onChange={e=>setDiceTrayTheme(e.target.value as typeof diceTrayTheme)}><option value="plain">Plain</option><option value="brick">Brick grooves</option><option value="rune">Rune marks</option><option value="panel">Inset panels</option></select></label>
+     <label>Outer wall theme<select value={diceTrayTheme} onChange={e=>setDiceTrayTheme(e.target.value as typeof diceTrayTheme)}><option value="plain">Plain</option><option value="brick">Brick grooves</option><option value="rune">Rune marks</option><option value="panel">Inset panels</option><option value="chevron">Chevron carvings</option></select></label>
      <label>Theme label (optional text)<textarea rows={4} maxLength={99} value={diceTrayText} onChange={e=>setDiceTrayText(e.target.value)}/></label>
      {diceTrayText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
       <label>Label style<select value={diceTrayTextStyle} onChange={e=>setDiceTrayTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised</option><option value="recessed">Recessed</option></select></label>
