@@ -44,6 +44,7 @@ class JobRequest(BaseModel):
     strength: Annotated[float, Field(gt=0, le=1)] = 0.25
     cell_size: Annotated[float, Field(ge=0, le=1_000_000)] = 0
     target_triangles: Annotated[int, Field(ge=1, le=49_999)] | None = None
+    segmentation_angle_degrees: Annotated[float, Field(ge=1, le=90)] | None = None
     target_quads: Annotated[int, Field(ge=4, le=25_000)] | None = None
     max_surface_deviation: Annotated[float, Field(gt=0, le=1_000_000)] | None = None
     remesher: Literal["autoremesher", "instant_meshes"] = "autoremesher"
@@ -67,6 +68,8 @@ class JobRequest(BaseModel):
             raise ValueError("Cell size requires a clustering operation and must be at least 0.000001")
         if (self.operation == "simplify_stl") != (self.target_triangles is not None):
             raise ValueError("Target triangle count requires a simplify operation")
+        if self.segmentation_angle_degrees is not None and self.operation != "split_stl":
+            raise ValueError("Geometric segmentation angle requires split_stl")
         if (self.operation == "quad_remesh") != (self.target_quads is not None):
             raise ValueError("Target quad count requires a quad-remesh operation")
         if self.operation != "quad_remesh" and self.remesher != "autoremesher":

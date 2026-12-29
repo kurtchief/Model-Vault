@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -59,6 +59,10 @@ describe('Studio workspace',()=>{
  it('labels sampled silhouette summaries as raster estimates',()=>{
   const summary=silhouetteErrorSummary({status:'sampled',method:'three_axis_orthographic_raster_iou',max_error:0.2,mean_error:0.1,resolution:96,views:[{axis:'x',error:0.2},{axis:'y',error:0.1}]});
   expect(summary).toContain('max 20.0%');expect(summary).toContain('2 valid views');expect(summary).toContain('not a continuous boundary bound');
+ });
+ it('separates geometric crease regions from semantic segmentation claims',()=>{
+  expect(segmentationSummary({parts:3,segmentation_mode:'crease_angle_regions',segmentation_angle_degrees:30})).toContain('no semantic labels');
+  expect(segmentationSummary({parts:2,segmentation_mode:'shared_exact_edge'})).toContain('Edge-connected segmentation');
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

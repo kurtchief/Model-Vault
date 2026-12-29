@@ -112,6 +112,21 @@ pub struct EditOptions {
     target_triangles: Option<u32>,
     compression_level: Option<u8>,
     compact_glb_json: Option<bool>,
+    segmentation_angle_degrees: Option<f64>,
+}
+
+fn valid_segmentation_edit_options(options: Option<EditOptions>) -> bool {
+    options.is_none_or(|edit| {
+        edit.iterations == 1
+            && edit.strength == 0.25
+            && edit.cell_size.is_none()
+            && edit.target_triangles.is_none()
+            && edit.compression_level.is_none()
+            && edit.compact_glb_json.is_none()
+            && edit
+                .segmentation_angle_degrees
+                .is_some_and(|angle| angle.is_finite() && (1.0..=90.0).contains(&angle))
+    })
 }
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
@@ -2984,6 +2999,7 @@ pub async fn studio_submit(
                     && e.target_triangles.is_none()
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
+                    && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "cluster_stl"
             && !edit_options.is_some_and(|e| {
@@ -2994,6 +3010,7 @@ pub async fn studio_submit(
                     && e.target_triangles.is_none()
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
+                    && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "simplify_stl"
             && !edit_options.is_some_and(|e| {
@@ -3004,6 +3021,7 @@ pub async fn studio_submit(
                         .is_some_and(|v| (1..=49_999).contains(&v))
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
+                    && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "compress_glb_batch"
             && !edit_options.is_some_and(|e| {
@@ -3013,10 +3031,12 @@ pub async fn studio_submit(
                     && e.target_triangles.is_none()
                     && e.compression_level.is_some_and(|v| (1..=9).contains(&v))
                     && e.compact_glb_json.is_some()
+                    && e.segmentation_angle_degrees.is_none()
             }))
+        || (operation == "split_stl" && !valid_segmentation_edit_options(edit_options))
         || (!matches!(
             operation.as_str(),
-            "smooth_stl" | "cluster_stl" | "simplify_stl" | "compress_glb_batch"
+            "smooth_stl" | "cluster_stl" | "simplify_stl" | "compress_glb_batch" | "split_stl"
         ) && edit_options.is_some())
         || (operation == "quad_remesh"
             && !mesh_options.as_ref().is_some_and(|o| {
@@ -3112,6 +3132,7 @@ pub async fn studio_submit(
                 "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength),
                 "cell_size":edit_options.and_then(|e|e.cell_size).unwrap_or(0.0),
                 "target_triangles":edit_options.and_then(|e|e.target_triangles),
+                "segmentation_angle_degrees":edit_options.and_then(|e|e.segmentation_angle_degrees),
                 "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
                 "compact_glb_json":edit_options.and_then(|e|e.compact_glb_json).unwrap_or(false),
                 "target_quads":mesh_options.as_ref().and_then(|o|o.target_quads),
@@ -3199,6 +3220,24 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn segmentation_options_allow_exact_edges_or_a_bounded_crease_angle() {
+        assert!(valid_segmentation_edit_options(None));
+        let options = |angle| EditOptions {
+            iterations: 1,
+            strength: 0.25,
+            cell_size: None,
+            target_triangles: None,
+            compression_level: None,
+            compact_glb_json: None,
+            segmentation_angle_degrees: Some(angle),
+        };
+        assert!(valid_segmentation_edit_options(Some(options(30.0))));
+        assert!(!valid_segmentation_edit_options(Some(options(0.0))));
+        assert!(!valid_segmentation_edit_options(Some(options(90.1))));
+        assert!(!valid_segmentation_edit_options(Some(options(f64::NAN))));
+    }
 
     #[test]
     fn batch_workflow_source_formats_are_case_insensitive_and_bounded() {

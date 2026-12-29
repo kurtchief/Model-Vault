@@ -1,14 +1,13 @@
 # Development progress
 
-## Live checkpoint — 2026-12-28
+## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  T49 implementation commit c85be21 is published and protected by
-  refs/codex/recovery-stageb-t49-silhouette-report. The local branch and origin
-  are synchronized after the T49 docs checkpoint, and PR #1 was refreshed on
-  the published branch; it remains open, draft and unmerged. Windows validation
-  52438229580 and dependency audit 52438229472 are in progress for the latest
-  observed published head. T20/T21 source commit
+  Published head 64dcec4 is synced locally/remotely; T49 implementation commit
+  c85be21 is protected by refs/codex/recovery-stageb-t49-silhouette-report. PR
+  #1 is refreshed, open, draft and unmerged. Windows validation 52438547515
+  and dependency audit 52438547519 are in progress for this head. T22 geometric
+  region segmentation is validated in the working tree, pending commit. T20/T21 source commit
   e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
   the documentation checkpoint is 4cc8fae. Windows validation and dependency
   audit passed for 4cc8fae. The earlier GitHub create_blob denial
@@ -25,39 +24,41 @@
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
   11 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** full Studio service suite passed 271/271 in 436.72s
-  on a fresh workspace-local pytest temp base. After the final progress-pacing
-  refinement, 10 focused simplification, mixed-format batch and LOD tests
-  passed. StudioWorkspace tests passed 15/15. `npm run build` passed with
-  existing OCCT externalization and large-chunk warnings; `git diff --check`
-  and the outgoing credential/private-key scan passed. Prior T20/T21 validation: full
-  Cargo suite passed 230 library tests and one integration test; 8 diagnostics
+- **Latest validation:** T22 exact-edge/crease segmentation service regressions
+  passed 2/2; Rust edit-option validation passed 1/1; focused StudioWorkspace
+  tests passed 16/16. `npm run build` and `npm run check:ipc` passed (existing
+  OCCT externalization and large-chunk warnings remain). Full Studio service
+  suite passed 271/271 in 436.72s on a fresh workspace-local pytest temp base.
+  After the final progress-pacing refinement, 10 focused simplification,
+  mixed-format batch and LOD tests passed. StudioWorkspace tests passed 15/15.
+  `npm run build` passed with existing OCCT externalization and large-chunk
+  warnings; `git diff --check` and the outgoing credential/private-key scan
+  passed. Prior T20/T21 validation: full Cargo suite passed 230 library tests
+  and one integration test; 8 diagnostics
   were ignored. The focused Rust export-scope test passed 1/1. Vitest passed
   166/166, IPC/CSP passed (179 registered commands, 152 literal frontend
   commands, 214 literal payloads and 26 typed-helper payloads), and Cargo
   formatting passed after the final Rust edit.
   Focused service tests cover mixed-format batch simplification, OBJ/PLY
   two-level LODs, workflow skip pass-through and the isolated X05 case.
-- **Current task:** T49 now computes a bounded 96×96 orthographic silhouette
-  mask comparison along each valid principal axis for simplification and each
-  LOD. It reports per-view and max/mean raster IoU mismatch, preserves the
-  source, and Processing Center displays results for direct jobs, batches and
-  LOD artifacts. Identical and narrowed-cube fixtures verify zero and nonzero
-  mismatch. This is a finite raster estimate, not a continuous boundary or
-  Hausdorff bound; quad output and external DCC comparison remain open.
-  T20/E07 accepts mixed STL/OBJ/PLY batch inputs through
-  bounded temporary conversion, keeps per-item errors/results and source
-  artifacts, and shows a grouped Processing Center comparison. Custom single
-  workflows also pass source format to the service; T21 OBJ/PLY LOD regressions
-  check two retained levels with decreasing triangle counts. Processing Center
-  lists and exports each level separately, with a Rust checksum-membership
-  guard. T20/T21 remain partial pending external engine/DCC acceptance and LOD
-  package comparison/export.
-- **Next tasks:** finish T49 review/commit/publication. X03's shared licensed
-  font engine is already used by nameplates, text relief and other lettering
-  workflows; X14's stand and cable-notch path is already automated. Their
-  remaining work is external acceptance. Then continue with the next feasible
-  P1 partial mesh workflow and its shared engine.
+- **Current task:** T22 now offers exact-edge component segmentation and an
+  opt-in 1–90° winding-corrected crease threshold for deterministic geometric
+  regions. The manifest records mode/angle, per-part checksums/bounds and
+  reconciled source triangle totals. Exact-edge compatibility and source
+  preservation remain; tests split a sharp crease while grouping coplanar
+  neighbors. It does not assign semantic labels and remains partial.
+- **Recent work:** T49 is published at c85be21: built-in simplification and
+  every LOD report a bounded 96×96 orthographic raster IoU mismatch for valid
+  principal-axis projections, with per-view and max/mean error. UI summaries
+  cover direct jobs, batches and LODs. This finite raster estimate is not a
+  continuous boundary or Hausdorff bound; quad output and external DCC review
+  remain. T20/T21 mixed STL/OBJ/PLY batch and custom workflows, retained LODs,
+  scoped export and provenance are also published; external engine/DCC
+  acceptance and package comparison remain open. X03's shared licensed font
+  engine is used by nameplates, text relief and other lettering workflows;
+  X14's stand/cable-notch path is automated. Their remaining gates are external.
+- **Next tasks:** finish T22's sync review and publish its increment, then
+  continue the next feasible P1 partial mesh workflow and shared engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is

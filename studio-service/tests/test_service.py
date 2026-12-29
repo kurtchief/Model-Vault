@@ -4915,6 +4915,47 @@ def test_segmentation_exports_edge_connected_parts(tmp_path):
     assert not interrupted.exists()
 
 
+def test_geometric_segmentation_splits_sharp_creases_and_preserves_exact_mode(tmp_path):
+    import io
+    import json
+    from zipfile import ZipFile
+
+    a, b, c = (0,0,0), (1,0,0), (0,1,0)
+    d, e = (1,1,0), (1,0,1)
+    triangles = ((a,b,c), (b,d,c), (d,b,e))
+    source_data = b"crease fixture".ljust(80,b"\0") + struct.pack("<I",len(triangles)) + b"".join(
+        struct.pack("<12fH", 0,0,1, *(value for point in triangle for value in point), 0)
+        for triangle in triangles)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source_data)
+        segmented = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"split_stl", "sha256":digest, "segmentation_angle_degrees":30}).json()
+        result = wait_for(client, segmented["id"])
+        assert result["status"] == "completed", result["error"]
+        assert result["result"]["parts"] == 2
+        assert result["result"]["segmentation_mode"] == "crease_angle_regions"
+        assert result["result"]["segmentation_angle_degrees"] == 30
+        package = client.get("/v1/artifacts/" + result["result"]["sha256"], headers=AUTH).content
+        with ZipFile(io.BytesIO(package)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            assert manifest["connectivity"] == "crease_angle_regions"
+            assert sorted(part["triangles"] for part in manifest["parts"]) == [1,2]
+            assert manifest["source_triangles"] == manifest["output_triangles"] == 3
+        exact = client.post("/v1/jobs", headers=AUTH,
+                            json={"operation":"split_stl", "sha256":digest}).json()
+        exact_result = wait_for(client, exact["id"])
+        assert exact_result["status"] == "completed", exact_result["error"]
+        assert exact_result["result"]["parts"] == 1
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source_data
+        for angle in (0, 91):
+            assert client.post("/v1/jobs", headers=AUTH, json={
+                "operation":"split_stl", "sha256":digest,
+                "segmentation_angle_degrees":angle}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"analyze_stl", "sha256":digest,
+            "segmentation_angle_degrees":30}).status_code == 422
+
+
 def test_invalid_input_and_retry_are_durable(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b"invalid")

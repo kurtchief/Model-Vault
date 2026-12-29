@@ -3262,3 +3262,27 @@ status checkpoints were pushed fast-forward, and PR #1 was refreshed on the
 development branch, remaining open/draft/unmerged. The latest observed hosted
 Windows validation run `52438229580` and Dependency audit run `52438229472` are
 in progress. The earlier GitHub `create_blob` denial was not retried.
+
+## B5-T22 geometric segmentation — 2026-12-29
+
+The default exact-edge STL grouping remains compatible. An opt-in mode now
+groups adjacent triangles into geometric regions using a winding-corrected
+dihedral threshold bounded to 1–90 degrees. A deterministic ZIP manifest
+records the mode, angle, source and output triangle totals, per-part hashes and
+bounds. The mode reports geometric regions only; semantic object labels remain
+unimplemented. The source is preserved.
+
+Validation passed: focused service segmentation regressions `2/2`, focused Rust
+edit-option validation `1/1`, StudioWorkspace tests `16/16`, `npm run build`,
+`npm run check:ipc`, and `git diff --check`. The app build retains existing
+OCCT externalization and large-chunk warnings. Routine Cargo output measured
+11.22 GiB before and after validation; it is above the 10 GiB target and below
+the 15 GiB review threshold, so no cleanup ran. User-owned `artifacts/` and
+task `.pytest-tmp/` remain excluded.
+
+T22 remains partial: semantic labels, broader formats and Windows CI are open.
+The outgoing inventory is limited to the T22 backend, Tauri validation, UI,
+tests, and the corresponding requirement, engine, completion, progress and
+sync documents. The credential/private-key scan and fresh remote comparison
+remain to be recorded before publication. The previous GitHub `create_blob`
+denial was not retried.

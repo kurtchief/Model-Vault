@@ -824,7 +824,8 @@ class Queue:
                     mesh_engines=tuple(self.mesh_engines),
                     timeout_seconds=self.mesh_engine_timeout_seconds)
             elif request["operation"] == "split_stl":
-                result = split_stl(source, temp, progress, cancelled)
+                result = split_stl(source, temp, progress, cancelled,
+                                   request.get("segmentation_angle_degrees"))
             elif request["operation"] == "compress_stl":
                 result = compress_stl(source, temp, progress, cancelled)
             elif request["operation"] == "stl_to_obj":

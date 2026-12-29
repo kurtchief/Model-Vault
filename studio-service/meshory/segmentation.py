@@ -1,4 +1,4 @@
-"""Split binary STL into edge-connected parts without changing triangles."""
+"""Split binary STL into exact-edge parts or angle-bounded geometric regions."""
 
 import hashlib
 import json
@@ -10,8 +10,20 @@ from .mesh import Cancelled
 from .mesh_edit import MAX_EDIT_TRIANGLES, normal
 
 
-def split_stl(source, destination, progress, cancelled):
-    records, points = [], []
+def split_stl(source, destination, progress, cancelled, segmentation_angle_degrees=None):
+    """Write deterministic STL parts, optionally separating sharp geometric creases.
+
+    An omitted angle retains exact shared-edge connectivity. With an angle, adjacent
+    facets join only when their winding-corrected plane angle is at most the limit.
+    This creates geometric regions and makes no semantic-label claim.
+    """
+    if segmentation_angle_degrees is not None and (
+            isinstance(segmentation_angle_degrees, bool) or
+            not isinstance(segmentation_angle_degrees, (int, float)) or
+            not math.isfinite(segmentation_angle_degrees) or
+            not 1 <= segmentation_angle_degrees <= 90):
+        raise ValueError("Geometric region angle must be between 1 and 90 degrees")
+    records, points, normals = [], [], []
     source_digest = hashlib.sha256()
     with source.open("rb") as stream:
         header = stream.read(84)
@@ -32,7 +44,7 @@ def split_stl(source, destination, progress, cancelled):
             if not all(math.isfinite(v) for v in record[:12]):
                 raise ValueError("STL contains non-finite coordinates")
             triangle = tuple(tuple(record[3+3*j:6+3*j]) for j in range(3))
-            normal(triangle)
+            normals.append(normal(triangle))
             records.append(raw)
             points.append(triangle)
 
@@ -51,10 +63,21 @@ def split_stl(source, destination, progress, cancelled):
             progress(0.25+0.4*i/count)
         for a,b in ((triangle[0],triangle[1]),(triangle[1],triangle[2]),(triangle[2],triangle[0])):
             edge = tuple(sorted((a,b)))
+            orientation = 1 if (a,b) == edge else -1
             if edge in edges:
-                parents[root(i)] = root(edges[edge])
+                previous, previous_orientation = edges[edge]
+                if segmentation_angle_degrees is None:
+                    parents[root(i)] = root(previous)
+                else:
+                    dot = math.fsum(normals[previous][axis] * normals[i][axis]
+                                    for axis in range(3))
+                    if orientation == previous_orientation:
+                        dot = -dot
+                    angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+                    if angle <= segmentation_angle_degrees + 1e-9:
+                        parents[root(i)] = root(previous)
             else:
-                edges[edge] = i
+                edges[edge] = (i, orientation)
     groups = {}
     for i in range(count):
         groups.setdefault(root(i), []).append(i)
@@ -80,7 +103,10 @@ def split_stl(source, destination, progress, cancelled):
                 progress(0.65+0.34*(index+1)/len(parts))
             info = ZipInfo("manifest.json",(2000,1,1,0,0,0))
             info.compress_type = ZIP_DEFLATED
-            package.writestr(info,json.dumps({"version":1,"connectivity":"shared_exact_edge",
+            mode = "shared_exact_edge" if segmentation_angle_degrees is None else "crease_angle_regions"
+            package.writestr(info,json.dumps({"version":1,"connectivity":mode,
+                                             "segmentation_mode":mode,
+                                             "segmentation_angle_degrees":segmentation_angle_degrees,
                                              "source_sha256":source_digest.hexdigest(),
                                              "source_triangles":count,
                                              "output_triangles":sum(part["triangles"] for part in manifest),
@@ -92,4 +118,5 @@ def split_stl(source, destination, progress, cancelled):
         raise
     progress(1)
     return {"format":"zip","parts":len(parts),"triangles":count,
+            "segmentation_mode":mode,"segmentation_angle_degrees":segmentation_angle_degrees,
             "source_sha256":source_digest.hexdigest()}
