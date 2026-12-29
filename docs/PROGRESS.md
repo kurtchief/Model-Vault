@@ -3,7 +3,7 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `11f901b`; local X12 implementation/tests/docs are in progress.
+  Published head `79d509d`; local X12 implementation/tests/docs are in progress.
   PR #1 remains open, draft and unmerged. Hosted checks returned no push runs
   and zero reported status checks for the last published head.
 - **Stage A:** 19/19 original functional packages complete; provisional

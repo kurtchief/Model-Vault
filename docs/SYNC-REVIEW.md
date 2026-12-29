@@ -4958,3 +4958,12 @@ before extrusion. Filled plus dashed stroke remains explicitly rejected after
 an integration test showed self-touching contours at the join. Focused SVG
 selection passed 28/28 (184 deselected, 50.37s). Gradient paints and external
 slicer/physical acceptance remain unsupported/open.
+
+## X12 solid fill/stroke publication — 2026-12-29
+
+The bounded X12 solid fill-plus-stroke implementation and its 28-test SVG
+selection were published through commit `79d509d` by normal fast-forward after
+fresh fetch found no remote-only commits. The nine-file outgoing inventory
+passed marker review. PR #1 remains open, draft, and unmerged; its body was
+refreshed. GitHub returned no push workflow runs and zero reported status
+checks for this head. Filled dashed-stroke composition remains unsupported.
