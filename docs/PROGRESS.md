@@ -4,8 +4,8 @@
 
 - **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`;
   latest tested implementation `ffd7249` (T54 mirrored hand stamp). The local
-  branch was pushed fast-forward from `6511440` to `8bad14a`; draft PR #1 now
-  points to `8bad14a` and remains open/draft/unmerged. Windows validation and
+  branch was pushed fast-forward from `6511440` through `8bad14a` to `90b8a08`;
+  draft PR #1 now points to `90b8a08` and remains open/draft/unmerged. Windows validation and
   Dependency audit are in progress on that PR head. The GitHub `create_blob`
   denial remains in force. User-owned untracked `artifacts/` and task-local
   `.pytest-tmp/` are excluded and untouched by commits.
@@ -70,8 +70,8 @@
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
   signing and installer acceptance remain unvalidated. Windows validation run
   `52412195267` and Dependency audit run `52412195338` completed successfully
-  for previous head `6511440`. Current Windows validation run `52418102243`
-  and Dependency audit run `52418102258` are in progress for `8bad14a`. Local
+  for previous head `6511440`. Current Windows validation run `52418462327`
+  and Dependency audit run `52418462316` are in progress for `90b8a08`. Local
   Cargo audit remains unavailable and
   crates.io DNS blocks full metadata validation. Ruff is not installed in the
   local service environment. The prior denied `create_blob` action remains

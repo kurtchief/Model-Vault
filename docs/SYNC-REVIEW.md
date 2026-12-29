@@ -37,11 +37,13 @@ cleanup-review threshold; no cleanup was run.
 
 Source commit `ffd7249` (`feat(studio): add mirrored T54 hand stamps`) is
 protected by `refs/codex/recovery-stageb-t54-stamp`. A fresh fetch found no
-remote-only commits; the three reviewed commits were pushed fast-forward from
-`6511440` to `8bad14a`. Draft PR #1 body was updated and remains
-open/draft/unmerged at head `8bad14a`. Hosted Windows validation run
-`52418102243` and Dependency audit run `52418102258` are in progress for this
-head. The previously denied GitHub `create_blob` action was not retried.
+remote-only commits; the three reviewed implementation/checkpoint commits
+were pushed fast-forward from `6511440` to `8bad14a`. A separately reviewed
+sync-status checkpoint was then pushed fast-forward to `90b8a08`. Draft PR #1
+body was updated and remains open/draft/unmerged at head `90b8a08`. Hosted
+Windows validation run `52418462327` and Dependency audit run `52418462316`
+are in progress for this head. The previously denied GitHub `create_blob`
+action was not retried.
 
 ## Stage B T54 bounded contour editor — 2026-12-28
 
