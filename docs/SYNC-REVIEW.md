@@ -29,7 +29,11 @@ Source implementation commit `77191e1` (`feat(studio): import bounded STEP
 profiles for X10`) is protected by
 `refs/codex/recovery-stageb-x10-step-profile`. The catalog, engine map and B12
 completion row now record the limits and remaining acceptance. Existing user
-artifacts and pytest directories remain preserved and unstaged.
+artifacts and pytest directories remain preserved and unstaged. Both commits were
+pushed after fetching the branch and confirming the remote was an ancestor;
+the branch is synchronized at `44a837a`. A credential-marker scan of the
+outgoing files found no matches. Draft PR #1 was updated to this head;
+Windows validation and Dependency audit are in progress.
 
 
 ## Stage B P21 bounded theme descriptions and wall motifs — 2026-12-29

@@ -3,14 +3,13 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Tested X10 STEP implementation commit `77191e1` is protected by
-  `refs/codex/recovery-stageb-x10-step-profile`. Local is one commit ahead of
-  cached origin/codex/meshory-development at `5b08cb3`; the catalog and
-  completion-register update is in progress before normal synchronization.
-  PR #1 remains open, draft and unmerged at `5b08cb3`. Its latest known checks
-  at that head were Windows validation and Dependency audit in progress. The
-  earlier GitHub `create_blob` denial was not retried. User `artifacts/` and
-  all existing pytest directories are preserved and unstaged.
+  Current head `44a837a` is synchronized with fetched origin. The X10 STEP
+  source commit `77191e1` and documentation checkpoint `44a837a` are protected
+  by `refs/codex/recovery-stageb-x10-step-checkpoint`. PR #1 is open, draft,
+  unmerged and updated to head `44a837a`; Windows validation and Dependency
+  audit are in progress. The earlier GitHub `create_blob` denial was not
+  retried. User `artifacts/` and all existing pytest directories are preserved
+  and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -29,19 +28,20 @@
   focused Studio workspace file passed 23/23, and `npm run build` passed with
   existing OCCT externalization and large-chunk warnings. Cargo formatting and
   `git diff --check` passed. Broader suite history remains recorded below.
-- **Latest increment:** X10 can select an optional STEP/STP profile when the
-  local Node.js/OCCT adapter is available. Input size, time, heap and triangle
-  counts are bounded; the tessellated solid must be closed, and the bore axis
-  must align with Z. The profile scales to requested width/height, and the
-  source digest and measured output envelope are reported. Bore diameter and
-  radial wall are not inferred from tessellation, so X10 remains partial.
-- **Current task:** review the next unblocked partial Stage B capability after
-  the X10 STEP increment. X14 phone stand and X03 shared-font workflows already
-  have automated-validation completion; device fit, connector fit, stability,
-  slicer behavior and physical acceptance remain external.
-- **Next major tasks:** evaluate X10 bore/axis validation, improve other
-  partial workflows such as X08 where real inference is available, and advance
-  shared-engine consumers and the verified reference catalog.
+- **Latest increment:** X10 accepts an optional STEP/STP profile when the local
+  Node.js/OCCT adapter is available. Input size, time, heap and triangle counts
+  are bounded; the tessellated solid must be closed, and the bore axis must
+  align with Z. The profile scales to requested width/height, and the source
+  digest and measured output envelope are reported. Bore diameter and radial
+  wall are not inferred from tessellation, so X10 remains partial.
+- **Current task:** evaluate reliable X10 bore/axis validation from STEP
+  tessellation and move to another partial template/shared engine if no robust
+  method can be established. X14 phone stand and X03 shared-font workflows
+  already have automated-validation completion; device fit, connector fit,
+  stability, slicer behavior and physical acceptance remain external.
+- **Next major tasks:** improve other partial workflows such as X08 where real
+  inference is available, then advance shared-engine consumers and the verified
+  reference catalog.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and
