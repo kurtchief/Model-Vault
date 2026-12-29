@@ -5146,3 +5146,15 @@ The test and progress checkpoints were published in `4c326ce` after fetching
 the authorized branch and confirming no remote-only commits. PR #1 was updated
 and remains open/draft/unmerged. Windows validation and Dependency audit passed
 for `94fa680`; the GitHub connector returned no workflow runs for `4c326ce`.
+
+## E12 inclusive condition controls — 2026-12-29
+
+The visual workflow editor now exposes the `gte` and `lte` operators already
+supported by the condition validator and execution engine. This closes the UI
+gap where saved JSON could express inclusive comparisons but the visual control
+offered only strict comparisons and equality. `npm test -- --run
+src/WorkflowEditor.test.ts` passed 12/12; `git diff --check` passed. No
+generated or untracked artifacts are included. The latest hosted runs for
+published head `57bfce2` are Windows validation #315 and Dependency audit #310;
+both were in progress when checked. The local code and progress checkpoint are
+ready for the next reviewed publication.

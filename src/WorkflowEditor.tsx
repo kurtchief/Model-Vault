@@ -135,7 +135,7 @@ export function WorkflowEditor({value,onChange}:{value:string;onChange:(value:st
    {s.condition&&<><label>Measurement<select value={s.condition.metric} onChange={e=>update(i,{condition:{...s.condition!,metric:e.target.value as WorkflowCondition['metric']}})}>
     <option value="triangles">Triangles</option><option value="degenerate_triangles">Degenerate triangles</option></select></label>
     <label>Comparison<select value={s.condition.operator} onChange={e=>update(i,{condition:{...s.condition!,operator:e.target.value as WorkflowCondition['operator']}})}>
-     <option value="gt">Greater than</option><option value="lt">Less than</option><option value="eq">Equal to</option></select></label>
+      <option value="gt">Greater than</option><option value="gte">Greater than or equal to</option><option value="lt">Less than</option><option value="lte">Less than or equal to</option><option value="eq">Equal to</option></select></label>
     <label>Threshold<input type="number" min="0" max="2000000" value={s.condition.value} onChange={e=>update(i,{condition:{...s.condition!,value:Math.min(2_000_000,Math.max(0,Math.floor(Number(e.target.value))))}})}/></label></>}
    {s.operation==='transform_stl'&&<><label>Scale<input type="number" min="0.000001" max="1000000" step="any" value={s.scale}
     onChange={e=>update(i,{scale:Math.min(1_000_000,Math.max(0.000001,Number(e.target.value)))})}/></label>
