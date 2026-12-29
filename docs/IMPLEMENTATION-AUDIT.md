@@ -940,19 +940,33 @@ The OFF parser uses Three.js polygon triangulation, but prior validation covered
 
 ## X10 STEP cardinal-axis bore inspection, 2026-12-29
 
-X10 now tests STEP tessellations with circular through-bores aligned to source
-X, Y or Z. When exactly one axis yields a stable circular section profile,
-source X/Y solids are reoriented to print Z, and the same oriented solid is
-used for scaling and export. This keeps the inspected bore axis consistent
-with the output geometry. The source and oriented dimensions and source bore
-axis are reported. Ambiguous axes and arbitrary angled or non-circular bores
-remain unverified.
+X10 tests STEP tessellations with circular through-bores aligned to source X,
+Y or Z. When exactly one axis yields a stable circular section profile, source
+X/Y solids are reoriented to print Z, and the same oriented solid is used for
+scaling and export. The source and oriented dimensions and source bore axis are
+reported. Synthetic Manifold fixtures cover all three source axes and closed
+output at the requested dimensions. Focused STEP spacer tests passed 7/7; the
+full Studio service suite passed 205/205 in 590.97s. The converter was
+monkeypatched; no real STEP file or external OpenCascade conversion was
+exercised. Source/test commit `2839179` is protected by
+`refs/codex/recovery-stageb-x10-cardinal-bore-axis` and was published.
+Real-part, slicer and physical fit acceptance remain open.
 
-Synthetic Manifold fixtures cover all three source axes and closed output at
-the requested dimensions. Focused STEP spacer tests passed 7/7; the full
-Studio service suite passed 205/205 in 590.97s. The converter was monkeypatched
-for these generated fixtures; no real STEP file or external OpenCascade
-conversion was exercised. Real-part, slicer and physical fit validation remain
-open. Source and regression tests are in commit `2839179`, protected by
-`refs/codex/recovery-stageb-x10-cardinal-bore-axis`. The commit is tested;
-publication is pending the documented outgoing review.
+## X10 oblique STEP bore axis estimation, 2026-12-29
+
+For profiles that do not pass the exact cardinal-axis checks, X10 clusters
+bounded unique triangle-normal directions and estimates a candidate axis with
+a deterministic 3×3 symmetric eigensolver. It caps the normal set at 50,000
+directions and rejects weak confidence (smallest-to-middle eigenvalue ratio
+above 0.25). The candidate is accepted only if the existing two end-opening
+and five interior section checks find stable circular through-bores with
+adequate walls and requested clearance. The estimated transform is then used
+for the exported geometry.
+
+Focused X10 spacer tests passed 14/14 (193 deselected, 31.66s), including an
+oblique bore through a rectangular profile and a no-axis control. The
+full-service 205/205 result belongs to the preceding cardinal-axis checkpoint;
+the complete service suite was not rerun for this increment. The converter
+remained mocked, so no real STEP file or OpenCascade conversion was exercised.
+Source and tests are committed as `d355db3`, protected by
+`refs/codex/recovery-stageb-x10-oblique-axis`; publication is pending.

@@ -4831,3 +4831,31 @@ fast-forward published the three commits through `ac91b2a`, and PR #1's body
 was refreshed; it remains open, draft and unmerged. GitHub returned no push
 workflow runs and a pending combined status with zero reported statuses for
 `ac91b2a`, so hosted validation is unverified.
+
+
+## X10 oblique STEP bore-axis inference — 2026-12-29
+
+X10 now estimates an oblique axis by clustering bounded unique tessellation
+face normals and solving the symmetric 3×3 covariance matrix. Low-confidence
+axes and normal sets above the 50,000-direction cap remain unverified. The
+existing bore analyzer still must confirm both end openings and stable circular
+geometry at five interior sections before reorientation/export.
+
+Validation from `studio-service/`:
+
+- `.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k "spacer" --basetemp=.pytest-x10-oblique-verified` passed 14/14 (193 deselected, 31.66s).
+- The synthetic matrix includes source X/Y/Z and an oblique cylindrical source
+  with scaled closed STL output. An additional rectangular-profile test proves
+  normal inference does not depend on a cylindrical exterior and a box control
+  produces no candidate axis.
+- The STEP converter was mocked; no actual STEP file or OpenCascade conversion
+  ran. The full service suite was not rerun; the 205/205 result is from the
+  preceding cardinal-axis checkpoint. No physical or slicer acceptance is
+  claimed.
+
+Implementation/test changes are in `studio-service/meshory/step_spacer.py` and
+`studio-service/tests/test_service.py`. Completion and limitations were
+updated in the requirements, engine, catalog, milestone, audit, and progress
+registers. Source/test commit `d355db3` is protected by
+`refs/codex/recovery-stageb-x10-oblique-axis`. Existing generated pytest and
+user artifacts remain unstaged. Documentation and publication are pending.

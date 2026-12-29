@@ -3,12 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `ac91b2a`; local and remote match after a normal fast-forward.
-  X10 source/test commit `2839179` is protected by
-  `refs/codex/recovery-stageb-x10-cardinal-bore-axis`; docs checkpoints
-  `26061da` and `ac91b2a` have their own recovery refs. PR #1 remains open,
-  draft and unmerged; its body was refreshed for `ac91b2a`. GitHub returned no
-  push workflow runs and combined status pending with zero reported statuses. Hosted checks for `7052e0d` were not returned.
+  Published head `28380da`; fetch before the current increment found no
+  remote-only commits. X10 oblique source/test commit `d355db3` is local and
+  protected by `refs/codex/recovery-stageb-x10-oblique-axis`; register updates
+  are pending commit. PR #1 remains open, draft and unmerged, with its body
+  current through `28380da`. GitHub reported no push runs and pending combined
+  status with zero reported statuses for that head. Hosted checks for `7052e0d` were not returned.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -19,23 +19,25 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 detects cardinal X/Y/Z circular through-bores,
-  reorients unique X/Y detections to print Z and exports the inspected solid.
-  X10 remains partial for arbitrary angled/non-circular geometry and external
-  fit acceptance. P22 has an optional TripoSR generation path with synthetic
+- **Latest increment:** X10 detects cardinal circular through-bores and now
+  estimates oblique axes from bounded face-normal clusters. Only a unique axis
+  with five consistent interior sections and two open ends is measured and
+  reoriented; the inspected solid is exported. Non-circular/ambiguous profiles
+  and external fit acceptance remain open. P22 has an optional TripoSR generation path with synthetic
   provider validation; real inference is unverified. X12 relative units and
   restricted fill CSS, the reusable licensed font path for X03 and peers, and
   X14 stand/cable-channel geometry are implemented and automated-tested.
-- **Latest validation:** X10 focused service tests passed 7/7; the full Studio
-  service suite passed 205/205 in 590.97s. The tests use synthetic Manifold
-  geometry and a mocked STEP converter. The full Cargo suite was not rerun for
-  this increment. Existing frontend, IPC/CSP and Rust validations are recorded
-  in their prior checkpoints.
-- **Current task:** extend X10 STEP bore-axis interpretation beyond cardinal
-  orientations, then continue remaining Stage B functional gaps.
-- **Next major tasks:** validate any generalized axis detector against synthetic
-  and real conversion fixtures; continue shared-engine consumers and remaining
-  templates; keep real inference, slicer and physical acceptance separate.
+- **Latest validation:** the complete X10 spacer selection passed 14/14
+  (193 deselected, 31.66s), including oblique rectangular-profile normal-axis
+  inference, cardinal/oblique synthetic exports, cancellation, SVG and flange
+  regressions. The preceding cardinal checkpoint passed the full Studio service
+  suite 205/205; the full service and Cargo suites were not rerun for this
+  oblique-axis increment. No external STEP conversion was exercised.
+- **Current task:** commit and publish the X10 oblique-axis register updates,
+  then continue remaining Stage B functional gaps.
+- **Next major tasks:** improve X10 behavior for multiple competing axes and
+  section limits; continue shared-engine consumers and remaining templates;
+  keep real inference, slicer and physical acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
   Representative slicer/physical, installer, network-share, reparse-point,
   signing and low-space checks remain external gates. No user decision blocks
