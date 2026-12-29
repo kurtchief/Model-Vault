@@ -2,9 +2,9 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Local head
-  `be268a1` is one tested commit ahead of remote `124cca9`; recovery ref
-  `refs/codex/recovery-x12-auto-tspan-flow` points to local HEAD. PR #1 remains
+- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Published
+  head `43038ad` matches the remote and local recovery ref
+  `refs/codex/recovery-x12-auto-tspan-flow`. PR #1 remains
   open, draft and unmerged. Windows validation and Dependency audit are in
   progress for E12 head `57bfce2` (Windows validation #315 and Dependency audit #310).
 - **Stage A:** 19/19 original functional packages complete; the provisional
@@ -26,8 +26,9 @@
   12/12, including an assertion for all five visual comparison labels. Boolean
   rerun passed 2/2 (215 deselected, 6.70s), Studio workspace
   passed 29/29, `cargo check --locked --manifest-path src-tauri/Cargo.toml
-  --lib`, Rust formatting and `npm run build` passed. The frontend build emitted existing
-  OCCT externalization and chunk-size warnings. No full Studio suite ran.
+  --lib`, Rust formatting and `npm run build` passed. A fresh frontend build
+  transformed 1,671 modules; existing OCCT externalization and chunk-size
+  warnings remain. No full Studio suite ran.
 - **Current task:** continue E12/B13 durable workflow capabilities after
   exposing inclusive comparisons in the visual editor; no external acceptance
   gate blocks local work.

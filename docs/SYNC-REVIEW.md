@@ -5162,4 +5162,6 @@ ready for the next reviewed publication.
 The operator labels are held in the same exported immutable list used by the
 visual selector. The workflow-editor test asserts all five operator/label
 pairs, including both inclusive comparisons; the focused 12-test selection
-passed again after this coverage change.
+passed again after this coverage change. A fresh `npm run build` after the UI
+edit passed TypeScript checking and transformed 1,671 Vite modules. Existing
+OCCT `path`/`crypto` externalization and large-chunk warnings remain.
