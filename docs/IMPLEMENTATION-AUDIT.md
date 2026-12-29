@@ -970,4 +970,5 @@ the complete service suite was not rerun for this increment. The converter
 remained mocked, so no real STEP file or OpenCascade conversion was exercised.
 Source and tests are committed as `d355db3`, protected by
 `refs/codex/recovery-stageb-x10-oblique-axis`, and published with docs
-checkpoint `ce384cb` by normal fast-forward.
+checkpoint `ce384cb` by normal fast-forward. Sync-state docs are in `93ae8af`,
+protected by `refs/codex/recovery-stageb-x10-oblique-published`.

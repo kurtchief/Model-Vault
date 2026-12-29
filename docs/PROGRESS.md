@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `ce384cb`; X10 source/test commit `d355db3` and docs checkpoint
+  Published head `93ae8af`; X10 source/test commit `d355db3` and docs checkpoint
   `ce384cb` have recovery refs. The branch was fetched and fast-forwarded with
   no remote-only commits. PR #1 remains open, draft and unmerged; its body was
-  refreshed for `ce384cb`. GitHub returned no push runs and pending combined
+  refreshed for `93ae8af`. GitHub returned no push runs and pending combined
   status with zero reported statuses. Hosted checks for `7052e0d` were not returned.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
