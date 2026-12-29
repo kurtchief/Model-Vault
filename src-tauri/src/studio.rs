@@ -113,6 +113,8 @@ pub struct EditOptions {
     compression_level: Option<u8>,
     compact_glb_json: Option<bool>,
     optimize_geometry: Option<bool>,
+    simplify_geometry: Option<bool>,
+    max_surface_deviation: Option<f64>,
     segmentation_angle_degrees: Option<f64>,
 }
 
@@ -125,9 +127,35 @@ fn valid_segmentation_edit_options(options: Option<EditOptions>) -> bool {
             && edit.compression_level.is_none()
             && edit.compact_glb_json.is_none()
             && edit.optimize_geometry.is_none()
+            && edit.simplify_geometry.is_none()
+            && edit.max_surface_deviation.is_none()
             && edit
                 .segmentation_angle_degrees
                 .is_some_and(|angle| angle.is_finite() && (1.0..=90.0).contains(&angle))
+    })
+}
+
+fn valid_glb_compression_edit_options(options: Option<EditOptions>) -> bool {
+    options.is_some_and(|edit| {
+        edit.iterations == 1
+            && edit.strength == 0.25
+            && edit.cell_size.is_none()
+            && edit.target_triangles.is_none()
+            && edit
+                .compression_level
+                .is_some_and(|value| (1..=9).contains(&value))
+            && edit.compact_glb_json.is_some()
+            && edit.optimize_geometry.is_some()
+            && match (edit.simplify_geometry, edit.max_surface_deviation) {
+                (Some(false), None) => true,
+                (Some(true), Some(value)) => {
+                    value.is_finite()
+                        && (0.000001..=1000.0).contains(&value)
+                        && edit.optimize_geometry == Some(false)
+                }
+                _ => false,
+            }
+            && edit.segmentation_angle_degrees.is_none()
     })
 }
 
@@ -3106,6 +3134,8 @@ pub async fn studio_submit(
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
                     && e.optimize_geometry.is_none()
+                    && e.simplify_geometry.is_none()
+                    && e.max_surface_deviation.is_none()
                     && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "cluster_stl"
@@ -3118,6 +3148,8 @@ pub async fn studio_submit(
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
                     && e.optimize_geometry.is_none()
+                    && e.simplify_geometry.is_none()
+                    && e.max_surface_deviation.is_none()
                     && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "simplify_stl"
@@ -3130,19 +3162,11 @@ pub async fn studio_submit(
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
                     && e.optimize_geometry.is_none()
+                    && e.simplify_geometry.is_none()
+                    && e.max_surface_deviation.is_none()
                     && e.segmentation_angle_degrees.is_none()
             }))
-        || (operation == "compress_glb_batch"
-            && !edit_options.is_some_and(|e| {
-                e.iterations == 1
-                    && e.strength == 0.25
-                    && e.cell_size.is_none()
-                    && e.target_triangles.is_none()
-                    && e.compression_level.is_some_and(|v| (1..=9).contains(&v))
-                    && e.compact_glb_json.is_some()
-                    && e.optimize_geometry.is_some()
-                    && e.segmentation_angle_degrees.is_none()
-            }))
+        || (operation == "compress_glb_batch" && !valid_glb_compression_edit_options(edit_options))
         || (operation == "split_stl" && !valid_segmentation_edit_options(edit_options))
         || (!matches!(
             operation.as_str(),
@@ -3252,8 +3276,10 @@ pub async fn studio_submit(
                 "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
                 "compact_glb_json":edit_options.and_then(|e|e.compact_glb_json).unwrap_or(false),
                 "optimize_geometry":edit_options.and_then(|e|e.optimize_geometry).unwrap_or(false),
+                "simplify_geometry":edit_options.and_then(|e|e.simplify_geometry).unwrap_or(false),
                 "target_quads":mesh_options.as_ref().and_then(|o|o.target_quads),
-                "max_surface_deviation":mesh_options.as_ref().and_then(|o|o.max_surface_deviation),
+                "max_surface_deviation":edit_options.and_then(|e|e.max_surface_deviation)
+                    .or_else(||mesh_options.as_ref().and_then(|o|o.max_surface_deviation)),
                 "remesher":mesh_options.as_ref().and_then(|o|o.remesher.clone()).unwrap_or_else(||"autoremesher".into()),
                 "engine_operation":mesh_options.as_ref().and_then(|o|o.engine_operation.clone()),
                 "engine_parameters":mesh_options.as_ref().and_then(|o|o.engine_parameters.clone()).unwrap_or_else(||json!({})),
@@ -3351,12 +3377,55 @@ mod tests {
             compression_level: None,
             compact_glb_json: None,
             optimize_geometry: None,
+            simplify_geometry: None,
+            max_surface_deviation: None,
             segmentation_angle_degrees: Some(angle),
         };
         assert!(valid_segmentation_edit_options(Some(options(30.0))));
         assert!(!valid_segmentation_edit_options(Some(options(0.0))));
         assert!(!valid_segmentation_edit_options(Some(options(90.1))));
         assert!(!valid_segmentation_edit_options(Some(options(f64::NAN))));
+    }
+
+    #[test]
+    fn glb_compression_options_keep_exact_and_lossy_geometry_modes_separate() {
+        let options = |optimize, simplify, deviation| EditOptions {
+            iterations: 1,
+            strength: 0.25,
+            cell_size: None,
+            target_triangles: None,
+            compression_level: Some(6),
+            compact_glb_json: Some(false),
+            optimize_geometry: Some(optimize),
+            simplify_geometry: Some(simplify),
+            max_surface_deviation: deviation,
+            segmentation_angle_degrees: None,
+        };
+        assert!(valid_glb_compression_edit_options(Some(options(
+            true, false, None
+        ))));
+        assert!(valid_glb_compression_edit_options(Some(options(
+            false, false, None
+        ))));
+        assert!(valid_glb_compression_edit_options(Some(options(
+            false,
+            true,
+            Some(0.25)
+        ))));
+        assert!(!valid_glb_compression_edit_options(Some(options(
+            true,
+            true,
+            Some(0.25)
+        ))));
+        assert!(!valid_glb_compression_edit_options(Some(options(
+            true, true, None
+        ))));
+        assert!(!valid_glb_compression_edit_options(Some(options(
+            false,
+            true,
+            Some(1000.1)
+        ))));
+        assert!(!valid_glb_compression_edit_options(None));
     }
 
     #[test]

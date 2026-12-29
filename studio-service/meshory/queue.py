@@ -880,7 +880,9 @@ class Queue:
                 result = compress_glb_batch(source, temp, request["source_format"], progress,
                                             cancelled, request.get("compression_level", 6),
                                             request.get("compact_glb_json", False),
-                                            request.get("optimize_geometry", False))
+                                            request.get("optimize_geometry", False),
+                                            request.get("simplify_geometry", False),
+                                            request.get("max_surface_deviation"))
             elif request["operation"] in ("smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl"):
                 result = edit_stl(source, temp, request["operation"], request["iterations"],
                                   request["strength"], request.get("cell_size", 0), progress, cancelled)

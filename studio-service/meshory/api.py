@@ -54,6 +54,7 @@ class JobRequest(BaseModel):
     compression_level: Annotated[int, Field(ge=1, le=9)] = 6
     compact_glb_json: bool = False
     optimize_geometry: bool = False
+    simplify_geometry: bool = False
 
     @model_validator(mode="after")
     def validate_transform(self):
@@ -75,8 +76,9 @@ class JobRequest(BaseModel):
             raise ValueError("Target quad count requires a quad-remesh operation")
         if self.operation != "quad_remesh" and self.remesher != "autoremesher":
             raise ValueError("Remesher selection requires a quad-remesh operation")
-        if self.max_surface_deviation is not None and self.operation not in ("quad_remesh", "blender_mesh"):
-            raise ValueError("Sampled deviation limit requires an external mesh operation")
+        if self.max_surface_deviation is not None and self.operation not in (
+                "quad_remesh", "blender_mesh", "compress_glb_batch"):
+            raise ValueError("Surface-deviation limit requires mesh processing")
         if self.operation == "blender_mesh":
             if self.engine_operation is None:
                 raise ValueError("A Blender mesh operation is required")
@@ -86,6 +88,15 @@ class JobRequest(BaseModel):
         if self.operation == "compress_glb_batch":
             if self.source_format not in ("glb", "zip"):
                 raise ValueError("GLB batch compression requires a GLB or ZIP source format")
+            if self.optimize_geometry and self.simplify_geometry:
+                raise ValueError("Exact deduplication and lossy simplification must be run separately")
+            if self.simplify_geometry != (self.max_surface_deviation is not None):
+                raise ValueError("Lossy simplification requires a surface-deviation limit")
+            if self.simplify_geometry and not 0.000001 <= self.max_surface_deviation <= 1000:
+                raise ValueError("GLB surface deviation must be between 0.000001 and 1000 scene units")
+        elif self.simplify_geometry or (self.max_surface_deviation is not None and self.operation not in (
+                "quad_remesh", "blender_mesh")):
+            raise ValueError("GLB simplification options require batch compression")
         elif self.operation == "split_stl":
             if self.source_format not in (None, "obj", "ply"):
                 raise ValueError("Segmentation accepts binary STL, supported OBJ, or supported PLY")

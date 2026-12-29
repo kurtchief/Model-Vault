@@ -6,7 +6,7 @@ import struct
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
-from .glb_geometry import optimize_glb_geometry
+from .glb_geometry import optimize_glb_geometry, simplify_glb_geometry
 from .mesh import MAX_BYTES, Cancelled
 
 MAX_GLB_BATCH_ITEMS = 64
@@ -121,8 +121,10 @@ def _read_bounded(stream, expected_size: int, cancelled) -> bytes:
 
 def compress_glb_batch(source: Path, destination: Path, source_format: str,
                        progress, cancelled, compression_level: int = 6,
-                       compact_json: bool = False, optimize_geometry: bool = False) -> dict:
-    """Losslessly package one GLB or safe GLB-only archive and report per-file failures."""
+                       compact_json: bool = False, optimize_geometry: bool = False,
+                       simplify_geometry: bool = False,
+                       max_surface_deviation: float | None = None) -> dict:
+    """Package one GLB or safe GLB-only archive and report per-file outcomes."""
     if cancelled():
         raise Cancelled()
     source_bytes = source.stat().st_size
@@ -185,6 +187,16 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
     source_digest = hashlib.sha256()
     if not 1 <= compression_level <= 9:
         raise ValueError("Compression level must be between 1 and 9")
+    if optimize_geometry and simplify_geometry:
+        raise ValueError("Exact deduplication and lossy simplification must be run separately")
+    if simplify_geometry != (max_surface_deviation is not None):
+        raise ValueError("A surface-deviation limit is required only for lossy simplification")
+    if simplify_geometry and (not isinstance(max_surface_deviation, (int, float))
+                              or not 0.000001 <= max_surface_deviation <= 1000):
+        raise ValueError("GLB surface deviation must be between 0.000001 and 1000 scene units")
+    simplification_count = 0
+    simplification_triangles_removed = 0
+    simplification_bytes_saved = 0
     with ZipFile(destination, "x", compression=ZIP_DEFLATED,
                  compresslevel=compression_level) as output:
         for index, (name, data, prior_error, declared_size) in enumerate(entries):
@@ -203,6 +215,7 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                     record["error"] = str(error)
                 else:
                     geometry_report = None
+                    simplification_report = None
                     if optimize_geometry:
                         try:
                             geometry_data, geometry_report = optimize_glb_geometry(data, cancelled)
@@ -213,6 +226,15 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                             continue
                     else:
                         geometry_data = data
+                    if simplify_geometry:
+                        try:
+                            geometry_data, simplification_report = simplify_glb_geometry(
+                                geometry_data, float(max_surface_deviation), cancelled)
+                        except ValueError as error:
+                            record["error"] = str(error)
+                            manifest_items.append(record)
+                            progress(0.9 * (index + 1) / len(entries))
+                            continue
                     output_data, json_bytes_saved = (compact_glb_json(geometry_data) if compact_json
                                                      else (geometry_data, 0))
                     source_digest.update(name.encode("utf-8") + b"\0" + bytes.fromhex(digest))
@@ -228,6 +250,12 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                         optimized_count += geometry_report["optimized"]
                         geometry_vertices_removed += geometry_report["vertices_removed"]
                         geometry_bytes_saved += geometry_report["geometry_bytes_saved"]
+                    if simplification_report is not None:
+                        simplification_count += simplification_report["optimized"]
+                        simplification_triangles_removed += max(
+                            0, simplification_report["source_triangles"]
+                            - simplification_report["output_triangles"])
+                        simplification_bytes_saved += simplification_report["geometry_bytes_saved"]
                     record.update({"status": "compressed", "source_sha256": digest,
                                    "output_bytes": len(output_data),
                                    "output_sha256": hashlib.sha256(output_data).hexdigest(),
@@ -238,6 +266,8 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                                    "meshes": mesh_count})
                     if geometry_report is not None:
                         record["geometry_optimization"] = geometry_report
+                    if simplification_report is not None:
+                        record["geometry_simplification"] = simplification_report
                     success_count += 1
             manifest_items.append(record)
             progress(0.9 * (index + 1) / len(entries))
@@ -250,9 +280,14 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                     "geometry_optimized_files": optimized_count,
                     "geometry_vertices_removed": geometry_vertices_removed,
                     "geometry_bytes_saved": geometry_bytes_saved,
+                    "simplify_geometry": simplify_geometry,
+                    "max_surface_deviation": max_surface_deviation,
+                    "geometry_simplified_files": simplification_count,
+                    "geometry_triangles_removed": simplification_triangles_removed,
+                    "geometry_simplification_bytes_saved": simplification_bytes_saved,
                     "files": manifest_items,
                     "successful_files": success_count, "failed_files": len(entries) - success_count,
-                    "lossless": True}
+                    "lossless": simplification_count == 0}
         output.writestr(_zip_info("manifest.json"),
                         json.dumps(manifest, sort_keys=True, separators=(",", ":")))
     if cancelled():
@@ -271,5 +306,10 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
             "optimize_geometry": optimize_geometry, "geometry_optimized_files": optimized_count,
             "geometry_vertices_removed": geometry_vertices_removed,
             "geometry_bytes_saved": geometry_bytes_saved,
+            "simplify_geometry": simplify_geometry,
+            "max_surface_deviation": max_surface_deviation,
+            "geometry_simplified_files": simplification_count,
+            "geometry_triangles_removed": simplification_triangles_removed,
+            "geometry_simplification_bytes_saved": simplification_bytes_saved,
             "source_sha256": source_digest.hexdigest(),
-            "lossless": True, "files": manifest_items}
+            "lossless": simplification_count == 0, "files": manifest_items}

@@ -1,7 +1,11 @@
-"""Lossless vertex deduplication for a bounded static glTF 2.0 subset."""
+"""Bounded geometry optimization for a static glTF 2.0 subset."""
 
 import json
+import math
 import struct
+
+import manifold3d
+import numpy as np
 
 from .mesh import MAX_BYTES, Cancelled
 
@@ -358,3 +362,206 @@ def optimize_glb_geometry(data: bytes, cancelled) -> tuple[bytes, dict]:
                        "source_index_bytes": source_index_bytes,
                        "output_index_bytes": output_index_bytes,
                        "geometry_bytes_saved": geometry_bytes_saved, "visual_error": 0}
+
+
+def simplify_glb_geometry(data: bytes, max_surface_deviation: float, cancelled) -> tuple[bytes, dict]:
+    """Simplify untextured, closed GLB solids within a Manifold3D surface bound.
+
+    The tolerance is expressed in mesh-local glTF scene units. To keep that
+    bound meaningful for rendered instances, mesh nodes may translate or rotate
+    but cannot scale the geometry.
+    """
+    if (not math.isfinite(max_surface_deviation)
+            or not 0.000001 <= max_surface_deviation <= 1000):
+        raise ValueError("GLB surface deviation must be between 0.000001 and 1000 scene units")
+    document, binary, extras = _chunks(data)
+    if any(document.get(key) for key in ("animations", "skins", "cameras", "images", "textures",
+                                         "materials", "extensionsUsed", "extensionsRequired")):
+        raise ValueError("Lossy GLB simplification supports static untextured geometry only")
+    buffers = document.get("buffers")
+    if (not isinstance(buffers, list) or len(buffers) != 1 or not isinstance(buffers[0], dict)
+            or buffers[0].get("uri") is not None):
+        raise ValueError("Lossy GLB simplification requires one embedded GLB buffer")
+    if extras or _has_extension(document):
+        raise ValueError("Lossy GLB simplification does not support GLB extension chunks")
+    original_buffer_bytes = buffers[0].get("byteLength")
+    if (type(original_buffer_bytes) is not int or not 0 <= original_buffer_bytes <= len(binary)
+            or len(binary) - original_buffer_bytes > 3):
+        raise ValueError("GLB embedded buffer length is invalid")
+    binary = binary[:original_buffer_bytes]
+
+    nodes = document.get("nodes", [])
+    meshes = document.get("meshes")
+    if not isinstance(nodes, list) or not isinstance(meshes, list) or not meshes:
+        raise ValueError("Lossy GLB simplification requires valid nodes and mesh data")
+    for node in nodes:
+        if not isinstance(node, dict):
+            raise ValueError("GLB node list is invalid")
+        if "scale" in node:
+            scale = node["scale"]
+            if (not isinstance(scale, list) or len(scale) != 3
+                    or any(type(value) not in (int, float) or not math.isfinite(value)
+                           or value != 1 for value in scale)):
+                raise ValueError("Lossy GLB simplification requires unit scene-node scales")
+        if "matrix" in node:
+            matrix = node["matrix"]
+            identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+            if (not isinstance(matrix, list) or len(matrix) != 16
+                    or any(type(value) not in (int, float) or not math.isfinite(value)
+                           for value in matrix) or matrix != identity):
+                raise ValueError("Lossy GLB simplification requires identity scene-node matrices")
+        if "mesh" in node and (type(node["mesh"]) is not int or not 0 <= node["mesh"] < len(meshes)):
+            raise ValueError("GLB node references an invalid mesh")
+
+    primitive_total = sum(len(mesh.get("primitives", [])) for mesh in meshes
+                          if isinstance(mesh, dict) and isinstance(mesh.get("primitives"), list))
+    if not 1 <= primitive_total <= _MAX_PRIMITIVES:
+        raise ValueError("GLB primitive count exceeds the simplification limit")
+    if any(not isinstance(mesh, dict) or "weights" in mesh or "extensions" in mesh
+           or not isinstance(mesh.get("primitives"), list) for mesh in meshes):
+        raise ValueError("Lossy GLB simplification does not support morph targets or extensions")
+
+    output_binary = bytearray()
+    output_views = []
+    output_accessors = []
+    output_meshes = []
+    source_vertices = output_vertices = source_triangles = output_triangles = 0
+
+    def append_buffer(payload: bytes, target: int) -> int:
+        output_binary.extend(b"\0" * (-len(output_binary) % 4))
+        view_index = len(output_views)
+        output_views.append({"buffer": 0, "byteOffset": len(output_binary),
+                             "byteLength": len(payload), "target": target})
+        output_binary.extend(payload)
+        return view_index
+
+    for mesh_index, mesh in enumerate(meshes):
+        replacement_mesh = {key: value for key, value in mesh.items() if key != "primitives"}
+        replacement_primitives = []
+        for primitive in mesh["primitives"]:
+            if (not isinstance(primitive, dict) or primitive.get("mode", 4) != 4
+                    or any(key in primitive for key in ("material", "targets", "extensions"))):
+                raise ValueError("Lossy GLB simplification supports unmaterialed triangle primitives only")
+            attributes = primitive.get("attributes")
+            if not isinstance(attributes, dict) or set(attributes) != {"POSITION"}:
+                raise ValueError("Lossy GLB simplification requires POSITION-only vertex attributes")
+            position_layout = _accessor_layout(document, binary, attributes["POSITION"], None)
+            position_accessor = position_layout[0]
+            if (position_accessor.get("type") != "VEC3"
+                    or position_accessor.get("componentType") != 5126
+                    or position_accessor.get("normalized", False)):
+                raise ValueError("Lossy GLB simplification requires unnormalized float VEC3 positions")
+            vertex_count = position_accessor["count"]
+            source_vertices += vertex_count
+            if source_vertices > _MAX_VERTICES_PER_GLB:
+                raise ValueError("GLB total vertex count exceeds the simplification limit")
+            _, _, raw, start, stride, _ = position_layout
+            positions = np.empty((vertex_count, 3), dtype=np.float32)
+            for vertex in range(vertex_count):
+                if vertex % 8192 == 0 and cancelled():
+                    raise Cancelled()
+                positions[vertex] = struct.unpack_from("<3f", raw, start + vertex * stride)
+            if not np.isfinite(positions).all():
+                raise ValueError("GLB positions contain non-finite coordinates")
+
+            if "indices" in primitive:
+                index_layout = _accessor_layout(document, binary, primitive["indices"], None)
+                index_accessor = index_layout[0]
+                if (index_accessor.get("type") != "SCALAR" or index_accessor.get("normalized", False)
+                        or index_accessor.get("componentType") not in (5121, 5123, 5125)):
+                    raise ValueError("GLB indices must use an unsigned scalar accessor")
+                component_format = _COMPONENTS[index_accessor["componentType"]][0]
+                _, _, index_raw, index_start, index_stride, _ = index_layout
+                index_count = index_accessor["count"]
+                indices = np.empty(index_count, dtype=np.uint32)
+                for index in range(index_count):
+                    if index % 8192 == 0 and cancelled():
+                        raise Cancelled()
+                    indices[index] = struct.unpack_from("<" + component_format,
+                                                        index_raw, index_start + index * index_stride)[0]
+            else:
+                index_count = vertex_count
+                indices = np.arange(vertex_count, dtype=np.uint32)
+            if (not index_count or index_count % 3 or index_count > _MAX_INDICES_PER_GLB
+                    or int(indices.max(initial=0)) >= vertex_count):
+                raise ValueError("GLB triangle indices are invalid or exceed the simplification limit")
+            triangles = indices.reshape((-1, 3))
+            source_triangles += len(triangles)
+            try:
+                solid = manifold3d.Manifold(manifold3d.Mesh(positions, triangles))
+            except (RuntimeError, TypeError, ValueError):
+                raise ValueError("GLB geometry could not be converted safely for simplification") from None
+            if solid.status() != manifold3d.Error.NoError or solid.is_empty():
+                raise ValueError(f"Lossy GLB simplification requires closed oriented solids ({solid.status()})")
+            if solid.num_tri() != len(triangles):
+                raise ValueError("Lossy GLB simplification does not accept degenerate input triangles")
+            if cancelled():
+                raise Cancelled()
+            try:
+                simplified = solid.simplify(max_surface_deviation)
+                simplified_mesh = simplified.to_mesh()
+            except (RuntimeError, TypeError, ValueError):
+                raise ValueError("Manifold3D could not simplify the GLB geometry safely") from None
+            if cancelled():
+                raise Cancelled()
+            if simplified.status() != manifold3d.Error.NoError or simplified.is_empty():
+                raise ValueError("GLB simplification produced an empty or invalid solid")
+            output_positions = np.ascontiguousarray(simplified_mesh.vert_properties[:, :3], dtype="<f4")
+            output_faces = np.ascontiguousarray(simplified_mesh.tri_verts, dtype=np.uint32)
+            if (not len(output_positions) or not len(output_faces)
+                    or len(output_positions) > _MAX_VERTICES_PER_GLB
+                    or len(output_faces) * 3 > _MAX_INDICES_PER_GLB
+                    or not np.isfinite(output_positions).all()):
+                raise ValueError("GLB simplification output exceeds its geometry limits")
+            output_vertices += len(output_positions)
+            output_triangles += len(output_faces)
+            if output_vertices > _MAX_VERTICES_PER_GLB or output_triangles * 3 > _MAX_INDICES_PER_GLB:
+                raise ValueError("GLB simplification output exceeds the geometry limits")
+            position_bytes = output_positions.tobytes()
+            position_view = append_buffer(position_bytes, 34962)
+            position_min = output_positions.min(axis=0).astype(float).tolist()
+            position_max = output_positions.max(axis=0).astype(float).tolist()
+            new_position_accessor = len(output_accessors)
+            output_accessors.append({"bufferView": position_view, "byteOffset": 0,
+                                     "componentType": 5126, "count": len(output_positions),
+                                     "type": "VEC3", "min": position_min, "max": position_max})
+            maximum_index = int(output_faces.max(initial=0))
+            index_format = "H" if maximum_index <= 65535 else "I"
+            index_component = 5123 if index_format == "H" else 5125
+            index_values = output_faces.astype("<u2" if index_format == "H" else "<u4", copy=False)
+            index_view = append_buffer(index_values.tobytes(), 34963)
+            new_index_accessor = len(output_accessors)
+            output_accessors.append({"bufferView": index_view, "byteOffset": 0,
+                                     "componentType": index_component,
+                                     "count": int(output_faces.size), "type": "SCALAR",
+                                     "min": [0], "max": [maximum_index]})
+            replacement_primitives.append({"attributes": {"POSITION": new_position_accessor},
+                                           "indices": new_index_accessor, "mode": 4})
+            if "extras" in primitive:
+                replacement_primitives[-1]["extras"] = primitive["extras"]
+        replacement_mesh["primitives"] = replacement_primitives
+        output_meshes.append(replacement_mesh)
+        if cancelled():
+            raise Cancelled()
+
+    output_document = dict(document)
+    output_document["meshes"] = output_meshes
+    output_document["bufferViews"] = output_views
+    output_document["accessors"] = output_accessors
+    output_document["buffers"] = [dict(buffers[0], byteLength=len(output_binary))]
+    candidate = _make_glb(output_document, bytes(output_binary), extras)
+    if len(candidate) > MAX_BYTES:
+        raise ValueError("Simplified GLB exceeds the supported output size")
+    optimized = output_triangles < source_triangles
+    if not optimized:
+        return data, {"method": "manifold3d_surface_tolerance", "optimized": False,
+                      "source_vertices": source_vertices, "output_vertices": source_vertices,
+                      "source_triangles": source_triangles, "output_triangles": source_triangles,
+                      "vertices_removed": 0, "geometry_bytes_saved": 0,
+                      "max_surface_deviation": max_surface_deviation}
+    return candidate, {"method": "manifold3d_surface_tolerance", "optimized": True,
+                       "source_vertices": source_vertices, "output_vertices": output_vertices,
+                       "source_triangles": source_triangles, "output_triangles": output_triangles,
+                       "vertices_removed": max(0, source_vertices - output_vertices),
+                       "geometry_bytes_saved": original_buffer_bytes - len(output_binary),
+                       "max_surface_deviation": max_surface_deviation}

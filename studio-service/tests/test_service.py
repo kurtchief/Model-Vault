@@ -2097,6 +2097,138 @@ def _read_glb_chunks(data):
     return json.loads(chunks[0][1]), next((payload for kind, payload in chunks if kind == b"BIN\0"), b"")
 
 
+def _subdivided_cube_glb(steps=4):
+    import numpy as np
+
+    directions = [
+        ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+        ((-1, 0, 0), (0, 1, 0), (0, 0, -1)),
+        ((0, 1, 0), (0, 0, 1), (1, 0, 0)),
+        ((0, -1, 0), (0, 0, 1), (-1, 0, 0)),
+        ((0, 0, 1), (1, 0, 0), (0, 1, 0)),
+        ((0, 0, -1), (1, 0, 0), (0, -1, 0)),
+    ]
+    positions, position_index, triangles = [], {}, []
+
+    def point(center, u, v, x, y):
+        values = tuple(center[axis] + u[axis] * (2 * x / steps - 1)
+                       + v[axis] * (2 * y / steps - 1) for axis in range(3))
+        if values not in position_index:
+            position_index[values] = len(positions)
+            positions.append(values)
+        return position_index[values]
+
+    for center, u, v in directions:
+        grid = [[point(center, u, v, x, y) for y in range(steps + 1)]
+                for x in range(steps + 1)]
+        for x in range(steps):
+            for y in range(steps):
+                a, b, c, d = grid[x][y], grid[x + 1][y], grid[x][y + 1], grid[x + 1][y + 1]
+                triangles.extend(((a, b, d), (a, d, c)))
+
+    position_data = np.asarray(positions, dtype="<f4").tobytes()
+    index_component = "H" if len(positions) <= 65535 else "I"
+    index_data = struct.pack("<" + index_component * (len(triangles) * 3),
+                             *(index for triangle in triangles for index in triangle))
+    binary = position_data + index_data
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(position_data), "target": 34962},
+            {"buffer": 0, "byteOffset": len(position_data), "byteLength": len(index_data), "target": 34963},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5123 if index_component == "H" else 5125,
+             "count": len(triangles) * 3, "type": "SCALAR"},
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0,
+    }
+    json_bytes = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * (-len(json_bytes) % 4)
+    binary += b"\0" * (-len(binary) % 4)
+    size = 12 + 8 + len(json_bytes) + 8 + len(binary)
+    return (struct.pack("<4sII", b"glTF", 2, size)
+            + struct.pack("<I4s", len(json_bytes), b"JSON") + json_bytes
+            + struct.pack("<I4s", len(binary), b"BIN\0") + binary), len(triangles)
+
+
+def test_glb_batch_simplifies_closed_solid_with_surface_tolerance(tmp_path):
+    import zipfile
+
+    source, source_triangles = _subdivided_cube_glb()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        response = client.post("/v1/jobs", headers=AUTH, json={
+            "operation": "compress_glb_batch", "sha256": digest, "source_format": "glb",
+            "simplify_geometry": True, "max_surface_deviation": 0.1})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["lossless"] is False
+        assert result["geometry_simplified_files"] == 1
+        assert result["geometry_triangles_removed"] > 0
+        assert result["max_surface_deviation"] == 0.1
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            simplified = archive.read("model.glb")
+            manifest = json.loads(archive.read("manifest.json"))
+        document, binary = _read_glb_chunks(simplified)
+        primitive = document["meshes"][0]["primitives"][0]
+        positions = document["accessors"][primitive["attributes"]["POSITION"]]
+        indices = document["accessors"][primitive["indices"]]
+        assert positions["count"] < 98
+        assert indices["count"] // 3 < source_triangles
+        report = manifest["files"][0]["geometry_simplification"]
+        assert report["source_triangles"] == source_triangles
+        assert report["output_triangles"] == indices["count"] // 3
+        assert report["max_surface_deviation"] == 0.1
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+        repeated_response = client.post("/v1/jobs", headers=AUTH, json={
+            "operation": "compress_glb_batch", "sha256": digest, "source_format": "glb",
+            "simplify_geometry": True, "max_surface_deviation": 0.1})
+        repeated = wait_for(client, repeated_response.json()["id"])
+        assert repeated["status"] == "completed", repeated["error"]
+        assert repeated["result"]["sha256"] == result["sha256"]
+
+
+def test_glb_batch_simplification_rejects_unsupported_attributes_and_bad_options(tmp_path):
+    import zipfile
+
+    source, _ = _subdivided_cube_glb()
+    supported = source
+    document, binary = _read_glb_chunks(source)
+    document["meshes"][0]["primitives"][0]["attributes"]["NORMAL"] = 0
+    json_bytes = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * (-len(json_bytes) % 4)
+    source = (struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(json_bytes) + 8 + len(binary))
+              + struct.pack("<I4s", len(json_bytes), b"JSON") + json_bytes
+              + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+    source_archive = io.BytesIO()
+    with zipfile.ZipFile(source_archive, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("supported.glb", supported)
+        archive.writestr("unsupported-attributes.glb", source)
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source_archive.getvalue())
+        response = client.post("/v1/jobs", headers=AUTH, json={
+            "operation": "compress_glb_batch", "sha256": digest, "source_format": "zip",
+            "simplify_geometry": True, "max_surface_deviation": 0.1})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["successful_files"] == 1
+        assert job["result"]["failed_files"] == 1
+        assert "POSITION-only" in job["result"]["files"][1]["error"]
+        assert client.post("/v1/jobs", headers=AUTH, json={
+            "operation": "compress_glb_batch", "sha256": digest, "source_format": "glb",
+            "simplify_geometry": True}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH, json={
+            "operation": "compress_glb_batch", "sha256": digest, "source_format": "glb",
+            "simplify_geometry": True, "optimize_geometry": True,
+            "max_surface_deviation": 0.1}).status_code == 422
+
+
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):
     vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]

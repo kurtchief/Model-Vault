@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, diceTraySummary} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -89,6 +89,12 @@ describe('Studio workspace',()=>{
    geometry_vertices_removed:12,geometry_bytes_saved:96}))
    .toContain('12 duplicate vertices removed · 96 geometry bytes saved · vertex values unchanged (visual error 0).');
   expect(glbGeometryOptimizationSummary({optimize_geometry:false})).toBeNull();
+ });
+ it('reports lossy GLB reduction and its engine-provided surface movement bound',()=>{
+  expect(glbGeometrySimplificationSummary({simplify_geometry:true,geometry_simplified_files:1,
+   geometry_triangles_removed:24,geometry_simplification_bytes_saved:512,max_surface_deviation:0.25}))
+   .toContain('24 triangles removed · 512 GLB bytes saved · Manifold3D surface movement bound 0.25 mesh-local scene units.');
+  expect(glbGeometrySimplificationSummary({simplify_geometry:false})).toBeNull();
  });
  it('reports P21 tray wells, measured dimensions and optional font provenance',()=>{
   expect(diceTraySummary({compartments_x:2,compartments_y:2,cell_width_mm:57,cell_depth_mm:42,
