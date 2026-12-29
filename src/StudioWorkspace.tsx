@@ -92,6 +92,13 @@ export function LODOutputs({jobId,result,onExport}:{jobId:string;result:Job['res
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
 type SpacerFitReport={outer_diameter_mm?:number;profile_width_mm?:number;profile_depth_mm?:number;nominal_bore_mm:number;bore_diameter_mm:number;target_bore_diameter_mm?:number;radial_wall_mm:number;diametral_clearance_mm:number;flange_diameter_mm:number|null;flange_height_mm:number;overall_envelope_mm:number[];overall_height_mm:number;profile_svg_sha256?:string;bore_count?:number;bore_diameters_mm?:number[];bore_centers_mm?:number[][]};
+export function spacerProfileHelp(profileSelected:boolean){
+ const fit='Clearance is added to the nominal bore diameter. Check the fit with a test print.';
+ const profile=profileSelected
+  ?' The SVG profile is scaled to the selected width and must have one closed outer contour and one to four circular bores matching nominal bore plus clearance, with at least 0.8 mm radial wall. SVG profiles cannot be combined with a flange.'
+  :' Optional SVG profiles can have one closed outer contour and one to four circular bores matching nominal bore plus clearance, with at least 0.8 mm radial wall. An SVG profile cannot be combined with a flange.';
+ return fit+profile;
+}
 function spacerFitSummary(value:unknown){
  const report=value as Partial<SpacerFitReport>|null|undefined;
  if(!report||typeof report.bore_diameter_mm!=='number'||typeof report.nominal_bore_mm!=='number'||typeof report.radial_wall_mm!=='number'||typeof report.diametral_clearance_mm!=='number'||!report.overall_envelope_mm)return null;
@@ -1065,7 +1072,7 @@ export function StudioWorkspace(){
      {diceTrayText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
       <label>Label style<select value={diceTrayTextStyle} onChange={e=>setDiceTrayTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised</option><option value="recessed">Recessed</option></select></label>
       <label>Label height or engraving depth (mm)<input type="number" min="0.4" max="1.5" step="0.1" value={diceTrayTextHeight} onChange={e=>setDiceTrayTextHeight(Number(e.target.value))}/></label></>}</>:
-     shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print. Optional SVG profiles use the selected width as the profile width and must contain one closed outer contour and one circular bore.</p>
+     shape==='spacer'?<><p>{spacerProfileHelp(Boolean(spacerProfileSvgPath))}</p>
      {([[spacerProfileSvgPath?'Profile width (mm)':'Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
      <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'SVG spacer profile',extensions:['svg']}]}).then(value=>{if(typeof value==='string'){setSpacerProfileSvgPath(value);setSpacerFlangeDiameter(0)}}).catch(e=>setError(String(e)))}>Choose SVG profile</button>
      <p>{spacerProfileSvgPath?spacerProfileSvgPath.split(/[\\/]/).pop():'No SVG profile selected'}</p>

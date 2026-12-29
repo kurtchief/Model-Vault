@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerProfileHelp} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -102,6 +102,15 @@ describe('Studio workspace',()=>{
    font_id:'ibm_plex_sans_medium',font_license:'SIL Open Font License 1.1'}))
    .toContain('Dice tray · 2 × 2 wells · 57.0 × 42.0 mm each · 2.0 mm walls · 2.0 mm floor · 12000.0 mm³ · rune exterior · label “A7” · ibm_plex_sans_medium (SIL Open Font License 1.1).');
   expect(diceTraySummary(undefined)).toBeNull();
+ });
+ it('explains the X10 one-to-four-bore SVG profile bounds and flange constraint',()=>{
+  const optional=spacerProfileHelp(false);
+  expect(optional).toContain('one to four circular bores');
+  expect(optional).toContain('at least 0.8 mm radial wall');
+  expect(optional).toContain('cannot be combined with a flange');
+  const selected=spacerProfileHelp(true);
+  expect(selected).toContain('scaled to the selected width');
+  expect(selected).toContain('one to four circular bores');
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

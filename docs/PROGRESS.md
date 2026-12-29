@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published checkpoint 6591444e63479678da1b5cf8b05d9a8f4ef69ebe is protected
-  by `refs/codex/recovery-stageb-multiline-fonts`; the current P21 increment
-  is locally validated and uncommitted. Local branch and cached
-  origin/codex/meshory-development both point to 6591444. A fresh remote query
+  Latest commit 6820a2c (P21 multiline licensed-font labels) is protected by
+  `refs/codex/recovery-stageb-p21-multiline-labels`; current X10 editor work is
+  locally validated and uncommitted. The local branch is one commit ahead of
+  cached origin/codex/meshory-development at 6591444. A fresh remote query
   could not resolve github.com, so live sync is unverified. PR #1 remains open,
   draft and unmerged at the last confirmed head 6591444. On that head, four
   hosted checks passed and the Studio service check failed on a stale assertion
@@ -28,8 +28,9 @@
 - **Latest validation:** complete Studio service suite `299 passed` in
   467.80s using `-m pytest -q studio-service/tests --basetemp
   studio-service/.pytest-all-modules-multiline`; focused P21 cases passed
-  4/4. JavaScript passed 174/174; frontend build passed with existing OCCT
-  externalization and chunk-size warnings; targeted native font/P21 recipe test
+  4/4. The latest X10 editor regression file passed 23/23 and the production
+  frontend build passed with existing OCCT externalization and chunk-size
+  warnings. JavaScript passed 174/174; targeted native font/P21 recipe test
   passed 1/1 (242 filtered). Cargo fmt check, Python compileall and git
   diff --check passed.
 - **Latest increment:** P21 accepts up to four centered licensed-font label
@@ -40,9 +41,8 @@
   character set. The full service suite also covers and fixes the hosted
   X04 schema assertion that still expected 24 total characters. No assets or
   dependencies were added.
-- **Current task:** commit and checkpoint the validated P21 change, then
-  continue with X10's remaining import/interoperability gap and other partial
-  workflows according to shared-engine dependencies. X14 phone-stand software
+- **Current task:** checkpoint the X10 editor's one-to-four SVG bore guidance
+  and continue investigating a supported STEP profile path. X14 phone-stand software
   is automated-validation complete; physical fit and stability remain external.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10

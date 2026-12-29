@@ -33,12 +33,39 @@ the assertion is updated and the complete local service suite passes. The
 other four hosted checks on that head passed. No real inference, slicer or
 physical acceptance is claimed.
 
-Current local base is `6591444e63479678da1b5cf8b05d9a8f4ef69ebe`, protected by
+The source increment was committed as `6820a2c` and is protected by
+`refs/codex/recovery-stageb-p21-multiline-labels`. Its published base
+`6591444e63479678da1b5cf8b05d9a8f4ef69ebe` remains protected by
 `refs/codex/recovery-stageb-multiline-fonts`. A fresh `git ls-remote` attempt
-failed because github.com could not be resolved; cached origin and local refs
-both still point to 6591444, so live remote sync must be confirmed before
-publication. The prior `create_blob` denial was not retried. No user data or
-generated artifacts were staged.
+failed because github.com could not be resolved; cached origin remains at
+6591444, so live remote sync must be confirmed before publication. The prior
+`create_blob` denial was not retried. No user data or generated artifacts were
+staged.
+
+## Stage B X10 SVG profile guidance — 2026-12-29
+
+The X10 spacer editor now accurately describes the existing SVG profile
+contract: one closed outer contour and one to four circular bores, matching
+the nominal bore plus diametral clearance, with at least 0.8 mm radial wall.
+It also explains that SVG profiles cannot be combined with the optional flange
+and that the profile is scaled to the selected width. The template remains
+partially implemented; STEP input and physical fit remain open.
+
+Outgoing tracked inventory: `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `docs/PROGRESS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`, and this review.
+Automated validation passed: `npm test -- --run src/StudioWorkspace.test.tsx`
+reported 23/23; `npm run build` passed with existing OCCT browser
+externalization and large-chunk warnings; `git diff --check` passed. The
+existing four-bore service regression remains covered by the full local
+Studio suite at the preceding P21 checkpoint (299/299).
+
+The X10 workspace change follows committed P21 source checkpoint `6820a2c`,
+protected by `refs/codex/recovery-stageb-p21-multiline-labels`. The most recent
+confirmed remote is still `6591444`; a fresh remote query failed because
+github.com could not be resolved. Untracked user artifacts and pytest output
+remain unstaged. No publication or PR update is claimed for these local
+changes.
 
 ## Stage B T54 mirrored hand stamp — 2026-12-28
 
