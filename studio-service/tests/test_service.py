@@ -3801,6 +3801,22 @@ def test_svg_closed_shape_strokes_create_bounded_outline_meshes(tmp_path):
     polygon = read_polygons(source)
     assert len(polygon) == 2
 
+    source.write_text(
+        '<svg viewBox="0 0 20 20"><style>.dash { stroke: black; stroke-width: 1; '
+        'stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20% 10%; '
+        'stroke-dashoffset: 5%; }</style>'
+        '<rect class="dash" fill="none" width="10" height="8"/></svg>',
+        encoding="utf-8")
+    dashed = read_polygons(source)
+    assert len(dashed) == 6
+    assert all(len(contour) >= 4 for contour in dashed)
+
+    source.write_text(
+        '<svg><rect fill="none" stroke="black" stroke-width="2" '
+        'stroke-dasharray="100 100" width="10" height="8"/></svg>',
+        encoding="utf-8")
+    assert len(read_polygons(source)) == 2
+
     for shape in (
         '<circle cx="5" cy="5" r="4" fill="none" stroke="black" stroke-width="2"/>',
         '<ellipse cx="5" cy="5" rx="5" ry="3" fill="none" stroke="black" '
@@ -3811,10 +3827,29 @@ def test_svg_closed_shape_strokes_create_bounded_outline_meshes(tmp_path):
         source.write_text(f'<svg>{shape}</svg>', encoding="utf-8")
         assert len(read_polygons(source)) == 2
 
+    for shape in (
+        '<rect width="10" height="8"',
+        '<circle cx="5" cy="5" r="4"',
+        '<ellipse cx="5" cy="5" rx="5" ry="3"',
+        '<path d="M0,0 L12,0 L12,8 L0,8 Z"',
+        '<polygon points="0,0 12,0 12,8 0,8"',
+    ):
+        source.write_text(
+            f'<svg>{shape} fill="none" stroke="black" stroke-width="1" '
+            'stroke-dasharray="3 3"/></svg>', encoding="utf-8")
+        assert 1 <= len(read_polygons(source)) <= 16
+
     for svg, reason in (
         ('<svg><rect width="10" height="8" stroke="black"/></svg>', "fill=none"),
-        ('<svg><circle r="5" fill="none" stroke="black" '
-         'stroke-dasharray="2 2"/></svg>', "Dashed closed SVG strokes"),
+        ('<svg><circle r="5" fill="none" stroke="black" stroke-width="2" '
+         'stroke-linecap="round" stroke-dasharray="4 2"/></svg>',
+         "dash gaps must exceed stroke width"),
+        ('<svg><rect width="10" height="8" fill="none" stroke="black" '
+         'stroke-width="2" stroke-dasharray="4 2"/></svg>',
+         "dash gaps must exceed stroke width"),
+        ('<svg><rect width="100" height="100" fill="none" stroke="black" '
+         'stroke-width="0.5" '
+         'stroke-dasharray="1 1"/></svg>', "16-contour limit"),
         ('<svg><rect width="10" height="8" fill="none" stroke="black" '
          'stroke-linejoin="arcs"/></svg>', "line join"),
         ('<svg><polygon fill="none" stroke="black" points="0,0 10,10 0,10 10,0"/></svg>',
@@ -3825,7 +3860,8 @@ def test_svg_closed_shape_strokes_create_bounded_outline_meshes(tmp_path):
             read_polygons(source)
 
     valid_svg = ('<svg viewBox="0 0 20 20"><rect x="2" y="3" width="12" height="10" '
-                 'fill="none" stroke="black" stroke-width="2"/></svg>')
+                 'fill="none" stroke="black" stroke-width="2" stroke-dasharray="2 4" '
+                 'stroke-dashoffset="0"/></svg>')
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, valid_svg.encode())
         response = client.post("/v1/print/svg", headers=AUTH,
