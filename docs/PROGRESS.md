@@ -2,10 +2,13 @@
 
 ## Live checkpoint — 2026-12-28
 
-- **Branch/version:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest implementation `03361a4` (T54 contour and point editing); published
-  sync checkpoint `eeefb38` is synchronized with the remote. User-owned
-  untracked `artifacts/` remains untouched and excluded.
+- **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`;
+  latest tested implementation `ffd7249` (T54 mirrored hand stamp). Local is
+  one implementation commit ahead of cached `origin/codex/meshory-development`
+  at `6511440`; a fresh fetch is required before publication. Draft PR #1 last
+  recorded head `6511440`, remains open/draft/unmerged. The GitHub `create_blob`
+  denial remains in force. User-owned untracked `artifacts/` and task-local
+  `.pytest-tmp/` are excluded and untouched by commits.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline and production acceptance remain
   separate.
@@ -13,27 +16,34 @@
   classifications remain mutually exclusive: 76 not started, 1 partial, 15
   automated-validation complete, 0 functionally complete without automated
   validation and 0 externally accepted. Subtotals: reference 75 not started,
-  2 automated; additional 1 not started, 1 partial, 13 automated. Shared
-  engines: 2 not started, 11 partial, 1 automated-validation complete. T54
-  and T55 are tool-register partials outside the 92 template rows. Stage B
-  functional estimate remains about 26%; overall functional estimate about
-  45%. Acceptance and release estimates are tracked separately.
-- **Latest validation:** full Studio service suite `260 passed in 498.83s`
-  with a short workspace-local pytest temp root; full Vitest `162/162`;
-  `npm run build` passed with existing OCCT browser externalization and large
--  chunk warnings; `npm run check:ipc` passed (178 registered commands, 151
-  literal frontend commands, 213 literal payloads, 26 typed-helper payloads,
-  no unresolved dynamic calls). Full Cargo validation passed 227 Rust unit
-  tests plus one event-bus integration test; 8 environment/benchmark-gated
-  tests were ignored. `npm run cargo:fmt` and `git diff --check` passed.
-- **Current task:** T54 now provides parser-validated contour previews,
-  contour moves, point edits and safe polygon-only SVG copies alongside
-  stencil, keychain and raised plaque output. T54 remains partial because
-  stamp composition and slicer/physical acceptance remain open. T55 remains
-  partial pending learned depth estimation and slicer acceptance. X03's
-  licensed font selection and X14's automated phone-stand checks are complete;
-  device/connector fit, stability and slicer acceptance remain external. X10
-  STEP input still lacks validated analytic-profile provenance.
+  2 automated; additional 1 not started, 1 partial, 13 automated. The separate
+  60-tool register is 45 not started, 14 partial and 1 automated-validation
+  complete (T54); T55 remains partial. Shared engines: 2 not started, 11
+  partial, 1 automated-validation complete. Stage B functional estimate stays
+  about 26%; overall functional estimate about 45%. External acceptance and
+  release estimates are tracked separately.
+- **Latest validation:** full Studio service suite `262 passed in 511.69s`
+  before the final bridge guard; post-guard stamp/raster and plaque service
+  regressions passed `2/2` and `1/1`, and recovered X12 relative-unit/CSS-class
+  tests passed `3/3`. Full Vitest `164/164`; `npm run build` passed with the
+  existing OCCT browser externalization and large-chunk warnings;
+  `npm run check:ipc` passed (178 registered commands, 151 literal frontend
+  commands, 213 literal payloads, 26 typed-helper payloads, no unresolved
+  dynamic calls). Full Cargo validation passed 229 Rust tests plus one
+  event-bus integration test; 8 environment/benchmark-gated tests were
+  ignored. `npm run cargo:fmt` and `git diff --check` passed.
+- **Current task:** T54 now produces closed STL/3MF stencil, keychain, plaque
+  and horizontally mirrored stamp meshes from SVG or PNG/JPEG; the stamp head,
+  raised face and centered handle form one fused component. Backed plaque and
+  stamp requests reject island bridges. Bounded SVG source/contour editing,
+  feature-width checks and source preservation are covered by local tests.
+  T54's automated validation is complete; slicer, physical impression and
+  printer acceptance remain open. X12's existing relative units and restricted
+  class CSS were recovered and focused tests passed `3/3`. X03's licensed font
+  selection and X14's automated phone-stand checks are already implemented;
+  their external checks remain separate. Next P1 work: assess a licensed,
+  executable path for the unimplemented X08 photo-bust workflow and continue
+  the remaining partial template work.
 - **Cargo artifacts:** `src-tauri` totals `11.02 GiB`; it contains the only
   Cargo target directory, also `11.02 GiB` before and after validation: debug
   `8.16 GiB`, release `2.85 GiB`, debug incremental `0.94 GiB`, debug deps
@@ -44,18 +54,19 @@
   configurable `10 GiB` target and below the `15 GiB` cleanup-review threshold.
   Routine Cargo validation used reduced debug symbols and disabled
   incremental compilation. No cleanup was run.
-- **Recovery:** the contour editor commit is protected at
-  `refs/codex/recovery-stageb-t54-contour-editor` (`03361a4`). The plaque
+- **Recovery:** the stamp implementation commit is protected at
+  `refs/codex/recovery-stageb-t54-stamp` (`ffd7249`). The contour editor commit
+  is protected at `refs/codex/recovery-stageb-t54-contour-editor` (`03361a4`). The plaque
   checkpoint remains protected at `refs/codex/recovery-stageb-t54-plaque`
   (`856cd52`). The earlier T54 editor is protected
   at `refs/codex/recovery-stageb-t54-svg-editor` (`0e18fc9`), keychain at
   `refs/codex/recovery-stageb-t54-keychain` (`f7be99c`), and base T54 at
   `refs/codex/recovery-stageb-t54` (`58908b5`). X12 CSS/relative units and
   prior X14/font checkpoints remain in their existing recovery refs.
-- **Next tasks:** add a bounded, mirrored T54 stamp composition using the
-  existing SVG and Manifold engines; then select the next partial workflow
-  that can advance through a shared capability. Continue the reference and
-  additional template registers after each tested increment.
+- **Next tasks:** evaluate public, license-compatible engines for X08 photo
+  busts; implement the next executable gap with reusable image-to-geometry
+  capability. Continue the reference and additional template registers after
+  each tested increment.
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
   signing and installer acceptance remain unvalidated. Hosted Windows
   validation run `52411956906` and Dependency audit run `52411956920` are in

@@ -1,5 +1,47 @@
 # GitHub synchronization review
 
+## Stage B T54 mirrored hand stamp — 2026-12-28
+
+T54 now builds a horizontally mirrored stamp impression from bounded SVG or
+raster line art, fuses the raised contours to a rectangular head and centered
+handle, and reports the mirror axis, face footprint, relief and total height.
+SVG and raster jobs produce closed STL/3MF with one fused component. Plaque and
+stamp requests reject island bridges in the UI, Tauri bridge and service
+schemas so an optional bridge cannot add unintended raised relief. Source
+artwork remains unchanged. T54's automated validation is complete; slicer,
+physical impression and print-fit acceptance remain open. The X12 relative
+unit and restricted CSS-class implementation already present in the branch
+was revalidated during this increment.
+
+Outgoing tracked files: `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`,
+`studio-service/meshory/api.py`, `studio-service/meshory/print_gallery.py`,
+`studio-service/meshory/queue.py`, `studio-service/meshory/svg_extrude.py`,
+`studio-service/tests/test_service.py`, `docs/AI-STUDIO-ARCHITECTURE.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`, and
+`docs/STAGE-B-COMPLETION.md`. The committed file inventory contained no
+private-key or GitHub-token patterns. Untracked `artifacts/` and
+`.pytest-tmp/` were not staged or modified.
+
+Validation passed: full Studio service suite `262 passed in 511.69s` before
+the final bridge guard; after that guard, SVG/raster stamp cases passed `2/2`,
+the plaque service regression passed `1/1`, and recovered X12 relative-unit/
+CSS-class cases passed `3/3`. Full Vitest passed `164/164`; `npm run build`
+passed with existing OCCT browser externalization and large-chunk warnings;
+`npm run check:ipc` passed with 178 registered commands, 151 literal frontend
+commands, 213 literal payloads, 26 typed-helper payloads and no unresolved
+dynamic calls. Full Cargo validation passed `229 passed; 8 ignored`, plus the
+event-bus integration test. `npm run cargo:fmt` and `git diff --check` passed.
+Cargo target usage was `11.02 GiB` before and after, below the `15 GiB`
+cleanup-review threshold; no cleanup was run.
+
+Source commit `ffd7249` (`feat(studio): add mirrored T54 hand stamps`) is
+protected by `refs/codex/recovery-stageb-t54-stamp`. Local branch is one
+implementation commit ahead of cached remote head `6511440`; a fresh fetch and
+divergence review are required before publication. Draft PR #1 last recorded
+head `6511440` and remains open/draft/unmerged. The prior denied GitHub
+`create_blob` action was not retried.
+
 ## Stage B T54 bounded contour editor — 2026-12-28
 
 T54 now has a bounded local-worker SVG preview that returns parser-derived
