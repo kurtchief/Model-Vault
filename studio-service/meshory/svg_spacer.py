@@ -41,37 +41,47 @@ def _segment_distance(point, start, end):
 def inspect_svg_spacer_profile(source: Path, outer_diameter: float,
                                nominal_bore: float, clearance: float,
                                cancelled=lambda: False):
-    """Require one enclosing profile and a near-circular, dimensioned bore."""
+    """Require one enclosing outline and up to four dimensioned circular bores."""
     if cancelled():
         raise Cancelled()
     polygons = normalized_polygons(source, outer_diameter, cancelled)
-    if len(polygons) != 2:
-        raise ValueError("SVG spacer profile needs one outer contour and one bore")
+    if not 2 <= len(polygons) <= 5:
+        raise ValueError("SVG spacer profile needs one outer contour and one to four bores")
     _, depths = _contour_depths(polygons)
-    if sorted(depths) != [0, 1]:
-        raise ValueError("SVG spacer bore must be enclosed by the outer contour")
+    if sorted(depths) != [0] + [1] * (len(polygons) - 1):
+        raise ValueError("SVG spacer bores must be separate holes inside the outer contour")
     outer = polygons[depths.index(0)]
-    bore = polygons[depths.index(1)]
-    center = _centroid(bore)
-    radii = [math.dist(center, point) for point in bore]
-    radius = sum(radii) / len(radii)
-    if radius <= 0 or max(abs(value - radius) for value in radii) / radius > 0.035:
-        raise ValueError("SVG spacer bore must be circular within 3.5 percent")
     target_bore = nominal_bore + clearance
-    measured_bore = 2 * radius
     tolerance = max(0.05, target_bore * 0.015)
-    if abs(measured_bore - target_bore) > tolerance:
-        raise ValueError("SVG bore diameter must match nominal bore plus clearance")
-    radial_wall = min(_segment_distance(center, outer[i], outer[(i + 1) % len(outer)])
-                      for i in range(len(outer))) - radius
-    if radial_wall < 0.8:
-        raise ValueError("SVG spacer needs at least 0.8 mm of radial wall around its bore")
+    bores = []
+    for bore in (polygons[index] for index, depth in enumerate(depths) if depth == 1):
+        center = _centroid(bore)
+        radii = [math.dist(center, point) for point in bore]
+        radius = sum(radii) / len(radii)
+        if radius <= 0 or max(abs(value - radius) for value in radii) / radius > 0.035:
+            raise ValueError("Each SVG spacer bore must be circular within 3.5 percent")
+        measured_bore = 2 * radius
+        if abs(measured_bore - target_bore) > tolerance:
+            raise ValueError("Each SVG bore diameter must match nominal bore plus clearance")
+        radial_wall = min(_segment_distance(center, outer[i], outer[(i + 1) % len(outer)])
+                          for i in range(len(outer))) - radius
+        if radial_wall < 0.8:
+            raise ValueError("SVG spacer needs at least 0.8 mm of radial wall around every bore")
+        bores.append((center, radius, radial_wall, measured_bore))
+    for index, (center, radius, _, _) in enumerate(bores):
+        for other_center, other_radius, _, _ in bores[index + 1:]:
+            if math.dist(center, other_center) < radius + other_radius + 1.6:
+                raise ValueError("SVG spacer bores need at least 1.6 mm of material between them")
     if cancelled():
         raise Cancelled()
+    radial_wall = min(bore[2] for bore in bores)
     return {
         "profile_width_mm": outer_diameter,
         "profile_depth_mm": max(point[1] for point in outer) - min(point[1] for point in outer),
-        "bore_diameter_mm": measured_bore,
+        "bore_diameter_mm": sum(bore[3] for bore in bores) / len(bores),
+        "bore_count": len(bores),
+        "bore_diameters_mm": [bore[3] for bore in bores],
+        "bore_centers_mm": [list(bore[0]) for bore in bores],
         "minimum_radial_wall_mm": radial_wall,
     }
 
@@ -99,6 +109,9 @@ def create_svg_spacer(recipe: dict, source: Path, destination: Path,
         "fit_check": "dimension_only",
         "nominal_bore_mm": recipe["nominal_bore"],
         "bore_diameter_mm": inspection["bore_diameter_mm"],
+        "bore_count": inspection["bore_count"],
+        "bore_diameters_mm": inspection["bore_diameters_mm"],
+        "bore_centers_mm": inspection["bore_centers_mm"],
         "target_bore_diameter_mm": bore,
         "radial_wall_mm": inspection["minimum_radial_wall_mm"],
         "diametral_clearance_mm": recipe["clearance"],

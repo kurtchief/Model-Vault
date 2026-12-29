@@ -3839,7 +3839,8 @@ def test_svg_spacer_profile_is_bounded_closed_and_preserved(tmp_path):
 
     svg_bytes = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">'
                  b'<rect x="0" y="0" width="120" height="80"/>'
-                 b'<circle cx="15" cy="40" r="10"/></svg>')
+                 b'<circle cx="15" cy="40" r="10"/><circle cx="45" cy="40" r="10"/>'
+                 b'<circle cx="75" cy="40" r="10"/><circle cx="105" cy="40" r="10"/></svg>')
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, svg_bytes)
         recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
@@ -3856,6 +3857,10 @@ def test_svg_spacer_profile_is_bounded_closed_and_preserved(tmp_path):
         assert fit["profile_depth_mm"] == pytest.approx(24)
         assert fit["target_bore_diameter_mm"] == pytest.approx(6)
         assert fit["bore_diameter_mm"] == pytest.approx(6, abs=0.03)
+        assert fit["bore_count"] == 4
+        assert len(fit["bore_diameters_mm"]) == len(fit["bore_centers_mm"]) == 4
+        assert sorted(center[0] for center in fit["bore_centers_mm"]) == pytest.approx(
+            [4.5, 13.5, 22.5, 31.5])
         assert fit["radial_wall_mm"] == pytest.approx(1.5, abs=0.04)
         assert fit["overall_envelope_mm"] == pytest.approx([36,24,8])
         check = client.post("/v1/jobs", headers=AUTH, json={
@@ -3895,6 +3900,10 @@ def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
                                       b'<rect x="80" y="20" width="10" height="10"/></svg>')
         assert client.post("/v1/print/primitives", headers=AUTH,
                            json={**recipe,"profile_svg_sha256":three_contours}).status_code == 422
+        close_bores = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/>'
+                                   b'<circle cx="15" cy="40" r="10"/><circle cx="30" cy="40" r="10"/></svg>')
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"profile_svg_sha256":close_bores}).status_code == 422
         no_bore = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/></svg>')
         assert client.post("/v1/print/primitives", headers=AUTH,
                            json={**recipe,"profile_svg_sha256":no_bore}).status_code == 422
@@ -3903,6 +3912,13 @@ def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
         assert client.post("/v1/print/primitives", headers=AUTH,
                            json={**recipe,"profile_svg_sha256":valid_profile,
                                  "flange_diameter":44}).status_code == 422
+        too_many_bores = upload(client, b'<svg viewBox="0 0 120 80"><rect width="120" height="80"/>'
+                                      b'<circle cx="12" cy="40" r="6"/><circle cx="36" cy="40" r="6"/>'
+                                      b'<circle cx="60" cy="40" r="6"/><circle cx="84" cy="40" r="6"/>'
+                                      b'<circle cx="108" cy="40" r="6"/></svg>')
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**recipe,"outer_diameter":60,
+                                 "profile_svg_sha256":too_many_bores}).status_code == 422
         oversized = upload(client, b"<svg/>" + b" " * (256 * 1024))
         assert client.post("/v1/print/primitives", headers=AUTH,
                            json={**recipe,"profile_svg_sha256":oversized}).status_code == 413
