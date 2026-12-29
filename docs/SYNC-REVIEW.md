@@ -3791,3 +3791,42 @@ the outgoing files. Windows validation run `52470973094` was in progress and
 dependency audit run `52470973218` was queued at publication. PR #1 remains
 open, draft and unmerged. Untracked user `artifacts/` and `.pytest-tmp/` were
 not staged or modified.
+
+## Stage B X12 signed SVG dash offsets — 2026-12-29
+
+The restricted line-stroke subset now accepts signed `stroke-dashoffset`
+lengths through direct attributes, inline CSS and local class rules. The
+parser normalizes the offset into the repeated dash pattern, including
+negative values, following the [W3C SVG 1.1 stroke property
+definition](https://www.w3.org/TR/SVG11/painting.html). Offsets are bounded to
+±10000 user units; percentage values, multi-value offsets and unsupported
+stroke properties reject. An offset has no geometry effect when
+`stroke-dasharray` is `none`. Existing dash-length, contour-count, loop-work
+and cap-gap bounds remain in force.
+
+Validation: `.venv\Scripts\python.exe -m pytest -q tests\test_service.py -k
+svg` passed 23 tests with 159 deselected. Added exact positive `1` and
+negative `-1` phase-boundary checks through class CSS and inline style, plus
+offset bound/type rejection and `none` behavior. The service integration
+continues to export a bounded round-dash line as a closed manifold. Python
+compileall and `git diff --check` passed. The full Studio suite was not rerun
+for this parser increment.
+
+Candidate outgoing files:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/STAGE-B-COMPLETION.md
+docs/TEMPLATE-CATALOG.md
+studio-service/meshory/svg_extrude.py
+studio-service/tests/test_service.py
+```
+
+Commit `a81bc07` is protected by
+`refs/codex/recovery-stageb-x12-dash-offset`. It was pushed fast-forward from
+`0c2debd` after a fresh fetch found no remote-only commits; the reviewed file
+inventory contained no credential markers. Windows validation run
+`52472048907` and dependency audit run `52472048838` were in progress at this
+checkpoint. PR #1 remains open, draft and unmerged. Untracked user
+`artifacts/` and `.pytest-tmp/` were not staged or modified.
