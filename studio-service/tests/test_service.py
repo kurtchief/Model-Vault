@@ -2248,6 +2248,40 @@ def test_glb_batch_simplification_rejects_unsupported_attributes_and_bad_options
             "max_surface_deviation": 0.1}).status_code == 422
 
 
+def test_glb_simplification_preserves_rigid_scene_node_matrix():
+    from meshory.glb_geometry import simplify_glb_geometry
+
+    source, _ = _subdivided_cube_glb()
+    document, binary = _read_glb_chunks(source)
+    matrix = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 3, -4, 5, 1]
+    document["nodes"][0]["matrix"] = matrix
+    json_bytes = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * (-len(json_bytes) % 4)
+    source = (struct.pack("<4sII", b"glTF", 2,
+                          12 + 8 + len(json_bytes) + 8 + len(binary))
+              + struct.pack("<I4s", len(json_bytes), b"JSON") + json_bytes
+              + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+    output, report = simplify_glb_geometry(source, 0.1, lambda: False)
+    output_document, _ = _read_glb_chunks(output)
+    assert output_document["nodes"][0]["matrix"] == matrix
+    assert report["output_triangles"] < report["source_triangles"]
+
+    for invalid_matrix in (
+        [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        [1, 0, 0, 0.01, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    ):
+        document["nodes"][0]["matrix"] = invalid_matrix
+        json_bytes = json.dumps(document, separators=(",", ":")).encode("utf-8")
+        json_bytes += b" " * (-len(json_bytes) % 4)
+        invalid = (struct.pack("<4sII", b"glTF", 2,
+                               12 + 8 + len(json_bytes) + 8 + len(binary))
+                   + struct.pack("<I4s", len(json_bytes), b"JSON") + json_bytes
+                   + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+        with pytest.raises(ValueError, match="rigid, unscaled"):
+            simplify_glb_geometry(invalid, 0.1, lambda: False)
+
+
 def test_mesh_edits_preserve_source_and_fill_triangular_boundary(tmp_path):
     vertices = [(0,0,0), (1,0,0), (0,1,0), (0,0,1)]
     faces = [(0,2,1), (0,1,3), (0,3,2), (1,2,3)]

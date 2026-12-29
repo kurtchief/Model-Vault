@@ -5028,3 +5028,20 @@ inventory contained only the documented SVG implementation, its regression,
 and public project registers; diff checks were clean and no credential-shaped
 matches were found. PR #1 remains open/draft/unmerged and now points to this
 head. Windows validation and Dependency audit are running.
+## Stage B E15 rigid GLB node transforms — 2026-12-29
+
+Lossy GLB simplification now preserves finite rigid node matrices, including
+translation and rotation or reflection, while retaining the existing
+mesh-local movement tolerance. The matrix validator checks the homogeneous
+row and orthonormal linear columns; scaled and projective transforms continue
+to reject. The focused selection passed 3/3, covering simplification and
+deterministic output, per-member unsupported-attribute isolation, exact matrix
+preservation, and scale/perspective rejection. The current valid fixture uses
+a 90-degree rotation and translation. This is synthetic GLB evidence;
+material, texture, animation, broader viewer interoperability and external
+acceptance remain open.
+
+Changed files: `studio-service/meshory/glb_geometry.py`,
+`studio-service/tests/test_service.py`, `docs/STAGE-B-COMPLETION.md`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, and `docs/MESH-PROCESSING-ENGINES.md`.
+No user files or generated artifacts are part of the increment.

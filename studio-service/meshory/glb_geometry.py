@@ -24,6 +24,27 @@ _MAX_INDICES_PER_GLB = 2_000_000
 _MAX_ATTRIBUTES_PER_PRIMITIVE = 16
 
 
+def _is_rigid_node_matrix(matrix):
+    """Return whether a glTF column-major matrix is a finite isometry."""
+    if (not isinstance(matrix, list) or len(matrix) != 16
+            or any(type(value) not in (int, float) or not math.isfinite(value)
+                   for value in matrix)):
+        return False
+    tolerance = 1e-6
+    if (any(abs(matrix[index]) > tolerance for index in (3, 7, 11))
+            or abs(matrix[15] - 1) > tolerance):
+        return False
+    columns = [tuple(matrix[column * 4 + row] for row in range(3))
+               for column in range(3)]
+    for first in range(3):
+        for second in range(3):
+            dot = sum(columns[first][axis] * columns[second][axis]
+                      for axis in range(3))
+            if abs(dot - (1 if first == second else 0)) > tolerance:
+                return False
+    return True
+
+
 def _unique_keys(pairs):
     result = {}
     for key, value in pairs:
@@ -403,13 +424,8 @@ def simplify_glb_geometry(data: bytes, max_surface_deviation: float, cancelled) 
                     or any(type(value) not in (int, float) or not math.isfinite(value)
                            or value != 1 for value in scale)):
                 raise ValueError("Lossy GLB simplification requires unit scene-node scales")
-        if "matrix" in node:
-            matrix = node["matrix"]
-            identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-            if (not isinstance(matrix, list) or len(matrix) != 16
-                    or any(type(value) not in (int, float) or not math.isfinite(value)
-                           for value in matrix) or matrix != identity):
-                raise ValueError("Lossy GLB simplification requires identity scene-node matrices")
+        if "matrix" in node and not _is_rigid_node_matrix(node["matrix"]):
+            raise ValueError("Lossy GLB simplification requires rigid, unscaled scene-node matrices")
         if "mesh" in node and (type(node["mesh"]) is not int or not 0 <= node["mesh"] < len(meshes)):
             raise ValueError("GLB node references an invalid mesh")
 
