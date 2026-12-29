@@ -955,20 +955,19 @@ Real-part, slicer and physical fit acceptance remain open.
 ## X10 oblique STEP bore axis estimation, 2026-12-29
 
 For profiles that do not pass the exact cardinal-axis checks, X10 clusters
-bounded unique triangle-normal directions and estimates a candidate axis with
-a deterministic 3×3 symmetric eigensolver. It caps the normal set at 50,000
+bounded unique triangle-normal directions and estimates a dominant axis with a
+deterministic 3×3 symmetric eigensolver. It caps the normal set at 50,000
 directions and rejects weak confidence (smallest-to-middle eigenvalue ratio
-above 0.25). The candidate is accepted only if the existing two end-opening
-and five interior section checks find stable circular through-bores with
-adequate walls and requested clearance. The estimated transform is then used
-for the exported geometry.
+above 0.25). It also samples at most 128 representative directions and ranks
+up to eight competing axis hypotheses from pairwise normal cross products.
+Each hypothesis is checked by the existing bore analyzer; only a unique result
+with two end openings and five stable interior circular sections is exported.
+Multiple passing candidates remain ambiguous.
 
-Focused X10 spacer tests passed 14/14 (193 deselected, 31.66s), including an
-oblique bore through a rectangular profile and a no-axis control. The
-full-service 205/205 result belongs to the preceding cardinal-axis checkpoint;
-the complete service suite was not rerun for this increment. The converter
-remained mocked, so no real STEP file or OpenCascade conversion was exercised.
-Source and tests are committed as `d355db3`, protected by
-`refs/codex/recovery-stageb-x10-oblique-axis`, and published with docs
-checkpoint `ce384cb` by normal fast-forward. Sync-state docs are in `93ae8af`,
-protected by `refs/codex/recovery-stageb-x10-oblique-published`.
+Focused X10 spacer tests passed 15/15 (193 deselected, 32.65s). They include
+an oblique bore through a rectangular profile, a no-axis control and a rotated
+composite whose exterior contains two cylindrical axes. The full-service
+205/205 result belongs to the preceding cardinal-axis checkpoint; the full
+service suite was not rerun for competing-axis work. The converter remained
+mocked, so no real STEP file or OpenCascade conversion was exercised. Source/test commit `36b0499` is protected by
+`refs/codex/recovery-stageb-x10-competing-axis`; docs are pending.

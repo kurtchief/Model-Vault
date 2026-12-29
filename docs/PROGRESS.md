@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `93ae8af`; X10 source/test commit `d355db3` and docs checkpoint
-  `ce384cb` have recovery refs. The branch was fetched and fast-forwarded with
-  no remote-only commits. PR #1 remains open, draft and unmerged; its body was
-  refreshed for `93ae8af`. GitHub returned no push runs and pending combined
-  status with zero reported statuses. Hosted checks for `7052e0d` were not returned.
+  Published head `5362616`; X10 source/test commit `36b0499` is local and
+  protected by `refs/codex/recovery-stageb-x10-competing-axis`. Register updates
+  are pending commit. PR #1 remains open, draft and unmerged; its body was
+  refreshed for `5362616`. GitHub returned no push runs and pending combined
+  status with zero reported statuses for that head.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -18,24 +18,24 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 detects cardinal circular through-bores and now
-  estimates oblique axes from bounded face-normal clusters. Only a unique axis
-  with five consistent interior sections and two open ends is measured and
-  reoriented; the inspected solid is exported. Non-circular/ambiguous profiles
-  and external fit acceptance remain open. P22 has an optional TripoSR generation path with synthetic
-  provider validation; real inference is unverified. X12 relative units and
+- **Latest increment:** X10 now ranks up to eight oblique axis candidates from
+  a bounded face-normal sample in addition to the cardinal checks. A candidate
+  must pass both end openings and five consistent interior sections before it
+  is exported; multiple passing axes remain ambiguous. P22 has an optional
+  TripoSR generation path with synthetic provider validation; real inference
+  is unverified. X12 relative units and
   restricted fill CSS, the reusable licensed font path for X03 and peers, and
   X14 stand/cable-channel geometry are implemented and automated-tested.
-- **Latest validation:** the complete X10 spacer selection passed 14/14
-  (193 deselected, 31.66s), including oblique rectangular-profile normal-axis
-  inference, cardinal/oblique synthetic exports, cancellation, SVG and flange
-  regressions. The preceding cardinal checkpoint passed the full Studio service
-  suite 205/205; the full service and Cargo suites were not rerun for this
-  oblique-axis increment. No external STEP conversion was exercised.
-- **Current task:** continue the X10 competing-axis interpretation gap, then
-  proceed to the next remaining Stage B functional requirement.
-- **Next major tasks:** improve X10 behavior for multiple competing axes and
-  section limits; continue shared-engine consumers and remaining templates;
+- **Latest validation:** the X10 spacer selection passed 15/15 (193 deselected,
+  32.65s), including cardinal and oblique exports, rectangular-profile axis
+  inference, competing-axis candidates, cancellation, SVG and flange cases.
+  The preceding cardinal checkpoint passed the full Studio service suite
+  205/205; the full service and Cargo suites were not rerun for this increment.
+  STEP conversion remained mocked.
+- **Current task:** commit and publish the X10 competing-axis register updates,
+  then continue with non-circular STEP profile behavior or another Stage B P1 gap.
+- **Next major tasks:** improve X10 non-circular section analysis and limits;
+  continue shared-engine consumers and remaining templates;
   keep real inference, slicer and physical acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
   Representative slicer/physical, installer, network-share, reparse-point,

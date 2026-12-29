@@ -4863,3 +4863,28 @@ no push workflow runs and pending combined status with zero reported statuses.
 Sync-state commit `93ae8af` and docs ref
 `refs/codex/recovery-stageb-x10-oblique-published` record that result. No
 generated pytest or user artifacts were staged.
+
+
+## X10 competing bore-axis candidates — 2026-12-29
+
+The normal-based X10 detector now generates and ranks up to eight competing
+axis hypotheses from a deterministic sample capped at 128 representatives. A
+unique candidate must still pass two end-opening and five interior section
+checks. Multiple candidates that pass remain explicitly ambiguous.
+
+Validation from `studio-service/`:
+
+- `.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k "spacer" --basetemp=.pytest-x10-competing-axis-focused` passed 15/15 (193 deselected, 32.65s).
+- A rotated synthetic composite with two cylindrical exterior axes retains
+  both hypotheses; a separate rectangular-profile bore test confirms the
+  inferred oblique axis and a plain box yields no axis.
+- The STEP converter remained mocked. The preceding cardinal checkpoint passed
+  the full Studio suite 205/205; it was not rerun for this change. Physical
+  fit, slicer, and real STEP conversion remain unverified.
+
+The implementation and tests are `studio-service/meshory/step_spacer.py` and
+`studio-service/tests/test_service.py`. Register changes are recorded in the
+requirements, catalog, engine, Stage B completion, audit and progress files.
+Source/test commit `36b0499` is protected by
+`refs/codex/recovery-stageb-x10-competing-axis`. Existing pytest output and
+user artifacts remain unstaged; docs and publication are pending.
