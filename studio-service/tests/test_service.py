@@ -6057,7 +6057,7 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
             {"shape":"dice_tray", "theme":"unsupported"},
             {"shape":"dice_tray", "theme_prompt":""},
             {"shape":"dice_tray", "theme_prompt":"a mysterious fantasy design"},
-            {"shape":"dice_tray", "theme_prompt":"waves, dragon scales and runes"},
+            {"shape":"dice_tray", "theme_prompt":"waves, dragon scales, runes and castle bricks"},
             {"shape":"dice_tray", "theme":"panel", "theme_prompt":"dragon scales"},
             {"shape":"dice_tray", "theme_prompt":"dragon\nscales"},
             {"shape":"dice_tray", "theme_prompt":"a" * 161},
@@ -6125,10 +6125,10 @@ def test_dice_tray_prompt_resolves_bounded_wall_motif_and_preserves_description(
     assert report["style"] == "wave" and report["theme_prompt"] == "wavy ocean current"
 
 
-def test_dice_tray_prompt_combines_two_bounded_motif_families_reproducibly(tmp_path):
+def test_dice_tray_prompt_combines_three_bounded_motif_families_reproducibly(tmp_path):
     from meshory.print_primitives import DiceTray, create_primitive
 
-    prompt = "Dragon scales with ocean waves"
+    prompt = "Dragon scales with ocean waves and runic sigils"
     recipe = DiceTray(shape="dice_tray", width=100, depth=80, height=16,
                       wall_mm=2, compartments_x=1, compartments_y=1,
                       theme_prompt=prompt).model_dump(mode="json")
@@ -6137,9 +6137,10 @@ def test_dice_tray_prompt_combines_two_bounded_motif_families_reproducibly(tmp_p
     first = create_primitive(recipe, first_path, lambda _: None, lambda: False)
     second = create_primitive(recipe, second_path, lambda _: None, lambda: False)
     geometry = first["fit_report"]["theme_geometry"]
-    assert geometry["style"] == "scales+wave"
+    assert geometry["style"] == "rune+scales+wave"
     assert geometry["theme_prompt"] == prompt
-    assert [motif["style"] for motif in geometry["motif_families"]] == ["scales", "wave"]
+    assert [motif["style"] for motif in geometry["motif_families"]] == [
+        "rune", "scales", "wave"]
     assert geometry["feature_count"] == sum(
         motif["feature_count"] for motif in geometry["motif_families"])
     assert geometry["feature_count"] > 0
@@ -6153,8 +6154,9 @@ def test_dice_tray_prompt_combines_two_bounded_motif_families_reproducibly(tmp_p
         job = wait_for(client, response.json()["id"], timeout_seconds=120)
         assert job["status"] == "completed", job["error"]
         report = job["result"]["fit_report"]["theme_geometry"]
-        assert report["style"] == "scales+wave"
-        assert [motif["style"] for motif in report["motif_families"]] == ["scales", "wave"]
+        assert report["style"] == "rune+scales+wave"
+        assert [motif["style"] for motif in report["motif_families"]] == [
+            "rune", "scales", "wave"]
         assert client.get("/v1/artifacts/" + job["result"]["sha256"],
                           headers=AUTH).content.startswith(b"PK")
 

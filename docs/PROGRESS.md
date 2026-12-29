@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `c003630`; local X03 recovery evidence is being recorded.
-  PR #1 remains open, draft and unmerged. The latest published head had no
-  GitHub push workflows or reported status checks.
+  Published head `01cb21c`; P21 three-family implementation/tests/docs are in
+  progress locally. PR #1 remains open, draft and unmerged. The last published
+  head had no push workflows or reported status checks.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,17 +16,17 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 stable non-circular and mixed circular/polygon STEP
-  openings report typed section measurements without fit claims. X12 supports
-  solid filled closed-shape strokes through bounded 2D union; filled dashed
+- **Latest increment:** P21 deterministic theme prompts now compose up to three
+  recognized motif families within the existing cutter bound. X12 supports
+  solid filled closed-shape strokes through bounded 2D union; dashed filled
   strokes remain rejected after topology validation.
-- **Latest validation:** SVG-focused selection passed 28/28 (184 deselected,
-  50.37s). Shared licensed-font selection passed 6/6 (206 deselected,
-  16.94s). X10 spacer selection passed 18/18 (193 deselected, 31.34s). X14
-  phone-stand selection passed 5/5 (206 deselected, 9.85s). No full Studio
-  suite ran for these increments.
-- **Current task:** continue with the next unblocked shared-engine or template
-  requirement after X10/X12/X03/X14 work.
+- **Latest validation:** P21 theme selection passed 3/3 (209 deselected,
+  10.90s). SVG-focused selection passed 28/28 (184 deselected, 50.37s).
+  Shared licensed-font selection passed 6/6 (206 deselected, 16.94s). X10
+  spacer selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand
+  selection passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
+- **Current task:** finish the P21 checkpoint and continue with the next
+  unblocked shared-engine/template requirement.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.

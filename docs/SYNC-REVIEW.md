@@ -4973,3 +4973,11 @@ checks for this head. Filled dashed-stroke composition remains unsupported.
 Existing font consumers passed 6/6 focused tests (206 deselected, 16.94s),
 covering SVG contours, X03 nameplates, T28 font-to-3D, licensed catalog weights,
 multiline bounds, and accented glyph validation. No source edit was needed.
+
+## P21 three-family theme composition — 2026-12-29
+
+The bounded deterministic dice-tray theme resolver now supports up to three
+recognized motif families, retaining the 512-cutter cap and rejecting four or
+more. Focused theme tests passed 3/3 (209 deselected, 10.90s), including stable
+ordering and reproducible STL output. Unrestricted sculpted prompts remain
+outside this deterministic path.

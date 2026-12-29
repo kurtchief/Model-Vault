@@ -1049,3 +1049,17 @@ multiline limits, and accented glyph validation. Selection passed 6/6
 (206 deselected, 16.94s). Font licensing/provenance, selected-font glyph
 coverage, and closed geometry checks remain as implemented; native Bézier
 font outlines and unsupported glyphs remain outside scope.
+
+## P21 bounded three-family theme composition, 2026-12-29
+
+Dice-tray theme descriptions can now deterministically combine up to three
+recognized motif families in stable lexical order. Requests that resolve to
+four or more families, no supported family, or unsupported selectors still
+reject. The existing 512-cutter geometry limit applies across the composition;
+no generative inference is implied.
+
+Validation: `studio-service/.venv/Scripts/python.exe -m pytest -q
+tests/test_service.py -k "dice_tray_prompt or dice_tray_wall_themes"
+--basetemp=.pytest-p21-three-motifs-verified` passed 3/3 (209 deselected,
+10.90s). Tests cover each individual theme, deterministic three-family output,
+closed STL/3MF service behavior, and rejection of four recognized families.

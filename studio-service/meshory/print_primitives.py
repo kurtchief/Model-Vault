@@ -286,8 +286,8 @@ def resolve_dice_tray_theme(theme: str, prompt: str | None):
         if any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", normalized)
                for term in terms):
             matches.add(style)
-    if not matches or len(matches) > 2:
-        raise ValueError("Theme prompt must identify one or two supported motifs: brick, rune, panel, chevron, scales, wave or rivets")
+    if not matches or len(matches) > 3:
+        raise ValueError("Theme prompt must identify one to three supported motifs: brick, rune, panel, chevron, scales, wave or rivets")
     return "+".join(sorted(matches)), source_prompt
 
 
@@ -297,8 +297,9 @@ def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
                                            recipe.get("theme_prompt"))
     if "+" in theme:
         motifs = theme.split("+")
-        if len(motifs) != 2 or any(motif not in _DICE_TRAY_PROMPT_TERMS for motif in motifs):
-            raise ValueError("Dice-tray theme combinations support at most two recognized motifs")
+        if not 2 <= len(motifs) <= 3 or any(
+                motif not in _DICE_TRAY_PROMPT_TERMS for motif in motifs):
+            raise ValueError("Dice-tray theme combinations support at most three recognized motifs")
         cutters = []
         reports = []
         for motif in motifs:
