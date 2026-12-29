@@ -1717,14 +1717,18 @@ pub async fn studio_job_action(
     Ok(result)
 }
 
-fn studio_job_contains_lod_artifact(job: &Value, digest: &str) -> bool {
+fn studio_job_contains_workflow_stl_artifact(job: &Value, digest: &str) -> bool {
     job["request"]["operation"] == "workflow"
         && job["result"]["steps"].as_array().is_some_and(|steps| {
             steps.iter().any(|step| {
-                step["operation"] == "generate_lods"
-                    && step["result"]["lods"]
+                let result = &step["result"];
+                let direct_output = result["sha256"].as_str() == Some(digest)
+                    && result["format"].as_str().unwrap_or("stl") == "stl";
+                let lod_output = step["operation"] == "generate_lods"
+                    && result["lods"]
                         .as_array()
-                        .is_some_and(|levels| levels.iter().any(|level| level["sha256"] == digest))
+                        .is_some_and(|levels| levels.iter().any(|level| level["sha256"] == digest));
+                direct_output || lod_output
             })
         })
 }
@@ -1768,9 +1772,12 @@ pub async fn studio_export(
                 return Err("This job has no intermediate image".into());
             }
             let digest = if let Some(requested) = artifact_sha256.as_deref() {
-                if !valid_digest(requested) || !studio_job_contains_lod_artifact(&job, requested) {
+                if !valid_digest(requested)
+                    || !studio_job_contains_workflow_stl_artifact(&job, requested)
+                {
                     return Err(
-                        "The requested LOD output does not belong to this completed job".into(),
+                        "The requested intermediate STL does not belong to this completed workflow"
+                            .into(),
                     );
                 }
                 requested
@@ -3650,17 +3657,39 @@ mod tests {
     }
 
     #[test]
-    fn studio_export_only_accepts_lod_artifacts_listed_by_the_completed_workflow() {
+    fn studio_export_only_accepts_listed_intermediate_stl_outputs() {
         let digest = "a".repeat(64);
+        let obj_digest = "c".repeat(64);
+        let lod_digest = "d".repeat(64);
         let job = json!({"request":{"operation":"workflow"},"result":{"steps":[
-            {"operation":"generate_lods","result":{"lods":[{"sha256":digest}]}}
+            {"id":"repair","operation":"repair_stl","result":{"sha256":digest,"format":"stl"}},
+            {"id":"uv","operation":"blender_mesh","result":{"sha256":obj_digest,"format":"obj"}},
+            {"operation":"generate_lods","result":{"lods":[{"sha256":lod_digest}]}}
         ]}});
-        assert!(studio_job_contains_lod_artifact(&job, &digest));
-        assert!(!studio_job_contains_lod_artifact(&job, &"b".repeat(64)));
-        let unrelated = json!({"request":{"operation":"workflow"},"result":{"steps":[
+        assert!(studio_job_contains_workflow_stl_artifact(&job, &digest));
+        assert!(studio_job_contains_workflow_stl_artifact(&job, &lod_digest));
+        assert!(!studio_job_contains_workflow_stl_artifact(
+            &job,
+            &obj_digest
+        ));
+        assert!(!studio_job_contains_workflow_stl_artifact(
+            &job,
+            &"b".repeat(64)
+        ));
+        let direct_step = json!({"request":{"operation":"workflow"},"result":{"steps":[
             {"operation":"transform_stl","result":{"sha256":digest}}
         ]}});
-        assert!(!studio_job_contains_lod_artifact(&unrelated, &digest));
+        assert!(studio_job_contains_workflow_stl_artifact(
+            &direct_step,
+            &digest
+        ));
+        let not_workflow = json!({"request":{"operation":"transform_stl"},"result":{"steps":[
+            {"operation":"repair_stl","result":{"sha256":digest,"format":"stl"}}
+        ]}});
+        assert!(!studio_job_contains_workflow_stl_artifact(
+            &not_workflow,
+            &digest
+        ));
     }
 
     #[test]

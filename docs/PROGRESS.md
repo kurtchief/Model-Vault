@@ -3,15 +3,16 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published and synchronized head is `67727fc`; X10 source `7a842a0` and its
+  Published and synchronized head is `89f8abb`; X10 source `7a842a0` and its
   docs checkpoint are published. P22 source
   `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
   `add6988`, are published. P22 source is protected by
   `refs/codex/recovery-stageb-p22-token-maker` and
-  `refs/codex/recovery-stageb-x10-step-checkpoint`. P21 source commit
+  `refs/codex/recovery-stageb-x10-step-checkpoint` and X10 source is protected
+  by `refs/codex/recovery-stageb-x10-multibore`. P21 source commit
   `2ef02a9` is protected by `refs/codex/recovery-stageb-p21-motif-composition`;
   docs checkpoint `add6988` is published. PR #1 remains open, draft and
-  unmerged at `67727fc`. Windows validation run `52532097858` and
+  unmerged at `89f8abb`. Windows validation run `52532097858` and
   Dependency audit run `52532097933` passed for P22 head `533b5bc`.
   The workflow-run connector returned no X10 hosted runs; hosted validation is
   unverified here.
@@ -28,25 +29,26 @@
   validation complete, 0 Functionally complete without automated validation,
   and 0 External acceptance complete. Subtotals: reference 71/2/4 and
   additional 0/2/13 (not started/partial/automated). The 60-tool register is
-  45 not started, 14 partial and 1 automated. Shared engines are 2 not
+  44 not started, 15 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest increment:** X10 now estimates one to four circular STEP through-bores
-  across both end checks and five interior Z sections, reports centers and
-  per-bore diameter/axis/wall measurements, and rejects detected size mismatches.
-  Ambiguous, non-circular and section-changing geometry remains unverified.
-- **Latest validation:** focused X10 STEP selection passed 4/4 (194 deselected,
-  13.42s), including the locked single-bore STEP fixture and a maximum-four-bore
-  synthetic Manifold section fixture. Focused workspace tests passed 25/25 and
+- **Latest increment:** completed workflows now expose checked earlier STL step
+  outputs for save or import into the Model Library. Export verifies each
+  requested checksum belongs to the completed workflow; LOD outputs keep their
+  existing path. T41 is partial; OBJ/image previews and selected-step reruns
+  remain open.
+- **Latest validation:** focused workspace tests passed 26/26 and
   `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings. The complete service suite passed 198/198 in 478.09s before the
-  final stable-output-order correction; the final X10 selection passed again.
-- **Current task:** select the next highest-priority unblocked Stage B
-  requirement from the live register and begin implementation. X14 and X03
-  already have automated validation; X08 real inference remains
-  environment-dependent.
-- **Next major tasks:** improve STEP profile interpretation beyond aligned
-  circular bores, then continue remaining shared engines and templates.
+  warnings. Rust's job-scoped intermediate STL membership test passed 1/1
+  (242 filtered), and `cargo fmt --check` passed. X10's final focused selection
+  passed 4/4 and the preceding complete Studio service suite passed 198/198.
+- **Current task:** finish the workflow intermediate-output increment's
+  documentation, then review and publish it by normal fast-forward if
+  permitted. X14 and X03 already have automated validation; X08 real inference
+  remains environment-dependent.
+- **Next major tasks:** selected-step reruns and style profiles, then improve
+  STEP interpretation beyond aligned circular bores and continue shared engines
+  and templates.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

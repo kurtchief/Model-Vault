@@ -4565,8 +4565,8 @@ Validation evidence:
 - Focused `src/StudioWorkspace.test.tsx` passed 25/25. `npm run build` passed;
   Vite retained the existing OCCT browser-externalization and large-chunk
   warnings. Rust files were unchanged.
-- `git diff --check` passed. A common credential-marker scan remains part of
-  the pre-publication review.
+- `git diff --check` passed. The common credential-marker scan found no
+  matches in the outgoing diff.
 
 Outgoing tracked files:
 
@@ -4588,3 +4588,44 @@ connector returned no hosted runs for either X10 commit; hosted X10 validation
 is unverified here. User-owned `artifacts/`, `.pytest-tmp/`, and all prior
 pytest directories remain untouched and unstaged. The earlier GitHub
 `create_blob` denial was not retried.
+
+## Stage B B4/B13 checked intermediate workflow STL outputs — 2026-12-29
+
+The Processing Center now lists unique earlier STL outputs from completed
+workflow steps and offers a saved copy or import into the Model Library for
+inspection. The final output stays in its existing action, and LOD levels keep
+their existing export table. The Rust bridge accepts an intermediate digest
+only when it belongs to that completed workflow (including declared LOD
+artifacts), downloads it through the authenticated worker, enforces the
+64 MiB bound and verifies SHA-256 before save/import. OBJ, image previews,
+direct comparison and rerunning selected steps remain open. B4/B13 remain
+partial; T41 advances to partial. Template classifications are unchanged at
+71 not started / 4 partial / 17 automated. Tool classifications are 44 not
+started / 15 partial / 1 automated.
+
+Validation evidence:
+
+- Focused `src/StudioWorkspace.test.tsx` passed 26/26. Coverage verifies valid
+  unique STL intermediates are listed, while duplicate hashes, skipped nodes,
+  final outputs, LOD outputs and OBJ outputs are excluded from the new table.
+- Focused Rust membership test passed 1/1 (242 filtered), including direct
+  workflow STL outputs, LOD artifacts, non-STL rejection and unrelated-job
+  rejection. `cargo fmt --check` passed.
+- `npm run build` passed with the existing OCCT browser-externalization and
+  large-chunk warnings. No service code changed in this increment.
+- `git diff --check` passed. A common credential-marker scan remains part of
+  the pre-publication review.
+
+Outgoing tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/SYNC-REVIEW.md
+    src-tauri/src/studio.rs
+    src/StudioWorkspace.test.tsx
+    src/StudioWorkspace.tsx
+
+Source commit and publication review are pending. User-owned `artifacts/`,
+`.pytest-tmp/`, and all prior pytest directories remain untouched and
+unstaged. The earlier GitHub `create_blob` denial was not retried.

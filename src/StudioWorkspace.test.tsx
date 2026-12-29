@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
 import {tokenSummary, validTokenSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
@@ -102,6 +102,25 @@ describe('Studio workspace',()=>{
    geometry_triangles_removed:24,geometry_simplification_bytes_saved:512,max_surface_deviation:0.25}))
    .toContain('24 triangles removed · 512 GLB bytes saved · Manifold3D surface movement bound 0.25 mesh-local scene units.');
   expect(glbGeometrySimplificationSummary({simplify_geometry:false})).toBeNull();
+ });
+ it('lists only unique earlier STL outputs for safe workflow step export',()=>{
+  const first='a'.repeat(64),final='f'.repeat(64),obj='b'.repeat(64),lod='c'.repeat(64);
+  const result={sha256:final,steps:[
+   {id:'repair',operation:'repair_stl',result:{sha256:first,format:'stl'}},
+   {id:'duplicate',operation:'transform_stl',result:{sha256:first,format:'stl'}},
+   {id:'uv',operation:'blender_mesh',result:{sha256:obj,format:'obj'}},
+   {id:'skipped',operation:'repair_stl',result:{sha256:'d'.repeat(64),format:'stl',skipped:true}},
+   {id:'lods',operation:'generate_lods',result:{sha256:lod,format:'stl',lods:[{sha256:lod}]}},
+   {id:'final_step',operation:'add_base',result:{sha256:final,format:'stl'}},
+  ]};
+  expect(workflowIntermediateArtifacts(result)).toEqual([
+   {id:'repair',operation:'repair_stl',sha256:first,format:'stl'},
+  ]);
+  const markup=renderToStaticMarkup(WorkflowStepArtifacts({jobId:'job',result:result as never,onExport:()=>{}}));
+  expect(markup).toContain('Intermediate STL outputs');
+  expect(markup).toContain('Save STL copy');
+  expect(markup).toContain('Save and import');
+  expect(markup).not.toContain('blender_mesh');
  });
  it('reports P21 tray wells, measured dimensions and optional font provenance',()=>{
   expect(diceTraySummary({compartments_x:2,compartments_y:2,cell_width_mm:57,cell_depth_mm:42,

@@ -90,6 +90,41 @@ export function LODOutputs({jobId,result,onExport}:{jobId:string;result:Job['res
   </table></>}
  </section>
 }
+type WorkflowArtifact={id:string;operation:string;sha256:string;format:'stl'};
+export function workflowIntermediateArtifacts(value:unknown):WorkflowArtifact[]{
+ if(!value||typeof value!=='object')return [];
+ const report=value as {sha256?:unknown;steps?:unknown};
+ if(!Array.isArray(report.steps))return [];
+ const finalHash=typeof report.sha256==='string'?report.sha256:null;
+ const seen=new Set<string>();
+ const outputs:WorkflowArtifact[]=[];
+ for(const raw of report.steps){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))continue;
+  const step=raw as Record<string,unknown>;
+  const result=step.result&&typeof step.result==='object'&&!Array.isArray(step.result)
+   ?step.result as Record<string,unknown>:null;
+  const digest=result?.sha256;
+  const format=result?.format;
+  if(typeof step.id!=='string'||typeof step.operation!=='string'||typeof digest!=='string'||
+     !/^[0-9a-f]{64}$/.test(digest)||step.operation==='generate_lods'||result?.skipped===true||
+     (format!==undefined&&format!=='stl')||digest===finalHash||seen.has(digest))continue;
+  seen.add(digest);outputs.push({id:step.id,operation:step.operation,sha256:digest,format:'stl'});
+ }
+ return outputs;
+}
+export function WorkflowStepArtifacts({jobId,result,onExport}:{jobId:string;result:Job['result'];onExport:(id:string,importToLibrary:boolean,format:string,intermediate?:boolean,artifactSha256?:string)=>void}){
+ const outputs=workflowIntermediateArtifacts(result);
+ if(!outputs.length)return null;
+ return <section className="panel batch-comparison" aria-label="Intermediate workflow outputs"><h4>Intermediate workflow outputs</h4>
+  <p>Checked STL artifacts from earlier steps. Save a copy or import one into the library to inspect it; the workflow source remains unchanged.</p>
+  <table className="batch-comparison-table"><caption>Intermediate STL outputs</caption><thead><tr><th scope="col">Step</th><th scope="col">Operation</th><th scope="col">SHA-256</th><th scope="col">Actions</th></tr></thead>
+   <tbody>{outputs.map(output=><tr key={output.sha256}><th scope="row">{output.id}</th><td>{output.operation}</td><td>{output.sha256.slice(0,16)}</td><td><div className="view-angles">
+    <button onClick={()=>onExport(jobId,false,output.format,false,output.sha256)}>Save STL copy</button>
+    <button className="secondary" onClick={()=>onExport(jobId,true,output.format,false,output.sha256)}>Save and import</button>
+   </div></td></tr>)}</tbody>
+  </table>
+ </section>;
+}
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
 type SpacerFitReport={outer_diameter_mm?:number;profile_width_mm?:number;profile_depth_mm?:number;nominal_bore_mm?:number;bore_diameter_mm?:number|null;target_bore_diameter_mm?:number;radial_wall_mm?:number|null;diametral_clearance_mm?:number;flange_diameter_mm?:number|null;flange_height_mm?:number;overall_envelope_mm?:number[];overall_height_mm?:number;profile_svg_sha256?:string;profile_step_sha256?:string;bore_check?:string;bore_section_count?:number;bore_end_openings_checked?:number;bore_diameter_spread_mm?:number;bore_axis_shift_mm?:number;bore_center_mm?:number[];bore_count?:number;bore_diameters_mm?:number[];bore_centers_mm?:number[][]};
@@ -821,7 +856,7 @@ export function StudioWorkspace(){
  }
  async function exportJob(id:string,importToLibrary:boolean,format:string,intermediate=false,artifactSha256?:string){try{
   setNotice('');setError('');
-   const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'||format==='svg'?format:'stl';
+  const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'||format==='svg'||format==='obj'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
    await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary,intermediate,artifactSha256:artifactSha256??null});
@@ -1339,6 +1374,7 @@ export function StudioWorkspace(){
     {j.result?.lossless&&<p>Lossless archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · {((j.result.archive_ratio??1)*100).toFixed(1)}% of source size · SHA-256 {j.result.source_sha256}</p>}
     {j.result?.successful_files!==undefined&&<><p>GLB batch packaging · ZIP level {j.result.compression_level} · {j.result.successful_files} files · {j.result.failed_files} failed · {j.result.input_bytes?.toLocaleString()} input bytes → {j.result.archive_bytes?.toLocaleString()} ZIP bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · GLB JSON compaction saved {j.result.glb_json_bytes_saved?.toLocaleString()} bytes across {j.result.glb_json_compacted_files} files · {j.result.sha256}</p>{glbGeometryOptimizationSummary(j.result)&&<p>{glbGeometryOptimizationSummary(j.result)}</p>}{glbGeometrySimplificationSummary(j.result)&&<p>{glbGeometrySimplificationSummary(j.result)}</p>}{j.result.files?.filter(file=>file.status==='failed').map(file=><p key={file.name}>Failed: {file.name} · {file.error}</p>)}</>}
     {j.result&&<LODOutputs jobId={j.id} result={j.result} onExport={(id,importToLibrary,format,intermediate,artifactSha256)=>void exportJob(id,importToLibrary,format,intermediate,artifactSha256)}/>}
+    {j.request.operation==='workflow'&&j.result&&<WorkflowStepArtifacts jobId={j.id} result={j.result} onExport={(id,importToLibrary,format,intermediate,artifactSha256)=>void exportJob(id,importToLibrary,format,intermediate,artifactSha256)}/>}
     {j.request.operation==='stl_to_obj'&&j.result?.format==='obj'&&<p>OBJ conversion · {j.result.triangles?.toLocaleString()} triangles · {j.result.vertices?.toLocaleString()} vertices · {j.result.output_bytes?.toLocaleString()} bytes</p>}
     {(j.request.operation==='obj_to_ply'||j.request.operation==='ply_to_obj')&&j.result?.format&&<p>{j.result.format.toUpperCase()} conversion · {j.result.triangles?.toLocaleString()} triangles · {j.result.vertices?.toLocaleString()} vertices · {j.result.output_bytes?.toLocaleString()} bytes · source SHA-256 {j.result.source_sha256}{j.result.losses?.map(loss=><span key={loss}> · {loss}</span>)}</p>}
     {['quad_remesh','blender_mesh'].includes(j.request.operation)&&j.result?.format==='obj'&&<><p>{j.result.engine_id||'External mesh engine'} · {j.result.validation?.quad_faces?.toLocaleString()??'—'} quad faces · target {j.result.validation?.target_quads?.toLocaleString()??'—'} · delta {j.result.validation?.quad_count_delta?.toLocaleString()??'—'} · topology report available · {j.result.output_bytes?.toLocaleString()} bytes</p>{j.result.validation?.quality_gate&&<p>Sampled deviation gate: {j.result.validation.quality_gate.status}.</p>}{j.result.validation?.surface_deviation?.status==='sampled'?<p>Sampled bidirectional surface deviation · max {j.result.validation.surface_deviation.max_distance?.toFixed(5)} · RMS {j.result.validation.surface_deviation.rms_distance?.toFixed(5)} {j.result.validation.surface_deviation.units} · {j.result.validation.surface_deviation.sample_count} samples. Diagnostic estimate; not a certified Hausdorff bound.</p>:j.result.validation?.surface_deviation&&<p>Surface deviation was not computed ({j.result.validation.surface_deviation.reason}).</p>}</>}
