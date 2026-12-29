@@ -42,6 +42,10 @@ divergence review are required before publication. Draft PR #1 last recorded
 head `6511440` and remains open/draft/unmerged. The prior denied GitHub
 `create_blob` action was not retried.
 
+The Windows validation run `52412195267` and Dependency audit run
+`52412195338` completed successfully for published head `6511440`. The new
+local T54 commits have not yet run in hosted CI.
+
 ## Stage B T54 bounded contour editor — 2026-12-28
 
 T54 now has a bounded local-worker SVG preview that returns parser-derived

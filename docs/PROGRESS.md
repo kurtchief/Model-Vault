@@ -69,8 +69,9 @@
   each tested increment.
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
   signing and installer acceptance remain unvalidated. Hosted Windows
-  validation run `52411956906` and Dependency audit run `52411956920` are in
-  progress for head `eeefb38`. Local Cargo audit remains unavailable and
+  validation run `52412195267` and Dependency audit run `52412195338`
+  completed successfully for published head `6511440`; checks for local
+  `ffd7249` await publication. Local Cargo audit remains unavailable and
   crates.io DNS blocks full metadata validation. Ruff is not installed in the
   local service environment. The prior denied `create_blob` action remains
   unapproved and will not be retried. No user action is currently needed.
