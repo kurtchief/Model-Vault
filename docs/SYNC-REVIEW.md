@@ -7,14 +7,18 @@ using the previously recorded primary and secondary artifact hashes. The API
 validates availability of both immutable inputs, the service executes the saved
 Boolean operation, and Tauri stores the operand hash in run parameters. The
 focused service selection passed 2/2 (215 deselected, 6.70s), the Studio
-workspace file passed 29/29, Rust library check passed and formatting check
-passed. The outgoing ten-file inventory is `docs/AI-STUDIO-REQUIREMENTS.md`,
+workspace file passed 29/29, Rust library check and formatting passed, and the
+frontend production build passed with existing OCCT externalization and
+chunk-size warnings. The outgoing ten-file inventory is `docs/AI-STUDIO-REQUIREMENTS.md`,
 `docs/PROGRESS.md`, `docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`,
 `src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
 `src/StudioWorkspace.test.tsx`, `studio-service/meshory/api.py`,
 `studio-service/meshory/workflows.py`, and `studio-service/tests/test_service.py`.
 The outgoing code and tests preserve both recorded inputs and permit rerunning a
-Boolean rerun job.
+Boolean rerun job. Commit `779ce4d9e33bd2c708ca3e4888acacf452d1d25e` was pushed
+from fetched head `b11ac13`; the outgoing ten-file inventory was reviewed and
+contained no credential-pattern matches. PR #1 was updated. Windows validation
+and Dependency audit are in progress for this head.
 
 ## Stage B P21 motif prompt safety — 2026-12-29
 
