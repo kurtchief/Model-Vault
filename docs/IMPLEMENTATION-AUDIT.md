@@ -1040,3 +1040,12 @@ including class-based fill/stroke resolution, dimensional outer bounds, and a
 closed manifold exported from a solid filled-and-stroked shape. The first
 attempt exposed and corrected legacy expectations and dashed-fill topology;
 those failed runs were not counted as validation.
+
+## X03 shared licensed-font recovery — 2026-12-29
+
+The existing shared font path was verified across SVG text contours, nameplate
+embossing, T28 font-to-3D output, supported bundled families/weights,
+multiline limits, and accented glyph validation. Selection passed 6/6
+(206 deselected, 16.94s). Font licensing/provenance, selected-font glyph
+coverage, and closed geometry checks remain as implemented; native Bézier
+font outlines and unsupported glyphs remain outside scope.

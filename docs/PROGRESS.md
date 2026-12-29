@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `79d509d`; local X12 implementation/tests/docs are in progress.
-  PR #1 remains open, draft and unmerged. Hosted checks returned no push runs
-  and zero reported status checks for the last published head.
+  Published head `c003630`; local X03 recovery evidence is being recorded.
+  PR #1 remains open, draft and unmerged. The latest published head had no
+  GitHub push workflows or reported status checks.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -17,16 +17,16 @@
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
 - **Latest increment:** X10 stable non-circular and mixed circular/polygon STEP
-  openings report typed section measurements without fit claims. X12 now
-  supports solid filled closed-shape strokes through a bounded 2D union;
-  filled dashed strokes remain rejected after topology validation.
+  openings report typed section measurements without fit claims. X12 supports
+  solid filled closed-shape strokes through bounded 2D union; filled dashed
+  strokes remain rejected after topology validation.
 - **Latest validation:** SVG-focused selection passed 28/28 (184 deselected,
-  50.37s), including solid CSS-class fill/stroke composition and a closed
-  exported mesh. X10 spacer selection passed 18/18 (193 deselected, 31.34s).
-  X14 phone-stand selection passed 5/5 (206 deselected, 9.85s). No full Studio
+  50.37s). Shared licensed-font selection passed 6/6 (206 deselected,
+  16.94s). X10 spacer selection passed 18/18 (193 deselected, 31.34s). X14
+  phone-stand selection passed 5/5 (206 deselected, 9.85s). No full Studio
   suite ran for these increments.
-- **Current task:** update the remaining X12/T27 completion evidence, then
-  continue with the next unblocked shared-engine/template requirement.
+- **Current task:** continue with the next unblocked shared-engine or template
+  requirement after X10/X12/X03/X14 work.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.

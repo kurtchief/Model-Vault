@@ -4967,3 +4967,9 @@ fresh fetch found no remote-only commits. The nine-file outgoing inventory
 passed marker review. PR #1 remains open, draft, and unmerged; its body was
 refreshed. GitHub returned no push workflow runs and zero reported status
 checks for this head. Filled dashed-stroke composition remains unsupported.
+
+## X03 shared licensed-font recovery — 2026-12-29
+
+Existing font consumers passed 6/6 focused tests (206 deselected, 16.94s),
+covering SVG contours, X03 nameplates, T28 font-to-3D, licensed catalog weights,
+multiline bounds, and accented glyph validation. No source edit was needed.
