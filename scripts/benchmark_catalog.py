@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
         db.executemany("INSERT INTO file_locations(asset_id,source_id,path,size_bytes,format,available) VALUES(?,1,?,1024,'stl',1)",((i,f"synthetic/{i}.stl") for i in range(lo,hi)))
         db.commit()
     print(f"Inserted {args.models} models in {time.perf_counter()-start:.3f}s")
+    print(f"Database size: {(Path(tmp)/'synthetic.db').stat().st_size / 1048576:.1f} MiB")
     for label,sql in [
         ("count","SELECT count(*) FROM file_locations WHERE source_id=1 AND available=1"),
         ("first page","SELECT id,display_name FROM assets ORDER BY display_name COLLATE NOCASE,id LIMIT 100"),
