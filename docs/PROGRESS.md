@@ -3,11 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published head `7ee4db6` was pushed by normal fast-forward from `4724e21`;
-  local and remote matched before the current P22 increment. The B13
+  Published head `7052e0d` was pushed by normal fast-forward from `7ee4db6`;
+  local and remote match. The P22 full-character increment is protected by
+  `refs/codex/recovery-stageb-p22-full-character-token`. The B13
   style-profile checkpoint is protected by
   `refs/codex/recovery-stageb-b13-style-profiles`. PR #1 remains open, draft
-  and unmerged, with its body refreshed for `7ee4db6`. No hosted run or
+  and unmerged, with its body refreshed for `7052e0d`. No hosted run or
   combined status was returned. The B4/B13 rerun checkpoint is protected by
   `refs/codex/recovery-stageb-b4-step-reruns`. PR #1 remains open, draft and
   unmerged. X10 source `7a842a0` and its
@@ -29,8 +30,7 @@
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
   The workflow-run connector returned no push runs or combined statuses for
-  source `4724e21` or its documentation checkpoint `7ee4db6`; hosted validation
-  is unverified.
+  `7052e0d`; hosted validation is unverified.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
@@ -65,10 +65,9 @@
   full Cargo and Studio service suites were not rerun. The full
   SVG-focused selection passed 27/27 in 49.52s. X10's final focused selection
   passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** checkpoint the P22 full-character TripoSR integration, then
-  improve X10 STEP interpretation for geometry outside the currently measured
-  aligned circular bores. P22 and X08 real inference remain environment-
-  dependent.
+- **Current task:** improve X10 STEP interpretation for geometry outside the
+  currently measured aligned circular bores. P22 and X08 real inference remain
+  environment-dependent.
 - **Next major tasks:** X10 STEP bore/axis interpretation and fixture coverage;
   continue shared-engine gaps and the remaining template catalog; slicer and
   physical acceptance remain separate.

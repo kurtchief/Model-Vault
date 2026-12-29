@@ -3555,7 +3555,6 @@ inventory from fetched origin `64dcec4` is exactly: `docs/AI-STUDIO-REQUIREMENTS
 `studio-service/tests/test_service.py`. Fetch found no remote-only commits.
 The outgoing credential/private-key scan found no matches. The previous GitHub
 `create_blob` denial was not retried.
-
 ## Stage B P16 photo ornament — 2026-12-29
 
 The P16 photo ornament uses the existing bounded image-relief workflow and
@@ -4756,4 +4755,44 @@ The source commit is protected by
 open, draft, and unmerged. GitHub returned no push runs or combined statuses
 for `4724e21`, so hosted validation is unverified. Existing user artifacts and
 all pytest directories remain preserved and unstaged. The earlier GitHub
+`create_blob` denial was not retried.
+
+## Stage B P22 optional full-character generation — 2026-12-29
+
+Commit `7052e0d` adds a P22 image-to-3D path through the existing opt-in
+TripoSR adapter. The generated watertight mesh is dimensioned and fused to a
+bounded round token base. STL and 3MF outputs retain the source digest and
+record template, device and seed provenance; results explicitly report that
+source color and texture are not retained. Existing grayscale image-relief and
+licensed-font inscription paths remain available. P22 stays partially
+implemented because the model has not run in this environment and slicer and
+physical acceptance remain open.
+
+Validation evidence:
+
+- From `studio-service/`, the focused selection passed 6/6 (196 deselected,
+  17.14s):
+
+      .\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k "token or photo_generation or photo_bust_reports_provider_unavailable" --basetemp=.pytest-p22-final-focused
+- `npm test -- src/StudioWorkspace.test.tsx` passed 29/29.
+- `npm run build` passed with the existing OCCT browser-externalization and
+  large-chunk warnings.
+- `cargo fmt --check` passed and `cargo test --locked
+  photo_generation_defaults_to_x08_and_allows_p22_only` passed 1/1 (247
+  filtered).
+- `npm run check:ipc` passed with 181 registered commands, 154 literal
+  frontend commands, CSP/capability checks, and 218 literal plus 26 typed
+  helper payloads.
+- The test provider wrote synthetic geometry; no real TripoSR inference ran.
+  Full Cargo and Studio service suites were not rerun for this increment.
+- `git diff --cached --check` passed. The outgoing 12-file inventory had no
+  known private-key or credential-token marker matches.
+
+The source checkpoint is protected by
+`refs/codex/recovery-stageb-p22-full-character-token`. Fetch found remote head
+`7ee4db6` with no remote-only commits; normal fast-forward published
+`7052e0d`. PR #1's body was updated and it remains open, draft and unmerged.
+The workflow-run connector returned no push runs or combined statuses for
+`7052e0d`, so hosted validation is unverified. The focused pytest output and
+all older user artifacts remain preserved and unstaged. The earlier GitHub
 `create_blob` denial was not retried.
