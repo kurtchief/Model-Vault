@@ -92,9 +92,9 @@ describe('Studio workspace',()=>{
  });
  it('reports P21 tray wells, measured dimensions and optional font provenance',()=>{
   expect(diceTraySummary({compartments_x:2,compartments_y:2,cell_width_mm:57,cell_depth_mm:42,
-   wall_thickness_mm:2,floor_thickness_mm:2,volume_mm3:12000,theme_label:'A7',
+   wall_thickness_mm:2,floor_thickness_mm:2,volume_mm3:12000,theme_style:'rune',theme_label:'A7',
    font_id:'ibm_plex_sans_medium',font_license:'SIL Open Font License 1.1'}))
-   .toContain('Dice tray · 2 × 2 wells · 57.0 × 42.0 mm each · 2.0 mm walls · 2.0 mm floor · 12000.0 mm³ · label “A7” · ibm_plex_sans_medium (SIL Open Font License 1.1).');
+   .toContain('Dice tray · 2 × 2 wells · 57.0 × 42.0 mm each · 2.0 mm walls · 2.0 mm floor · 12000.0 mm³ · rune exterior · label “A7” · ibm_plex_sans_medium (SIL Open Font License 1.1).');
   expect(diceTraySummary(undefined)).toBeNull();
  });
  it('bounds transform parameters',()=>{

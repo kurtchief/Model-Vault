@@ -607,6 +607,8 @@ pub enum PrintRecipe {
         compartments_x: u8,
         #[serde(default = "default_dice_tray_cells")]
         compartments_y: u8,
+        #[serde(default = "default_dice_tray_theme")]
+        theme: String,
         #[serde(default)]
         text: Option<String>,
         #[serde(default = "default_font_id")]
@@ -724,6 +726,10 @@ fn default_dice_tray_wall() -> f64 {
 
 fn default_dice_tray_cells() -> u8 {
     2
+}
+
+fn default_dice_tray_theme() -> String {
+    "plain".into()
 }
 
 fn valid_font_id(font: &str) -> bool {
@@ -1096,6 +1102,7 @@ impl PrintRecipe {
                 wall_mm,
                 compartments_x,
                 compartments_y,
+                theme,
                 text,
                 font,
                 text_height,
@@ -1130,6 +1137,7 @@ impl PrintRecipe {
                     && range(wall_mm, 1.2, 6.0)
                     && (1..=4).contains(&compartments_x)
                     && (1..=4).contains(&compartments_y)
+                    && matches!(theme.as_str(), "plain" | "brick" | "rune" | "panel")
                     && tray_height - floor_mm >= 4.0
                     && cell_width >= 20.0
                     && cell_depth >= 20.0
@@ -3701,10 +3709,12 @@ mod tests {
         assert_eq!(serialized["compartments_x"], 2);
         assert_eq!(serialized["compartments_y"], 2);
         assert_eq!(serialized["floor_mm"], 2.0);
+        assert_eq!(serialized["theme"], "plain");
 
         let labeled: PrintRecipe = serde_json::from_value(json!({
             "shape":"dice_tray", "width":100, "depth":80, "height":16,
             "floor_mm":2, "wall_mm":2, "compartments_x":1, "compartments_y":1,
+            "theme":"rune",
             "text":"A7", "font":"ibm_plex_sans_medium",
             "text_height":0.8, "text_style":"recessed"
         }))
@@ -3713,11 +3723,13 @@ mod tests {
         let serialized = serde_json::to_value(labeled).unwrap();
         assert_eq!(serialized["text"], "A7");
         assert_eq!(serialized["font"], "ibm_plex_sans_medium");
+        assert_eq!(serialized["theme"], "rune");
 
         for invalid in [
             json!({"shape":"dice_tray", "compartments_x":5}),
             json!({"shape":"dice_tray", "width":60, "compartments_x":4,
                    "compartments_y":4}),
+            json!({"shape":"dice_tray", "theme":"unknown"}),
             json!({"shape":"dice_tray", "text":"A7", "compartments_x":2}),
             json!({"shape":"dice_tray", "text":"A7", "compartments_x":1,
                    "compartments_y":1, "floor_mm":1.2, "text_height":0.8,

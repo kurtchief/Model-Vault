@@ -4783,11 +4783,17 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
         for style in ("raised", "recessed"):
             recipe = {"shape":"dice_tray", "width":100, "depth":80, "height":16,
                       "floor_mm":2, "wall_mm":2, "compartments_x":1,
-                      "compartments_y":1, "text":"A7", "font":"ibm_plex_sans_medium",
+                      "compartments_y":1, "theme":"rune", "text":"A7",
+                      "font":"ibm_plex_sans_medium",
                       "text_height":0.8, "text_style":style}
             response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
             job = wait_for(client, response.json()["id"], timeout_seconds=120)
             assert job["status"] == "completed", job["error"]
+            fit = job["result"]["fit_report"]
+            assert fit["theme_style"] == "rune"
+            assert fit["theme_geometry"]["surface"] == "outer_walls"
+            assert fit["theme_geometry"]["feature_count"] > 0
+            assert 0 < fit["theme_geometry"]["relief_depth_mm"] <= 0.35
             overlay = job["result"]["text_overlay"]
             assert overlay["text"] == "A7" and overlay["font_id"] == "ibm_plex_sans_medium"
             assert overlay["font_license"] == "SIL Open Font License 1.1"
@@ -4801,10 +4807,45 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
             {"shape":"dice_tray", "text":"", "compartments_x":1, "compartments_y":1},
             {"shape":"dice_tray", "text":"A7", "compartments_x":1, "compartments_y":1,
              "text_style":"recessed", "floor_mm":1.2, "text_height":0.8},
+            {"shape":"dice_tray", "theme":"unsupported"},
         ]
         for recipe in invalid:
             assert client.post("/v1/print/primitives", headers=AUTH,
                                json=recipe).status_code == 422
+
+
+def test_dice_tray_wall_themes_make_bounded_closed_geometry():
+    from manifold3d import Error
+
+    from meshory.print_primitives import DiceTray, dice_tray_triangles
+
+    recipe = DiceTray(shape="dice_tray").model_dump(mode="json")
+    plain_triangles, plain_solid, plain_report = dice_tray_triangles(recipe)
+    assert plain_solid.status() == Error.NoError
+    assert plain_report == {"style":"plain", "surface":"outer_walls",
+                            "feature_count":0, "relief_depth_mm":0.0}
+    expected_bounds = plain_solid.bounding_box()
+    for theme in ("brick", "rune", "panel"):
+        themed = {**recipe, "theme":theme}
+        triangles, solid, report = dice_tray_triangles(themed)
+        assert solid.status() == Error.NoError
+        assert not solid.is_empty()
+        assert solid.volume() < plain_solid.volume()
+        assert len(triangles) > len(plain_triangles)
+        assert solid.bounding_box() == pytest.approx(expected_bounds)
+        assert report["style"] == theme and report["surface"] == "outer_walls"
+        assert report["feature_count"] > 0
+        assert 0 < report["relief_depth_mm"] <= 0.35
+
+        minimum_recipe = DiceTray(
+            shape="dice_tray", width=60, depth=60, height=8,
+            floor_mm=1.2, wall_mm=1.2, compartments_x=1, compartments_y=1,
+            theme=theme).model_dump(mode="json")
+        _, minimum_solid, minimum_report = dice_tray_triangles(minimum_recipe)
+        assert minimum_solid.status() == Error.NoError
+        assert minimum_solid.bounding_box() == pytest.approx((-30, -30, 0, 30, 30, 8))
+        assert minimum_report["relief_depth_mm"] == pytest.approx(0.2)
+        assert minimum_solid.volume() > 0
 
 
 def test_dice_tray_cancel_before_geometry_leaves_no_partial_output(tmp_path):

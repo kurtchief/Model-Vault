@@ -197,6 +197,7 @@ class DiceTray(BaseModel):
     wall_mm: Annotated[float, Field(ge=1.2, le=6)] = 2
     compartments_x: Annotated[int, Field(ge=1, le=4)] = 2
     compartments_y: Annotated[int, Field(ge=1, le=4)] = 2
+    theme: Literal["plain", "brick", "rune", "panel"] = "plain"
     text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)] | None = None
     font: FontId = "aileron_regular"
     text_height: Annotated[float, Field(ge=0.4, le=1.5)] = 0.8
@@ -232,6 +233,84 @@ def dice_tray_cell_dimensions(recipe: dict) -> tuple[float, float]:
             (depth - 2 * wall - (rows - 1) * wall) / rows)
 
 
+def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
+    """Build shallow outer-wall details for the finite P21 theme catalog."""
+    theme = recipe.get("theme", "plain")
+    if theme not in ("plain", "brick", "rune", "panel"):
+        raise ValueError("Choose a supported dice-tray wall theme")
+    if theme == "plain":
+        return [], {"style": theme, "surface": "outer_walls", "feature_count": 0,
+                    "relief_depth_mm": 0.0}
+
+    width, depth, height, wall = (recipe["width"], recipe["depth"],
+                                  recipe["height"], recipe["wall_mm"])
+    relief = min(0.35, (wall - 0.8) / 2)
+    if relief <= 0:
+        raise ValueError("Dice-tray wall theme needs at least 0.8 mm wall beneath its relief")
+    cutters = []
+
+    def cut(side, center_u, center_z, span_u, span_z):
+        if cancelled():
+            raise Cancelled()
+        side_length = width if side in ("front", "back") else depth
+        if (span_u <= 0 or span_z <= 0 or span_u > side_length - 3
+                or abs(center_u) + span_u / 2 > side_length / 2 - 1.5
+                or center_z - span_z / 2 < 1.5
+                or center_z + span_z / 2 > height - 1.5):
+            return
+        outside = 0.01
+        if side == "left":
+            cutter = manifold3d.Manifold.cube((relief + outside, span_u, span_z)).translate(
+                (-width / 2 - outside, center_u - span_u / 2, center_z - span_z / 2))
+        elif side == "right":
+            cutter = manifold3d.Manifold.cube((relief + outside, span_u, span_z)).translate(
+                (width / 2 - relief, center_u - span_u / 2, center_z - span_z / 2))
+        elif side == "front":
+            cutter = manifold3d.Manifold.cube((span_u, relief + outside, span_z)).translate(
+                (center_u - span_u / 2, -depth / 2 - outside, center_z - span_z / 2))
+        else:
+            cutter = manifold3d.Manifold.cube((span_u, relief + outside, span_z)).translate(
+                (center_u - span_u / 2, depth / 2 - relief, center_z - span_z / 2))
+        cutters.append(cutter)
+
+    for side in ("left", "right", "front", "back"):
+        side_length = width if side in ("front", "back") else depth
+        if theme == "brick":
+            rows = max(2, min(5, int(height // 5)))
+            seams = max(2, min(8, int(side_length // 28)))
+            for row in range(1, rows):
+                z = height * row / rows
+                cut(side, 0, z, side_length - 4, 0.8)
+                lower, upper = height * (row - 1) / rows, z
+                offset = (0.25 if row % 2 else -0.25) * side_length / seams
+                for seam in range(seams):
+                    center = -side_length / 2 + side_length * (seam + 0.5) / seams + offset
+                    seam_height = upper - lower - 3.0
+                    if seam_height > 0:
+                        cut(side, center, (lower + upper) / 2, 0.8, seam_height)
+        elif theme == "rune":
+            glyphs = max(1, min(8, int(side_length // 28)))
+            half_bar = min(2.2, (side_length / (glyphs + 1) - 3) / 2)
+            stem_height = min(5.0, height - 4)
+            for index in range(glyphs):
+                center_u = -side_length / 2 + side_length * (index + 1) / (glyphs + 1)
+                center_z = height / 2
+                cut(side, center_u, center_z, 0.8, stem_height)
+                for delta_z in (-1.4, 1.4):
+                    cut(side, center_u, center_z + delta_z, 2 * half_bar, 0.8)
+                cut(side, center_u, center_z - 0.6, 1.4, 0.8)
+        else:
+            panels = max(1, min(8, int(side_length // 30)))
+            panel_width = min(18.0, side_length / (panels + 1) * 0.62)
+            panel_height = min(8.0, height - 4)
+            for index in range(panels):
+                center_u = -side_length / 2 + side_length * (index + 1) / (panels + 1)
+                cut(side, center_u, height / 2, panel_width, panel_height)
+
+    return cutters, {"style": theme, "surface": "outer_walls",
+                     "feature_count": len(cutters), "relief_depth_mm": relief}
+
+
 def dice_tray_triangles(recipe: dict, cancelled=lambda: False, progress=lambda _: None):
     """Build a bounded rectangular dice tray with separated storage cells."""
     if cancelled():
@@ -252,14 +331,15 @@ def dice_tray_triangles(recipe: dict, cancelled=lambda: False, progress=lambda _
                 (cell_width, cell_depth, height - floor + 0.02)
             ).translate((x, y, floor)))
             progress(0.1 + 0.3 * len(cutters) / (columns * rows))
-    solid = subtract_closed_meshes(body, cutters)
+    theme_cutters, theme_report = dice_tray_theme_cutters(recipe, cancelled)
+    solid = subtract_closed_meshes(body, (*cutters, *theme_cutters))
     if cancelled():
         raise Cancelled()
     triangles = list(to_triangles(solid))
     if not triangles or len(triangles) > 100_000:
         raise ValueError("Dice tray mesh exceeds the supported triangle limit")
     progress(0.5)
-    return triangles, solid
+    return triangles, solid, theme_report
 
 
 def keychain_triangles(recipe):
@@ -394,10 +474,12 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
     if recipe["shape"] == "dice_tray":
-        triangles, dice_tray_solid = dice_tray_triangles(recipe, cancelled, progress)
+        triangles, dice_tray_solid, dice_tray_theme = dice_tray_triangles(
+            recipe, cancelled, progress)
     else:
         triangles = list(primitive_triangles(recipe))
         dice_tray_solid = None
+        dice_tray_theme = None
     if recipe["shape"] == "phone_stand" and recipe.get("cable_channel_width") is not None:
         if cancelled():
             raise Cancelled()
@@ -545,6 +627,8 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                        "compartments_y":recipe["compartments_y"],
                        "cell_width_mm":cell_width, "cell_depth_mm":cell_depth,
                        "theme_label":recipe.get("text"),
+                       "theme_style":dice_tray_theme["style"],
+                       "theme_geometry":dice_tray_theme,
                        "font_id":text_report.get("font_id") if text_report else None,
                        "font_license":text_report.get("font_license") if text_report else None,
                        "volume_mm3":(text_report["volume_mm3"] if text_report else

@@ -42,10 +42,11 @@ export function glbGeometryOptimizationSummary(result?:{optimize_geometry?:boole
 }
 export function diceTraySummary(input?:unknown){
  if(!input||typeof input!=='object')return null;
- const report=input as {compartments_x?:number;compartments_y?:number;cell_width_mm?:number;cell_depth_mm?:number;floor_thickness_mm?:number;wall_thickness_mm?:number;volume_mm3?:number;theme_label?:string|null;font_id?:string|null;font_license?:string|null};
+ const report=input as {compartments_x?:number;compartments_y?:number;cell_width_mm?:number;cell_depth_mm?:number;floor_thickness_mm?:number;wall_thickness_mm?:number;volume_mm3?:number;theme_style?:string;theme_label?:string|null;font_id?:string|null;font_license?:string|null};
  if(report.compartments_x===undefined||report.compartments_y===undefined)return null;
+ const theme=report.theme_style&&report.theme_style!=='plain'?` · ${report.theme_style} exterior`:'';
  const label=report.theme_label?` · label “${report.theme_label}”${report.font_id?` · ${report.font_id} (${report.font_license??'license not reported'})`:''}`:'';
- return `Dice tray · ${report.compartments_x} × ${report.compartments_y} wells · ${report.cell_width_mm?.toFixed(1)} × ${report.cell_depth_mm?.toFixed(1)} mm each · ${report.wall_thickness_mm?.toFixed(1)} mm walls · ${report.floor_thickness_mm?.toFixed(1)} mm floor · ${report.volume_mm3?.toFixed(1)} mm³${label}.`;
+ return `Dice tray · ${report.compartments_x} × ${report.compartments_y} wells · ${report.cell_width_mm?.toFixed(1)} × ${report.cell_depth_mm?.toFixed(1)} mm each · ${report.wall_thickness_mm?.toFixed(1)} mm walls · ${report.floor_thickness_mm?.toFixed(1)} mm floor · ${report.volume_mm3?.toFixed(1)} mm³${theme}${label}.`;
 }
 export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
  const items=jobs as BatchJob[];
@@ -337,6 +338,7 @@ export function StudioWorkspace(){
  const [gridScrewHoles,setGridScrewHoles]=useState(false);
  const [diceTrayColumns,setDiceTrayColumns]=useState(2);
  const [diceTrayRows,setDiceTrayRows]=useState(2);
+ const [diceTrayTheme,setDiceTrayTheme]=useState<'plain'|'brick'|'rune'|'panel'>('plain');
  const [diceTrayWall,setDiceTrayWall]=useState(2);
  const [diceTrayFloor,setDiceTrayFloor]=useState(2);
  const [diceTrayText,setDiceTrayText]=useState('');
@@ -619,7 +621,7 @@ export function StudioWorkspace(){
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
      include_screw_holes:gridScrewHoles}:
     shape==='dice_tray'?{shape,width,depth,height,floor_mm:diceTrayFloor,wall_mm:diceTrayWall,
-     compartments_x:diceTrayColumns,compartments_y:diceTrayRows,
+     compartments_x:diceTrayColumns,compartments_y:diceTrayRows,theme:diceTrayTheme,
      ...(diceTrayText.trim()?{text:diceTrayText,font:printFont,text_height:diceTrayTextHeight,
       text_style:diceTrayTextStyle}:{})}:
     shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
@@ -1046,11 +1048,12 @@ export function StudioWorkspace(){
      <label>Floor thickness (mm)<input type="number" min="0.8" max="3" step="0.1" value={gridFloorMm} onChange={e=>setGridFloorMm(Number(e.target.value))}/></label>
      <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label>
      <label><input type="checkbox" checked={gridScrewHoles} onChange={e=>setGridScrewHoles(e.target.checked)}/> Add optional M3 screw bores (3 mm × 6 mm)</label></>:
-     shape==='dice_tray'?<><p>Builds a closed rectangular tray with independent dice wells. The optional label uses the bundled licensed font engine; labeling requires one spacious compartment.</p>
+     shape==='dice_tray'?<><p>Builds a closed rectangular tray with independent dice wells. Wall themes add shallow printed relief to the exterior; the optional label uses the bundled licensed font engine and requires one spacious compartment.</p>
      <label>Compartments across<input type="number" min="1" max="4" step="1" value={diceTrayColumns} onChange={e=>setDiceTrayColumns(Number(e.target.value))}/></label>
      <label>Compartments deep<input type="number" min="1" max="4" step="1" value={diceTrayRows} onChange={e=>setDiceTrayRows(Number(e.target.value))}/></label>
      <label>Wall thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayWall} onChange={e=>setDiceTrayWall(Number(e.target.value))}/></label>
      <label>Floor thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayFloor} onChange={e=>setDiceTrayFloor(Number(e.target.value))}/></label>
+     <label>Outer wall theme<select value={diceTrayTheme} onChange={e=>setDiceTrayTheme(e.target.value as typeof diceTrayTheme)}><option value="plain">Plain</option><option value="brick">Brick grooves</option><option value="rune">Rune marks</option><option value="panel">Inset panels</option></select></label>
      <label>Theme label (optional text)<input maxLength={24} value={diceTrayText} onChange={e=>setDiceTrayText(e.target.value)}/></label>
      {diceTrayText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
       <label>Label style<select value={diceTrayTextStyle} onChange={e=>setDiceTrayTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised</option><option value="recessed">Recessed</option></select></label>

@@ -3668,3 +3668,41 @@ studio-service/tests/test_service.py
 The source uses only bundled Aileron and IBM Plex Sans assets. The test checks
 closed manifold output and font provenance. The diff contains no credentials,
 private data, user library assets or generated output.
+
+## P21 bounded outer-wall themes — 2026-12-29
+
+P21 now accepts four finite theme choices: plain, brick grooves, rune marks
+and inset panels. Nonplain styles subtract shallow, bounded features from the
+exterior walls while preserving the original envelope and positive remaining
+wall. The service reports the selected style, exterior surface, cutter count
+and maximum relief depth. The existing one-cell font label continues to work
+with either raised or recessed geometry. Prompt-driven sculpted themes remain
+outside this deterministic theme catalog.
+
+Validation: focused P21 service tests passed 4/4, including the minimum 60 ×
+60 × 8 mm tray bounds and all decorated styles. Rust passed 234 tests with 8
+ignored; StudioWorkspace passed 21/21, the production frontend build and IPC
+checks passed, and `cargo fmt --check --manifest-path src-tauri/Cargo.toml`
+passed. Cargo measured 11.22 GiB before and 11.03 GiB after validation; no
+cleanup ran.
+
+Candidate outgoing files:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/PROGRESS.md
+docs/STAGE-B-COMPLETION.md
+docs/SYNC-REVIEW.md
+docs/TEMPLATE-CATALOG.md
+src-tauri/src/studio.rs
+src/StudioWorkspace.test.tsx
+src/StudioWorkspace.tsx
+studio-service/meshory/print_gallery.py
+studio-service/meshory/print_primitives.py
+studio-service/tests/test_service.py
+```
+
+The outgoing files contain source, synthetic tests and documentation only;
+there are no credentials, user library assets, private data or generated
+meshes.

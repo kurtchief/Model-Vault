@@ -3,12 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. Local HEAD `3e658fa` contains the X12 licensed-text increment;
-  cached remote remains `19d91b4` pending final fetch and publication. PR #1
-  currently reflects `19d91b4` and remains open, draft and unmerged. The
+  1.2.0. Published local/remote head `40f9189` includes the X12 licensed-text
+  increment and is reflected by open draft PR #1. The P21 exterior-theme
+  increment is locally validated and awaiting its implementation checkpoint.
   P21 gallery correction at `d2fb295` passed Windows validation run
-  `52458106586` and dependency audit run `52458106464`. Current Windows
-  validation `52459877064` and dependency audit `52459877066` both passed. The
+  `52458106586` and dependency audit run `52458106464`. Windows validation
+  `52459877064` and dependency audit `52459877066` for `19d91b4` passed. The
   prior GitHub `create_blob` denial remains in force and will not be retried.
   Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
@@ -22,16 +22,17 @@
   60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
   are 2 not started, 12 partial and 1 automated. Functional estimates remain
   about 26% for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** the complete SVG-focused selection passed 21/21
-  (158 deselected), the focused licensed-text test passed 1/1 after adding
-  unsupported-font/anchor/size cases, and Python compileall passed. The full
-  Studio service suite passed 289/289 after initial text integration. The
-  P21 gallery assertion passed its focused test 1/1 and hosted Windows/audit
-  runs both passed. P21 dice
-  tray service regressions passed 3/3 (172
-  deselected); StudioWorkspace passed 21/21; native Rust recipe test passed
-  1/1 (241 filtered); `cargo fmt --check`, `npm run check:ipc` and
-  `npm run build` passed. A focused audit run for X03 fonts, X14 phone stands,
+- **Latest validation:** P21 service selection passed 4/4, covering plain,
+  brick, rune and panel themes, stable bounds, closed geometry and theme-label
+  coexistence; StudioWorkspace passed 21/21; the Rust suite passed 234 tests
+  with 8 ignored and no failures. `cargo fmt --check --manifest-path
+  src-tauri/Cargo.toml`, `npm run check:ipc` and `npm run build` passed. X12's
+  SVG selection passed 21/21 and compileall passed; the full Studio service
+  suite passed 289/289 after initial text integration. Windows validation run
+  `52464057021` and dependency audit run `52464057001` for published head
+  `40f9189` passed.
+  P21 gallery regression and earlier P21 tray tests passed. A focused audit
+  run for X03 fonts, X14 phone stands,
   P11 lithophanes, X07 layered relief and X13 multicolor logos passed 23 tests
   (163 deselected). The build retains existing OCCT externalization and
   large-chunk warnings. Recovered X12 relative-unit, restricted CSS and
@@ -40,14 +41,18 @@
   (158 deselected) and Python compileall passed. The direct new test compares
   line, quadratic, cubic and arc geometry and rejects cumulative coordinates
   beyond parser bounds.
-- **Latest increment:** X12 converts one SVG text line to raster-derived closed
-  glyph contours through the licensed Aileron/IBM Plex Sans catalog. Bounded
-  size, family weights and start/middle/end anchors are supported; font/license
-  provenance is returned with the mesh. The “O” integration verifies a hole
-  and a closed manifold. The 21-test SVG selection and compileall passed after
-  the final bounds checks; the full service suite passed 289/289 after initial
-  text integration. Commit `3e658fa` is protected by
-  `refs/codex/recovery-stageb-x12-licensed-text` and awaits synchronization.
+- **Latest increment:** P21 now supports plain, brick-groove, rune-mark and
+  inset-panel exterior wall themes. The shallow relief is bounded to preserve
+  the tray's external dimensions and minimum wall material; result metadata
+  reports the selected style, feature count and depth. All three decorated
+  meshes passed manifold/bounds checks, and rune relief works with either
+  raised or recessed licensed-font labels. P21 remains partial because
+  prompt-driven sculpted themes and external slicer/physical acceptance remain.
+- **Recent X12 increment:** bounded one-line SVG text now uses bundled Aileron
+  Regular or IBM Plex Sans catalog weights. Raster-derived glyph contours keep
+  counters and report font/license provenance. Commit `3e658fa` is published
+  in checkpoint `40f9189` and protected by
+  `refs/codex/recovery-stageb-x12-licensed-text`.
 - **Recent X12 increment:** direct visible-stroke `<line>` elements convert to
   closed rectangular contours with bounded width and butt caps. Commit
   `4dd2b42` is protected by `refs/codex/recovery-stageb-x12-line-strokes` and
@@ -59,8 +64,7 @@
   the shared Manifold engine, with optional raised/recessed text using the
   explicitly licensed font engine. STL/3MF dimensions, label/font provenance,
   invalid bounds, closed geometry and cancellation cleanup have focused
-  coverage. It remains partial because theme-driven geometry and physical/
-  slicer acceptance are open. Source `c5dcd3c` and sync checkpoint `fa6e1f5`
+  coverage. Source `c5dcd3c` and sync checkpoint `fa6e1f5`
   are protected by `refs/codex/recovery-stageb-p21-dice-tray` and
   `refs/codex/recovery-stageb-p21-sync-checkpoint` and published to the PR.
 - **Register audit:** the 92 individual template rows in `TEMPLATE-CATALOG.md`
@@ -70,12 +74,13 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** advance P21 theme-driven geometry or another unblocked P1
-  item. X12 text uses licensed bundled fonts and remains distinct from native
-  font Bézier outlines; P21 and external acceptance work remain open.
+- **Current task:** checkpoint P21's deterministic outer-wall themes, then
+  advance the next feasible P1 item. X12 text uses licensed bundled fonts and
+  remains distinct from native font Bézier outlines; prompt-driven P21 themes
+  and external acceptance remain open.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
-  with P21 theme geometry or another independent P1 gap; X10 STEP processing
+  with the next independent P1 gap; X10 STEP processing
   has no local Blender/FreeCAD/Assimp runtime, and X08 real inference remains
   unavailable. External acceptance stays separately open.
 - **Recent work:** T49 is published at c85be21: built-in simplification and
@@ -90,15 +95,17 @@
   X14's stand/cable-notch path is automated. Their remaining gates are external.
 - **Next tasks:** continue with the next feasible P1 partial mesh workflow and
   shared engine; monitor hosted checks for each source head.
-- **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
-  8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
-  Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is
+- **Cargo artifacts:** before P21 Rust validation, `src-tauri/target` measured
+  11.22 GiB: debug 8.36 GiB, release 2.85 GiB and temporary output rounded
+  below 0.01 GiB. After validation it measured 11.03 GiB: debug 8.18 GiB,
+  release 2.85 GiB and temporary output rounded below 0.01 GiB. Debug/build is
+  7.18 GiB and debug/incremental 0.94 GiB; release/build is
   2.58 GiB and release/bundle 0.02 GiB. Examples and other listed generated
   directories round to 0.00 GiB. Prior detailed crate sizing identified
   modelvault, windows and windows-sys among the unusually large debug/build
   outputs. Usage is above the configurable 10 GiB target and below the 15 GiB
   review threshold. Routine validation used reduced debug symbols and
-  disabled incremental compilation. No cleanup ran.
+  disabled incremental compilation. No cleanup ran and no space was recovered.
 - **Recovery:** X08 pipeline commits c034ac7 and d2794ca are covered by
   refs/codex/recovery-stageb-x08-photo-bust (pointing to d2794ca); X10
   multi-bore profile 1f60158 is protected at
