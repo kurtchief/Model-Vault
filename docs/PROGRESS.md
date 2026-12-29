@@ -3,10 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local head `44ca800`; published remote last verified at `3cc22b7` before this
-  increment. One reviewed commit is ready for fast-forward publication after a
-  fresh remote comparison. PR #1 remains open, draft and unmerged. The last
-  published head had no push workflows or reported status checks.
+  Local and published head `94a918d`; local/remote branches are synchronized.
+  PR #1 remains open, draft and unmerged. Windows validation and Dependency
+  audit are running for this head.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -27,7 +26,8 @@
   selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand selection
   passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
 - **Current task:** continue with remaining unblocked X10 profile interpretation
-  and then the next partially implemented shared engine/template requirement.
+  and X12 SVG composition, then the next partially implemented shared
+  engine/template requirement.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.

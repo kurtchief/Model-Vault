@@ -5022,3 +5022,9 @@ The source/test changes are in `studio-service/meshory/svg_extrude.py` and
 register refresh describe the increment. No user assets, model files,
 credentials or generated outputs are included.
 The coherent feature commit is `44ca80088c86cca92ab69aa019b542953c4b97fe`.
+It was published with checkpoint commit `94a918d794fec309d9008b74d60db569b33115dc`
+after a fresh fetch showed no remote-only commits. The outgoing seven-file
+inventory contained only the documented SVG implementation, its regression,
+and public project registers; diff checks were clean and no credential-shaped
+matches were found. PR #1 remains open/draft/unmerged and now points to this
+head. Windows validation and Dependency audit are running.
