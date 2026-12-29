@@ -4613,8 +4613,8 @@ Validation evidence:
   rejection. `cargo fmt --check` passed.
 - `npm run build` passed with the existing OCCT browser-externalization and
   large-chunk warnings. No service code changed in this increment.
-- `git diff --check` passed. A common credential-marker scan remains part of
-  the pre-publication review.
+- `git diff --check` passed. The common credential-marker scan found no
+  matches in the outgoing source diff.
 
 Outgoing tracked files:
 
@@ -4626,6 +4626,41 @@ Outgoing tracked files:
     src/StudioWorkspace.test.tsx
     src/StudioWorkspace.tsx
 
-Source commit and publication review are pending. User-owned `artifacts/`,
-`.pytest-tmp/`, and all prior pytest directories remain untouched and
-unstaged. The earlier GitHub `create_blob` denial was not retried.
+Source commit `5d3faf7` is protected by
+`refs/codex/recovery-stageb-workflow-step-artifacts`; publication review is
+pending. User-owned `artifacts/`, `.pytest-tmp/`, and all prior pytest
+directories remain untouched and unstaged. The earlier GitHub `create_blob`
+denial was not retried.
+
+## Stage B B6 X12 bounded dashed closed-shape SVG strokes — 2026-12-29
+
+The checked-in X12 parser already had the recovered restricted class CSS and
+relative-unit behavior. The focused class-CSS and viewport-unit selection
+passed 2/2. This increment extends its shared stroke engine to dashed closed
+rectangles, circles, ellipses, polygons and paths. Closed contours retain dash
+phase across the source seam, honor local class CSS plus percentage lengths and
+signed offsets, and produce bounded 2D unions before extrusion. Patterns with
+more than 16 visible contours or closed-shape gaps no wider than stroke width
+are rejected. X12 remains automated-validation complete; external slicer and
+physical acceptance remain open.
+
+Validation evidence:
+
+- From `studio-service/`, `.\.venv\Scripts\python.exe -m pytest -q
+  tests/test_service.py -k "svg_" --basetemp=.pytest-x12-svg-dashed-closed-verified`
+  passed 27/27 in 49.52 seconds. Coverage includes the recovered
+  CSS/relative-unit paths, all five closed-shape dash consumers, seam crossing,
+  percentage CSS values, signed offsets, contour/work bounds, gap rejection and
+  closed-manifold STL export.
+- `git diff --check` and the common credential-marker scan passed for the
+  outgoing source changes. No service fixture or user artifact was staged.
+
+Source commit `fbc354e` is protected by
+`refs/codex/recovery-stageb-x12-closed-dashes`. A fresh fetch found the remote
+branch at `89f8abb` with no remote-only commits; local source commits
+`5d3faf7` and `fbc354e` were two commits ahead before this docs checkpoint.
+Outgoing tracked files are the four current docs checkpoint files, the three
+workflow-output Rust/React files, and `studio-service/meshory/svg_extrude.py`
+plus `studio-service/tests/test_service.py`. The earlier GitHub `create_blob`
+denial was not retried. Existing `artifacts/`, `.pytest-tmp/`, and all prior
+pytest directories remain preserved and unstaged.
