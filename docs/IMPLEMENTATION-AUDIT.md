@@ -1063,3 +1063,8 @@ tests/test_service.py -k "dice_tray_prompt or dice_tray_wall_themes"
 --basetemp=.pytest-p21-three-motifs-verified` passed 3/3 (209 deselected,
 10.90s). Tests cover each individual theme, deterministic three-family output,
 closed STL/3MF service behavior, and rejection of four recognized families.
+
+P21 integration follow-up: `studio-service/.venv/Scripts/python.exe -m pytest
+-q tests/test_service.py -k "dice_tray" --basetemp=.pytest-p21-all-focused`
+passed 6/6 (206 deselected, 17.97s), including theme, multi-line label,
+service export, and cancellation-related dice-tray coverage.
