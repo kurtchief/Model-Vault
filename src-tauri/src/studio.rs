@@ -490,6 +490,24 @@ pub enum PrintRecipe {
         #[serde(default = "default_art_relief")]
         art_relief: f64,
     },
+    Token {
+        diameter: f64,
+        height: f64,
+        rim_height: f64,
+        rim_width: f64,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default = "default_font_id")]
+        font: String,
+        #[serde(default = "default_text_height")]
+        text_height: f64,
+        #[serde(default = "raised_text_style")]
+        text_style: String,
+        #[serde(default)]
+        image_sha256: Option<String>,
+        #[serde(default = "default_art_relief")]
+        art_relief: f64,
+    },
     #[serde(rename = "phone_stand")]
     PhoneStand {
         width: f64,
@@ -957,6 +975,32 @@ impl PrintRecipe {
                     && h + rim_height <= 10.0
                     && valid_print_text(&text, &font, text_height, &text_style)
                     && image_sha256.as_deref().is_none_or(valid_digest)
+                    && if image_sha256.is_some() {
+                        range(art_relief, 0.4, 2.0)
+                    } else {
+                        art_relief == 1.0
+                    }
+            }
+            Self::Token {
+                diameter,
+                height: h,
+                rim_height,
+                rim_width,
+                text,
+                font,
+                text_height,
+                text_style,
+                image_sha256,
+                art_relief,
+            } => {
+                range(diameter, 20.0, 100.0)
+                    && range(h, 2.0, 6.0)
+                    && range(rim_height, 0.3, 2.0)
+                    && range(rim_width, 0.8, 6.0)
+                    && h + rim_height <= 8.0
+                    && valid_print_text(&text, &font, text_height, &text_style)
+                    && image_sha256.as_deref().is_none_or(valid_digest)
+                    && !(image_sha256.is_some() && text.is_some())
                     && if image_sha256.is_some() {
                         range(art_relief, 0.4, 2.0)
                     } else {
@@ -3064,12 +3108,20 @@ pub async fn studio_create_print(
             let image_sha256 = if let Some(image_path) = image_path {
                 if !matches!(
                     &submitted_recipe,
-                    PrintRecipe::Coaster { .. } | PrintRecipe::Keychain { .. }
+                    PrintRecipe::Coaster { .. }
+                        | PrintRecipe::Token { .. }
+                        | PrintRecipe::Keychain { .. }
                 ) {
                     return Err(
-                        "Artwork relief is supported only for X02 keychains and X05 coasters"
+                        "Artwork relief is supported only for X02 keychains, X05 coasters and P22 tokens"
                             .into(),
                     );
+                }
+                if matches!(
+                    &submitted_recipe,
+                    PrintRecipe::Token { text: Some(_), .. }
+                ) {
+                    return Err("Choose either token artwork or an inscription".into());
                 }
                 let image_path = Path::new(&image_path);
                 let metadata = super::file_safety::regular(image_path)?;
@@ -3105,6 +3157,7 @@ pub async fn studio_create_print(
                 )?;
                 match &mut submitted_recipe {
                     PrintRecipe::Coaster { image_sha256, .. }
+                    | PrintRecipe::Token { image_sha256, .. }
                     | PrintRecipe::Keychain { image_sha256, .. } => {
                         *image_sha256 = Some(digest.clone())
                     }
@@ -3114,6 +3167,14 @@ pub async fn studio_create_print(
             } else {
                 None
             };
+            if let PrintRecipe::Token {
+                text, image_sha256, ..
+            } = &submitted_recipe
+            {
+                if text.is_none() && image_sha256.is_none() {
+                    return Err("Choose token artwork or add a short inscription".into());
+                }
+            }
             let profile_svg_sha256 = if let Some(profile_svg_path) = profile_svg_path {
                 if !matches!(&submitted_recipe, PrintRecipe::Spacer { .. }) {
                     return Err("SVG profiles are supported only for X10 spacers".into());
@@ -3706,6 +3767,39 @@ mod tests {
         }))
         .unwrap();
         assert!(logo_keychain.valid());
+
+        let token: PrintRecipe = serde_json::from_value(json!({
+            "shape":"token", "diameter":50, "height":3,
+            "rim_height":0.6, "rim_width":1.5, "text":"Goblin",
+            "font":"ibm_plex_sans_medium", "text_height":0.8
+        }))
+        .unwrap();
+        assert!(token.clone().valid());
+        assert_eq!(serde_json::to_value(token).unwrap()["shape"], "token");
+
+        let image_token: PrintRecipe = serde_json::from_value(json!({
+            "shape":"token", "diameter":50, "height":3,
+            "rim_height":0.6, "rim_width":1.5,
+            "image_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "art_relief":1.2
+        }))
+        .unwrap();
+        assert!(image_token.valid());
+
+        let oversized_token: PrintRecipe = serde_json::from_value(json!({
+            "shape":"token", "diameter":100.1, "height":3,
+            "rim_height":0.6, "rim_width":1.5, "text":"Goblin"
+        }))
+        .unwrap();
+        assert!(!oversized_token.valid());
+
+        let mixed_token: PrintRecipe = serde_json::from_value(json!({
+            "shape":"token", "diameter":50, "height":3,
+            "rim_height":0.6, "rim_width":1.5, "text":"Goblin",
+            "image_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }))
+        .unwrap();
+        assert!(!mixed_token.valid());
 
         let invalid: PrintRecipe = serde_json::from_value(json!({
             "shape":"coaster", "diameter":70, "height":4,

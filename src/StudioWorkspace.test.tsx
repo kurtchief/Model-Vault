@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
+import {tokenSummary, validTokenSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -18,7 +19,8 @@ describe('Studio workspace',()=>{
    {id:'X13',name:'Multicolor logo',version:1,editor:'multicolor_logo',description:'Palette-separated logo plaque'},
    {id:'T55',name:'Grayscale photo relief',version:1,editor:'photo_relief',description:'Deterministic 2.5D height field'},
    {id:'P15',name:'Relief wall art',version:1,editor:'wall_art',description:'Bounded grayscale relief plaque'},
-   {id:'P16',name:'Holiday photo ornament',version:1,editor:'ornament',description:'Photo relief with integrated hanger loop'}];
+   {id:'P16',name:'Holiday photo ornament',version:1,editor:'ornament',description:'Photo relief with integrated hanger loop'},
+   {id:'P22',name:'D&D Token Maker',version:1,editor:'token',description:'Image relief or licensed inscription on a round token'}];
   expect(filterPrintTemplates(presets,' x02 ',[],false)).toEqual([presets[0]]);
   expect(filterPrintTemplates(presets,'TEXT',[],false)).toEqual([presets[1]]);
   expect(filterPrintTemplates(presets,' x05 ',[],false)).toEqual([presets[2]]);
@@ -31,6 +33,7 @@ describe('Studio workspace',()=>{
   expect(filterPrintTemplates(presets,'t55',[],false)).toEqual([presets[9]]);
   expect(filterPrintTemplates(presets,'relief wall art',[],false)).toEqual([presets[10]]);
   expect(filterPrintTemplates(presets,'p16',[],false)).toEqual([presets[11]]);
+  expect(filterPrintTemplates(presets,'p22',[],false)).toEqual([presets[12]]);
   expect(filterPrintTemplates(presets,'',['print:X03'],true)).toEqual([presets[1]]);
  });
  it('starts disconnected and communicates unavailable generation',()=>{
@@ -158,6 +161,24 @@ describe('Studio workspace',()=>{
   expect(validPhotoOrnamentSettings(80,10.1,3,64)).toBe(false);
   expect(validPhotoOrnamentSettings(80,2,20.1,64)).toBe(false);
   expect(validPhotoOrnamentSettings(80,2,3,31)).toBe(false);
+ });
+ it('bounds P22 round token geometry and requires exactly one design input',()=>{
+  expect(validTokenSettings(50,3,0.6,1.5,true,'')).toBe(true);
+  expect(validTokenSettings(50,3,0.6,1.5,false,'Goblin')).toBe(true);
+  expect(validTokenSettings(50,3,0.6,1.5,false,'')).toBe(false);
+  expect(validTokenSettings(50,3,0.6,1.5,true,'Goblin')).toBe(false);
+  expect(validTokenSettings(19.9,3,0.6,1.5,true,'')).toBe(false);
+  expect(validTokenSettings(50,6,2,1.5,true,'')).toBe(true);
+  expect(validTokenSettings(50,6.1,2,1.5,true,'')).toBe(false);
+  expect(validTokenSettings(50,3,0.2,1.5,true,'')).toBe(false);
+  expect(validTokenSettings(50,3,0.6,0.79,true,'')).toBe(false);
+  expect(validTokenSettings(50,3,0.6,1.5,false,'☠')).toBe(false);
+  expect(tokenSummary({diameter_mm:50,body_thickness_mm:3,design_kind:'image_relief'}))
+   .toContain('bounded grayscale image relief');
+  expect(tokenSummary({diameter_mm:45,body_thickness_mm:3,design_kind:'licensed_font_inscription',
+   font_id:'ibm_plex_sans_medium',font_license:'SIL Open Font License 1.1'}))
+   .toContain('ibm_plex_sans_medium (SIL Open Font License 1.1)');
+  expect(tokenSummary({diameter_mm:45,design_kind:'unknown'})).toBeNull();
  });
  it('bounds T54 keychain composition width and line-art settings',()=>{
   expect(validLineArtSettings(1,0.2,'stencil')).toBe(true);

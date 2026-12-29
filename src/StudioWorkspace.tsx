@@ -101,6 +101,18 @@ export function spacerProfileHelp(profileSelected:boolean,stepSelected=false){
   :' Optional SVG profiles can have one closed outer contour and one to four circular bores matching nominal bore plus clearance, with at least 0.8 mm radial wall. An SVG profile cannot be combined with a flange.';
  return fit+profile;
 }
+export function tokenSummary(input?:unknown):string|null{
+ if(!input||typeof input!=='object')return null;
+ const report=input as Record<string,unknown>;
+ if(typeof report.diameter_mm!=='number'||typeof report.body_thickness_mm!=='number'||
+    typeof report.design_kind!=='string')return null;
+ const design=report.design_kind==='image_relief'?'bounded grayscale image relief':
+  report.design_kind==='licensed_font_inscription'?'licensed-font inscription':null;
+ if(!design)return null;
+ const font=typeof report.font_id==='string'&&typeof report.font_license==='string'
+  ?` · ${report.font_id} (${report.font_license})`:'';
+ return `P22 character token · ${report.diameter_mm.toFixed(1)} mm diameter · ${report.body_thickness_mm.toFixed(1)} mm body · ${design}${font}. Full character depth is not inferred.`;
+}
 export function spacerFitSummary(value:unknown){
  const report=value as Partial<SpacerFitReport>|null|undefined;
  if(report?.profile_step_sha256&&report.overall_envelope_mm?.length===3){
@@ -124,6 +136,13 @@ export function validPhotoReliefSettings(widthMm:number,baseMm:number,reliefMm:n
 export function validPhotoOrnamentSettings(widthMm:number,baseMm:number,reliefMm:number,resolution:number):boolean{
  return Number.isFinite(widthMm)&&widthMm>=30&&widthMm<=200&&Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&
   Number.isFinite(reliefMm)&&reliefMm>=0.4&&reliefMm<=20&&Number.isInteger(resolution)&&resolution>=32&&resolution<=96;
+}
+export function validTokenSettings(diameter:number,height:number,rimHeight:number,rimWidth:number,hasImage:boolean,text:string):boolean{
+ const label=text.trim();
+ return Number.isFinite(diameter)&&diameter>=20&&diameter<=100&&Number.isFinite(height)&&height>=2&&height<=6&&
+  Number.isFinite(rimHeight)&&rimHeight>=0.3&&rimHeight<=2&&Number.isFinite(rimWidth)&&rimWidth>=0.8&&rimWidth<=6&&
+  height+rimHeight<=8&&((hasImage&&!label)||(!hasImage&&label.length>=1&&label.length<=24&&
+   /[\p{L}\p{N}]/u.test(label)&&/^[\p{L}\p{N} ._-]+$/u.test(label)));
 }
 export function filterPrintTemplates(templates:PrintTemplate[],query:string,favorites:string[],favoritesOnly:boolean){
  const term=query.trim().toLowerCase();
@@ -344,7 +363,7 @@ export function StudioWorkspace(){
  const [optimizeGlbGeometry,setOptimizeGlbGeometry]=useState(false);
  const [simplifyGlbGeometry,setSimplifyGlbGeometry]=useState(false);
  const [glbSurfaceDeviation,setGlbSurfaceDeviation]=useState(0.25);
- const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'|'trophy'|'dice_tray'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'token'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'|'trophy'|'dice_tray'>('plate');
  const [trophyHandles,setTrophyHandles]=useState(false);
  const [trophyHandleProjection,setTrophyHandleProjection]=useState(14);
  const [trophyHandleTube,setTrophyHandleTube]=useState(4);
@@ -379,6 +398,8 @@ export function StudioWorkspace(){
  const [coasterRimWidth,setCoasterRimWidth]=useState(2.5);
  const [coasterArtPath,setCoasterArtPath]=useState('');
  const [coasterArtRelief,setCoasterArtRelief]=useState(1);
+ const [tokenArtPath,setTokenArtPath]=useState('');
+ const [tokenArtRelief,setTokenArtRelief]=useState(1);
  const [keychainArtPath,setKeychainArtPath]=useState('');
  const [keychainArtRelief,setKeychainArtRelief]=useState(1);
  const [keyHole,setKeyHole]=useState(4);
@@ -638,7 +659,10 @@ export function StudioWorkspace(){
  async function createPrint(){
   if(!connected)return;
    const materials=layered?{base_color:baseColor,top_color:topColor,top_height:topHeight}:undefined;
-   const recipe=shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
+   const recipe=shape==='token'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
+     art_relief:tokenArtRelief,
+     ...(primitiveText.trim()?{text:primitiveText,font:printFont,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
+    shape==='coaster'?{shape,diameter,height,rim_height:coasterRimHeight,rim_width:coasterRimWidth,
      art_relief:coasterArtRelief,
      ...(primitiveText.trim()?{text:primitiveText,font:printFont,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
@@ -669,7 +693,7 @@ export function StudioWorkspace(){
     shape==='plate'?{shape,width,depth,height,materials}:{shape,diameter,height,hole_diameter:hole,materials};
   setBusy(true);setError('');try{
    await invoke('studio_create_print',{token,recipe,outputFormat:shape==='multicolor_sign'?'3mf':(shape==='plate'||shape==='disc')&&layered?'3mf':printFormat,
-    imagePath:shape==='coaster'&&coasterArtPath?coasterArtPath:shape==='keychain'&&keychainArtPath?keychainArtPath:null,
+    imagePath:shape==='token'&&tokenArtPath?tokenArtPath:shape==='coaster'&&coasterArtPath?coasterArtPath:shape==='keychain'&&keychainArtPath?keychainArtPath:null,
     profileSvgPath:shape==='spacer'&&spacerProfileSvgPath?spacerProfileSvgPath:null,
     profileStepPath:shape==='spacer'&&spacerProfileStepPath?spacerProfileStepPath:null});await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -775,6 +799,7 @@ export function StudioWorkspace(){
    case 'keychain':setShape('keychain');setWidth(35);setDepth(18);setHeight(3);break;
    case 'text':setShape('text_3d');setWidth(100);setDepth(30);break;
    case 'coaster':setShape('coaster');setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5);break;
+   case 'token':setShape('token');setDiameter(50);setHeight(3);setCoasterRimHeight(0.6);setCoasterRimWidth(1.5);setTokenArtPath('');setPrimitiveText('');break;
    case 'nameplate':setShape('nameplate');setWidth(100);setDepth(30);break;
    case 'multicolor_sign':setShape('multicolor_sign');setWidth(120);setDepth(40);setPrintFormat('3mf');break;
    case 'spacer':setShape('spacer');setHeight(8);break;
@@ -862,6 +887,7 @@ export function StudioWorkspace(){
  const validPhotoRelief=imageOperation!=='photo_relief'||validPhotoReliefSettings(reliefWidth,baseMm,reliefMm,grid);
  const validWallArt=imageOperation!=='wall_art'||validPhotoReliefSettings(reliefWidth,baseMm,reliefMm,grid);
  const validOrnament=imageOperation!=='ornament'||validPhotoOrnamentSettings(reliefWidth,baseMm,reliefMm,grid);
+ const validToken=shape!=='token'||validTokenSettings(diameter,height,coasterRimHeight,coasterRimWidth,!!tokenArtPath,primitiveText);
  async function processImage(){
   if(!connected||!imagePath)return;
   if(!validMagnet){setError('Custom magnets need a 150 mm maximum width, a 1–10 mm base, relief up to 5 mm, and insert pockets shallower than the base with room for each pocket.');return}
@@ -1072,8 +1098,8 @@ export function StudioWorkspace(){
    </>}
   </section><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed print shape in millimeters. The coaster preset includes an optional raised rim.</p>
-    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'||next==='text_3d'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else if(next==='dice_tray'){setWidth(120);setDepth(90);setHeight(16)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="text_3d">Font to 3D · T28</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option><option value="trophy">Trophy · X09</option><option value="dice_tray">D&amp;D dice tray · P21</option></select></label>
+    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'||next==='text_3d'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else if(next==='token'){setDiameter(50);setHeight(3);setCoasterRimHeight(0.6);setCoasterRimWidth(1.5);setTokenArtPath('');setPrimitiveText('')}else if(next==='dice_tray'){setWidth(120);setDepth(90);setHeight(16)}else{setHeight(3)}}}>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="token">Character token · P22</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="text_3d">Font to 3D · T28</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option><option value="trophy">Trophy · X09</option><option value="dice_tray">D&amp;D dice tray · P21</option></select></label>
     {shape==='gridfinity'?<><p>Gridfinity keeps the nominal 42 mm pitch and 0.5 mm inter-bin body gap. Foot clearance tunes the mating feet; the body footprint stays fixed. Physical baseplate fit is not verified.</p>
      <label>Grid cells wide<input type="number" min="1" max="3" step="1" value={gridCellsX} onChange={e=>setGridCellsX(Number(e.target.value))}/></label>
      <label>Grid cells deep<input type="number" min="1" max="3" step="1" value={gridCellsY} onChange={e=>setGridCellsY(Number(e.target.value))}/></label>
@@ -1106,11 +1132,11 @@ export function StudioWorkspace(){
      {spacerProfileStepPath&&<><button className="secondary" onClick={()=>setSpacerProfileStepPath('')}>Clear STEP profile</button><p>{health?.step_import_available?'Local OCCT STEP tessellation is available.':'STEP tessellation is unavailable: '+(health?.step_import_reason??'connect a service with Node.js and occt-import-js configured')}</p></>}
      {!spacerProfileSvgPath&&!spacerProfileStepPath&&<><label>Optional flange diameter (mm; 0 disables)<input type="number" min="0" max="200" step="any" value={spacerFlangeDiameter} onChange={e=>setSpacerFlangeDiameter(Number(e.target.value))}/></label>
      {spacerFlangeDiameter>0&&<label>Flange height (mm)<input type="number" min="0.8" max="10" step="any" value={spacerFlangeHeight} onChange={e=>setSpacerFlangeHeight(Number(e.target.value))}/></label>}</>}</>:
-     shape!=='disc'&&shape!=='coaster'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
+     shape!=='disc'&&shape!=='coaster'&&shape!=='token'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>
      <label>{shape==='decorative_insert'?'Opening depth':'Depth'} (mm)<input type="number" min={shape==='multicolor_sign'?15:shape==='decorative_insert'?10:shape==='nameplate'||shape==='text_3d'?8:0.01} max={shape==='multicolor_sign'||shape==='nameplate'||shape==='text_3d'?150:shape==='decorative_insert'?300:500} step="any" value={depth} onChange={e=>setDepth(Number(e.target.value))}/></label></>:
-    <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:0.01} max={shape==='coaster'?150:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
+    <><label>Diameter (mm)<input type="number" min={shape==='coaster'?50:shape==='token'?20:0.01} max={shape==='coaster'?150:shape==='token'?100:500} step="any" value={diameter} onChange={e=>setDiameter(Number(e.target.value))}/></label>
      {shape==='disc'&&<label>Center hole diameter (mm)<input type="number" min="0" max={diameter} step="any" value={hole} onChange={e=>setHole(Number(e.target.value))}/></label>}</>}
-    {shape!=='nameplate'&&shape!=='text_3d'&&shape!=='decorative_insert'&&shape!=='multicolor_sign'&&shape!=='gridfinity'&&<label>Height (mm)<input type="number" min={shape==='coaster'?2:0.01} max={shape==='coaster'?8:100} step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
+    {shape!=='nameplate'&&shape!=='text_3d'&&shape!=='decorative_insert'&&shape!=='multicolor_sign'&&shape!=='gridfinity'&&<label>Height (mm)<input type="number" min={shape==='coaster'||shape==='token'?2:0.01} max={shape==='coaster'?8:shape==='token'?6:100} step="any" value={height} onChange={e=>setHeight(Number(e.target.value))}/></label>}
     {shape==='coaster'&&<><p>Rim width and rim height are bounded for a printable shallow lip. Check the finished diameter and total height before use.</p>
      {([['Rim width (mm)',coasterRimWidth,setCoasterRimWidth,1,12],['Rim height (mm)',coasterRimHeight,setCoasterRimHeight,0,3]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
     </>}
@@ -1134,6 +1160,14 @@ export function StudioWorkspace(){
      <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
      {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
+    {shape==='token'&&<><p>Choose one supplied character image or a short inscription. Images become bounded grayscale 2.5D relief inside a round token; the worker does not infer hidden character depth or generate a full character model. Images and inscriptions cannot be combined.</p>
+     {([['Rim width (mm)',coasterRimWidth,setCoasterRimWidth,0.8,6],['Rim height (mm)',coasterRimHeight,setCoasterRimHeight,0.3,2]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Token artwork',extensions:['png','jpg','jpeg']}]}).then(value=>{if(typeof value==='string'){setTokenArtPath(value);setPrimitiveText('')}}).catch(e=>setError(String(e)))}>Choose character image</button>
+     <p>{tokenArtPath?tokenArtPath.split(/[\\/]/).pop():'No character image selected'}</p>
+     {tokenArtPath&&<label>Image relief height (mm)<input type="number" min="0.4" max="2" step="any" value={tokenArtRelief} onChange={e=>setTokenArtRelief(Number(e.target.value))}/></label>}
+     {!tokenArtPath&&<><label>Short inscription<input maxLength={24} value={primitiveText} onChange={e=>{setPrimitiveText(e.target.value);setTokenArtPath('')}}/></label>
+      {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
+       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}</>}
     {(shape==='nameplate'||shape==='text_3d')&&<><p>Use up to four lines with 1–24 supported Latin, Greek or Cyrillic letters, digits or spaces and . _ - per line. The selected font must contain every glyph. Font and license are recorded with the result.</p>
      <label>Text<textarea rows={4} maxLength={99} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
      <FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
@@ -1169,7 +1203,7 @@ export function StudioWorkspace(){
      <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
      <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
     {!((shape==='plate'||shape==='disc')&&layered)&&shape!=='multicolor_sign'&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
-    <button disabled={!connected||busy||(shape==='dice_tray'&&diceTrayTheme==='prompt'&&!diceTrayThemePrompt.trim())||(shape==='spacer'&&spacerProfileStepPath&&!health?.step_import_available)||(shape==='phone_stand'&&standCableChannel&&(standCableWidth<6||standCableWidth>Math.min(24,width-10)||lip-standBase<3))||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
+    <button disabled={!connected||busy||!validToken||(shape==='dice_tray'&&diceTrayTheme==='prompt'&&!diceTrayThemePrompt.trim())||(shape==='spacer'&&spacerProfileStepPath&&!health?.step_import_available)||(shape==='phone_stand'&&standCableChannel&&(standCableWidth<6||standCableWidth>Math.min(24,width-10)||lip-standBase<3))||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='token'?'P22 character token':shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
    <p>Supports up to 16 closed polygon/path contours, bounded curves and transforms, percentages against the SVG viewBox or viewport, and em/ex/rem shape lengths. Inline styles and local CSS classes may set fill and fill-rule only. Nested contours form through-holes and islands; optional bridges connect islands to surrounding material. Unsupported SVG elements, CSS properties, external resources and unit-bearing path coordinates are rejected.</p>
    <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Use tapered cookie-cutter wall · P31</label>
@@ -1310,6 +1344,7 @@ export function StudioWorkspace(){
     {j.request.operation==='split_stl'&&j.result?.parts!==undefined&&<p>{segmentationSummary(j.result)} · {j.result.triangles?.toLocaleString()} source triangles · SHA-256 {j.result.source_sha256}{j.result.source_conversion&&<> · Converted from {j.result.source_conversion.source_format.toUpperCase()} ({j.result.source_conversion.input_bytes.toLocaleString()} input bytes)</>}</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
      {j.result.template==='P21'&&diceTraySummary(j.result.fit_report)&&<p>{diceTraySummary(j.result.fit_report)}</p>}
+     {j.result.template==='P22'&&tokenSummary(j.result.fit_report)&&<p>{tokenSummary(j.result.fit_report)}</p>}
      {j.result.fit_report?.fit_check==='dimension_only'&&<p>Phone fit check · {j.result.fit_report.device_width_mm} mm device in {j.result.fit_report.stand_width_mm} mm stand: {j.result.fit_report.width_clearance_per_side_mm?.toFixed(2)} mm per side (requested at least {j.result.fit_report.fit_clearance_per_side_mm?.toFixed(2)} mm) · {j.result.fit_report.device_thickness_mm} mm device in {j.result.fit_report.slot_width_mm} mm slot: {j.result.fit_report.slot_clearance_per_side_mm?.toFixed(2)} mm per side (requested at least {j.result.fit_report.fit_clearance_per_side_mm?.toFixed(2)} mm). Declared dimensions only; stability is not assessed.</p>}
      {j.result.fit_report?.cable_channel&&<p>Phone stand cable notch · {j.result.fit_report.cable_channel.width_mm} mm wide through the front lip, opening {j.result.fit_report.cable_channel.opening_height_mm} mm high into the slot. Check connector fit and print strength.</p>}
      {j.result.fit_report?.light_strip_channel&&<p>Light-strip channel · {j.result.fit_report.light_strip_channel.orientation} · {j.result.fit_report.light_strip_channel.channel_length_mm.toFixed(1)} mm long × {j.result.fit_report.light_strip_channel.channel_width_mm.toFixed(1)} mm wide × {j.result.fit_report.light_strip_channel.channel_depth_mm.toFixed(1)} mm deep · {j.result.fit_report.light_strip_channel.remaining_floor_mm.toFixed(1)} mm floor remains. Declared dimensions only; strip and wiring fit are not verified.</p>}

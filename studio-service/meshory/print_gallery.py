@@ -7,7 +7,7 @@ from .image_tools import ImageRecipe
 from .nameplate import Nameplate
 from .phone_stand import PhoneStand
 from .multicolor_sign import MulticolorSign
-from .print_primitives import Coaster, DiceTray, Keychain, Spacer
+from .print_primitives import Coaster, DiceTray, Keychain, Spacer, Token
 from .gridfinity import GridfinityBin
 from .trophy import Trophy
 from .print_primitives import TextMesh
@@ -42,6 +42,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X08", "Single-image photo bust", "photo_bust", "Local TripoSR portrait reconstruction scaled to a declared width and fused to a round print base. Requires the optional TripoSR worker; texture is not preserved.", {"type": "object", "properties": {"width_mm": {"type": "number", "minimum": 30, "maximum": 100}, "base_width_mm": {"type": "number", "minimum": 40, "maximum": 130}, "base_height_mm": {"type": "number", "minimum": 2, "maximum": 10}, "output_format": {"type": "string", "enum": ["stl", "3mf"]}}, "additionalProperties": False}),
         ("P15", "Relief wall art", "wall_art", "Deterministic grayscale relief plaque with reported scale and sampled grid; hidden photo depth is not inferred.", wall_art_schema),
         ("P16", "Holiday photo ornament", "ornament", "Photo relief plaque with an integral 12 mm loop and 4 mm hanging hole; hidden photo depth is not inferred.", ornament_schema),
+        ("P22", "D&D Token Maker", "token", "Print-prep-ready circular character token from a supplied image relief or short licensed-font inscription. Character depth is not inferred and no AI generation is implied.", Token.model_json_schema()),
         ("T55", "3D grayscale photo relief", "photo_relief", "Deterministic grayscale 2.5D height field with reported base thickness and scale; it does not infer hidden photo depth.", photo_relief_schema),
         ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
         ("X01", "Custom photo magnet", "magnet", "Photo relief with optional composited PNG/JPEG logo or raised text and separately attached magnet inserts.", ImageRecipe.model_json_schema()),

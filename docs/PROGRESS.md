@@ -3,52 +3,44 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  P16 source commit `5cc0369` is protected by
-  `refs/codex/recovery-stageb-p16-photo-ornament` and
-  `refs/codex/recovery-stageb-x10-step-checkpoint`. It is based on freshly
-  fetched `origin/codex/meshory-development` at `64ead78`, with no remote-only
-  commits. A safe outgoing inventory and validation record are in
-  `docs/SYNC-REVIEW.md`; the documentation checkpoint and publication are
-  pending. PR #1 remains open, draft and unmerged at the published base. The earlier
-  GitHub `create_blob` denial was not retried. User artifacts and all existing
+  P16 is published at `34489bb`; P22 source and register changes are in
+  progress locally from that head. The P16 recovery refs remain protected.
+  PR #1 remains open, draft and unmerged. Windows validation run
+  `52526949638` and Dependency audit run `52526949624` passed for `34489bb`.
+  The earlier GitHub
+  `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are 72 Not started, 3 Partially implemented, 17 Automated
+  classifications are 71 Not started, 4 Partially implemented, 17 Automated
   validation complete, 0 Functionally complete without automated validation,
-  and 0 External acceptance complete. Subtotals: reference 72/1/4 and
+  and 0 External acceptance complete. Subtotals: reference 71/2/4 and
   additional 0/2/13 (not started/partial/automated). The 60-tool register is
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** P16, P15 and print-gallery service selection passed
-  3/3 (191 deselected, 16.94s), including a closed one-component mesh, open
-  hanger hole, retained photo relief, STL/3MF bounds and source preservation.
-  Full Studio service suite passed 194/194 in 572.43s. Full JavaScript passed
-  176/176. Full Rust passed 235 unit tests with 8 ignored plus 1 event-bus
-  integration test; the native image-recipe selection passed 1/1 (242
-  filtered). `npm run build`, Rust formatting and Python compileall passed.
-  The build retains existing OCCT externalization and large-chunk warnings.
-  X10 STEP/SVG/cancellation service selection passed
-  4/4 (188 deselected, 15.97s), including an unmeasured cube path, a locked
-  circular-bore STEP fixture, five-section diameter/wall estimates, two
-  near-end checks, STL/3MF output and mismatch rejection. The focused
-  workspace explanation/summary test passed 1/1 (22 skipped); `npm run build`
-  passed with existing OCCT externalization and large-chunk warnings. Cargo
-  formatting and `git diff --check` passed at the earlier X10 increment.
-- **Latest increment:** P16 reuses bounded image relief and Manifold to fuse a
-  closed plaque with a 12 mm hanging loop and a 4 mm open hole. It preserves
-  source provenance and reports the exact fixed hanger dimensions; depth is
-  derived from image brightness rather than inferred from a photo. Slicer and
-  physical strength/hanging acceptance remain open.
-- **Current task:** publish the reviewed P16 source increment and update PR #1.
-  X14 and X03 already have automated validation; X08 real inference remains
-  environment-dependent.
-- **Next major tasks:** advance the next feasible reference workflow (P22
-  D&D Token Maker can reuse circular print geometry and the existing image/font
-  engines), then continue with remaining templates and shared capabilities.
+- **Latest increment:** P22 now produces a bounded 20–100 mm circular token
+  with image-dependent grayscale relief or a single licensed-font inscription.
+  Automated service tests cover closed STL, licensed-font 3MF, exact-input
+  validation, bounds, provenance and source preservation. Full character
+  generation and physical/slicer acceptance remain open.
+- **Latest validation:** P22/gallery focused service selection passed 2/2
+  (193 deselected, 16.87s). The full service suite then passed 304 tests and
+  found one X05 report-shape regression from P22-only fields; after scoping
+  those fields to P22, the affected P22/X05 service selection passed 3/3
+  (192 deselected, 24.23s). Full JavaScript passed 177/177; `npm run build`
+  passed with existing OCCT externalization and large-chunk warnings. Full
+  Cargo passed 235 unit tests (8 ignored) plus 1 event-bus integration test;
+  the final P22 native recipe check passed 1/1 (242 filtered). Rust formatting
+  and Python compileall passed.
+- **Current task:** review and checkpoint the P22 partial workflow, then move
+  to the next unblocked shared-engine improvement. X14 and X03 already have
+  automated validation; X08 real inference remains environment-dependent.
+- **Next major tasks:** expand P21's bounded local theme geometry while keeping
+  unrestricted prompt sculpting accurately marked incomplete, then continue
+  the remaining template and Stage B requirements.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

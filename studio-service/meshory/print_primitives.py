@@ -106,6 +106,20 @@ class Coaster(BaseModel):
         return self
 
 
+class Token(Coaster):
+    shape: Literal["token"]
+    diameter: Annotated[float, Field(ge=20, le=100)]
+    height: Annotated[float, Field(ge=2, le=6)]
+    rim_height: Annotated[float, Field(ge=0.3, le=2)] = 0.6
+    rim_width: Annotated[float, Field(ge=0.8, le=6)] = 1.5
+
+    @model_validator(mode="after")
+    def token_has_one_design(self):
+        if (self.image_sha256 is None) == (self.text is None):
+            raise ValueError("Choose exactly one token design: an image or a short inscription")
+        return self
+
+
 class Keychain(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     shape: Literal["keychain"]
@@ -235,7 +249,7 @@ class DiceTray(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | TextMesh | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy | DiceTray, Field(discriminator="shape")]
+Primitive = Annotated[Plate | Disc | Coaster | Token | PhoneStand | Nameplate | Keychain | Spacer | TextMesh | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy | DiceTray, Field(discriminator="shape")]
 
 
 def dice_tray_cell_dimensions(recipe: dict) -> tuple[float, float]:
@@ -561,7 +575,7 @@ def primitive_triangles(recipe):
     if recipe["shape"] == "keychain":
         yield from keychain_triangles(recipe)
         return
-    if recipe["shape"] == "coaster":
+    if recipe["shape"] in ("coaster", "token"):
         yield from coaster_triangles(recipe)
         return
     if recipe["shape"] == "phone_stand":
@@ -650,7 +664,7 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         triangles = list(to_triangles(subtract_closed_meshes(stand, (channel,))))
     coaster_art = None
     keychain_art = None
-    if recipe["shape"] == "coaster" and recipe.get("image_sha256"):
+    if recipe["shape"] in ("coaster", "token") and recipe.get("image_sha256"):
         if image_source is None:
             raise ValueError("Coaster artwork source is unavailable")
         open_radius = recipe["diameter"] / 2 - (recipe["rim_width"] if recipe["rim_height"] else 0)
@@ -694,7 +708,7 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
             recipe["text_height"], (start_x + end_x) / 2, 0,
             cancelled, lambda value: progress(0.4 + 0.4 * value),
             recipe.get("font", "aileron_regular"))
-    elif recipe["shape"] == "coaster" and recipe.get("text"):
+    elif recipe["shape"] in ("coaster", "token") and recipe.get("text"):
         open_radius = recipe["diameter"] / 2 - recipe["rim_width"]
         text_width = open_radius * 1.1
         text_depth = open_radius * 0.45
@@ -737,11 +751,21 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
     details = {}
     if recipe["shape"] == "keychain":
         details = {"template":"X02", "fit_report":{"artwork":keychain_art}}
-    elif recipe["shape"] == "coaster":
-        details = {"template":"X05", "fit_report":{
+    elif recipe["shape"] in ("coaster", "token"):
+        details = {"template":"P22" if recipe["shape"] == "token" else "X05", "fit_report":{
             "diameter_mm":recipe["diameter"], "body_thickness_mm":recipe["height"],
             "rim_height_mm":recipe["rim_height"], "rim_width_mm":recipe["rim_width"],
             "artwork":coaster_art}}
+        if recipe["shape"] == "token":
+            details["fit_report"].update({
+                "design_kind":"image_relief" if recipe.get("image_sha256") else "licensed_font_inscription",
+                "font_id":text_report.get("font_id") if text_report else None,
+                "font_license":text_report.get("font_license") if text_report else None,
+            })
+            details["dimensions_mm"] = [
+                result["bounds_max"][axis] - result["bounds_min"][axis]
+                for axis in range(3)
+            ]
     elif recipe["shape"] == "spacer":
         bore = recipe["nominal_bore"] + recipe["clearance"]
         envelope = [result["bounds_max"][axis] - result["bounds_min"][axis]

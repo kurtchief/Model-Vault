@@ -18,7 +18,7 @@ from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue, QueueCapacityError
 from .models import registry as provider_registry
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
-from .print_primitives import Coaster, Keychain, Primitive, Spacer
+from .print_primitives import Coaster, Keychain, Primitive, Spacer, Token
 from .svg_spacer import inspect_svg_spacer_profile
 from .step_spacer import MAX_STEP_BYTES, step_import_status
 from .image_tools import ImageRecipe
@@ -595,7 +595,7 @@ def create_app(root: Path | None = None, token: str | None = None,
     def create_print_primitive(body: Primitive, output_format: Annotated[Literal["stl", "3mf"], Query(alias="format")] = "stl"):
         if body.shape == "multicolor_sign" and output_format != "3mf":
             raise HTTPException(422, "Multicolor signs require 3MF output")
-        if isinstance(body, (Coaster, Keychain)) and body.image_sha256 is not None:
+        if isinstance(body, (Coaster, Keychain, Token)) and body.image_sha256 is not None:
             require_artifact(body.image_sha256)
         if isinstance(body, Spacer) and body.profile_svg_sha256 is not None:
             profile = require_artifact(body.profile_svg_sha256)

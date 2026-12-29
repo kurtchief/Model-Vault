@@ -4823,6 +4823,50 @@ def test_coaster_composes_bounded_image_relief_and_preserves_source(tmp_path):
                            json={**recipe, "image_sha256":"0" * 64}).status_code == 404
 
 
+def test_p22_token_supports_image_relief_or_licensed_inscription(tmp_path):
+    artwork = Image.new("RGB", (48, 32), (245, 245, 245))
+    ImageDraw.Draw(artwork).ellipse((8, 4, 40, 28), fill=(20, 20, 20))
+    source = io.BytesIO()
+    artwork.save(source, format="PNG")
+    image_bytes = source.getvalue()
+    digest = hashlib.sha256(image_bytes).hexdigest()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert upload(client, image_bytes) == digest
+        image_recipe = {"shape":"token", "diameter":50, "height":3,
+                        "rim_height":0.6, "rim_width":1.5,
+                        "image_sha256":digest, "art_relief":1.2}
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={"shape":"token", "diameter":50, "height":3,
+                                 "rim_height":0.6, "rim_width":1.5}).status_code == 422
+        assert client.post("/v1/print/primitives", headers=AUTH,
+                           json={**image_recipe, "text":"Goblin"}).status_code == 422
+
+        response = client.post("/v1/print/primitives?format=stl", headers=AUTH,
+                               json=image_recipe)
+        job = wait_for(client, response.json()["id"], timeout_seconds=120)
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["template"] == "P22"
+        assert job["result"]["fit_report"]["design_kind"] == "image_relief"
+        assert job["result"]["fit_report"]["artwork"]["manifold_union"]
+        assert job["result"]["dimensions_mm"][0:2] == pytest.approx([50, 50], abs=0.1)
+        inspected = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        topology = wait_for(client, inspected.json()["id"], timeout_seconds=120)["result"]
+        assert topology["closed_consistent_edges"] and topology["signed_volume_mm3"] > 0
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == image_bytes
+
+        text_job_response = client.post("/v1/print/primitives?format=3mf", headers=AUTH,
+            json={"shape":"token", "diameter":45, "height":3,
+                  "rim_height":0.6, "rim_width":1.5, "text":"Goblin"})
+        text_job = wait_for(client, text_job_response.json()["id"], timeout_seconds=120)
+        assert text_job["status"] == "completed", text_job["error"]
+        text_report = text_job["result"]["fit_report"]
+        assert text_report["design_kind"] == "licensed_font_inscription"
+        assert text_report["font_id"] == "aileron_regular"
+        assert client.get("/v1/artifacts/" + text_job["result"]["sha256"],
+                          headers=AUTH).content.startswith(b"PK")
+
+
 def test_keychain_composes_bounded_logo_relief_away_from_attachment_hole(tmp_path):
     artwork = Image.new("RGB", (48, 32), (255, 255, 255))
     ImageDraw.Draw(artwork).ellipse((7, 5, 41, 27), fill=(20, 20, 20))
@@ -5330,7 +5374,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P15","P16","P21","P31","T28","T54","T55","X01","X02","X03","X04","X05","X06","X07","X08","X09","X10","X11","X12","X13","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P15","P16","P21","P22","P31","T28","T54","T55","X01","X02","X03","X04","X05","X06","X07","X08","X09","X10","X11","X12","X13","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
         photo_relief = next(item for item in presets if item["id"] == "T55")
@@ -5345,6 +5389,9 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
         assert ornament["editor"] == "ornament"
         assert ornament["parameter_schema"]["properties"]["template_id"]["const"] == "P16"
         assert "template_id" in ornament["parameter_schema"]["required"]
+        token = next(item for item in presets if item["id"] == "P22")
+        assert token["editor"] == "token"
+        assert token["parameter_schema"]["properties"]["shape"]["const"] == "token"
 
 
 def test_stencil_template_exposes_svg_schema(tmp_path):
