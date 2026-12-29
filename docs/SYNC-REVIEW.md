@@ -3095,3 +3095,25 @@ acceptance. X10 remains partial pending STEP input and physical-fit evidence.
 No slicer or physical acceptance is claimed. User-owned `artifacts/` and
 task-local `.pytest-tmp/` are untracked and excluded from this inventory and
 from commits. The previously denied GitHub `create_blob` action is not used.
+Complete outgoing tracked-path inventory against the last verified remote:
+
+- docs/AI-STUDIO-ARCHITECTURE.md
+- docs/AI-STUDIO-REQUIREMENTS.md
+- docs/PROGRESS.md
+- docs/STAGE-B-COMPLETION.md
+- docs/SYNC-REVIEW.md
+- docs/TEMPLATE-CATALOG.md
+- src-tauri/src/lib.rs
+- src-tauri/src/studio.rs
+- src/StudioWorkspace.tsx
+- studio-service/meshory/api.py
+- studio-service/meshory/generation.py
+- studio-service/meshory/photo_bust.py
+- studio-service/meshory/print_gallery.py
+- studio-service/meshory/queue.py
+- studio-service/meshory/svg_spacer.py
+- studio-service/meshory/triposr_runner.py
+- studio-service/tests/test_service.py
+
+This includes the progress and sync checkpoint itself. No untracked output is
+in the outgoing set.

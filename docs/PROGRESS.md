@@ -3,7 +3,8 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`,
-  local HEAD `1f60158` (X10 multi-bore SVG profiles). The last verified
+  latest implementation `1f60158` (X10 multi-bore SVG profiles); validation
+  checkpoint `54c1e10`. The last verified
   `origin/codex/meshory-development` is `9a25180`; three local commits
   (`c034ac7`, `d2794ca`, `1f60158`) are ahead. A fresh fetch and publication
   review are pending. PR #1 was last verified open, draft and unmerged at
