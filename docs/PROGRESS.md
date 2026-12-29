@@ -3,10 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local implementation and validation are ahead of published head `754ed81`;
-  X10 mixed-opening changes and current docs are being committed. PR #1 stays
-  open, draft and unmerged. Recent hosted checks returned no workflow runs and
-  pending status with zero reported statuses.
+  Published head `2cfe333`; local and remote development branches are
+  synchronized. PR #1 remains open, draft and unmerged. GitHub returned no push
+  workflow runs and zero reported status checks for this head.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -19,18 +18,17 @@
   estimates remain separate.
 - **Latest increment:** X10 stable non-circular and mixed circular/polygon
   STEP openings report typed shape measurements across sections without fit
-  claims. X12 relative units and restricted fill CSS were already committed
-  and are recovery-tested. X14 stand and cable-channel functionality is
-  automated-validated; physical acceptance remains open.
+  claims. X12 CSS/units recovery tests passed. X14 stand and cable-channel
+  functionality is automated-validated; physical acceptance remains open.
 - **Latest validation:** X10 spacer selection passed 18/18 (193 deselected,
   32.27s), including the locally available locked STEP fixture and synthetic
   square/mixed-opening geometry. X14 phone-stand selection passed 5/5
   (206 deselected, 9.85s). X12 CSS/path recovery selection passed 4/4
   (206 deselected, 3.32s). No full Studio suite ran for these increments.
-- **Current task:** continue through the remaining partial shared engines and
-  templates after X10/X12/X14 recovery.
-- **Next major tasks:** address X08 real-inference environment constraints and
-  other unblocked partial requirements; continue shared processing engines;
+- **Current task:** inspect the remaining partial templates and select the
+  next unblocked shared-engine implementation.
+- **Next major tasks:** address X08 real-inference environment constraints
+  and other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
   Representative slicer/physical, installer, network-share, reparse-point,

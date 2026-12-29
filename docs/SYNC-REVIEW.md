@@ -4923,3 +4923,14 @@ reports typed shape measurements without a fit claim. Validation passed 18/18
 (206 deselected, 9.85s), covering geometry, clearances, cable-notch STL/3MF,
 legacy requests, invalid dimensions and cancellation. Physical acceptance
 remains open. Both increments are pending source/docs review and publication.
+
+## Publication checkpoint — 2026-12-29
+
+The outgoing commits through `2cfe333` were pushed by normal fast-forward after
+fetch found no remote-only commits. The eight-file inventory comprised X10
+implementation/tests and related audit, engine, template, completion, progress,
+and synchronization records. Marker review found no private-key or common
+token patterns. PR #1 remains open, draft and unmerged, and its body was
+refreshed for `2cfe333`. GitHub returned no push workflow runs and zero
+reported status checks for the published head; hosted validation is unverified.
+No generated pytest output, `artifacts/`, or other user artifacts were staged.
