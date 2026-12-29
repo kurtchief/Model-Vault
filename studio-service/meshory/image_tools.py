@@ -17,7 +17,7 @@ from .mesh_edit import normal
 from .textures import make_texture_package
 from .layered_relief import create_layered_relief
 from .multicolor_logo import create_multicolor_logo
-from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles
+from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles, union_closed_meshes
 from .font_masks import FontId, TEXT_PATTERN, font_info, render_text_mask, validate_font_text
 
 MAX_PIXELS = 4_194_304
@@ -39,7 +39,7 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11", "P15", "T55", "X01", "X06", "X07", "X13"] | None = None
+    template_id: Literal["P11", "P15", "P16", "T55", "X01", "X06", "X07", "X13"] | None = None
     border_mm: Annotated[float, Field(ge=3, le=20)] = 6
     mounting_holes: bool = False
     mount_hole_diameter_mm: Annotated[float, Field(ge=2, le=4)] = 2.4
@@ -78,6 +78,18 @@ class ImageRecipe(BaseModel):
         ):
             raise ValueError(
                 "P15 relief wall art requires non-inverted grayscale relief, 20–300 mm width, "
+                "a 1–10 mm base, 0.4–20 mm relief, and a 32–96 cell grid"
+            )
+        if self.template_id == "P16" and (
+            self.operation != "relief"
+            or self.invert
+            or not 30 <= self.width_mm <= 200
+            or not 1 <= self.base_mm <= 10
+            or not 0.4 <= self.relief_mm <= 20
+            or not 32 <= self.resolution <= 96
+        ):
+            raise ValueError(
+                "P16 photo ornament requires non-inverted relief, 30–200 mm width, "
                 "a 1–10 mm base, 0.4–20 mm relief, and a 32–96 cell grid"
             )
         if self.template_id == "X01" and (
@@ -518,6 +530,48 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
                            "width_mm": text_width_mm, "height_mm": text_depth_mm}
         triangles = list(relief_triangles(image, recipe))
         magnet_report = None
+        ornament_report = None
+        if recipe.get("template_id") == "P16":
+            if cancelled():
+                raise Cancelled()
+            width = recipe["width_mm"]
+            depth = width * image.height / image.width
+            outer_diameter, hole_diameter, connector_width = 12.0, 4.0, 4.0
+            outer_radius, hole_radius = outer_diameter / 2, hole_diameter / 2
+            body_overlap = 1.5
+            center_x = width / 2
+            center_y = depth + outer_radius - body_overlap
+            connector_top = center_y - hole_radius - 0.5
+            outer = manifold3d.CrossSection.circle(outer_radius, circular_segments=96).translate(
+                (center_x, center_y)
+            )
+            inner = manifold3d.CrossSection.circle(hole_radius, circular_segments=64).translate(
+                (center_x, center_y)
+            )
+            connector = manifold3d.CrossSection(
+                [[
+                    (center_x - connector_width / 2, depth - body_overlap),
+                    (center_x + connector_width / 2, depth - body_overlap),
+                    (center_x + connector_width / 2, connector_top),
+                    (center_x - connector_width / 2, connector_top),
+                ]],
+                manifold3d.FillRule.EvenOdd,
+            )
+            hanger = (outer + connector - inner).extrude(
+                recipe["base_mm"] + recipe["relief_mm"]
+            )
+            ornament = union_closed_meshes((from_triangles(triangles), hanger))
+            if cancelled():
+                raise Cancelled()
+            triangles = list(to_triangles(ornament))
+            ornament_report = {
+                "loop_outer_diameter_mm": outer_diameter,
+                "loop_hole_diameter_mm": hole_diameter,
+                "connector_width_mm": connector_width,
+                "body_overlap_mm": body_overlap,
+                "loop_center_mm": [center_x, center_y],
+                "closed_manifold": ornament.status() == manifold3d.Error.NoError,
+            }
         if recipe.get("template_id") == "X01":
             if cancelled():
                 raise Cancelled()
@@ -558,7 +612,7 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         if result["degenerate_triangles"]:
             raise ValueError("Relief dimensions exceed STL precision")
         relief_report = None
-        if recipe.get("template_id") in ("P15", "T55"):
+        if recipe.get("template_id") in ("P15", "P16", "T55"):
             rows = max(2, min(96, round(recipe["resolution"] * image.height / image.width)))
             depth_mm = recipe["width_mm"] * image.height / image.width
             if depth_mm > 500:
@@ -570,6 +624,8 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
                 "method": (
                     "deterministic grayscale relief plaque height field; hidden photo depth is not inferred"
                     if recipe.get("template_id") == "P15"
+                    else "deterministic grayscale photo ornament plaque and hanger; hidden photo depth is not inferred"
+                    if recipe.get("template_id") == "P16"
                     else "deterministic grayscale luminance height field; no inferred photo depth"
                 ),
                 "width_mm": recipe["width_mm"],
@@ -587,6 +643,7 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
             }
         return {**result, "format":"stl", "units":"mm", "template":recipe.get("template_id"),
                 **({"magnet_pockets": magnet_report} if magnet_report else {}),
+                **({"ornament_report": ornament_report} if ornament_report else {}),
                 **({"logo_overlay": logo_report} if logo_report else {}),
                 **({"text_overlay": text_report} if text_report else {}),
                 **({"relief_report": relief_report} if relief_report else {})}

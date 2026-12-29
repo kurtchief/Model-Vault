@@ -2627,6 +2627,96 @@ def test_p15_relief_wall_art_exports_closed_stl_and_3mf_with_scale_report(tmp_pa
             ImageRecipe.model_validate(invalid)
 
 
+def test_p16_photo_ornament_exports_fused_open_hanger_and_3mf(tmp_path):
+    import manifold3d
+    from meshory.image_tools import ImageRecipe
+    from meshory.mesh_boolean import from_triangles
+
+    image = Image.new("RGB", (48, 32), "black")
+    for y in range(image.height):
+        for x in range(image.width):
+            value = round(255 * x / (image.width - 1))
+            image.putpixel((x, y), (value, value, value))
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    original = encoded.getvalue()
+    recipe = {"operation":"relief", "template_id":"P16", "width_mm":80,
+              "base_mm":2, "relief_mm":3, "resolution":64}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/images/process", headers=AUTH,
+                               json={"sha256":digest,"recipe":recipe})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["template"] == "P16"
+        assert result["format"] == "stl"
+        assert result["bounds_min"] == pytest.approx([0, 0, 0])
+        assert result["bounds_max"] == pytest.approx([80, 80 * 2 / 3 + 10.5, 5])
+        assert result["relief_report"]["grid_cells"] == [64, 43]
+        assert result["relief_report"]["method"] == (
+            "deterministic grayscale photo ornament plaque and hanger; hidden photo depth is not inferred"
+        )
+        hanger = result["ornament_report"]
+        assert hanger["loop_outer_diameter_mm"] == 12
+        assert hanger["loop_hole_diameter_mm"] == 4
+        assert hanger["connector_width_mm"] == 4
+        assert hanger["closed_manifold"] is True
+
+        stl_bytes = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        triangle_count = struct.unpack_from("<I", stl_bytes, 80)[0]
+        triangles = []
+        for index in range(triangle_count):
+            values = struct.unpack_from("<12fH", stl_bytes, 84 + index * 50)
+            triangles.append((values[3:6], values[6:9], values[9:12]))
+        solid = from_triangles(triangles)
+        assert solid.status() == manifold3d.Error.NoError
+        assert solid.slice(1).num_contour() == 2  # outer perimeter plus the real through-hole
+
+        def section_contains(section, x, y):
+            contained = False
+            for polygon in section.to_polygons():
+                inside = False
+                for index, first in enumerate(polygon):
+                    second = polygon[(index + 1) % len(polygon)]
+                    if ((first[1] > y) != (second[1] > y)
+                            and x < (second[0] - first[0]) * (y - first[1])
+                            / (second[1] - first[1]) + first[0]):
+                        inside = not inside
+                if inside:
+                    contained = not contained
+            return contained
+
+        middle = 80 / 3
+        height_section = solid.slice(4)
+        assert not section_contains(height_section, 10, middle)
+        assert section_contains(height_section, 70, middle)
+        inspection = client.post("/v1/jobs", headers=AUTH,
+                                 json={"operation":"inspect_print","sha256":result["sha256"]})
+        topology = wait_for(client, inspection.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] is True and topology["manifold_valid"] is True
+        assert topology["manifold_components"] == 1
+
+        response = client.post("/v1/images/process?format=3mf", headers=AUTH,
+                               json={"sha256":digest,"recipe":recipe})
+        package_job = wait_for(client, response.json()["id"])
+        assert package_job["status"] == "completed", package_job["error"]
+        assert package_job["result"]["format"] == "3mf"
+        output = client.get("/v1/artifacts/" + package_job["result"]["sha256"], headers=AUTH).content
+        assert three_mf_dimensions(output) == pytest.approx([80, 80 * 2 / 3 + 10.5, 5])
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+    assert ImageRecipe.model_validate(recipe).template_id == "P16"
+    for invalid in (
+        {**recipe,"width_mm":29}, {**recipe,"base_mm":0.9},
+        {**recipe,"relief_mm":0.3}, {**recipe,"resolution":31},
+        {**recipe,"invert":True}, {**recipe,"operation":"resize"},
+    ):
+        with pytest.raises(ValueError):
+            ImageRecipe.model_validate(invalid)
+
+
 def test_phone_stand_profile_is_closed_and_validates_fit(tmp_path):
     recipe = {"shape":"phone_stand", "width":60, "depth":120, "height":55,
               "slot":12, "base":4, "wall":4, "lip":10, "tilt":15}
@@ -5240,7 +5330,7 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         presets = response.json()["print_templates"]
-        assert {p["id"] for p in presets} == {"P11","P15","P21","P31","T28","T54","T55","X01","X02","X03","X04","X05","X06","X07","X08","X09","X10","X11","X12","X13","X14","X15"}
+        assert {p["id"] for p in presets} == {"P11","P15","P16","P21","P31","T28","T54","T55","X01","X02","X03","X04","X05","X06","X07","X08","X09","X10","X11","X12","X13","X14","X15"}
         assert all(p["version"] == 1 and p["parameter_schema"]["type"] == "object" for p in presets)
         assert len({p["editor"] for p in presets}) == len(presets)
         photo_relief = next(item for item in presets if item["id"] == "T55")
@@ -5251,6 +5341,10 @@ def test_print_gallery_exposes_versioned_schemas(tmp_path):
         assert wall_art["editor"] == "wall_art"
         assert wall_art["parameter_schema"]["properties"]["template_id"]["const"] == "P15"
         assert "template_id" in wall_art["parameter_schema"]["required"]
+        ornament = next(item for item in presets if item["id"] == "P16")
+        assert ornament["editor"] == "ornament"
+        assert ornament["parameter_schema"]["properties"]["template_id"]["const"] == "P16"
+        assert "template_id" in ornament["parameter_schema"]["required"]
 
 
 def test_stencil_template_exposes_svg_schema(tmp_path):

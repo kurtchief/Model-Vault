@@ -4,27 +4,32 @@
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
   X10 bore implementation and safety commits are protected by
-  `refs/codex/recovery-stageb-x10-step-bore`. P15 commit `1dbe460` is
-  published and protected by `refs/codex/recovery-stageb-p15-relief-wall-art`;
-  local and cached remote are synchronized at that commit. PR #1 remains open,
-  draft and unmerged at `1dbe460`.
+  `refs/codex/recovery-stageb-x10-step-bore`. P15 source commit `1dbe460` is
+  protected by `refs/codex/recovery-stageb-p15-relief-wall-art`; its follow-up
+  sync checkpoint is `64ead78`, the current published base. P16 source and
+  register changes are validated locally from this synchronized base. PR #1
+  remains open, draft and unmerged at `64ead78`.
   The earlier GitHub `create_blob` denial was not retried. User artifacts and
   all existing pytest directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are 73 Not started, 3 Partially implemented, 16 Automated
+  classifications are 72 Not started, 3 Partially implemented, 17 Automated
   validation complete, 0 Functionally complete without automated validation,
-  and 0 External acceptance complete. Subtotals: reference 73/1/3 and
+  and 0 External acceptance complete. Subtotals: reference 72/1/4 and
   additional 0/2/13 (not started/partial/automated). The 60-tool register is
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** P15, T55 and print-gallery service tests passed 3/3
-  (190 deselected, 17.47s). The focused native image-recipe test passed 1/1
-  (242 filtered), the StudioWorkspace file passed 23/23, and `npm run build`
-  passed with existing OCCT browser externalization and large-chunk warnings.
+- **Latest validation:** P16, P15 and print-gallery service selection passed
+  3/3 (191 deselected, 16.94s), including a closed one-component mesh, open
+  hanger hole, retained photo relief, STL/3MF bounds and source preservation.
+  Full Studio service suite passed 194/194 in 572.43s. Full JavaScript passed
+  176/176. Full Rust passed 235 unit tests with 8 ignored plus 1 event-bus
+  integration test; the native image-recipe selection passed 1/1 (242
+  filtered). `npm run build`, Rust formatting and Python compileall passed.
+  The build retains existing OCCT externalization and large-chunk warnings.
   X10 STEP/SVG/cancellation service selection passed
   4/4 (188 deselected, 15.97s), including an unmeasured cube path, a locked
   circular-bore STEP fixture, five-section diameter/wall estimates, two
@@ -32,18 +37,17 @@
   workspace explanation/summary test passed 1/1 (22 skipped); `npm run build`
   passed with existing OCCT externalization and large-chunk warnings. Cargo
   formatting and `git diff --check` passed at the earlier X10 increment.
-- **Latest increment:** P15 now routes a bounded grayscale relief plaque
-  workflow through shared E05 into closed STL or 3MF, preserves the source and
-  reports scale, sample grid and height range without inferring hidden photo
-  depth. Automated recipe, gallery, output, topology and frontend checks pass;
-  slicer and physical print acceptance remain open.
-- **Current task:** inspect P16 Holiday Ornament requirements and nearby
-  existing geometry and image engines for a concrete reusable implementation.
-  X14 and X03 already have automated validation; X08 real inference remains
-  environment-dependent.
-- **Next major tasks:** implement and validate the highest-value supported P16
-  ornament workflow, then advance remaining partial workflows and shared-engine
-  consumers. Physical slicer/print checks remain external acceptance.
+- **Latest increment:** P16 reuses bounded image relief and Manifold to fuse a
+  closed plaque with a 12 mm hanging loop and a 4 mm open hole. It preserves
+  source provenance and reports the exact fixed hanger dimensions; depth is
+  derived from image brightness rather than inferred from a photo. Slicer and
+  physical strength/hanging acceptance remain open.
+- **Current task:** review, commit and publish the tested P16 template and
+  shared E05/E06 engine update. X14 and X03 already have automated validation;
+  X08 real inference remains environment-dependent.
+- **Next major tasks:** advance the next feasible reference workflow (P22
+  D&D Token Maker can reuse circular print geometry and the existing image/font
+  engines), then continue with remaining templates and shared capabilities.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

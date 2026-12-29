@@ -302,6 +302,14 @@ impl ImageRecipe {
                     && range(self.relief_mm, 0.4, 20.0)
                     && (32..=96).contains(&self.resolution)
             }
+            Some("P16") => {
+                self.operation == "relief"
+                    && !self.invert
+                    && range(self.width_mm, 30.0, 200.0)
+                    && range(self.base_mm, 1.0, 10.0)
+                    && range(self.relief_mm, 0.4, 20.0)
+                    && (32..=96).contains(&self.resolution)
+            }
             Some("X01") => {
                 self.operation == "relief"
                     && !self.invert
@@ -4157,7 +4165,7 @@ mod tests {
 
     #[test]
     fn validates_lithophane_magnet_lightbox_and_multicolor_image_settings() {
-        for template in ["P11", "P15", "T55", "X01", "X06", "X07", "X13"] {
+        for template in ["P11", "P15", "P16", "T55", "X01", "X06", "X07", "X13"] {
             assert!(image_recipe(template).valid(), "{template}");
         }
 
@@ -4166,6 +4174,12 @@ mod tests {
         assert!(!invalid.valid());
         invalid = image_recipe("P15");
         invalid.width_mm = 19.0;
+        assert!(!invalid.valid());
+        invalid = image_recipe("P16");
+        invalid.invert = true;
+        assert!(!invalid.valid());
+        invalid = image_recipe("P16");
+        invalid.width_mm = 29.9;
         assert!(!invalid.valid());
 
         invalid = image_recipe("X07");

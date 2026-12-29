@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -17,7 +17,8 @@ describe('Studio workspace',()=>{
    {id:'X11',name:'Gridfinity organizer',version:1,editor:'gridfinity',description:'Grid compatible organizer'},
    {id:'X13',name:'Multicolor logo',version:1,editor:'multicolor_logo',description:'Palette-separated logo plaque'},
    {id:'T55',name:'Grayscale photo relief',version:1,editor:'photo_relief',description:'Deterministic 2.5D height field'},
-   {id:'P15',name:'Relief wall art',version:1,editor:'wall_art',description:'Bounded grayscale relief plaque'}];
+   {id:'P15',name:'Relief wall art',version:1,editor:'wall_art',description:'Bounded grayscale relief plaque'},
+   {id:'P16',name:'Holiday photo ornament',version:1,editor:'ornament',description:'Photo relief with integrated hanger loop'}];
   expect(filterPrintTemplates(presets,' x02 ',[],false)).toEqual([presets[0]]);
   expect(filterPrintTemplates(presets,'TEXT',[],false)).toEqual([presets[1]]);
   expect(filterPrintTemplates(presets,' x05 ',[],false)).toEqual([presets[2]]);
@@ -29,6 +30,7 @@ describe('Studio workspace',()=>{
   expect(filterPrintTemplates(presets,'x13',[],false)).toEqual([presets[8]]);
   expect(filterPrintTemplates(presets,'t55',[],false)).toEqual([presets[9]]);
   expect(filterPrintTemplates(presets,'relief wall art',[],false)).toEqual([presets[10]]);
+  expect(filterPrintTemplates(presets,'p16',[],false)).toEqual([presets[11]]);
   expect(filterPrintTemplates(presets,'',['print:X03'],true)).toEqual([presets[1]]);
  });
  it('starts disconnected and communicates unavailable generation',()=>{
@@ -147,6 +149,15 @@ describe('Studio workspace',()=>{
   expect(validPhotoReliefSettings(120,0.9,3,64)).toBe(false);
   expect(validPhotoReliefSettings(120,2,20.1,64)).toBe(false);
   expect(validPhotoReliefSettings(120,2,3,31)).toBe(false);
+ });
+ it('bounds P16 photo ornament relief dimensions and sampling',()=>{
+  expect(validPhotoOrnamentSettings(80,2,3,64)).toBe(true);
+  expect(validPhotoOrnamentSettings(30,1,0.4,32)).toBe(true);
+  expect(validPhotoOrnamentSettings(200,10,20,96)).toBe(true);
+  expect(validPhotoOrnamentSettings(29.9,2,3,64)).toBe(false);
+  expect(validPhotoOrnamentSettings(80,10.1,3,64)).toBe(false);
+  expect(validPhotoOrnamentSettings(80,2,20.1,64)).toBe(false);
+  expect(validPhotoOrnamentSettings(80,2,3,31)).toBe(false);
  });
  it('bounds T54 keychain composition width and line-art settings',()=>{
   expect(validLineArtSettings(1,0.2,'stencil')).toBe(true);

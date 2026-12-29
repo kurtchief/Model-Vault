@@ -35,9 +35,13 @@ def print_gallery(cutter_schema, svg_schema):
     wall_art_schema = copy.deepcopy(ImageRecipe.model_json_schema())
     wall_art_schema["properties"]["template_id"] = {"const": "P15", "type": "string"}
     wall_art_schema["required"] = sorted(set(wall_art_schema.get("required", [])) | {"template_id"})
+    ornament_schema = copy.deepcopy(ImageRecipe.model_json_schema())
+    ornament_schema["properties"]["template_id"] = {"const": "P16", "type": "string"}
+    ornament_schema["required"] = sorted(set(ornament_schema.get("required", [])) | {"template_id"})
     presets = [
         ("X08", "Single-image photo bust", "photo_bust", "Local TripoSR portrait reconstruction scaled to a declared width and fused to a round print base. Requires the optional TripoSR worker; texture is not preserved.", {"type": "object", "properties": {"width_mm": {"type": "number", "minimum": 30, "maximum": 100}, "base_width_mm": {"type": "number", "minimum": 40, "maximum": 130}, "base_height_mm": {"type": "number", "minimum": 2, "maximum": 10}, "output_format": {"type": "string", "enum": ["stl", "3mf"]}}, "additionalProperties": False}),
         ("P15", "Relief wall art", "wall_art", "Deterministic grayscale relief plaque with reported scale and sampled grid; hidden photo depth is not inferred.", wall_art_schema),
+        ("P16", "Holiday photo ornament", "ornament", "Photo relief plaque with an integral 12 mm loop and 4 mm hanging hole; hidden photo depth is not inferred.", ornament_schema),
         ("T55", "3D grayscale photo relief", "photo_relief", "Deterministic grayscale 2.5D height field with reported base thickness and scale; it does not infer hidden photo depth.", photo_relief_schema),
         ("P11", "Instant lithophane maker", "image", "Image relief with inverted luminance.", ImageRecipe.model_json_schema()),
         ("X01", "Custom photo magnet", "magnet", "Photo relief with optional composited PNG/JPEG logo or raised text and separately attached magnet inserts.", ImageRecipe.model_json_schema()),
