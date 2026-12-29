@@ -591,6 +591,31 @@ pub enum PrintRecipe {
         #[serde(default = "default_grid_floor")]
         floor_mm: f64,
     },
+    #[serde(rename = "dice_tray")]
+    DiceTray {
+        #[serde(default = "default_dice_tray_width")]
+        width: f64,
+        #[serde(default = "default_dice_tray_depth")]
+        depth: f64,
+        #[serde(default = "default_dice_tray_height")]
+        height: f64,
+        #[serde(default = "default_dice_tray_floor")]
+        floor_mm: f64,
+        #[serde(default = "default_dice_tray_wall")]
+        wall_mm: f64,
+        #[serde(default = "default_dice_tray_cells")]
+        compartments_x: u8,
+        #[serde(default = "default_dice_tray_cells")]
+        compartments_y: u8,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default = "default_font_id")]
+        font: String,
+        #[serde(default = "default_text_height")]
+        text_height: f64,
+        #[serde(default = "raised_text_style")]
+        text_style: String,
+    },
 }
 
 fn default_text_height() -> f64 {
@@ -675,6 +700,30 @@ fn default_grid_wall() -> f64 {
 
 fn default_grid_floor() -> f64 {
     0.8
+}
+
+fn default_dice_tray_width() -> f64 {
+    120.0
+}
+
+fn default_dice_tray_depth() -> f64 {
+    90.0
+}
+
+fn default_dice_tray_height() -> f64 {
+    16.0
+}
+
+fn default_dice_tray_floor() -> f64 {
+    2.0
+}
+
+fn default_dice_tray_wall() -> f64 {
+    2.0
+}
+
+fn default_dice_tray_cells() -> u8 {
+    2
 }
 
 fn valid_font_id(font: &str) -> bool {
@@ -1038,6 +1087,53 @@ impl PrintRecipe {
                     && width > (compartments_x as f64 + 1.0) * wall_mm
                     && depth > (compartments_y as f64 + 1.0) * wall_mm
                     && floor_mm < height_units as f64 * 7.0
+            }
+            Self::DiceTray {
+                width,
+                depth,
+                height: tray_height,
+                floor_mm,
+                wall_mm,
+                compartments_x,
+                compartments_y,
+                text,
+                font,
+                text_height,
+                text_style,
+            } => {
+                let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
+                let cell_width =
+                    (width - 2.0 * wall_mm - compartments_x.saturating_sub(1) as f64 * wall_mm)
+                        / compartments_x.max(1) as f64;
+                let cell_depth =
+                    (depth - 2.0 * wall_mm - compartments_y.saturating_sub(1) as f64 * wall_mm)
+                        / compartments_y.max(1) as f64;
+                let text_valid = if text.is_none() {
+                    font == "aileron_regular" && text_height == 0.8 && text_style == "raised"
+                } else {
+                    valid_font_id(&font)
+                        && text
+                            .as_deref()
+                            .is_some_and(|value| valid_text_characters(value, 24))
+                        && range(text_height, 0.4, 1.5)
+                        && matches!(text_style.as_str(), "raised" | "recessed")
+                        && compartments_x == 1
+                        && compartments_y == 1
+                        && cell_width >= 28.0
+                        && cell_depth >= 24.0
+                        && (text_style != "recessed" || floor_mm - text_height >= 0.8)
+                };
+                range(width, 60.0, 240.0)
+                    && range(depth, 60.0, 240.0)
+                    && range(tray_height, 8.0, 35.0)
+                    && range(floor_mm, 1.2, 6.0)
+                    && range(wall_mm, 1.2, 6.0)
+                    && (1..=4).contains(&compartments_x)
+                    && (1..=4).contains(&compartments_y)
+                    && tray_height - floor_mm >= 4.0
+                    && cell_width >= 20.0
+                    && cell_depth >= 20.0
+                    && text_valid
             }
         }
     }
@@ -3589,6 +3685,43 @@ mod tests {
             json!({"shape":"gridfinity","cells_x":1,"cells_y":1,
                 "height_units":1,"xy_clearance_mm":0.25,"compartments_x":1,
                 "compartments_y":1,"wall_mm":1.2,"floor_mm":3.0}),
+        ] {
+            let recipe: PrintRecipe = serde_json::from_value(invalid).unwrap();
+            assert!(!recipe.valid());
+        }
+    }
+
+    #[test]
+    fn dice_tray_recipe_matches_service_bounds_and_preserves_font_selection() {
+        let defaults: PrintRecipe = serde_json::from_value(json!({"shape":"dice_tray"})).unwrap();
+        assert!(defaults.clone().valid());
+        let serialized = serde_json::to_value(defaults).unwrap();
+        assert_eq!(serialized["shape"], "dice_tray");
+        assert_eq!(serialized["width"], 120.0);
+        assert_eq!(serialized["compartments_x"], 2);
+        assert_eq!(serialized["compartments_y"], 2);
+        assert_eq!(serialized["floor_mm"], 2.0);
+
+        let labeled: PrintRecipe = serde_json::from_value(json!({
+            "shape":"dice_tray", "width":100, "depth":80, "height":16,
+            "floor_mm":2, "wall_mm":2, "compartments_x":1, "compartments_y":1,
+            "text":"A7", "font":"ibm_plex_sans_medium",
+            "text_height":0.8, "text_style":"recessed"
+        }))
+        .unwrap();
+        assert!(labeled.clone().valid());
+        let serialized = serde_json::to_value(labeled).unwrap();
+        assert_eq!(serialized["text"], "A7");
+        assert_eq!(serialized["font"], "ibm_plex_sans_medium");
+
+        for invalid in [
+            json!({"shape":"dice_tray", "compartments_x":5}),
+            json!({"shape":"dice_tray", "width":60, "compartments_x":4,
+                   "compartments_y":4}),
+            json!({"shape":"dice_tray", "text":"A7", "compartments_x":2}),
+            json!({"shape":"dice_tray", "text":"A7", "compartments_x":1,
+                   "compartments_y":1, "floor_mm":1.2, "text_height":0.8,
+                   "text_style":"recessed"}),
         ] {
             let recipe: PrintRecipe = serde_json::from_value(invalid).unwrap();
             assert!(!recipe.valid());

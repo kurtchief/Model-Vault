@@ -3462,3 +3462,45 @@ studio-service, backend and Rust checks were in progress in runs
 `52450017251` and `52450017187` at the last query. User-owned untracked
 `artifacts/` and `.pytest-tmp/` were preserved and excluded from the outgoing
 inventory.
+
+## Stage B P21 bounded dice tray — 2026-12-29
+
+P21 now generates one closed, bounded Manifold tray with 1–4 compartments on
+each axis, validated walls/floor/cavity dimensions, and optional raised or
+recessed text using the existing explicit-license font engine. The UI and
+typed Tauri recipe preserve the same parameter bounds. The entry remains
+partially implemented: the reference's theme-to-geometry behavior and physical
+or slicer acceptance are not claimed.
+
+Validation completed before this review entry:
+
+- Focused service selection `pytest -q tests/test_service.py -k dice_tray`:
+  3 passed, 172 deselected.
+- `npm test -- --run src/StudioWorkspace.test.tsx`: 21/21 passed.
+- Targeted native recipe test: 1 passed, 241 filtered.
+- `cargo fmt --check`, `npm run check:ipc`, and `npm run build` passed. The
+  frontend build retains the existing OCCT externalization and large-chunk
+  warnings.
+- `git diff --check` passed. Untracked user `artifacts/` and `.pytest-tmp/`
+  are preserved and excluded.
+
+Planned outgoing file inventory for the local P21 source and register update:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/PROGRESS.md
+docs/STAGE-B-COMPLETION.md
+docs/SYNC-REVIEW.md
+docs/TEMPLATE-CATALOG.md
+src-tauri/src/studio.rs
+src/StudioWorkspace.test.tsx
+src/StudioWorkspace.tsx
+studio-service/meshory/print_gallery.py
+studio-service/meshory/print_primitives.py
+studio-service/tests/test_service.py
+```
+
+This local increment still needs a fresh remote reconciliation, outgoing
+content scan, commit, and command-specific publication review before it can be
+reported as synchronized. No production release or merge is requested.

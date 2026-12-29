@@ -2,68 +2,43 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  T23 source commit `358d60d` is published and origin currently matches it;
-  PR #1 is updated at that head, open, draft and unmerged. Hosted JavaScript,
-  frontend, studio-service, backend and Rust checks in runs 52450017251 and
-  52450017187 are in progress. T23 is protected by
-  refs/codex/recovery-stageb-t23-exact-glb-dedup. T26 is protected by
-  refs/codex/recovery-stageb-t26-circular-base-report. T22 source 2de4ff1 and
-  documentation checkpoint f2b4fbf are published; its earlier Windows and
-  dependency checks 52440671074/52440671087 passed for b2b6961. T20/T25 source
-  039c999 and checkpoint 71c88e7 are published; checks 52441983459/52441983462
-  passed. T20/T21 source e0956b3 and checkpoint 4cc8fae are retained in the
-  recovery history; their Windows validation and dependency audit passed.
-  The earlier GitHub create_blob denial remains in force and that route will
-  not be retried. Untracked user artifacts/ and task .pytest-tmp/ are preserved.
+- **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
+  1.2.0. Committed HEAD `e646b3c` is the T23 documentation checkpoint after
+  source commit `358d60d`; the local P21 increment is currently uncommitted.
+  PR #1 remains open, draft and unmerged at the published checkpoint. Hosted
+  checks for that head are queued/in progress in runs 52450468888 and
+  52450468939. The earlier GitHub `create_blob` denial remains in force and
+  will not be retried. Untracked user `artifacts/` and `.pytest-tmp/` remain
+  untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
-  implementation); provisional baseline is protected. Production acceptance
-  remains separately open.
+  implementation); provisional baseline remains protected. Production
+  acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are 75 Not started, 2 Partially implemented, 15 Automated
+  classifications are 74 Not started, 3 Partially implemented, 15 Automated
   validation complete, 0 Functionally complete without automated validation,
-  and 0 External acceptance complete. Subtotals: reference 75 not started,
-  2 automated; additional 2 partial, 13 automated. The 60-tool register is
-  45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
-  12 partial, 1 automated. Functional estimates remain about 26% for Stage B
-  and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** T26 service regressions cover rectangular/circular
-  bases for STL/OBJ/PLY, actual circle envelope, model footprint, closed output
-  and source preservation: 6 passed, 165 deselected. StudioWorkspace passed
-  19/19 and `npm run build` passed with existing OCCT externalization and
-  large-chunk warnings. T22 service tests cover exact-edge and crease modes
-  across STL/OBJ/PLY: 4 passed, 162 deselected in 12.53s. The focused Rust
-  source-path test passed 1/1; StudioWorkspace tests passed 18/18. Build, IPC
-  and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed;
-  existing OCCT externalization and large-chunk warnings remain. T20/T25
-  service tests passed 2/2; StudioWorkspace 17/17 and
-  build passed. Earlier integration validation includes 271/271 Studio service
-  tests, 230 Cargo library tests plus one integration test, and 166/166 Vitest.
-- **Latest local increment:** T23 opt-in exact GLB vertex deduplication is now
-  implemented in the working tree and validated: GLB batch tests 6/6 (166
-  deselected), StudioWorkspace 20/20, production frontend build, IPC/CSP,
-  targeted Rust test 1/1 and Cargo formatting. The fixture proves that all
-  vertex attributes and expanded triangle coordinates remain exact, vertices
-  with equal positions but different normals stay separate, unsupported and
-  malformed ZIP members fail independently, and the original source artifact
-  remains unchanged. Commit `358d60d` was pushed as a fast-forward from
-  `d3eabdb`; the existing draft PR #1 was updated. X12 CSS/relative-unit and
-  extrusion regressions passed 3/3. Hosted validation is in progress.
-- **Current task:** T23's local increment and sync review are complete. Its
-  opt-in geometry path covers only bounded static,
-  untextured GLB triangle meshes and reports zero visual error. Lossy
-  simplification, visual-tolerance controls, broader GLB interoperability and
-  hosted validation remain open. The recovered X12 relative-unit and restricted
-  CSS-class regressions also passed 3/3. T26 reports the true circumscribed circular-base envelope
-  separately from the source model footprint and verifies both base shapes
-  through STL/OBJ/PLY workflows. Representative slicer and physical-fit
-  acceptance remain external. T22 accepts supported STL/OBJ/PLY; bounded
-  conversion lineage records original and converted hashes, conversion
-  counts/bytes, mode and part metadata while preserving uploaded sources.
-  Semantic labels, other formats and external acceptance remain open. T20 custom single-workflow
-  source selection matches the selected STL/OBJ/PLY format while built-in
-  templates remain STL-only. T25 has end-to-end OBJ/PLY repair tests; broad
-  topology repair and slicer acceptance remain open.
+  and 0 External acceptance complete. Subtotals: reference 74 not started,
+  1 partial and 2 automated; additional 2 partial and 13 automated. The
+  60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
+  are 2 not started, 12 partial and 1 automated. Functional estimates remain
+  about 26% for Stage B and 45% overall; acceptance estimates are separate.
+- **Latest validation:** P21 dice tray service regressions passed 3/3 (172
+  deselected); StudioWorkspace passed 21/21; native Rust recipe test passed
+  1/1 (241 filtered); `cargo fmt --check`, `npm run check:ipc` and
+  `npm run build` passed. The build retains existing OCCT externalization and
+  large-chunk warnings. Recovered X12 relative-unit, restricted CSS and
+  extrusion regressions previously passed 3/3.
+- **Latest local increment:** P21 now builds bounded 1–4 by 1–4 compartment
+  trays through the shared Manifold engine, with optional raised/recessed text
+  using the explicitly licensed font engine. STL/3MF dimensions, label/font
+  provenance, invalid bounds, closed geometry and cancellation cleanup have
+  focused coverage. The browser editor and typed native recipe carry the same
+  bounded options. This remains partial because the reference theme-to-geometry
+  workflow and physical/slicer acceptance are not implemented. Source and docs
+  are not yet committed or synchronized.
+- **Current task:** finish the P21 documentation/sync checkpoint, then continue
+  with the remaining licensed-font capability gaps and X14 phone-stand behavior
+  before choosing further partial templates. External slicer, physical-fit and
+  real-inference evidence remain distinct and open.
 - **Recent work:** T49 is published at c85be21: built-in simplification and
   every LOD report a bounded 96×96 orthographic raster IoU mismatch for valid
   principal-axis projections, with per-view and max/mean error. UI summaries

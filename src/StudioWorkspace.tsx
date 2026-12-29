@@ -40,6 +40,13 @@ export function glbGeometryOptimizationSummary(result?:{optimize_geometry?:boole
  if(!result?.optimize_geometry)return null;
  return `Exact vertex deduplication · ${result.geometry_optimized_files??0} GLB file(s) optimized · ${result.geometry_vertices_removed??0} duplicate vertices removed · ${result.geometry_bytes_saved?.toLocaleString()??0} geometry bytes saved · vertex values unchanged (visual error 0).`;
 }
+export function diceTraySummary(input?:unknown){
+ if(!input||typeof input!=='object')return null;
+ const report=input as {compartments_x?:number;compartments_y?:number;cell_width_mm?:number;cell_depth_mm?:number;floor_thickness_mm?:number;wall_thickness_mm?:number;volume_mm3?:number;theme_label?:string|null;font_id?:string|null;font_license?:string|null};
+ if(report.compartments_x===undefined||report.compartments_y===undefined)return null;
+ const label=report.theme_label?` · label “${report.theme_label}”${report.font_id?` · ${report.font_id} (${report.font_license??'license not reported'})`:''}`:'';
+ return `Dice tray · ${report.compartments_x} × ${report.compartments_y} wells · ${report.cell_width_mm?.toFixed(1)} × ${report.cell_depth_mm?.toFixed(1)} mm each · ${report.wall_thickness_mm?.toFixed(1)} mm walls · ${report.floor_thickness_mm?.toFixed(1)} mm floor · ${report.volume_mm3?.toFixed(1)} mm³${label}.`;
+}
 export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
  const items=jobs as BatchJob[];
  const completed=items.filter(job=>job.status==='completed').length;
@@ -311,7 +318,7 @@ export function StudioWorkspace(){
  const [compressionLevel,setCompressionLevel]=useState(6);
  const [compactGlbJson,setCompactGlbJson]=useState(false);
  const [optimizeGlbGeometry,setOptimizeGlbGeometry]=useState(false);
- const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'|'trophy'>('plate');
+ const [shape,setShape]=useState<'plate'|'disc'|'coaster'|'phone_stand'|'nameplate'|'text_3d'|'keychain'|'spacer'|'decorative_insert'|'multicolor_sign'|'gridfinity'|'trophy'|'dice_tray'>('plate');
  const [trophyHandles,setTrophyHandles]=useState(false);
  const [trophyHandleProjection,setTrophyHandleProjection]=useState(14);
  const [trophyHandleTube,setTrophyHandleTube]=useState(4);
@@ -328,6 +335,13 @@ export function StudioWorkspace(){
  const [gridFloorMm,setGridFloorMm]=useState(0.8);
  const [gridStackingLip,setGridStackingLip]=useState(false);
  const [gridScrewHoles,setGridScrewHoles]=useState(false);
+ const [diceTrayColumns,setDiceTrayColumns]=useState(2);
+ const [diceTrayRows,setDiceTrayRows]=useState(2);
+ const [diceTrayWall,setDiceTrayWall]=useState(2);
+ const [diceTrayFloor,setDiceTrayFloor]=useState(2);
+ const [diceTrayText,setDiceTrayText]=useState('');
+ const [diceTrayTextHeight,setDiceTrayTextHeight]=useState(0.8);
+ const [diceTrayTextStyle,setDiceTrayTextStyle]=useState<'raised'|'recessed'>('raised');
  const [width,setWidth]=useState(40);
  const [depth,setDepth]=useState(25);
  const [height,setHeight]=useState(3);
@@ -604,6 +618,10 @@ export function StudioWorkspace(){
      xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
      include_screw_holes:gridScrewHoles}:
+    shape==='dice_tray'?{shape,width,depth,height,floor_mm:diceTrayFloor,wall_mm:diceTrayWall,
+     compartments_x:diceTrayColumns,compartments_y:diceTrayRows,
+     ...(diceTrayText.trim()?{text:diceTrayText,font:printFont,text_height:diceTrayTextHeight,
+      text_style:diceTrayTextStyle}:{})}:
     shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
      handle_tube_diameter:trophyHandleTube,inscription:trophyInscription,
      inscription_style:trophyInscriptionStyle,inscription_height:trophyInscriptionHeight,
@@ -727,6 +745,8 @@ export function StudioWorkspace(){
    case 'spacer':setShape('spacer');setHeight(8);break;
    case 'gridfinity':setShape('gridfinity');setPrintFormat('3mf');setGridCellsX(1);setGridCellsY(1);
     setGridHeightUnits(3);setGridClearance(0.25);setGridStackingLip(true);break;
+   case 'dice_tray':setShape('dice_tray');setWidth(120);setDepth(90);setHeight(16);
+    setDiceTrayColumns(2);setDiceTrayRows(2);setDiceTrayWall(2);setDiceTrayFloor(2);break;
    case 'phone_stand':setShape('phone_stand');setWidth(60);setDepth(80);setHeight(55);break;
    case 'trophy':setShape('trophy');setPrintFormat('3mf');setTrophyHandles(true);break;
    case 'decorative_insert':setShape('decorative_insert');setWidth(40);setDepth(30);break;
@@ -1013,8 +1033,8 @@ export function StudioWorkspace(){
    </>}
   </section><section className="panel"><h3>Dimensioned print shapes</h3>
    <p>Create a closed print shape in millimeters. The coaster preset includes an optional raised rim.</p>
-    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'||next==='text_3d'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else{setHeight(3)}}}>
-     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="text_3d">Font to 3D · T28</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option><option value="trophy">Trophy · X09</option></select></label>
+    <label>Shape<select value={shape} onChange={e=>{const next=e.target.value as typeof shape;setShape(next);setLayered(false);if(next==='phone_stand'){setWidth(60);setDepth(80);setHeight(55)}else if(next==='nameplate'||next==='text_3d'){setWidth(100);setDepth(30)}else if(next==='multicolor_sign'){setWidth(120);setDepth(40);setPrintFormat('3mf')}else if(next==='keychain'){setWidth(35);setDepth(18);setHeight(3)}else if(next==='coaster'){setDiameter(100);setHeight(4);setCoasterRimHeight(1.2);setCoasterRimWidth(2.5)}else if(next==='dice_tray'){setWidth(120);setDepth(90);setHeight(16)}else{setHeight(3)}}}>
+     <option value="plate">Plate</option><option value="disc">Disc</option><option value="coaster">Coaster · X05</option><option value="phone_stand">Phone stand · X14</option><option value="nameplate">Nameplate · X03</option><option value="text_3d">Font to 3D · T28</option><option value="multicolor_sign">Multicolor wall sign · X04</option><option value="keychain">Keychain blank · X02</option><option value="spacer">Cylindrical spacer · X10</option><option value="decorative_insert">Decorative insert · X15</option><option value="gridfinity">Gridfinity organizer · X11</option><option value="trophy">Trophy · X09</option><option value="dice_tray">D&amp;D dice tray · P21</option></select></label>
     {shape==='gridfinity'?<><p>Gridfinity keeps the nominal 42 mm pitch and 0.5 mm inter-bin body gap. Foot clearance tunes the mating feet; the body footprint stays fixed. Physical baseplate fit is not verified.</p>
      <label>Grid cells wide<input type="number" min="1" max="3" step="1" value={gridCellsX} onChange={e=>setGridCellsX(Number(e.target.value))}/></label>
      <label>Grid cells deep<input type="number" min="1" max="3" step="1" value={gridCellsY} onChange={e=>setGridCellsY(Number(e.target.value))}/></label>
@@ -1026,6 +1046,15 @@ export function StudioWorkspace(){
      <label>Floor thickness (mm)<input type="number" min="0.8" max="3" step="0.1" value={gridFloorMm} onChange={e=>setGridFloorMm(Number(e.target.value))}/></label>
      <label><input type="checkbox" checked={gridStackingLip} onChange={e=>setGridStackingLip(e.target.checked)}/> Include 4.4 mm stacking lip (fit not physically validated)</label>
      <label><input type="checkbox" checked={gridScrewHoles} onChange={e=>setGridScrewHoles(e.target.checked)}/> Add optional M3 screw bores (3 mm × 6 mm)</label></>:
+     shape==='dice_tray'?<><p>Builds a closed rectangular tray with independent dice wells. The optional label uses the bundled licensed font engine; labeling requires one spacious compartment.</p>
+     <label>Compartments across<input type="number" min="1" max="4" step="1" value={diceTrayColumns} onChange={e=>setDiceTrayColumns(Number(e.target.value))}/></label>
+     <label>Compartments deep<input type="number" min="1" max="4" step="1" value={diceTrayRows} onChange={e=>setDiceTrayRows(Number(e.target.value))}/></label>
+     <label>Wall thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayWall} onChange={e=>setDiceTrayWall(Number(e.target.value))}/></label>
+     <label>Floor thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayFloor} onChange={e=>setDiceTrayFloor(Number(e.target.value))}/></label>
+     <label>Theme label (optional text)<input maxLength={24} value={diceTrayText} onChange={e=>setDiceTrayText(e.target.value)}/></label>
+     {diceTrayText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
+      <label>Label style<select value={diceTrayTextStyle} onChange={e=>setDiceTrayTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised</option><option value="recessed">Recessed</option></select></label>
+      <label>Label height or engraving depth (mm)<input type="number" min="0.4" max="1.5" step="0.1" value={diceTrayTextHeight} onChange={e=>setDiceTrayTextHeight(Number(e.target.value))}/></label></>}</>:
      shape==='spacer'?<><p>Clearance is added to the nominal bore diameter. Check the fit with a test print. Optional SVG profiles use the selected width as the profile width and must contain one closed outer contour and one circular bore.</p>
      {([[spacerProfileSvgPath?'Profile width (mm)':'Outer diameter (mm)',outerDiameter,setOuterDiameter,4,150],['Nominal bore (mm)',nominalBore,setNominalBore,1,100],['Diametral clearance (mm)',clearance,setClearance,-0.2,1.5]] as const).map(([name,value,change,min,max])=><label key={name}>{name}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
      <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'SVG spacer profile',extensions:['svg']}]}).then(value=>{if(typeof value==='string'){setSpacerProfileSvgPath(value);setSpacerFlangeDiameter(0)}}).catch(e=>setError(String(e)))}>Choose SVG profile</button>
@@ -1235,6 +1264,7 @@ export function StudioWorkspace(){
     {j.result?.target_triangles!==undefined&&<><p>Low-poly result · {j.result.source_triangles?.toLocaleString()} source triangles → {j.result.triangles?.toLocaleString()} (maximum {j.result.target_triangles.toLocaleString()}) · max vertex displacement {j.result.max_vertex_displacement?.toFixed(5)}</p>{j.result.silhouette_error&&<p>{silhouetteErrorSummary(j.result.silhouette_error)}</p>}</>}
     {j.request.operation==='split_stl'&&j.result?.parts!==undefined&&<p>{segmentationSummary(j.result)} · {j.result.triangles?.toLocaleString()} source triangles · SHA-256 {j.result.source_sha256}{j.result.source_conversion&&<> · Converted from {j.result.source_conversion.source_format.toUpperCase()} ({j.result.source_conversion.input_bytes.toLocaleString()} input bytes)</>}</p>}
     {j.result?.dimensions_mm&&<div><p>Dimensions {j.result.dimensions_mm.map(v=>v.toFixed(2)).join(' × ')} mm</p>
+     {j.result.template==='P21'&&diceTraySummary(j.result.fit_report)&&<p>{diceTraySummary(j.result.fit_report)}</p>}
      {j.result.fit_report?.fit_check==='dimension_only'&&<p>Phone fit check · {j.result.fit_report.device_width_mm} mm device in {j.result.fit_report.stand_width_mm} mm stand: {j.result.fit_report.width_clearance_per_side_mm?.toFixed(2)} mm per side (requested at least {j.result.fit_report.fit_clearance_per_side_mm?.toFixed(2)} mm) · {j.result.fit_report.device_thickness_mm} mm device in {j.result.fit_report.slot_width_mm} mm slot: {j.result.fit_report.slot_clearance_per_side_mm?.toFixed(2)} mm per side (requested at least {j.result.fit_report.fit_clearance_per_side_mm?.toFixed(2)} mm). Declared dimensions only; stability is not assessed.</p>}
      {j.result.fit_report?.cable_channel&&<p>Phone stand cable notch · {j.result.fit_report.cable_channel.width_mm} mm wide through the front lip, opening {j.result.fit_report.cable_channel.opening_height_mm} mm high into the slot. Check connector fit and print strength.</p>}
      {j.result.fit_report?.light_strip_channel&&<p>Light-strip channel · {j.result.fit_report.light_strip_channel.orientation} · {j.result.fit_report.light_strip_channel.channel_length_mm.toFixed(1)} mm long × {j.result.fit_report.light_strip_channel.channel_width_mm.toFixed(1)} mm wide × {j.result.fit_report.light_strip_channel.channel_depth_mm.toFixed(1)} mm deep · {j.result.fit_report.light_strip_channel.remaining_floor_mm.toFixed(1)} mm floor remains. Declared dimensions only; strip and wiring fit are not verified.</p>}

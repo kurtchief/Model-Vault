@@ -7,7 +7,7 @@ from .image_tools import ImageRecipe
 from .nameplate import Nameplate
 from .phone_stand import PhoneStand
 from .multicolor_sign import MulticolorSign
-from .print_primitives import Coaster, Keychain, Spacer
+from .print_primitives import Coaster, DiceTray, Keychain, Spacer
 from .gridfinity import GridfinityBin
 from .trophy import Trophy
 from .print_primitives import TextMesh
@@ -41,6 +41,7 @@ def print_gallery(cutter_schema, svg_schema):
         ("X07", "Layered filament relief", "layered_relief", "Brightness-quantized relief with real 3MF material assignments on discrete height layers.", ImageRecipe.model_json_schema()),
         ("X13", "Multicolor logo", "multicolor_logo", "Raster logo plaque with bounded nearest-palette color regions and closed 3MF mesh shells.", ImageRecipe.model_json_schema()),
         ("P31", "Instant cookie cutter maker", "svg", "Bounded concave or nested SVG contours with tapered cutter walls.", cutter_schema),
+        ("P21", "D&D Dice Tray", "dice_tray", "A dimensioned dice tray with one to four rows and columns of closed wells and an optional licensed-font label in a single spacious compartment.", DiceTray.model_json_schema()),
         ("X12", "Stencil", "stencil", "Up to 16 closed polygon/path contours extruded to STL or 3MF; nested contours become through-holes and nested islands follow even-odd fill.", svg_schema),
         ("T54", "3D line-art maker", "line_art", "Raster PNG/JPEG or editable SVG source to checked closed STL/3MF stencil geometry, a fused single-body keychain loop, a raised line-art plaque, or a mirrored hand stamp with an integrated handle. Keychain and stamp line art must meet the minimum feature width; the stamp head and handle fuse into one body.", line_art_schema),
         ("X02", "Keychain", "keychain", "Rectangular blank with an offset attachment hole.", Keychain.model_json_schema()),

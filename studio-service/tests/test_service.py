@@ -4611,6 +4611,77 @@ def test_svg_extrusion_flattens_elliptical_arcs_and_validates_flags(tmp_path):
         assert "arc flags" in job["error"]
 
 
+def test_dice_tray_p21_exports_closed_stl_and_3mf_with_dimension_report(tmp_path):
+    recipe = {"shape":"dice_tray", "width":120, "depth":90, "height":16,
+              "floor_mm":2, "wall_mm":2, "compartments_x":2, "compartments_y":2}
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        gallery = client.get("/v1/templates", headers=AUTH).json()["print_templates"]
+        preset = next(item for item in gallery if item["id"] == "P21")
+        assert preset["editor"] == "dice_tray"
+        assert preset["parameter_schema"]["properties"]["compartments_x"]["maximum"] == 4
+        for output_format in ("stl", "3mf"):
+            response = client.post(f"/v1/print/primitives?format={output_format}",
+                                   headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["template"] == "P21" and result["format"] == output_format
+            assert result["dimensions_mm"] == pytest.approx([120, 90, 16])
+            fit = result["fit_report"]
+            assert fit["compartments_x"] == fit["compartments_y"] == 2
+            assert fit["cell_width_mm"] == pytest.approx(57)
+            assert fit["cell_depth_mm"] == pytest.approx(42)
+            assert fit["floor_thickness_mm"] == 2 and fit["wall_thickness_mm"] == 2
+            package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+            if output_format == "stl":
+                check = client.post("/v1/jobs", headers=AUTH, json={
+                    "operation":"inspect_print", "sha256":result["sha256"]})
+                report = wait_for(client, check.json()["id"])["result"]
+                assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
+            else:
+                assert package.startswith(b"PK")
+
+
+def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        for style in ("raised", "recessed"):
+            recipe = {"shape":"dice_tray", "width":100, "depth":80, "height":16,
+                      "floor_mm":2, "wall_mm":2, "compartments_x":1,
+                      "compartments_y":1, "text":"A7", "font":"ibm_plex_sans_medium",
+                      "text_height":0.8, "text_style":style}
+            response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+            job = wait_for(client, response.json()["id"], timeout_seconds=120)
+            assert job["status"] == "completed", job["error"]
+            overlay = job["result"]["text_overlay"]
+            assert overlay["text"] == "A7" and overlay["font_id"] == "ibm_plex_sans_medium"
+            assert overlay["font_license"] == "SIL Open Font License 1.1"
+            assert overlay["manifold_union" if style == "raised" else "manifold_difference"]
+            assert client.get("/v1/artifacts/" + job["result"]["sha256"],
+                              headers=AUTH).content.startswith(b"PK")
+        invalid = [
+            {"shape":"dice_tray", "compartments_x":5},
+            {"shape":"dice_tray", "width":60, "compartments_x":4, "compartments_y":4},
+            {"shape":"dice_tray", "text":"A7", "compartments_x":2},
+            {"shape":"dice_tray", "text":"", "compartments_x":1, "compartments_y":1},
+            {"shape":"dice_tray", "text":"A7", "compartments_x":1, "compartments_y":1,
+             "text_style":"recessed", "floor_mm":1.2, "text_height":0.8},
+        ]
+        for recipe in invalid:
+            assert client.post("/v1/print/primitives", headers=AUTH,
+                               json=recipe).status_code == 422
+
+
+def test_dice_tray_cancel_before_geometry_leaves_no_partial_output(tmp_path):
+    from meshory.mesh import Cancelled
+    from meshory.print_primitives import DiceTray, create_primitive
+
+    destination = tmp_path / "cancelled-dice-tray.stl"
+    recipe = DiceTray(shape="dice_tray").model_dump(mode="json")
+    with pytest.raises(Cancelled):
+        create_primitive(recipe, destination, lambda _: None, lambda: True)
+    assert not destination.exists()
+
+
 def test_gridfinity_bin_exports_closed_3mf_with_fit_report(tmp_path):
     import io
     import zipfile

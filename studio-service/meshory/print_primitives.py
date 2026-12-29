@@ -187,7 +187,79 @@ class TextMesh(BaseModel):
         return self
 
 
-Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | TextMesh | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy, Field(discriminator="shape")]
+class DiceTray(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    shape: Literal["dice_tray"]
+    width: Annotated[float, Field(ge=60, le=240)] = 120
+    depth: Annotated[float, Field(ge=60, le=240)] = 90
+    height: Annotated[float, Field(ge=8, le=35)] = 16
+    floor_mm: Annotated[float, Field(ge=1.2, le=6)] = 2
+    wall_mm: Annotated[float, Field(ge=1.2, le=6)] = 2
+    compartments_x: Annotated[int, Field(ge=1, le=4)] = 2
+    compartments_y: Annotated[int, Field(ge=1, le=4)] = 2
+    text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)] | None = None
+    font: FontId = "aileron_regular"
+    text_height: Annotated[float, Field(ge=0.4, le=1.5)] = 0.8
+    text_style: Literal["raised", "recessed"] = "raised"
+
+    @model_validator(mode="after")
+    def dimensions_and_label(self):
+        inner_width = self.width - 2 * self.wall_mm
+        inner_depth = self.depth - 2 * self.wall_mm
+        cell_width = (inner_width - (self.compartments_x - 1) * self.wall_mm) / self.compartments_x
+        cell_depth = (inner_depth - (self.compartments_y - 1) * self.wall_mm) / self.compartments_y
+        if self.height - self.floor_mm < 4 or min(cell_width, cell_depth) < 20:
+            raise ValueError("Dice tray needs a 4 mm cavity and compartments at least 20 mm wide")
+        if self.text is None:
+            if self.font != "aileron_regular" or self.text_height != 0.8 or self.text_style != "raised":
+                raise ValueError("Font and lettering settings require a dice tray label")
+        else:
+            if (self.compartments_x != 1 or self.compartments_y != 1
+                    or cell_width < 28 or cell_depth < 24
+                    or (self.text_style == "recessed" and self.floor_mm - self.text_height < 0.8)):
+                raise ValueError("Dice tray labels require one spacious compartment and at least 0.8 mm floor")
+            validate_font_text(self.text, self.font)
+        return self
+
+
+Primitive = Annotated[Plate | Disc | Coaster | PhoneStand | Nameplate | Keychain | Spacer | TextMesh | DecorativeInsert | MulticolorSign | GridfinityBin | Trophy | DiceTray, Field(discriminator="shape")]
+
+
+def dice_tray_cell_dimensions(recipe: dict) -> tuple[float, float]:
+    columns, rows = recipe["compartments_x"], recipe["compartments_y"]
+    width, depth, wall = recipe["width"], recipe["depth"], recipe["wall_mm"]
+    return ((width - 2 * wall - (columns - 1) * wall) / columns,
+            (depth - 2 * wall - (rows - 1) * wall) / rows)
+
+
+def dice_tray_triangles(recipe: dict, cancelled=lambda: False, progress=lambda _: None):
+    """Build a bounded rectangular dice tray with separated storage cells."""
+    if cancelled():
+        raise Cancelled()
+    width, depth = recipe["width"], recipe["depth"]
+    height, floor, wall = recipe["height"], recipe["floor_mm"], recipe["wall_mm"]
+    columns, rows = recipe["compartments_x"], recipe["compartments_y"]
+    cell_width, cell_depth = dice_tray_cell_dimensions(recipe)
+    body = manifold3d.Manifold.cube((width, depth, height)).translate((-width / 2, -depth / 2, 0))
+    cutters = []
+    for row in range(rows):
+        for column in range(columns):
+            if cancelled():
+                raise Cancelled()
+            x = -width / 2 + wall + column * (cell_width + wall)
+            y = -depth / 2 + wall + row * (cell_depth + wall)
+            cutters.append(manifold3d.Manifold.cube(
+                (cell_width, cell_depth, height - floor + 0.02)
+            ).translate((x, y, floor)))
+            progress(0.1 + 0.3 * len(cutters) / (columns * rows))
+    solid = subtract_closed_meshes(body, cutters)
+    if cancelled():
+        raise Cancelled()
+    triangles = list(to_triangles(solid))
+    if not triangles or len(triangles) > 100_000:
+        raise ValueError("Dice tray mesh exceeds the supported triangle limit")
+    progress(0.5)
+    return triangles, solid
 
 
 def keychain_triangles(recipe):
@@ -269,6 +341,9 @@ def primitive_triangles(recipe):
     if recipe["shape"] == "phone_stand":
         yield from stand_triangles(recipe)
         return
+    if recipe["shape"] == "dice_tray":
+        yield from dice_tray_triangles(recipe, lambda: False)[0]
+        return
     if recipe["shape"] == "plate":
         x,y,z = recipe["width"]/2, recipe["depth"]/2, recipe["height"]
         v = [(-x,-y,0),(x,-y,0),(x,y,0),(-x,y,0),(-x,-y,z),(x,-y,z),(x,y,z),(-x,y,z)]
@@ -318,7 +393,11 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         return write_text_relief(recipe, destination, progress, cancelled, "T28")
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
-    triangles = list(primitive_triangles(recipe))
+    if recipe["shape"] == "dice_tray":
+        triangles, dice_tray_solid = dice_tray_triangles(recipe, cancelled, progress)
+    else:
+        triangles = list(primitive_triangles(recipe))
+        dice_tray_solid = None
     if recipe["shape"] == "phone_stand" and recipe.get("cable_channel_width") is not None:
         if cancelled():
             raise Cancelled()
@@ -388,6 +467,16 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
             recipe["text_height"], 0, 0,
             cancelled, lambda value: progress(0.4 + 0.4 * value),
             recipe.get("font", "aileron_regular"))
+    elif recipe["shape"] == "dice_tray" and recipe.get("text"):
+        cell_width, cell_depth = dice_tray_cell_dimensions(recipe)
+        text_width = cell_width - 6
+        text_depth = min(cell_depth - 6, 18)
+        overlay = (add_text_overlay if recipe["text_style"] == "raised"
+                   else subtract_text_cut)
+        triangles, text_report = overlay(
+            triangles, recipe["text"], text_width, text_depth, recipe["floor_mm"],
+            recipe["text_height"], 0, 0, cancelled,
+            lambda value: progress(0.2 + 0.2 * value), recipe["font"])
     created = False
     try:
         with destination.open("xb") as output:
@@ -445,6 +534,21 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                 "width_clearance_per_side_mm":(recipe["width"]-recipe["device_width"])/2,
                 "slot_clearance_per_side_mm":(recipe["slot"]-recipe["device_thickness"])/2,
                 "fit_check":"dimension_only"})
+    elif recipe["shape"] == "dice_tray":
+        cell_width, cell_depth = dice_tray_cell_dimensions(recipe)
+        details = {"template":"P21", "dimensions_mm":[recipe["width"], recipe["depth"], recipe["height"]],
+                   "fit_report":{"fit_check":"dimension_only",
+                       "width_mm":recipe["width"], "depth_mm":recipe["depth"],
+                       "height_mm":recipe["height"], "floor_thickness_mm":recipe["floor_mm"],
+                       "wall_thickness_mm":recipe["wall_mm"],
+                       "compartments_x":recipe["compartments_x"],
+                       "compartments_y":recipe["compartments_y"],
+                       "cell_width_mm":cell_width, "cell_depth_mm":cell_depth,
+                       "theme_label":recipe.get("text"),
+                       "font_id":text_report.get("font_id") if text_report else None,
+                       "font_license":text_report.get("font_license") if text_report else None,
+                       "volume_mm3":(text_report["volume_mm3"] if text_report else
+                                     float(dice_tray_solid.volume()) if dice_tray_solid else None)}}
     if text_report:
         details["text_overlay"] = text_report
     return {**result, "format": "stl", "units": "mm", **details}

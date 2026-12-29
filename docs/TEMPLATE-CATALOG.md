@@ -38,7 +38,7 @@ Every row is an individually tracked implementation. **Workflow** describes the 
 | P18 | Printing — Elf Head of You | Person photo | STL, 3MF | photo → bust → print prep | E0 | P | planned |
 | P19 | Printing — D&D Character Miniature | Character description/build | STL, 3MF | text → tabletop hero miniature → print prep | E0 | P | planned |
 | P20 | Printing — Mimic Chest | Chest/theme description | STL, 3MF | text → creature prop → print prep | E0 | P | planned |
-| P21 | Printing — D&D Dice Tray | Theme/description | STL, 3MF | text → tray geometry → print prep | E0 | P | planned |
+| P21 | Printing — D&D Dice Tray | Theme/description, dimensions and compartment layout | STL, 3MF | bounded parametric tray → optional licensed-font theme label → print prep | E03/E04 | P | partial: deterministic 1–4 by 1–4 compartment tray with dimension report and optional raised/recessed label; theme-driven sculpted details remain |
 | P22 | Printing — D&D Token Maker | Character image/description | STL, 3MF | character → round token → print prep | E0 | P | planned |
 | P23 | Printing — Tabletop Miniature | Hero description | STL, 3MF | text → 32 mm miniature → print prep | E0 | P | planned |
 | P24 | Printing — Monster Miniature | Monster description | STL, 3MF | text → tabletop monster → print prep | E0 | P | planned |
