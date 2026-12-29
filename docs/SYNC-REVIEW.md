@@ -3257,8 +3257,8 @@ Source commit `c85be21` (`feat(studio): report sampled simplification
 silhouettes`) is protected by `refs/codex/recovery-stageb-t49-silhouette-report`.
 The reviewed outgoing inventory is the 11 tracked paths listed in this T49
 increment. No credential/private-key patterns were found. Origin was freshly
-fetched at `4cc8fae` with no remote-only commits. The T49 implementation and
-checkpoint were pushed fast-forward to `aa15260`, and PR #1 was refreshed at
-that head, remaining open/draft/unmerged. Hosted Windows validation run
-`52437955537` is in progress and Dependency audit run `52437955539` is queued.
-The earlier GitHub `create_blob` denial was not retried.
+fetched at `4cc8fae` with no remote-only commits. T49 source and the follow-up
+status checkpoints were pushed fast-forward, and PR #1 was refreshed on the
+development branch, remaining open/draft/unmerged. The latest observed hosted
+Windows validation run `52438229580` and Dependency audit run `52438229472` are
+in progress. The earlier GitHub `create_blob` denial was not retried.

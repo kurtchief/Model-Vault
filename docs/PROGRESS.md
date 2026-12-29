@@ -3,11 +3,12 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  Published at aa15260 and locally synchronized. T49 source commit c85be21 is
-  protected by refs/codex/recovery-stageb-t49-silhouette-report; documentation
-  checkpoint aa15260 is published. PR #1 was refreshed at that head and remains
-  open, draft and unmerged. Windows validation 52437955537 is in progress and
-  dependency audit 52437955539 is queued. T20/T21 source commit
+  T49 implementation commit c85be21 is published and protected by
+  refs/codex/recovery-stageb-t49-silhouette-report. The local branch and origin
+  are synchronized after the T49 docs checkpoint, and PR #1 was refreshed on
+  the published branch; it remains open, draft and unmerged. Windows validation
+  52438229580 and dependency audit 52438229472 are in progress for the latest
+  observed published head. T20/T21 source commit
   e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
   the documentation checkpoint is 4cc8fae. Windows validation and dependency
   audit passed for 4cc8fae. The earlier GitHub create_blob denial
