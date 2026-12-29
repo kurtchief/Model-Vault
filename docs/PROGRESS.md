@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local and published head `c68aff8`; branches are synchronized after a fresh
-  fetch showed no remote-only commits. PR #1 remains open, draft and unmerged.
-  No hosted workflow runs were returned for this exact head at checkpoint time.
+  Local head `36b8222`; published head last verified at `b3105a4`. One reviewed
+  X10 axis-hint increment is ready for fast-forward publication after a fresh
+  remote comparison. PR #1 remains open, draft and unmerged.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,20 +16,19 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** E15 lossy GLB simplification now accepts finite rigid
-  matrix transforms while preserving them; scale and projective transforms
-  still reject. X12 positioned tspan lines can independently select licensed
-  fonts. B0's 77-entry listing was rechecked 2026-12-29 (35/32/5/5).
-- **Latest validation:** GLB simplification selection passed 3/3 (211
-  deselected, 6.96s), including rigid transform preservation and scale/
-  perspective rejection. SVG-focused selection passed 29/29 (184 deselected,
-  53.78s), including mixed licensed fonts and closed export.
+- **Latest increment:** X10 exposes a user-identified STEP source X/Y/Z axis
+  hint to constrain bore measurement; automatic ambiguity rejection remains.
+  The selected axis still must pass section and clearance checks.
+- **Latest validation:** Studio spacer selection passed 20/20 (196 deselected,
+  34.31s), including explicit-axis selection and rejection when the chosen axis
+  has no stable bore. Tauri recipe test passed 1/1; StudioWorkspace passed
+  29/29; frontend build and `cargo fmt --check` passed. The build emitted the
+  existing OCCT externalization and chunk-size warnings.
   P21 theme/label selection passed 6/6 (206 deselected, 17.97s). X10 spacer
   selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand selection
   passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
-- **Current task:** continue with the next unblocked shared engine/template
-  requirement; X12 filled-plus-dashed composition remains rejected because the
-  bounded Boolean composition failed the expected dashed-outline geometry check.
+- **Current task:** continue with the next unblocked shared-engine/template
+  requirement after the X10 axis-hint and E15 rigid-transform increments.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.
