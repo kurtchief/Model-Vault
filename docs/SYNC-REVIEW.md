@@ -3622,6 +3622,9 @@ studio-service/meshory/svg_extrude.py
 studio-service/tests/test_service.py
 ```
 
-Fresh remote reconciliation, outgoing scan, commit and push are pending. The
-P21 gallery expectation fix is published at `d2fb295`; Windows validation run
-`52458106586` and dependency audit run `52458106464` both passed.
+The X12 line implementation and listed docs are committed at `4dd2b42`,
+protected by `refs/codex/recovery-stageb-x12-line-strokes`. The candidate files
+are limited to the inventory above. Final remote reconciliation, outgoing
+content scan and push are pending. The P21 gallery expectation fix is
+published at `d2fb295`; Windows validation run `52458106586` and dependency
+audit run `52458106464` both passed.

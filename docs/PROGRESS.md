@@ -4,8 +4,9 @@
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
   1.2.0. X12 source and review checkpoints through `5fbb041` plus P21 gallery
-  assertion fix `d2fb295` are pushed; local and remote matched before this
-  uncommitted X12 line-support increment. PR #1 reflects `d2fb295` and remains
+  assertion fix `d2fb295` are pushed; the tested X12 line-support commit
+  `4dd2b42` is local pending final fetch and publication. PR #1 reflects
+  `d2fb295` and remains
   open, draft and unmerged. Earlier Windows validation runs failed on the
   stale gallery-ID expectation; dependency audit `52453125600` passed. The
   corrected `d2fb295` head passed Windows validation run `52458106586` and
@@ -44,7 +45,8 @@
   caps and existing viewBox, unit, and affine-transform handling apply; stroke
   CSS and other stroke effects remain unsupported. A service integration test
   checks the closed manifold and exact output envelope. The 20-test SVG
-  selection and compileall passed; source and documentation are uncommitted.
+  selection and compileall passed. Commit `4dd2b42` is protected by
+  `refs/codex/recovery-stageb-x12-line-strokes` and awaits publication.
 - **Recent X12 increment:** closed paths accept lowercase relative move, line,
   horizontal, vertical, quadratic, cubic and arc commands alongside uppercase
   absolute forms. Commit `4f70180` is published within checkpoint `5fbb041`.
@@ -63,10 +65,9 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** finish and checkpoint bounded SVG line support; the
-  remaining text-element path uses the shared licensed-font engine. Then
-  advance P21 theme-driven geometry or another unblocked P1 gap. The P21
-  gallery-ID CI correction is published and a hosted rerun is in progress.
+- **Current task:** publish the bounded SVG line support, then finish the next
+  feasible X12 gap or advance P21 theme-driven geometry. The P21 gallery-ID
+  correction is published and its hosted Windows/audit runs passed.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
   with P21 theme geometry or another independent P1 gap; X10 STEP processing
