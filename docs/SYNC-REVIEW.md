@@ -3657,6 +3657,50 @@ validation and Dependency audit are running for that head. User-owned
 unchanged and unstaged. The earlier GitHub `create_blob` denial was not
 retried.
 
+## Stage B P21 bounded motif composition — 2026-12-29
+
+P21's local deterministic theme parser now combines one or two of its
+recognized shallow wall-motif families. Family ordering and reported relief
+metrics are stable; requests matching three or more families reject. The
+service has no freeform sculptor or provider-backed model path, so unrestricted
+prompt sculpting remains incomplete and P21 remains partially implemented.
+
+Validation evidence:
+
+- Focused dice-tray service selection: 6 passed, 190 deselected, 21.08s.
+  Coverage includes one-family motif/label jobs, two-family composition,
+  three-family rejection, byte-identical repeated STL exports and 3MF route
+  packaging.
+- Full JavaScript suite: 177 passed across 42 files. `npm run build` passed
+  with existing OCCT externalization and large-chunk warnings. Python
+  compileall passed.
+- Full Cargo validation at the preceding P22 increment passed 235 unit tests,
+  8 ignored, plus 1 event-bus integration test. P21 changes do not touch Rust.
+- Earlier focused work found a missing `relief_depth_mm` field in the combined
+  motif report and an insufficiently specific three-family rejection fixture;
+  both were corrected before the passing selection above. `git diff --check`
+  passed and the outgoing diff was scanned for common credential markers with
+  no matches.
+
+Outgoing source commit `2ef02a94fa6cee1167ce56c51754bb1b02552351`
+(`feat(studio): compose bounded dice tray themes`) is protected by
+`refs/codex/recovery-stageb-p21-motif-composition` and
+`refs/codex/recovery-stageb-x10-step-checkpoint`. It changes exactly these
+seven tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/TEMPLATE-CATALOG.md
+    src/StudioWorkspace.tsx
+    studio-service/meshory/print_primitives.py
+    studio-service/tests/test_service.py
+
+This source commit is based directly on published `83640ce`; documentation
+checkpoint and publication are pending. User-owned `artifacts/`, `.pytest-tmp/`,
+and all pytest artifact directories remain unchanged and unstaged. The earlier
+GitHub `create_blob` denial was not retried.
+
 Source commit `698b37f` and sync checkpoint `b2b6961` were pushed fast-forward
 to `codex/meshory-development` after the final fetch and review. Hosted Windows
 validation run `52440671074` and Dependency audit run `52440671087` passed for

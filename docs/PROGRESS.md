@@ -5,10 +5,11 @@
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
   P22 source `d4eac79` and docs checkpoint `83640ce` are published. P22 source is protected by
   `refs/codex/recovery-stageb-p22-token-maker` and
-  `refs/codex/recovery-stageb-x10-step-checkpoint`. PR #1 remains open, draft
+  `refs/codex/recovery-stageb-x10-step-checkpoint`. P21 source commit
+  `2ef02a9` is protected by `refs/codex/recovery-stageb-p21-motif-composition`;
+  its docs checkpoint and publication are pending. PR #1 remains open, draft
   and unmerged at `83640ce`. Windows validation run `52532097858` and
-  Dependency audit run `52532097933` passed for P22 head `533b5bc`. P21
-  source changes are local and under validation.
+  Dependency audit run `52532097933` passed for P22 head `533b5bc`.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
@@ -34,8 +35,8 @@
   large-chunk warnings. The full locked Cargo suite at the preceding P22
   increment passed 235 unit tests (8 ignored) plus 1 event-bus integration
   test.
-- **Current task:** review and publish the P21 shared parametric/theme engine
-  increment while retaining its partial classification. X14 and X03 already
+- **Current task:** publish the P21 shared parametric/theme engine increment
+  while retaining its partial classification, then resume X10. X14 and X03 already
   have automated validation; X08 real inference remains environment-dependent.
 - **Next major tasks:** expand X10 profile and comparison capabilities with
   existing validated geometry engines, then continue remaining Stage B work.
