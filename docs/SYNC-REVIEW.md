@@ -3226,3 +3226,11 @@ Before publication, fetch the development branch, reconcile any remote-only
 commits without rewriting history, inspect the outgoing files for secrets and
 private data, and publish only through the ordinary approved Git path. Update
 PR #1 and record hosted workflow results for the new head.
+
+The implementation is committed as `e0956b3` (`feat(studio): add mixed-format
+remesh and LOD exports`) and protected by
+`refs/codex/recovery-stageb-t20-t21-mixed-formats`. The outgoing inventory
+above was reviewed; a credential/private-key pattern scan found no matches.
+The fresh pre-publication fetch found no remote-only commits. The commit is
+local-only pending the ordinary fast-forward push and PR #1 refresh. The
+previous GitHub `create_blob` denial was not retried.

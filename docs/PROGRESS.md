@@ -3,10 +3,13 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin head are synchronized at 7d8f07a. PR #1 was updated to that
-  head and remains open, draft and unmerged. The earlier GitHub create_blob
-  denial remains in force and that route will not be retried. User artifacts/
-  and task .pytest-tmp/ remain untracked and excluded from commits.
+  The validated T20/T21 increment is committed locally at e0956b3 and protected
+  by refs/codex/recovery-stageb-t20-t21-mixed-formats. Origin was last fetched
+  at 7d8f07a with no remote-only commits; this local commit is pending ordinary
+  fast-forward publication and PR #1 refresh. PR #1 remains open, draft and
+  unmerged. The earlier GitHub create_blob denial remains in force and that
+  route will not be retried. User artifacts/ and task .pytest-tmp/ remain
+  untracked and excluded from commits.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline is protected. Production acceptance
   remains separately open.
