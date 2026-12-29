@@ -3,13 +3,14 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  Local T22 commit 698b37f is one reviewed commit ahead of origin at 64dcec4;
-  fetch found no remote-only commits. It is protected by
-  refs/codex/recovery-stageb-t22-geometric-segmentation. T49 implementation
+  T22 source commit 698b37f and sync checkpoint b2b6961 are published and
+  synchronized with origin. The current checkpoint is protected by
+  refs/codex/recovery-stageb-t22-geometric-segmentation; fresh fetch found no
+  remote-only commits before publication. T49 implementation
   commit c85be21 is protected by
   refs/codex/recovery-stageb-t49-silhouette-report. PR #1 remains open, draft
-  and unmerged at 64dcec4 pending this publication. Windows validation 52438547515
-  and dependency audit 52438547519 are in progress for that published head.
+  and unmerged. Windows validation 52440671074 and dependency audit 52440671087
+  are in progress for T22 head b2b6961.
   T20/T21 source commit
   e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
   the documentation checkpoint is 4cc8fae. Windows validation and dependency
@@ -60,8 +61,8 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** publish the reviewed T22 increment and refresh PR #1, then
-  continue the next feasible P1 partial mesh workflow and shared engine.
+- **Next tasks:** refresh PR #1 with T22 evidence, then continue the next
+  feasible P1 partial mesh workflow and shared engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is
