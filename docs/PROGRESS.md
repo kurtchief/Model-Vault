@@ -2,138 +2,50 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. Local and origin HEAD are synchronized at `a81bc07`, adding bounded
-  signed SVG dash offsets. PR #1 is open, draft and unmerged.
-  P21 gallery correction at `d2fb295` passed Windows validation run
-  `52458106586` and dependency audit run `52458106464`. Windows validation
-  `52459877064` and dependency audit `52459877066` for `19d91b4` passed. The
-  predecessor `2e941da` passed Windows validation `52466654059` and dependency
-  audit `52466654063`; Windows validation run `52472048907` and dependency
-  audit run `52472048838` are in progress for `a81bc07`. The prior
-  GitHub `create_blob` denial remains in force and will not be retried.
-  Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
+- **Branch/version/sync:** `codex/meshory-development`, Model-Vault 1.2.0.
+  Source commit `994bbe9` extends base `c457457`; fresh fetch and publication
+  review are pending. PR #1 remains open, draft and unmerged. The prior GitHub
+  `create_blob` denial remains in force; it will not be retried. Untracked
+  user `artifacts/` and `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
   classifications are 74 Not started, 3 Partially implemented, 15 Automated
   validation complete, 0 Functionally complete without automated validation,
-  and 0 External acceptance complete. Subtotals: reference 74 not started,
-  1 partial and 2 automated; additional 2 partial and 13 automated. The
-  60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
-  are 2 not started, 12 partial and 1 automated. Functional estimates remain
-  about 26% for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** the X12 SVG selection passed 23/23 (159 deselected),
-  including CSS class line caps, dash arrays and signed offsets, exact
-  cap/dash bounds, closed-manifold output
-  and rejection cases; Python compileall and `git diff --check` passed. P21
-  service selection passed 4/4, covering plain,
-  brick, rune and panel themes, stable bounds, closed geometry and theme-label
-  coexistence; StudioWorkspace passed 21/21; the Rust suite passed 234 tests
-  with 8 ignored and no failures. `cargo fmt --check --manifest-path
-  src-tauri/Cargo.toml`, `npm run check:ipc` and `npm run build` passed. The
-  full Studio service suite last passed 289/289 after initial X12 text
-  integration; it was not rerun for the SVG stroke increments.
-  P21 gallery regression and earlier P21 tray tests passed. A focused audit
-  run for X03 fonts, X14 phone stands,
-  P11 lithophanes, X07 layered relief and X13 multicolor logos passed 23 tests
-  (163 deselected). The build retains existing OCCT externalization and
-  large-chunk warnings. Recovered X12 relative-unit, restricted CSS and
-  extrusion regressions previously passed 3/3. After adding absolute/relative
-  path-command equivalence, the X12 SVG-focused selection passed 18/18
-  (158 deselected) and Python compileall passed. The direct new test compares
-  line, quadratic, cubic and arc geometry and rejects cumulative coordinates
-  beyond parser bounds.
-- **Latest increment:** X12 line elements support butt, square and round caps,
-  bounded positive `stroke-dasharray` patterns, and signed `stroke-dashoffset`
-  through direct attributes, inline CSS and local classes. Odd dash lists
-  repeat; one line emits at most 16 contours and dash-loop work is capped. The
-  offset is limited to ±10000 user units and normalized into the pattern.
-  Square/round dash gaps must exceed stroke width. Commit `a81bc07` is published
-  and protected by `refs/codex/recovery-stageb-x12-dash-offset`.
-- **Recent P21 increment:** P21 now supports plain, brick-groove, rune-mark and
-  inset-panel exterior wall themes. The shallow relief is bounded to preserve
-  the tray's external dimensions and minimum wall material; result metadata
-  reports the selected style, feature count and depth. All three decorated
-  meshes passed manifold/bounds checks, and rune relief works with either
-  raised or recessed licensed-font labels. P21 remains partial because
-  prompt-driven sculpted themes and external slicer/physical acceptance remain.
-  Commit `dcd2b3a` is published within `2e941da` and protected by
-  `refs/codex/recovery-stageb-p21-themed-walls`.
-- **Recent X12 increment:** bounded one-line SVG text now uses bundled Aileron
-  Regular or IBM Plex Sans catalog weights. Raster-derived glyph contours keep
-  counters and report font/license provenance. Commit `3e658fa` is published
-  in checkpoint `40f9189` and protected by
-  `refs/codex/recovery-stageb-x12-licensed-text`.
-- **Recent X12 increment:** direct visible-stroke `<line>` elements convert to
-  closed rectangular contours with bounded width and butt caps. Commit
-  `4dd2b42` is protected by `refs/codex/recovery-stageb-x12-line-strokes` and
-  published within checkpoint `19d91b4`.
-- **Recent X12 increment:** closed paths accept lowercase relative move, line,
-  horizontal, vertical, quadratic, cubic and arc commands alongside uppercase
-  absolute forms. Commit `4f70180` is published within checkpoint `5fbb041`.
-- **Recent P21 work:** P21 builds bounded 1–4 by 1–4 compartment trays through
-  the shared Manifold engine, with optional raised/recessed text using the
-  explicitly licensed font engine. STL/3MF dimensions, label/font provenance,
-  invalid bounds, closed geometry and cancellation cleanup have focused
-  coverage. Source `c5dcd3c` and sync checkpoint `fa6e1f5`
-  are protected by `refs/codex/recovery-stageb-p21-dice-tray` and
-  `refs/codex/recovery-stageb-p21-sync-checkpoint` and published to the PR.
-- **Register audit:** the 92 individual template rows in `TEMPLATE-CATALOG.md`
-  were compared with the completion register and focused tests. Three catalog
-  status labels had counted available automated functionality as partial only
-  because physical/slicer acceptance was still open. After reconciling those
-  labels, the exclusive states are 74 not started, 3 partial, 15
-  automated-validation complete and 0 in the other three classes. Reference
-  split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** select and implement the next unblocked Stage B engine or
-  template increment after completing the bounded X12 line-stroke path. X12
-  native glyph outlines remain distinct from raster-derived licensed text;
-  prompt-driven P21 themes and external acceptance remain open.
-  X03's shared licensed font path and X14's angle, optional fit report and
-  cable notch are already functionally covered and locally tested. Continue
-  with the next independent P1 gap; X10 STEP processing
-  has no local Blender/FreeCAD/Assimp runtime, and X08 real inference remains
-  unavailable. External acceptance stays separately open.
-- **Recent work:** T49 is published at c85be21: built-in simplification and
-  every LOD report a bounded 96×96 orthographic raster IoU mismatch for valid
-  principal-axis projections, with per-view and max/mean error. UI summaries
-  cover direct jobs, batches and LODs. This finite raster estimate is not a
-  continuous boundary or Hausdorff bound; quad output and external DCC review
-  remain. T20/T21 mixed STL/OBJ/PLY batch and custom workflows, retained LODs,
-  scoped export and provenance are also published; external engine/DCC
-  acceptance and package comparison remain open. X03's shared licensed font
-  engine is used by nameplates, text relief and other lettering workflows;
-  X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** finish bounded X12 line-stroke behavior; advance the next
-  functional template/engine gap; monitor hosted checks for each source head.
-- **Cargo artifacts:** before P21 Rust validation, `src-tauri/target` measured
-  11.22 GiB: debug 8.36 GiB, release 2.85 GiB and temporary output rounded
-  below 0.01 GiB. After validation it measured 11.03 GiB: debug 8.18 GiB,
-  release 2.85 GiB and temporary output rounded below 0.01 GiB. Debug/build is
-  7.18 GiB and debug/incremental 0.94 GiB; release/build is
-  2.58 GiB and release/bundle 0.02 GiB. Examples and other listed generated
-  directories round to 0.00 GiB. Prior detailed crate sizing identified
-  modelvault, windows and windows-sys among the unusually large debug/build
-  outputs. Usage is above the configurable 10 GiB target and below the 15 GiB
-  review threshold. Routine validation used reduced debug symbols and
-  disabled incremental compilation. No cleanup ran and no space was recovered.
-- **Recovery:** X08 pipeline commits c034ac7 and d2794ca are covered by
-  refs/codex/recovery-stageb-x08-photo-bust (pointing to d2794ca); X10
-  multi-bore profile 1f60158 is protected at
-  refs/codex/recovery-stageb-x10-multibore. Docs checkpoints are protected at
-  refs/codex/recovery-stageb-x10-progress and
-  refs/codex/recovery-stageb-x10-sync-review. T24 is protected at
-  refs/codex/recovery-stageb-t24-cross-format. T23 is protected at
-  refs/codex/recovery-stageb-t23-exact-glb-dedup. Existing X12, X14 and font
-  recovery refs remain intact.
-- **Blockers:** no provisioned TripoSR weights/worker inference or representative
-  slicer/physical acceptance evidence is available here. X10 STEP conversion
-  and physical fit remain open. Windows installer, network-share,
-  reparse-point, signing and low-space acceptance remain external gates.
-  No user decision blocks local software work.
-
+  and 0 External acceptance complete. Subtotals: reference 74/1/2 and
+  additional 0/2/13 (not started/partial/automated). The 60-tool register is
+  45 not started, 14 partial and 1 automated. Shared engines are 2 not
+  started, 12 partial and 1 automated. Functional estimates remain about 26%
+  for Stage B and 45% overall; acceptance estimates are separate.
+- **Latest validation:** complete `studio-service/tests/test_service.py`
+  passed 184/184 in 412.11s using a repository-local pytest temp root.
+  `npm test -- --run src/StudioWorkspace.test.tsx` passed 22/22;
+  `npm run build` passed with existing OCCT externalization and large-chunk
+  warnings. The new Rust option validator passed its focused test and
+  `cargo fmt --check --manifest-path src-tauri/Cargo.toml` passed. Python
+  compileall and `git diff --check` passed. The default sandbox-managed pytest
+  temp path reproduced Windows artifact-upload replace failures; the complete
+  local-temp rerun passed.
+- **Latest increment:** T23 now offers separate exact vertex deduplication and
+  tolerance-bounded GLB simplification. The new path uses locked Manifold3D
+  for bounded static, closed, untextured POSITION-only solids, reports triangle
+  and geometry-byte reduction plus the backend movement bound, isolates bad
+  ZIP members, and preserves source artifacts. Unsupported materials,
+  textures, animations, matrix-transformed or non-unit-scaled nodes and
+  non-manifold meshes are reported as unsupported. T23 remains partially implemented; broader format
+  interoperability and external viewer checks remain. Source commit `994bbe9`
+  is protected by `refs/codex/recovery-stageb-t23-glb-simplification`.
+- **Current task:** fresh-fetch and review T23 commit `994bbe9`, publish it if
+  permitted, then implement X12 percentage dash lengths and offsets against
+  its normalized viewport diagonal. Continue the highest-priority unblocked
+  shared engine/template gap. X03 font processing and X14 phone-stand
+  functionality are already present; do not duplicate them.
+- **Blockers:** no provisioned TripoSR weights/worker inference or
+  representative slicer/physical acceptance evidence is available here. X10
+  STEP conversion and physical fit remain open. Windows installer,
+  network-share, reparse-point, signing and low-space acceptance remain
+  external gates. No user decision blocks local software work.
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 ## Current status — 2026-12-24
 

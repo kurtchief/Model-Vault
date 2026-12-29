@@ -3830,3 +3830,43 @@ inventory contained no credential markers. Windows validation run
 `52472048907` and dependency audit run `52472048838` were in progress at this
 checkpoint. PR #1 remains open, draft and unmerged. Untracked user
 `artifacts/` and `.pytest-tmp/` were not staged or modified.
+
+## Stage B T23 tolerance-bounded GLB simplification — 2026-12-29
+
+T23 now offers separate exact vertex deduplication and lossy simplification.
+The lossy path uses the locked Manifold3D implementation for bounded static,
+closed, untextured GLB solids with POSITION-only triangle primitives. A user
+sets a maximum surface movement of 0.000001–1000 mesh-local scene units.
+Results report reduced triangles and geometry bytes and retain the backend's
+movement bound. Unsupported members fail independently; exact deduplication
+and lossy simplification cannot be requested together. Source artifacts remain
+unchanged. Textures, materials, animation, non-manifold solids, scaled/matrix
+transforms and broader GLB interoperability remain unsupported, so T23 stays
+partially implemented.
+
+Outgoing tracked files: `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
+`src-tauri/src/studio.rs`, `src/StudioWorkspace.test.tsx`,
+`src/StudioWorkspace.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/glb_batch.py`, `studio-service/meshory/glb_geometry.py`,
+`studio-service/meshory/queue.py`, and `studio-service/tests/test_service.py`.
+The tracked diff contains no user data, credentials, generated binaries, or
+model-library files. Untracked user `artifacts/` and `.pytest-tmp/` remain
+unstaged and unchanged.
+
+Validation passed: complete `studio-service/tests/test_service.py` suite
+`184 passed in 412.11s` with a repository-local pytest temp root; the focused
+T23 selection passed 7/7; Python compileall passed. `npm test -- --run
+src/StudioWorkspace.test.tsx` passed 22/22 and `npm run build` passed with
+existing OCCT externalization and large-chunk warnings. The new Tauri option
+validator test passed, `cargo fmt --check --manifest-path src-tauri/Cargo.toml`
+passed, and `git diff --check` passed. The default sandbox-managed pytest temp
+path reproduced artifact-upload replace failures; the complete local-temp run
+passed. No claim is made for real inference or external viewer acceptance.
+
+Source commit `994bbe9` (`feat(studio): add tolerance-bounded GLB
+simplification`) is protected by
+`refs/codex/recovery-stageb-t23-glb-simplification`. A fresh fetch, outgoing
+secret-marker review, push and draft PR #1 update are pending. The previous
+GitHub `create_blob` denial was not retried. No merge or production release
+was performed.
