@@ -4857,5 +4857,10 @@ Implementation/test changes are in `studio-service/meshory/step_spacer.py` and
 `studio-service/tests/test_service.py`. Completion and limitations were
 updated in the requirements, engine, catalog, milestone, audit, and progress
 registers. Source/test commit `d355db3` is protected by
-`refs/codex/recovery-stageb-x10-oblique-axis`. Existing generated pytest and
-user artifacts remain unstaged. Documentation and publication are pending.
+`refs/codex/recovery-stageb-x10-oblique-axis`; docs checkpoint `ce384cb` is
+protected by `refs/codex/recovery-stageb-x10-oblique-docs`. Fetch found remote
+head `28380da` with no remote-only commits. The nine-file outgoing inventory
+passed marker review and was published by normal fast-forward. PR #1 remains
+open, draft and unmerged, with its body refreshed for `ce384cb`. GitHub returned
+no push workflow runs and pending combined status with zero reported statuses.
+No generated pytest or user artifacts were staged.

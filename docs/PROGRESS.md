@@ -3,12 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `28380da`; fetch before the current increment found no
-  remote-only commits. X10 oblique source/test commit `d355db3` is local and
-  protected by `refs/codex/recovery-stageb-x10-oblique-axis`; register updates
-  are pending commit. PR #1 remains open, draft and unmerged, with its body
-  current through `28380da`. GitHub reported no push runs and pending combined
-  status with zero reported statuses for that head. Hosted checks for `7052e0d` were not returned.
+  Published head `ce384cb`; X10 source/test commit `d355db3` and docs checkpoint
+  `ce384cb` have recovery refs. The branch was fetched and fast-forwarded with
+  no remote-only commits. PR #1 remains open, draft and unmerged; its body was
+  refreshed for `ce384cb`. GitHub returned no push runs and pending combined
+  status with zero reported statuses. Hosted checks for `7052e0d` were not returned.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -33,8 +32,8 @@
   regressions. The preceding cardinal checkpoint passed the full Studio service
   suite 205/205; the full service and Cargo suites were not rerun for this
   oblique-axis increment. No external STEP conversion was exercised.
-- **Current task:** commit and publish the X10 oblique-axis register updates,
-  then continue remaining Stage B functional gaps.
+- **Current task:** continue the X10 competing-axis interpretation gap, then
+  proceed to the next remaining Stage B functional requirement.
 - **Next major tasks:** improve X10 behavior for multiple competing axes and
   section limits; continue shared-engine consumers and remaining templates;
   keep real inference, slicer and physical acceptance separate.
