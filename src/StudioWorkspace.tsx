@@ -92,10 +92,10 @@ export function LODOutputs({jobId,result,onExport}:{jobId:string;result:Job['res
 }
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
-type SpacerFitReport={outer_diameter_mm?:number;profile_width_mm?:number;profile_depth_mm?:number;nominal_bore_mm?:number;bore_diameter_mm?:number|null;target_bore_diameter_mm?:number;radial_wall_mm?:number|null;diametral_clearance_mm?:number;flange_diameter_mm?:number|null;flange_height_mm?:number;overall_envelope_mm?:number[];overall_height_mm?:number;profile_svg_sha256?:string;profile_step_sha256?:string;bore_check?:string;bore_count?:number;bore_diameters_mm?:number[];bore_centers_mm?:number[][]};
+type SpacerFitReport={outer_diameter_mm?:number;profile_width_mm?:number;profile_depth_mm?:number;nominal_bore_mm?:number;bore_diameter_mm?:number|null;target_bore_diameter_mm?:number;radial_wall_mm?:number|null;diametral_clearance_mm?:number;flange_diameter_mm?:number|null;flange_height_mm?:number;overall_envelope_mm?:number[];overall_height_mm?:number;profile_svg_sha256?:string;profile_step_sha256?:string;bore_check?:string;bore_section_count?:number;bore_end_openings_checked?:number;bore_diameter_spread_mm?:number;bore_axis_shift_mm?:number;bore_center_mm?:number[];bore_count?:number;bore_diameters_mm?:number[];bore_centers_mm?:number[][]};
 export function spacerProfileHelp(profileSelected:boolean,stepSelected=false){
  const fit='Clearance is added to the nominal bore diameter. Check the fit with a test print.';
- if(stepSelected)return fit+' STEP/STP input must be a closed solid with its bore axis along Z. The imported mesh is tessellated locally, scaled to the requested profile width and height, and checked for closed geometry. Bore diameter and radial wall are not measured from STEP tessellation, so the fit report marks bore fit as unchecked. STEP profiles cannot be combined with an SVG profile or flange.';
+ if(stepSelected)return fit+' STEP/STP input must be a closed solid. The imported mesh is tessellated locally, scaled to the requested profile width and height, and checked for closed geometry. A unique circular bore that opens at both ends and stays aligned across five Z sections is measured approximately from tessellation and must match the requested bore. If there is no unique circular bore, bore fit remains unchecked; compare the source and use a test print. STEP profiles cannot be combined with an SVG profile or flange.';
  const profile=profileSelected
   ?' The SVG profile is scaled to the selected width and must have one closed outer contour and one to four circular bores matching nominal bore plus clearance, with at least 0.8 mm radial wall. SVG profiles cannot be combined with a flange.'
   :' Optional SVG profiles can have one closed outer contour and one to four circular bores matching nominal bore plus clearance, with at least 0.8 mm radial wall. An SVG profile cannot be combined with a flange.';
@@ -104,6 +104,9 @@ export function spacerProfileHelp(profileSelected:boolean,stepSelected=false){
 export function spacerFitSummary(value:unknown){
  const report=value as Partial<SpacerFitReport>|null|undefined;
  if(report?.profile_step_sha256&&report.overall_envelope_mm?.length===3){
+  if(report.bore_check==='measured_from_tessellation_at_five_sections'&&typeof report.bore_diameter_mm==='number'&&typeof report.radial_wall_mm==='number'){
+   return `STEP profile · ${report.overall_envelope_mm.map(value=>value.toFixed(2)).join(' × ')} mm · bore ${report.bore_diameter_mm.toFixed(2)} mm · sampled wall ${report.radial_wall_mm.toFixed(2)} mm · ${report.bore_section_count??5} Z sections and ${report.bore_end_openings_checked??2} end checks · tessellated estimate; use a test print · source ${report.profile_step_sha256.slice(0,16)}.`;
+  }
   return `STEP profile · ${report.overall_envelope_mm.map(value=>value.toFixed(2)).join(' × ')} mm · source ${report.profile_step_sha256.slice(0,16)} · bore fit not checked from tessellation; compare the bore and use a test print.`;
  }
  if(!report||typeof report.bore_diameter_mm!=='number'||typeof report.nominal_bore_mm!=='number'||typeof report.radial_wall_mm!=='number'||typeof report.diametral_clearance_mm!=='number'||!report.overall_envelope_mm)return null;

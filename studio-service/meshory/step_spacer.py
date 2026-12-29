@@ -1,5 +1,6 @@
 """Optional, bounded OpenCascade STEP tessellation for the X10 print workflow."""
 
+import math
 import os
 import shutil
 import struct
@@ -16,6 +17,7 @@ from .mesh_boolean import from_triangles, to_triangles
 MAX_STEP_BYTES = 64 * 1024 * 1024
 MAX_STEP_TRIANGLES = 250_000
 STEP_TIMEOUT_SECONDS = 120
+MAX_SECTION_POINTS = 2_048
 
 
 def _engine_paths():
@@ -95,6 +97,120 @@ def _read_triangles(path: Path, expected_count: int, cancelled):
     return triangles
 
 
+def _signed_area(points):
+    if len(points) < 3:
+        return 0.0
+    return sum(points[index][0] * points[(index + 1) % len(points)][1]
+               - points[index][1] * points[(index + 1) % len(points)][0]
+               for index in range(len(points))) / 2
+
+
+def _circle_from_contour(points):
+    """Return a robust polygonal circle estimate, or None for other contours."""
+    if len(points) < 8:
+        return None
+    twice_area = 2 * _signed_area(points)
+    if abs(twice_area) < 1e-9:
+        return None
+    center_x = center_y = 0.0
+    for index, point in enumerate(points):
+        following = points[(index + 1) % len(points)]
+        cross = point[0] * following[1] - following[0] * point[1]
+        center_x += (point[0] + following[0]) * cross
+        center_y += (point[1] + following[1]) * cross
+    center_x /= 3 * twice_area
+    center_y /= 3 * twice_area
+    radii = [math.hypot(point[0] - center_x, point[1] - center_y)
+             for point in points]
+    radius = sum(radii) / len(radii)
+    if radius <= 0 or max(radii) - min(radii) > max(0.12, radius * 0.025):
+        return None
+    return center_x, center_y, radius, max(abs(value - radius) for value in radii)
+
+
+def _point_segment_distance(point, start, end):
+    delta_x = end[0] - start[0]
+    delta_y = end[1] - start[1]
+    length_squared = delta_x * delta_x + delta_y * delta_y
+    if length_squared == 0:
+        return math.hypot(point[0] - start[0], point[1] - start[1])
+    amount = max(0.0, min(1.0, ((point[0] - start[0]) * delta_x
+                                + (point[1] - start[1]) * delta_y) / length_squared))
+    closest = (start[0] + amount * delta_x, start[1] + amount * delta_y)
+    return math.hypot(point[0] - closest[0], point[1] - closest[1])
+
+
+def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
+                       target_bore, cancelled):
+    """Sample a unique circular through-bore at five interior Z sections.
+
+    The result is an estimate from the tessellated mesh, not analytic CAD
+    geometry. Ambiguous, tilted, tapered or non-circular sections remain
+    explicitly unverified.
+    """
+    height = bounds[5] - bounds[2]
+    samples = []
+    for fraction in (0.02, 0.98):
+        if cancelled():
+            raise Cancelled()
+        end_contours = solid.slice(bounds[2] + height * fraction).to_polygons()
+        if sum(1 for contour in end_contours if _signed_area(contour) < 0) != 1:
+            return None
+    for fraction in (0.2, 0.35, 0.5, 0.65, 0.8):
+        if cancelled():
+            raise Cancelled()
+        contours = solid.slice(bounds[2] + height * fraction).to_polygons()
+        holes = [contour for contour in contours if _signed_area(contour) < 0]
+        outers = [contour for contour in contours if _signed_area(contour) > 0]
+        if len(holes) != 1 or len(outers) != 1:
+            return None
+        circle = _circle_from_contour(holes[0])
+        if circle is None or len(holes[0]) > MAX_SECTION_POINTS:
+            return None
+        outer = outers[0]
+        if len(outer) > MAX_SECTION_POINTS:
+            return None
+        wall = math.inf
+        for point_index, point in enumerate(holes[0]):
+            if point_index % 64 == 0 and cancelled():
+                raise Cancelled()
+            for index in range(len(outer)):
+                wall = min(wall, _point_segment_distance(
+                    point, outer[index], outer[(index + 1) % len(outer)]))
+        samples.append((circle[0], circle[1], circle[2], circle[3], wall))
+
+    centers = [(sample[0], sample[1]) for sample in samples]
+    mean_center = (sum(point[0] for point in centers) / len(centers),
+                   sum(point[1] for point in centers) / len(centers))
+    axis_shift = max(math.hypot(point[0] - mean_center[0], point[1] - mean_center[1])
+                     for point in centers) * radial_scale
+    diameters = [2 * sample[2] * radial_scale for sample in samples]
+    diameter = sum(diameters) / len(diameters)
+    diameter_spread = max(diameters) - min(diameters)
+    center_tolerance = max(0.15, target_bore * 0.005)
+    if axis_shift > 0.2 or diameter_spread > center_tolerance:
+        return None
+    if abs(diameter - target_bore) > center_tolerance:
+        raise ValueError(
+            f"STEP bore measures about {diameter:.3f} mm after scaling; "
+            f"requested bore is {target_bore:.3f} mm (tolerance {center_tolerance:.3f} mm)"
+        )
+    radial_wall = min(sample[4] for sample in samples) * radial_scale
+    if radial_wall < 0.8:
+        raise ValueError("STEP profile leaves less than 0.8 mm radial wall around its bore")
+    return {
+        "bore_check": "measured_from_tessellation_at_five_sections",
+        "bore_diameter_mm": diameter,
+        "radial_wall_mm": radial_wall,
+        "bore_center_mm": [(mean_center[0] - center_x) * radial_scale,
+                            (mean_center[1] - center_y) * radial_scale],
+        "bore_section_count": len(samples),
+        "bore_end_openings_checked": 2,
+        "bore_diameter_spread_mm": diameter_spread,
+        "bore_axis_shift_mm": axis_shift,
+    }
+
+
 def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
                           progress, cancelled):
     """Scale an imported closed STEP solid to the requested X10 width and height.
@@ -145,4 +261,8 @@ def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
             "diametral_clearance_mm": recipe["clearance"],
             "bore_check": "not_measured_from_step_tessellation",
         }
+        bore_report = _measure_step_bore(
+            solid, bounds, center_x, center_y, radial_scale, bore_target, cancelled)
+        if bore_report is not None:
+            report.update(bore_report)
         return output_triangles, report

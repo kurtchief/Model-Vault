@@ -760,8 +760,10 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         if step_profile_report is not None:
             fit_report.update(step_profile_report)
             fit_report["profile_step_sha256"] = recipe["profile_step_sha256"]
-            fit_report["bore_diameter_mm"] = None
-            fit_report["radial_wall_mm"] = None
+            if "bore_diameter_mm" not in step_profile_report:
+                fit_report["bore_diameter_mm"] = None
+            if "radial_wall_mm" not in step_profile_report:
+                fit_report["radial_wall_mm"] = None
         details = {"template":"X10", "dimensions_mm":envelope, "fit_report":fit_report}
         if step_profile_report is not None:
             details["closed_manifold_output"] = True

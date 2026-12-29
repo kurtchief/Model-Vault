@@ -4876,6 +4876,46 @@ def test_step_spacer_profile_uses_optional_occt_engine_and_reports_unchecked_bor
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
 
 
+def test_step_spacer_measures_a_single_circular_bore_across_z_sections(tmp_path):
+    from meshory.step_spacer import step_import_status
+
+    if not step_import_status()["available"]:
+        pytest.skip("optional Node.js/occt-import-js STEP engine is unavailable")
+    fixture = Path(__file__).resolve().parents[2] / "node_modules" / "occt-import-js" / "test" / "testfiles" / "cax-if" / "sg1-c5-214.stp"
+    if not fixture.is_file():
+        pytest.skip("locked occt-import-js circular-bore STEP fixture is unavailable")
+    source = fixture.read_bytes()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source)
+        recipe = {"shape":"spacer", "outer_diameter":80, "nominal_bore":20.76,
+                  "clearance":0.2, "height":100, "profile_step_sha256":digest}
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"], timeout_seconds=150)
+        assert job["status"] == "completed", job.get("error")
+        result = job["result"]
+        assert result["closed_manifold_output"] is True
+        fit = result["fit_report"]
+        assert fit["bore_check"] == "measured_from_tessellation_at_five_sections"
+        assert fit["bore_section_count"] == 5
+        assert fit["bore_end_openings_checked"] == 2
+        assert fit["bore_diameter_mm"] == pytest.approx(20.96, abs=0.15)
+        assert fit["bore_diameter_spread_mm"] < 0.15
+        assert fit["bore_axis_shift_mm"] < 0.2
+        assert fit["radial_wall_mm"] > 0.8
+        assert fit["profile_step_sha256"] == digest
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        assert package.startswith(b"PK")
+
+        mismatch = {**recipe, "nominal_bore":12}
+        mismatch_response = client.post("/v1/print/primitives?format=3mf",
+                                        headers=AUTH, json=mismatch)
+        assert mismatch_response.status_code == 201, mismatch_response.text
+        failed = wait_for(client, mismatch_response.json()["id"], timeout_seconds=150)
+        assert failed["status"] == "failed"
+        assert "requested bore is" in failed["error"]
+
+
 def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
