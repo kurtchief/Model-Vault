@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `5362616`; X10 source/test commit `36b0499` is local and
-  protected by `refs/codex/recovery-stageb-x10-competing-axis`. Register updates
-  are pending commit. PR #1 remains open, draft and unmerged; its body was
-  refreshed for `5362616`. GitHub returned no push runs and pending combined
-  status with zero reported statuses for that head.
+  Published head `0be533d`; source/test commit `36b0499` and docs checkpoint
+  `0be533d` have recovery refs. The branch fast-forwarded from `5362616` with
+  no remote-only commits. PR #1 remains open, draft and unmerged; its body was
+  refreshed for `0be533d`. GitHub returned no push runs and pending combined
+  status with zero reported statuses.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -32,8 +32,8 @@
   The preceding cardinal checkpoint passed the full Studio service suite
   205/205; the full service and Cargo suites were not rerun for this increment.
   STEP conversion remained mocked.
-- **Current task:** commit and publish the X10 competing-axis register updates,
-  then continue with non-circular STEP profile behavior or another Stage B P1 gap.
+- **Current task:** continue X10 non-circular STEP section behavior, then resume
+  other Stage B P1 gaps.
 - **Next major tasks:** improve X10 non-circular section analysis and limits;
   continue shared-engine consumers and remaining templates;
   keep real inference, slicer and physical acceptance separate.

@@ -4886,5 +4886,10 @@ The implementation and tests are `studio-service/meshory/step_spacer.py` and
 `studio-service/tests/test_service.py`. Register changes are recorded in the
 requirements, catalog, engine, Stage B completion, audit and progress files.
 Source/test commit `36b0499` is protected by
-`refs/codex/recovery-stageb-x10-competing-axis`. Existing pytest output and
-user artifacts remain unstaged; docs and publication are pending.
+`refs/codex/recovery-stageb-x10-competing-axis`; docs checkpoint `0be533d` is
+protected by `refs/codex/recovery-stageb-x10-competing-axis-docs`. Fetch found
+remote head `5362616` with no remote-only commits. The nine-file outgoing
+inventory passed marker review and was published by normal fast-forward. PR #1
+remains open, draft and unmerged; its body was refreshed for `0be533d`. GitHub
+returned no push workflow runs and pending combined status with zero reported
+statuses. Existing pytest output and user artifacts were not staged.

@@ -970,4 +970,5 @@ composite whose exterior contains two cylindrical axes. The full-service
 205/205 result belongs to the preceding cardinal-axis checkpoint; the full
 service suite was not rerun for competing-axis work. The converter remained
 mocked, so no real STEP file or OpenCascade conversion was exercised. Source/test commit `36b0499` is protected by
-`refs/codex/recovery-stageb-x10-competing-axis`; docs are pending.
+`refs/codex/recovery-stageb-x10-competing-axis` and was published with docs
+checkpoint `0be533d` by normal fast-forward.
