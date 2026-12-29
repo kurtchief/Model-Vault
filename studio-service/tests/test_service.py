@@ -3160,11 +3160,62 @@ def test_svg_css_class_subset_inherits_and_rejects_unsupported_rules(tmp_path):
         'style="fill:#f00" points="0,0 1,0 1,1"/></svg>',
         '<svg><style>.same { fill: #fff; }</style><style>.same { fill: #000; }</style>'
         '<polygon class="same" points="0,0 1,0 1,1"/></svg>',
+        '<svg><rect fill="none" width="10" height="10"/></svg>',
     )
     for svg in invalid_svgs:
         source.write_text(svg)
         with pytest.raises(ValueError):
             read_polygons(source)
+
+
+def test_svg_lines_become_bounded_filled_contours(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "stroked-lines.svg"
+    source.write_text('<svg viewBox="0 0 20 20" fill="none">'
+                      '<style>.linework { fill: none; }</style>'
+                      '<line class="linework" x1="0" y1="10" x2="20" y2="10" '
+                      'stroke="black" stroke-width="4"/>'
+                      '<line x1="0" y1="0" x2="3" y2="4" stroke="#fff" '
+                      'stroke-width="2"/></svg>', encoding="utf-8")
+    polygons = read_polygons(source)
+    expected = ([(0, 12), (20, 12), (20, 8), (0, 8)],
+                [(-0.8, 0.6), (2.2, 4.6), (3.8, 3.4), (0.8, -0.6)])
+    assert len(polygons) == len(expected)
+    for actual, target in zip(polygons, expected):
+        assert all(point == pytest.approx(wanted) for point, wanted in zip(actual, target))
+
+    invalid_svgs = (
+        '<svg><line x2="10" y2="0"/></svg>',
+        '<svg><line x2="10" y2="0" stroke="none"/></svg>',
+        '<svg><line x2="10" y2="0" stroke="url(#paint)"/></svg>',
+        '<svg><line x2="10" y2="0" stroke="black" stroke-width="0"/></svg>',
+        '<svg><line x2="10" y2="0" stroke="black" stroke-width="501"/></svg>',
+        '<svg><line x2="0" y2="0" stroke="black"/></svg>',
+        '<svg><line x2="10" y2="0" style="stroke:black"/></svg>',
+    )
+    for svg in invalid_svgs:
+        source.write_text(svg, encoding="utf-8")
+        with pytest.raises(ValueError):
+            read_polygons(source)
+
+
+def test_svg_line_extrusion_exports_closed_manifold(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, b'<svg viewBox="0 0 100 40" fill="none">'
+                        b'<line x1="10" y1="20" x2="90" y2="20" '
+                        b'stroke="black" stroke-width="6"/></svg>')
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":80,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":job["result"]["sha256"]})
+        report = wait_for(client, check.json()["id"])["result"]
+        assert report["manifold_valid"] and report["closed_consistent_edges"]
+        assert report["dimensions_mm"] == pytest.approx([80, 6, 3])
 
 
 def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):

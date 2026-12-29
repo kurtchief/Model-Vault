@@ -151,8 +151,8 @@ def _paint_properties(element, inherited, class_styles):
             raise ValueError("SVG fill cannot be specified twice")
         properties.update(inline)
     fill = properties.get("fill", "black")
-    if fill.strip().lower() == "none" or "url(" in fill.lower():
-        raise ValueError("SVG fill must be a solid, visible paint")
+    if "url(" in fill.lower():
+        raise ValueError("SVG fill must be a solid paint")
     if properties.get("fill-rule", "nonzero") not in ("nonzero", "evenodd"):
         raise ValueError("Unsupported SVG fill rule")
     return properties
@@ -274,9 +274,12 @@ def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
 
 def _read_shape(shape, inherited_transform="", inherited_paint=None,
                 class_styles=None, unit_context=None):
-    _paint_properties(shape, inherited_paint, class_styles or {})
+    paint = _paint_properties(shape, inherited_paint, class_styles or {})
     allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform"}
-    if shape.tag in ("rect", NS + "rect"):
+    if shape.tag in ("line", NS + "line"):
+        allowed = {"id", "class", "x1", "y1", "x2", "y2", "stroke",
+                   "stroke-width", "transform", "fill", "fill-rule", "style"}
+    elif shape.tag in ("rect", NS + "rect"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y", "width", "height", "rx", "ry", "transform"}
     elif shape.tag in ("circle", NS + "circle"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "r", "transform"}
@@ -284,7 +287,34 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "rx", "ry", "transform"}
     if len(shape) or set(shape.attrib) - allowed:
         raise ValueError("SVG styles and nested shapes are unsupported")
-    if shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
+    if (shape.tag not in ("line", NS + "line")
+            and paint.get("fill", "black").strip().lower() == "none"):
+        raise ValueError("SVG filled shapes require a visible fill")
+    if shape.tag in ("line", NS + "line"):
+        stroke = shape.attrib.get("stroke", "").strip().lower()
+        if not stroke or stroke == "none" or "url(" in stroke:
+            raise ValueError("SVG lines require a visible solid stroke")
+        x1 = _shape_length(shape.attrib.get("x1", "0"), unit_context, "x", True)
+        y1 = _shape_length(shape.attrib.get("y1", "0"), unit_context, "y", True)
+        x2 = _shape_length(shape.attrib.get("x2", "0"), unit_context, "x", True)
+        y2 = _shape_length(shape.attrib.get("y2", "0"), unit_context, "y", True)
+        stroke_width = _shape_length(shape.attrib.get("stroke-width", "1"),
+                                     unit_context, "x")
+        if not 0 < stroke_width <= 500:
+            raise ValueError("SVG line stroke width must be greater than zero and at most 500")
+        delta_x, delta_y = x2 - x1, y2 - y1
+        line_length = math.hypot(delta_x, delta_y)
+        if line_length == 0:
+            raise ValueError("SVG lines must have two distinct endpoints")
+        normal_x = -delta_y * stroke_width / (2 * line_length)
+        normal_y = delta_x * stroke_width / (2 * line_length)
+        # A butt-capped stroke is a closed rectangle and can use the same
+        # bounded contour, boolean, and export path as filled SVG shapes.
+        points = [(x1 + normal_x, y1 + normal_y),
+                  (x2 + normal_x, y2 + normal_y),
+                  (x2 - normal_x, y2 - normal_y),
+                  (x1 - normal_x, y1 - normal_y)]
+    elif shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
         center_x = _shape_length(shape.attrib.get("cx", "0"), unit_context, "x", True)
         center_y = _shape_length(shape.attrib.get("cy", "0"), unit_context, "y", True)
         if shape.tag in ("circle", NS + "circle"):
@@ -417,7 +447,7 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         if not values or values[-1].upper() != "Z":
             raise ValueError("SVG path must end with Z or z")
     else:
-        raise ValueError("SVG must contain a supported filled shape or closed absolute path")
+        raise ValueError("SVG must contain a supported filled shape, stroked line or closed path")
     if len(points) > 1 and points[0] == points[-1]:
         points.pop()
     if not 3 <= len(points) <= 256 or len(set(points)) != len(points):
@@ -464,7 +494,7 @@ def read_polygons(source):
         polygons.append(_read_shape(element, inherited_transform, inherited_paint,
                                     class_styles, unit_context))
         if len(polygons) > 16:
-            raise ValueError("SVG must contain at most 16 polygons or paths")
+            raise ValueError("SVG must contain at most 16 contours")
 
     root_transform = root.attrib.get("transform", "")
     for child in root:
@@ -472,7 +502,7 @@ def read_polygons(source):
             continue
         visit(child, root_transform, root_paint, 0)
     if not 1 <= len(polygons) <= 16:
-        raise ValueError("SVG must contain 1 to 16 polygons or paths")
+        raise ValueError("SVG must contain 1 to 16 contours")
     if sum(map(len, polygons)) > 512:
         raise ValueError("SVG exceeds the total vertex limit")
     return polygons

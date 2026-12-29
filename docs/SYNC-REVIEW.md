@@ -3587,4 +3587,41 @@ test 1/1 and the complete Studio service suite 286/286. The fix changes no
 runtime behavior. The listed outgoing files are `studio-service/tests/test_service.py`,
 `docs/PROGRESS.md` and `docs/SYNC-REVIEW.md`; the full-suite temporary directory
 is under the existing untracked user `.pytest-tmp/` directory and is not staged.
-Fresh remote reconciliation, final content scan, commit and push are pending.
+The outgoing diff scan found no credential-shaped values, private keys, private
+email addresses or private-network addresses. A fresh fetch found no
+remote-only commits; the validated fix was published by fast-forward as
+`d2fb295`.
+
+## X12 bounded stroked SVG lines — 2026-12-29
+
+The shared SVG parser now converts a direct `<line>` element with a visible
+stroke into a bounded four-point filled contour. Coordinates and stroke width
+use the existing viewport/unit handling; root, group and line transforms apply
+to the resulting contour. The supported line cap is SVG's default butt cap.
+Inline/class CSS still accepts only fill and fill-rule; stroke CSS, dashes,
+joins and other stroke effects remain rejected. A missing/none/external stroke,
+zero-length segment, or width outside `(0, 500]` is rejected. Filled shapes
+with `fill="none"` remain invalid.
+
+Validation: the two new parser/integration tests passed 2/2; the complete SVG
+focused selection passed 20/20 (158 deselected), including relative paths and
+CSS classes; Python compileall passed. The service integration verifies closed
+manifold output with an exact `[80, 6, 3]` mm envelope. The full Studio service
+suite had passed 286/286 after the separate P21 gallery expectation fix.
+
+Candidate outgoing files:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/PROGRESS.md
+docs/STAGE-B-COMPLETION.md
+docs/SYNC-REVIEW.md
+docs/TEMPLATE-CATALOG.md
+studio-service/meshory/svg_extrude.py
+studio-service/tests/test_service.py
+```
+
+Fresh remote reconciliation, outgoing scan, commit and push are pending. The
+P21 gallery expectation fix is published at `d2fb295`; Windows validation run
+`52458106586` and dependency audit run `52458106464` both passed.
