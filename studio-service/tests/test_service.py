@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 
 from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
+from meshory.mesh_convert import stl_to_obj, stl_to_ply
 from meshory.mesh_edit import _triangulate_planar_hole
 from meshory.print_primitives import create_primitive
 from meshory.queue import Queue, QueueCapacityError
@@ -2524,6 +2525,89 @@ def test_batch_simplification_uses_shared_remesh_step_and_keeps_partial_results(
                               headers=AUTH).status_code == 200
         assert client.get("/v1/artifacts/" + first, headers=AUTH).content == stl(4)
         assert client.get("/v1/artifacts/" + second, headers=AUTH).content == stl(2)
+
+
+def test_batch_simplification_accepts_mixed_stl_obj_and_ply_sources(tmp_path):
+    source_data = stl(4)
+    source_path = tmp_path / "source.stl"
+    obj_path = tmp_path / "source.obj"
+    ply_path = tmp_path / "source.ply"
+    source_path.write_bytes(source_data)
+    stl_to_obj(source_path, obj_path, lambda _value: None, lambda: False)
+    stl_to_ply(source_path, ply_path, lambda _value: None, lambda: False)
+    obj_data, ply_data = obj_path.read_bytes(), ply_path.read_bytes()
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        sources = [upload(client, data) for data in
+                   (source_data, obj_data, ply_data, b"broken STL input")]
+        body = {"sources": sources, "source_formats": ["stl", "obj", "ply", "stl"],
+                "steps": [
+                    {"id": "reduce", "operation": "simplify_stl", "target_triangles": 1},
+                    {"id": "measure", "operation": "analyze_stl", "input": "reduce"},
+                ]}
+        assert client.post("/v1/workflows/batch", headers=AUTH,
+                           json={**body, "source_formats": ["stl", "obj"]}).status_code == 422
+        assert client.post("/v1/workflows/batch", headers=AUTH,
+                           json={**body, "source_formats": ["stl", "3mf", "ply", "stl"]}).status_code == 422
+
+        response = client.post("/v1/workflows/batch", headers=AUTH, json=body)
+        assert response.status_code == 201
+        jobs = [wait_for(client, job_id) for job_id in response.json()["job_ids"]]
+        assert [job["status"] for job in jobs] == ["completed", "completed", "completed", "failed"], [
+            job.get("error") for job in jobs]
+        for job, source_format, source_hash in zip(jobs[:3], ("stl", "obj", "ply"), sources[:3]):
+            result = job["result"]
+            assert result["steps"][0]["result"]["triangles"] <= 1
+            assert result["steps"][1]["result"]["triangles"] <= 1
+            assert client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).status_code == 200
+            if source_format == "stl":
+                assert "source_conversion" not in result
+            else:
+                assert result["source_conversion"] == {
+                    "source_format": source_format, "format": "stl", "input_sha256": source_hash,
+                    "triangles": 4,
+                    "input_bytes": len(obj_data if source_format == "obj" else ply_data),
+                    "output_bytes": 284,
+                }
+        assert [client.get("/v1/artifacts/" + digest, headers=AUTH).content
+                for digest in sources[:3]] == [source_data, obj_data, ply_data]
+
+
+@pytest.mark.parametrize("source_format", ("obj", "ply"))
+def test_single_mesh_workflow_accepts_bounded_obj_and_ply_sources(tmp_path, source_format):
+    base = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    vertices = base + [(x + 10, y, z) for x, y, z in base]
+    one = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4),
+           (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
+    faces = one + [tuple(index + 6 for index in face) for face in one]
+    source_data = b"octahedron".ljust(80, b"\0") + struct.pack("<I", len(faces)) + b"".join(
+        struct.pack("<12fH", 0, 0, 0,
+                    *(coordinate for index in face for coordinate in vertices[index]), 0)
+        for face in faces)
+    source_path = tmp_path / "source.stl"
+    converted_path = tmp_path / ("source." + source_format)
+    source_path.write_bytes(source_data)
+    converter = stl_to_obj if source_format == "obj" else stl_to_ply
+    converter(source_path, converted_path, lambda _value: None, lambda: False)
+    source_bytes = converted_path.read_bytes()
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        digest = upload(client, source_bytes)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": digest, "source_format": source_format,
+            "steps": [{"id": "lods", "operation": "generate_lods", "lod_targets": [10, 8]}],
+        })
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job.get("error")
+        assert job["result"]["source_conversion"]["source_format"] == source_format
+        levels = job["result"]["steps"][0]["result"]["lods"]
+        assert [level["target_triangles"] for level in levels] == [10, 8]
+        assert all(level["triangles"] <= level["target_triangles"] for level in levels)
+        assert levels[0]["triangles"] > levels[1]["triangles"]
+        assert all(client.get("/v1/artifacts/" + level["sha256"], headers=AUTH).status_code == 200
+                   for level in levels)
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source_bytes
 
 
 def test_workflow_generates_bounded_lod_set_and_preserves_source(tmp_path):

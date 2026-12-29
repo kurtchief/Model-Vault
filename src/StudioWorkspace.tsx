@@ -8,6 +8,38 @@ import {WorkflowEditor,parseWorkflowSteps,parseRecipeDocument} from './WorkflowE
 type Health={api_version:number;worker_ready:boolean;devices:{id:string;kind:string}[];operations:string[];generation_available:boolean;mesh_engines?:{id:string;name?:string;status:'available'|'disabled';version?:string;capabilities?:string[]}[];background_removal_available?:boolean;text_image_available?:boolean;text_image_checkpoint?:string;text_image_checkpoints?:string[];generation_devices?:{id:string;kind:string;name?:string}[]};
 type Job={id:string;batch_id?:string|null;status:string;progress:number;request:{operation:string;sha256:string};result:{sha256?:string;template?:string;engine_id?:string;engine_version?:string;engine?:string;generation_triangles?:number;body_width_mm?:number;body_depth_mm?:number;body_height_mm?:number;base_width_mm?:number;base_height_mm?:number;color_texture_preserved?:boolean;intermediate_image_sha256?:string;source_sha256?:string;format?:string;triangles?:number;parts?:number;target_triangles?:number;source_triangles?:number;vertices?:number;input_files?:number;successful_files?:number;failed_files?:number;compression_level?:number;compact_json?:boolean;glb_json_compacted_files?:number;glb_json_bytes_saved?:number;losses?:string[];feature_width_check?:{minimum_feature_width_mm:number;maximum_sampled_boundary_deviation_mm:number;components:number;contours:number;samples_per_contour_edge:number};relief_report?:{method:string;width_mm:number;depth_mm:number;base_thickness_mm:number;relief_amplitude_mm:number;minimum_surface_height_mm:number;maximum_height_mm:number;configured_maximum_height_mm:number;grid_cells:number[];sample_pitch_mm:number[];invert:boolean};files?:{name:string;status:string;error?:string;input_bytes?:number;archive_member_bytes?:number;archive_member_bytes_saved?:number;archive_member_ratio?:number}[];validation?:{quad_faces?:number;target_quads?:number;quad_count_delta?:number;quality_gate?:{status:string;maximum?:number;sampled_maximum?:number};surface_deviation?:{status:string;reason?:string;sample_count?:number;max_distance?:number|null;rms_distance?:number|null;units?:string}};fit_report?:{fit_check?:string;device_width_mm?:number;device_thickness_mm?:number;stand_width_mm?:number;slot_width_mm?:number;fit_clearance_per_side_mm?:number;width_clearance_per_side_mm?:number;slot_clearance_per_side_mm?:number;cable_channel?:{side:string;width_mm:number;opening_height_mm:number;opens_to_slot:boolean}|null;light_strip_channel?:{orientation:string;strip_width_mm:number;strip_thickness_mm:number;channel_width_mm:number;channel_depth_mm:number;channel_length_mm:number;remaining_floor_mm:number}|null;service_access?:{side:string;width_mm:number;height_mm:number;cover_included:boolean}|null};degenerate_triangles?:number;unfilled_holes?:number;reoriented_faces?:number;closed_components?:number;max_vertex_displacement?:number;rms_vertex_displacement?:number;input_bytes?:number;archive_bytes?:number;archive_bytes_saved?:number;archive_ratio?:number;output_bytes?:number;lossless?:boolean;dimensions_mm?:number[];boundary_edges?:number;nonmanifold_edges?:number;inconsistent_winding_edges?:number;closed_consistent_edges?:boolean;manifold_valid?:boolean;manifold_volume_mm3?:number;manifold_components?:number;manifold_error?:string;limitations?:string[];keychain_attachment?:{hole_diameter_mm:number;outer_diameter_mm:number;minimum_ring_wall_mm:number;connector_width_mm:number;center_mm:number[]};plaque_report?:{base_footprint_mm:number[];base_thickness_mm:number;relief_height_mm:number;border_margin_mm:number;total_height_mm:number};stamp_report?:{face_footprint_mm:number[];head_thickness_mm:number;relief_height_mm:number;border_margin_mm:number;mirrored_x:boolean;mirror_axis_x_mm:number;handle_diameter_mm:number;handle_height_mm:number;total_height_mm:number}}|null;error:string|null;events:{message:string;at:number}[]};
 type Model={id:number;name:string;format:string;available:boolean};
+type BatchJob=Omit<Job,'request'|'result'>&{request:Job['request']&{source_format?:string};result:NonNullable<Job['result']>&{
+ source_conversion?:{source_format:string};steps?:{operation:string;result?:{sha256?:string;triangles?:number;target_triangles?:number;lods?:{sha256:string;target_triangles:number;triangles:number}[]}}[]}};
+export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
+ const items=jobs as BatchJob[];
+ const completed=items.filter(job=>job.status==='completed').length;
+ const failed=items.filter(job=>job.status==='failed'||job.status==='cancelled').length;
+ return <section className="panel batch-comparison" aria-label={'Batch comparison '+batchId}>
+  <h4>Batch comparison · {batchId.slice(0,8)}</h4>
+  <p>{completed} completed · {failed} failed or cancelled · {items.length-completed-failed} active or interrupted. Compare the visible items below; load more jobs to include older batch items.</p>
+  <div style={{overflowX:'auto'}}><table><caption>Visible batch item results</caption><thead><tr><th scope="col">Item</th><th scope="col">Source format</th><th scope="col">Status</th><th scope="col">Target / output triangles</th><th scope="col">Output SHA-256</th><th scope="col">Failure</th></tr></thead>
+   <tbody>{items.map((job,index)=>{const simplified=job.result?.steps?.find(step=>step.operation==='simplify_stl')?.result;
+    const sourceFormat=job.request.source_format??job.result?.source_conversion?.source_format??'stl';
+    const outputHash=simplified?.sha256??job.result?.sha256;
+    return <tr key={job.id}><th scope="row">{index+1}</th><td>{sourceFormat.toUpperCase()}</td><td>{job.status}</td>
+     <td>{simplified?.target_triangles!==undefined?`${simplified.target_triangles.toLocaleString()} / `:''}{simplified?.triangles?.toLocaleString()??job.result?.triangles?.toLocaleString()??'—'}</td>
+     <td>{outputHash?.slice(0,16)??'—'}</td><td>{job.error??'—'}</td></tr>})}</tbody>
+  </table></div>
+ </section>
+}
+type LODJobResult=NonNullable<Job['result']>&{steps?:{operation:string;result?:{lods?:{sha256:string;target_triangles:number;triangles:number}[]}}[]};
+export function LODOutputs({jobId,result,onExport}:{jobId:string;result:Job['result'];onExport:(id:string,importToLibrary:boolean,format:string,intermediate?:boolean,artifactSha256?:string)=>void}){
+ const levels=(result as LODJobResult|null)?.steps?.filter(step=>step.operation==='generate_lods').flatMap(step=>step.result?.lods??[])??[];
+ if(!levels.length)return null;
+ return <section className="panel batch-comparison" aria-label="LOD outputs"><h4>Level of detail outputs</h4>
+  <table className="batch-comparison-table"><caption>Every level was written as an independent STL artifact</caption><thead><tr><th scope="col">Level</th><th scope="col">Target triangles</th><th scope="col">Output triangles</th><th scope="col">SHA-256</th><th scope="col">Actions</th></tr></thead>
+   <tbody>{levels.map((level,index)=><tr key={level.sha256}><th scope="row">{index+1}</th><td>{level.target_triangles.toLocaleString()}</td><td>{level.triangles.toLocaleString()}</td><td>{level.sha256.slice(0,16)}</td><td><div className="view-angles">
+    <button onClick={()=>onExport(jobId,false,'stl',false,level.sha256)}>Save STL copy</button>
+    <button className="secondary" onClick={()=>onExport(jobId,true,'stl',false,level.sha256)}>Save and import</button>
+   </div></td></tr>)}</tbody>
+  </table>
+ </section>
+}
 type Template={id:string;name:string;version:number;transform:boolean};
 type PrintTemplate={id:string;name:string;version:number;editor:string;description:string};
 type SpacerFitReport={outer_diameter_mm?:number;profile_width_mm?:number;profile_depth_mm?:number;nominal_bore_mm:number;bore_diameter_mm:number;target_bore_diameter_mm?:number;radial_wall_mm:number;diametral_clearance_mm:number;flange_diameter_mm:number|null;flange_height_mm:number;overall_envelope_mm:number[];overall_height_mm:number;profile_svg_sha256?:string;bore_count?:number;bore_diameters_mm?:number[];bore_centers_mm?:number[][]};
@@ -140,9 +172,12 @@ export function StudioWorkspace(){
  const [busy,setBusy]=useState(false);
  const [query,setQuery]=useState('');
  const [formatFilter,setFormatFilter]=useState<'stl'|'obj'|'ply'|'glb'|'zip'>('stl');
+ const [workflowSourceFormat,setWorkflowSourceFormat]=useState<'stl'|'obj'|'ply'>('stl');
  const [models,setModels]=useState<Model[]>([]);
  const [selected,setSelected]=useState('');
  const selectedModel=models.find(model=>model.id===Number(selected));
+ const batchGroups=new Map<string,Job[]>();
+ jobs.forEach(job=>{if(job.batch_id){const items=batchGroups.get(job.batch_id)??[];items.push(job);batchGroups.set(job.batch_id,items)}});
  const selectedIsStl=selectedModel?.format.toLowerCase()==='stl';
  const selectedIsPly=selectedModel?.format.toLowerCase()==='ply';
  const selectedIsObj=selectedModel?.format.toLowerCase()==='obj';
@@ -431,8 +466,9 @@ export function StudioWorkspace(){
   setHealth(h);setCheckpoint(h.text_image_checkpoint||h.text_image_checkpoints?.[0]||'');setConnected(true);
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function search(){setBusy(true);setError('');try{
-  const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format:formatFilter,availability:'available',archives:formatFilter==='zip'?'all':'hide'}});
-  setModels(result.models);setSelected('');setBatchModels([]);
+  const format=section==='Automation Studio'?(custom?workflowSourceFormat:'stl'):formatFilter;
+  const result=await invoke<{models:Model[]}>('search_library',{offset:0,pageSize:200,filters:{query,format,availability:'available',archives:format==='zip'?'all':'hide'}});
+  setModels(result.models);setSelected('');if(!(section==='Automation Studio'&&batch))setBatchModels([]);
  }catch(e){setError(String(e))}finally{setBusy(false)}}
  async function submit(operation:'analyze_stl'|'transform_stl'){
   if(!connected||!selected||!selectedIsStl||!validStudioTransform(scale,translation))return;
@@ -660,12 +696,12 @@ export function StudioWorkspace(){
  async function action(id:string,action:'cancel'|'retry'|'resume'){
   setError('');try{await invoke('studio_job_action',{token,jobId:id,action});await refreshJobs()}catch(e){setError(String(e))}
  }
- async function exportJob(id:string,importToLibrary:boolean,format:string,intermediate=false){try{
+ async function exportJob(id:string,importToLibrary:boolean,format:string,intermediate=false,artifactSha256?:string){try{
   setNotice('');setError('');
    const extension=format==='glb'||format==='3mf'||format==='png'||format==='zip'||format==='svg'?format:'stl';
   const destination=await save({defaultPath:'studio-result.'+extension,filters:[{name:extension.toUpperCase(),extensions:[extension]}]});
   if(typeof destination==='string'){
-   await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary,intermediate});
+   await invoke('studio_export',{token,jobId:id,destination,import:importToLibrary,intermediate,artifactSha256:artifactSha256??null});
    setNotice(importToLibrary?'Model saved and linked to its source in the library.':'Model copy saved.');
   }
  }catch(e){setError(String(e))}}
@@ -1098,12 +1134,12 @@ export function StudioWorkspace(){
     <label>Uniform scale<input type="number" step="any" value={scale} onChange={e=>setScale(Number(e.target.value))}/></label>
     {['X','Y','Z'].map((axis,i)=><label key={axis}>Translation {axis}<input type="number" step="any" value={translation[i]} onChange={e=>setTranslation(old=>old.map((v,j)=>j===i?Number(e.target.value):v))}/></label>)}
    </>}
-   <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed STL models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><button disabled={busy}>Search</button></form>
+   <form onSubmit={e=>{e.preventDefault();void search()}}><label>Search indexed mesh models<input value={query} onChange={e=>setQuery(e.target.value)}/></label><label>Workflow source format<select disabled={!custom} value={workflowSourceFormat} onChange={e=>setWorkflowSourceFormat(e.target.value as 'stl'|'obj'|'ply')}><option value="stl">STL</option><option value="obj">OBJ</option><option value="ply">PLY</option></select></label><button disabled={busy}>Search</button></form>
    {custom&&!svgWorkflow&&<label><input type="checkbox" checked={batch} onChange={e=>{setBatch(e.target.checked);setBatchModels([])}}/> Batch up to 32 models</label>}
    {custom&&svgWorkflow?<><label>SVG source file</label><button onClick={()=>void open({multiple:false,filters:[{name:'SVG',extensions:['svg']}]}).then(v=>{if(typeof v==='string')setWorkflowSvgPath(v)}).catch(e=>setError(String(e)))}>Choose workflow SVG</button><p>{workflowSvgPath?workflowSvgPath.split(/[\\/]/).pop():'No SVG selected'}</p>
     <button disabled={!connected||!workflowSvgPath||busy} onClick={()=>void runSvgWorkflow()}>Run SVG workflow</button></>:
-   custom&&batch?<><fieldset><legend>Source models</legend>{models.map(m=><label key={m.id}><input type="checkbox" checked={batchModels.includes(String(m.id))}
-    disabled={batchModels.length>=32&&!batchModels.includes(String(m.id))} onChange={e=>setBatchModels(old=>e.target.checked?[...old,String(m.id)]:old.filter(id=>id!==String(m.id)))}/> {m.name}</label>)}</fieldset>
+   custom&&batch?<><p>{batchModels.length} source model{batchModels.length===1?'':'s'} selected across format searches.</p><fieldset><legend>Source models · {workflowSourceFormat.toUpperCase()}</legend>{models.map(m=><label key={m.id}><input type="checkbox" checked={batchModels.includes(String(m.id))}
+    disabled={batchModels.length>=32&&!batchModels.includes(String(m.id))} onChange={e=>setBatchModels(old=>e.target.checked?(old.includes(String(m.id))?old:[...old,String(m.id)]):old.filter(id=>id!==String(m.id)))}/> {m.name} <small>{m.format.toUpperCase()}</small></label>)}</fieldset>
     <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
    <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
     <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
@@ -1136,6 +1172,7 @@ export function StudioWorkspace(){
     </section>}
   </>}
   {section==='Processing Center'&&<><h3>Studio jobs</h3>{!connected&&<p>Connect to view service jobs.</p>}{connected&&!jobs.length&&<p>No Studio jobs yet.</p>}
+   {Array.from(batchGroups,([batchId,batchJobs])=><BatchComparison key={batchId} batchId={batchId} jobs={batchJobs}/>)}
    {jobs.map(j=><article className="panel" key={j.id}><strong>{j.request.operation} · {j.status}</strong>{j.batch_id&&<p>Batch {j.batch_id.slice(0,8)}</p>}<progress max={1} value={j.progress}/>
     {j.error&&<p role="alert">{j.error}</p>}{j.result?.triangles!==undefined&&<p>{j.result.triangles.toLocaleString()} triangles · {j.result.degenerate_triangles} degenerate</p>}
     {j.result?.unfilled_holes!==undefined&&j.result.unfilled_holes>0&&<p>{j.result.unfilled_holes} hole(s) left unfilled because the boundary is nonplanar or outside the supported limits.</p>}
@@ -1148,6 +1185,7 @@ export function StudioWorkspace(){
     {j.result?.relief_report&&<p>T55 grayscale 2.5D relief · {j.result.relief_report.width_mm.toFixed(1)} × {j.result.relief_report.depth_mm.toFixed(1)} mm · {j.result.relief_report.base_thickness_mm.toFixed(1)} mm base + {j.result.relief_report.relief_amplitude_mm.toFixed(1)} mm relief · surface height {j.result.relief_report.minimum_surface_height_mm.toFixed(2)}–{j.result.relief_report.maximum_height_mm.toFixed(2)} mm (configured ceiling {j.result.relief_report.configured_maximum_height_mm.toFixed(1)} mm) · {j.result.relief_report.grid_cells.join(' × ')} samples · {j.result.relief_report.method}</p>}
     {j.result?.lossless&&<p>Lossless archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · {((j.result.archive_ratio??1)*100).toFixed(1)}% of source size · SHA-256 {j.result.source_sha256}</p>}
     {j.result?.successful_files!==undefined&&<><p>Lossless GLB batch packaging · ZIP level {j.result.compression_level} · {j.result.successful_files} files · {j.result.failed_files} failed · {j.result.input_bytes?.toLocaleString()} input bytes → {j.result.archive_bytes?.toLocaleString()} ZIP bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · GLB JSON compaction saved {j.result.glb_json_bytes_saved?.toLocaleString()} bytes across {j.result.glb_json_compacted_files} files · SHA-256 {j.result.sha256}</p>{j.result.files?.filter(file=>file.status==='failed').map(file=><p key={file.name}>Failed: {file.name} · {file.error}</p>)}</>}
+    {j.result&&<LODOutputs jobId={j.id} result={j.result} onExport={(id,importToLibrary,format,intermediate,artifactSha256)=>void exportJob(id,importToLibrary,format,intermediate,artifactSha256)}/>}
     {j.request.operation==='stl_to_obj'&&j.result?.format==='obj'&&<p>OBJ conversion · {j.result.triangles?.toLocaleString()} triangles · {j.result.vertices?.toLocaleString()} vertices · {j.result.output_bytes?.toLocaleString()} bytes</p>}
     {(j.request.operation==='obj_to_ply'||j.request.operation==='ply_to_obj')&&j.result?.format&&<p>{j.result.format.toUpperCase()} conversion · {j.result.triangles?.toLocaleString()} triangles · {j.result.vertices?.toLocaleString()} vertices · {j.result.output_bytes?.toLocaleString()} bytes · source SHA-256 {j.result.source_sha256}{j.result.losses?.map(loss=><span key={loss}> · {loss}</span>)}</p>}
     {['quad_remesh','blender_mesh'].includes(j.request.operation)&&j.result?.format==='obj'&&<><p>{j.result.engine_id||'External mesh engine'} · {j.result.validation?.quad_faces?.toLocaleString()??'—'} quad faces · target {j.result.validation?.target_quads?.toLocaleString()??'—'} · delta {j.result.validation?.quad_count_delta?.toLocaleString()??'—'} · topology report available · {j.result.output_bytes?.toLocaleString()} bytes</p>{j.result.validation?.quality_gate&&<p>Sampled deviation gate: {j.result.validation.quality_gate.status}.</p>}{j.result.validation?.surface_deviation?.status==='sampled'?<p>Sampled bidirectional surface deviation · max {j.result.validation.surface_deviation.max_distance?.toFixed(5)} · RMS {j.result.validation.surface_deviation.rms_distance?.toFixed(5)} {j.result.validation.surface_deviation.units} · {j.result.validation.surface_deviation.sample_count} samples. Diagnostic estimate; not a certified Hausdorff bound.</p>:j.result.validation?.surface_deviation&&<p>Surface deviation was not computed ({j.result.validation.surface_deviation.reason}).</p>}</>}

@@ -3152,8 +3152,14 @@ Automated validation:
 T24 remains partial: support is limited to the existing bounded OBJ and PLY
 subsets; material/texture/non-XYZ attribute preservation, additional schemas,
 GLB conversion and external DCC interoperability remain open.
-This increment is tested and pending fast-forward publication. The outgoing
-tracked inventory excludes user-owned artifacts/ and task-local .pytest-tmp/.
+Fresh fetch found no remote-only commits and one local T24 source commit.
+The public-safe inventory and credential/private-key scan were reviewed; no
+matches or sensitive-looking paths were found. The ordinary fast-forward push
+advanced the branch from ac677ef to 7d8f07a. PR #1 was updated and remains open,
+draft and unmerged. Windows validation run 52428979390 is in progress and
+Dependency audit run 52428979381 is queued for 7d8f07a.
+The outgoing tracked inventory excludes user-owned artifacts/ and task-local
+.pytest-tmp/.
 
 Outgoing tracked-path inventory for the local T24 increment:
 
@@ -3173,3 +3179,50 @@ Outgoing tracked-path inventory for the local T24 increment:
 Generated pytest data remains in the excluded task-local .pytest-tmp directory;
 user artifacts remain excluded. Nothing from either untracked directory is
 part of this inventory.
+
+## T20/T21 — mixed-format workflows and retained LOD exports
+
+The local increment extends durable batch and single custom workflows to
+validated OBJ/PLY sources using temporary STL conversion, preserves source
+artifacts, adds an Automation Studio format picker and batch comparison, and
+adds separately scoped save/import controls for each retained LOD. Tauri checks
+that an individual LOD checksum appears in the completed job before download.
+No user data, library files, protected builds or user-owned artifacts were
+changed. `.pytest-tmp/` and `artifacts/` remain untracked and excluded.
+
+Automated validation passed: full Studio service suite 270/270 in 445.61s;
+full Cargo suite 230 library tests plus one integration test, with 8 ignored;
+the focused LOD export-scope Rust test 1/1; Vitest 166/166; production build;
+Cargo formatting; IPC/CSP (179 registered commands, 152 literal frontend
+commands, 214 literal payloads, 26 typed-helper payloads and no unresolved
+dynamic calls); and `git diff --check`. The build retains existing OCCT browser
+externalization and large-chunk warnings. No real external remesher ran, and
+no DCC, slicer or physical acceptance is claimed.
+
+One earlier full service run under concurrent Cargo load had a single X05
+queue job exceed its 15-second test wait; that test passed in isolation and
+the final full service run passed. The latest Cargo target measurement is
+11.22 GiB: debug 8.37 GiB, release 2.85 GiB, debug/build 7.18 GiB,
+debug/incremental 0.95 GiB, release/build 2.58 GiB, release/bundle 0.02 GiB.
+No cleanup ran; usage remains below the 15 GiB review threshold.
+
+Outgoing tracked-path inventory for this increment:
+
+- docs/AI-STUDIO-REQUIREMENTS.md
+- docs/MESH-PROCESSING-ENGINES.md
+- docs/PROGRESS.md
+- docs/STAGE-B-COMPLETION.md
+- docs/SYNC-REVIEW.md
+- docs/studio-api.md
+- src-tauri/src/studio.rs
+- src/StudioWorkspace.test.tsx
+- src/StudioWorkspace.tsx
+- src/style.css
+- studio-service/meshory/api.py
+- studio-service/meshory/workflows.py
+- studio-service/tests/test_service.py
+
+Before publication, fetch the development branch, reconcile any remote-only
+commits without rewriting history, inspect the outgoing files for secrets and
+private data, and publish only through the ordinary approved Git path. Update
+PR #1 and record hosted workflow results for the new head.

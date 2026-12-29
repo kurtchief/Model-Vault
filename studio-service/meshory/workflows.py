@@ -3,6 +3,7 @@
 import hashlib
 import os
 import shutil
+import tempfile
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -14,7 +15,7 @@ from .mesh import Cancelled, process_stl
 from .mesh_base import add_base_stl
 from .mesh_edit import edit_stl, simplify_stl
 from .mesh_boolean import boolean_stl
-from .mesh_convert import obj_to_stl, stl_to_obj
+from .mesh_convert import obj_to_stl, ply_to_stl, stl_to_obj
 from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
 from .blender_adapter import blender_settings, run_blender_operation
@@ -115,10 +116,17 @@ class Step(BaseModel):
 class Workflow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sha256: Sha256
+    source_format: Literal["stl", "obj", "ply"] = "stl"
     steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
 
     @model_validator(mode="after")
     def validate_connections(self):
+        if self.source_format != "stl" and (
+                self.steps[0].operation not in ("transform_stl", "simplify_stl", "generate_lods",
+                                                "repair_stl", "add_base", "quad_remesh",
+                                                "boolean_stl", "blender_mesh") or
+                self.steps[0].condition is not None):
+            raise ValueError("OBJ and PLY workflow inputs require an unconditional mesh-producing first step")
         meshes = {"$source"}
         ids, analyses = set(), set()
         for step in self.steps:
@@ -195,8 +203,41 @@ def template_workflow(name: str, parameters: TemplateParameters) -> Workflow:
 def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                  cancelled: Callable[[], bool], publish=None,
                  mesh_engines: tuple[MeshEngine, ...] = (), timeout_seconds: int = 1800) -> dict:
-    workflow = Workflow.model_validate({"sha256": request["sha256"], "steps": request["steps"]})
+    source_format = request.get("source_format", "stl")
+    if source_format == "stl":
+        return _run_workflow(root, request, progress, cancelled, publish,
+                             mesh_engines, timeout_seconds)
+    if source_format not in ("obj", "ply"):
+        raise ValueError("Workflow input format is unsupported")
+
+    source = root / request["sha256"]
+    with tempfile.TemporaryDirectory(prefix=".workflow-input-", dir=root) as staging:
+        converted = Path(staging) / "source.stl.partial"
+        converter = obj_to_stl if source_format == "obj" else ply_to_stl
+        conversion = converter(source, converted,
+                               lambda value: progress(value * 0.1), cancelled)
+        if conversion.get("source_sha256") != request["sha256"]:
+            raise ValueError("Workflow source changed during format conversion")
+        result = _run_workflow(
+            root, request, lambda value: progress(0.1 + value * 0.9), cancelled,
+            publish, mesh_engines, timeout_seconds, source_path=converted,
+            source_conversion={"source_format": source_format, "format": "stl",
+                               "input_sha256": request["sha256"],
+                               "triangles": conversion["triangles"],
+                               "input_bytes": conversion["input_bytes"],
+                               "output_bytes": conversion["output_bytes"]})
+        return result
+
+
+def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
+                  cancelled: Callable[[], bool], publish=None,
+                  mesh_engines: tuple[MeshEngine, ...] = (), timeout_seconds: int = 1800,
+                  source_path: Path | None = None, source_conversion: dict | None = None) -> dict:
+    workflow = Workflow.model_validate({"sha256": request["sha256"],
+                                        "source_format": request.get("source_format", "stl"),
+                                        "steps": request["steps"]})
     meshes = {"$source": workflow.sha256}
+    mesh_paths = {"$source": source_path or root / workflow.sha256}
     results = []
     measurements = {}
     count = len(workflow.steps)
@@ -207,6 +248,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             skipped = {"skipped": True}
             if step.operation in ("transform_stl", "simplify_stl", "generate_lods", "repair_stl", "add_base", "svg_extrude", "quad_remesh", "boolean_stl", "blender_mesh"):
                 meshes[step.id] = meshes[step.input]
+                mesh_paths[step.id] = mesh_paths[step.input]
                 skipped.update({"sha256": meshes[step.input], "format": "stl"})
             results.append({"id": step.id, "operation": step.operation, "result": skipped})
             progress((index + 1) / count)
@@ -216,8 +258,8 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             step_progress = lambda value: progress((index + value) / count)
             if step.operation == "generate_lods":
                 current = meshes[step.input]
-                current_path = root / current
-                original_path = current_path
+                current_path = mesh_paths[step.input]
+                original_path = mesh_paths["$source"]
                 staged = []
                 try:
                     for level, target in enumerate(step.lod_targets):
@@ -258,17 +300,18 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                         else:
                             os.replace(level_temp, root / checksum)
                     meshes[step.id] = current
+                    mesh_paths[step.id] = root / current
                     result = {"format": "stl", "sha256": current,
                               "lods": [item[2] for item in staged]}
                 finally:
                     for level_temp, _, _ in staged:
                         level_temp.unlink(missing_ok=True)
             elif step.operation == "simplify_stl":
-                source_path = root / meshes[step.input]
-                result = simplify_stl(source_path, temporary,
+                input_path = mesh_paths[step.input]
+                result = simplify_stl(input_path, temporary,
                                       step.target_triangles, step_progress, cancelled)
                 if step.max_surface_deviation is not None:
-                    deviation = sampled_surface_deviation(source_path, temporary, cancelled)
+                    deviation = sampled_surface_deviation(input_path, temporary, cancelled)
                     quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
                     if not quality_gate["passed"]:
                         message = ("Simplified output could not be verified within the requested sampled deviation limit"
@@ -280,7 +323,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             elif step.operation == "repair_stl":
                 intermediate = root / (uuid.uuid4().hex + ".partial")
                 try:
-                    oriented = edit_stl(root / meshes[step.input], intermediate, "orient_stl", 1, 0.25, 0,
+                    oriented = edit_stl(mesh_paths[step.input], intermediate, "orient_stl", 1, 0.25, 0,
                                         lambda value: step_progress(value * 0.5), cancelled)
                     filled = edit_stl(intermediate, temporary, "fill_triangle_holes", 1, 0.25, 0,
                                       lambda value: step_progress(0.5 + value * 0.5), cancelled)
@@ -298,11 +341,11 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                if item.id == step.remesher and item.available), None)
                 if engine is None:
                     raise ValueError(f"Optional {step.remesher} mesh engine is unavailable")
-                source_path = root / meshes[step.input]
+                input_path = mesh_paths[step.input]
                 obj_input = root / (uuid.uuid4().hex + ".obj.partial")
                 try:
                     source_conversion = stl_to_obj(
-                        source_path, obj_input,
+                        input_path, obj_input,
                         lambda value: step_progress(value * 0.1), cancelled)
 
                     def validate_remesh(path):
@@ -311,7 +354,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                                    lambda _value: None, cancelled)
                         topology = inspect_print(validation_stl, 1.0,
                                                  lambda _value: None, cancelled)
-                        deviation = sampled_surface_deviation(source_path, validation_stl, cancelled)
+                        deviation = sampled_surface_deviation(input_path, validation_stl, cancelled)
                         quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
                         return {"valid": converted_obj["triangles"] > 0 and converted_obj["quad_faces"] > 0 and quality_gate["passed"],
                                 **({"error": "Remesh output could not be verified within the requested sampled deviation limit"}
@@ -345,7 +388,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                 finally:
                     obj_input.unlink(missing_ok=True)
             elif step.operation == "boolean_stl":
-                result = boolean_stl(root / meshes[step.input], root / meshes[step.operand],
+                result = boolean_stl(mesh_paths[step.input], mesh_paths[step.operand],
                                      temporary, step.boolean_operation,
                                      step_progress, cancelled)
             elif step.operation == "blender_mesh":
@@ -353,11 +396,11 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                if item.id == "blender" and item.available), None)
                 if engine is None:
                     raise ValueError("Optional Blender mesh engine is unavailable")
-                source_path = root / meshes[step.input]
+                input_path = mesh_paths[step.input]
                 obj_input = root / (uuid.uuid4().hex + ".obj.partial")
                 try:
                     source_conversion = stl_to_obj(
-                        source_path, obj_input,
+                        input_path, obj_input,
                         lambda value: step_progress(value * 0.1), cancelled)
 
                     def validate_blender_output(path):
@@ -378,7 +421,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                     raise ValueError("Blender OBJ output contains an oversized line")
                                 if line.startswith(b"vt "):
                                     uv_coordinates += 1
-                        deviation = (sampled_surface_deviation(source_path, validation_stl, cancelled)
+                        deviation = (sampled_surface_deviation(input_path, validation_stl, cancelled)
                                      if step.max_surface_deviation is not None else None)
                         quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
                         valid = converted["triangles"] > 0 and (
@@ -426,13 +469,13 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                 finally:
                     obj_input.unlink(missing_ok=True)
             elif step.operation == "add_base":
-                result = add_base_stl(root / meshes[step.input], temporary, step.base_shape,
+                result = add_base_stl(mesh_paths[step.input], temporary, step.base_shape,
                                       step.base_margin, step.base_thickness, step_progress, cancelled)
             elif step.operation == "svg_extrude":
                 result = extrude_svg(root / workflow.sha256, temporary, step.width_mm,
                                      step.height_mm, step_progress, cancelled, step.bridge_mm)
             else:
-                result = process_stl(root / meshes[step.input], temporary, step.scale, step.translation,
+                result = process_stl(mesh_paths[step.input], temporary, step.scale, step.translation,
                                      step_progress, cancelled)
             if temporary:
                 digest = hashlib.sha256()
@@ -447,6 +490,7 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                 else:
                     os.replace(temporary, root / checksum)
                 meshes[step.id] = checksum
+                mesh_paths[step.id] = root / checksum
                 result["sha256"] = checksum
             results.append({"id": step.id, "operation": step.operation, "result": result})
             if step.operation == "analyze_stl":
@@ -459,4 +503,6 @@ def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
     if last.operation == "analyze_stl" and last.input != "$source":
         final["sha256"] = meshes[last.input]
     final["steps"] = results
+    if source_conversion is not None:
+        final["source_conversion"] = source_conversion
     return final

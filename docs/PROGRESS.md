@@ -3,11 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  Remote and PR #1 head: ac677ef; PR remains open, draft and unmerged. The
-  five X08/X10 commits are synchronized. The tested T24 OBJ↔PLY increment is
-  local and pending publication. The earlier GitHub create_blob denial remains
-  in force and that route will not be retried. User artifacts/ and task
-  .pytest-tmp/ remain untracked and excluded from commits.
+  Local and origin head are synchronized at 7d8f07a. PR #1 was updated to that
+  head and remains open, draft and unmerged. The earlier GitHub create_blob
+  denial remains in force and that route will not be retried. User artifacts/
+  and task .pytest-tmp/ remain untracked and excluded from commits.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline is protected. Production acceptance
   remains separately open.
@@ -19,41 +18,43 @@
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
   11 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** full Studio service suite passed 267/267 in 398.52s
-  using a fresh workspace-local pytest temp base. A prior default-temp run
-  reported nine WinError 3 artifact-renames under the sandbox's external
-  temp path; the same isolated test passed with the workspace-local path.
-  The new OBJ↔PLY service regression passed 1/1. Vitest passed 164/164;
-  npm run build passed with existing OCCT browser externalization and
-  large-chunk warnings; npm run check:ipc passed (179 registered commands,
-  152 literal frontend commands, 214 literal payloads, 26 typed-helper
-  payloads, no unresolved dynamic calls). Cargo formatting passed and the
-  targeted Rust operation/path test passed 1/1. Full Cargo suite was not rerun
-  for T24.
-- **Current task:** T24 and E07 now add deterministic OBJ↔PLY conversions via
-  the existing bounded OBJ/PLY-to-STL validators and STL exporters. The jobs
-  preserve input artifacts and source hashes, report dropped material,
-  texture-coordinate and non-XYZ PLY properties, and state that normals are
-  recomputed. Processing Center exposes OBJ↔STL/PLY and STL↔OBJ/PLY actions.
-  T24 remains partial pending broader schemas and interoperability.
-- **Next tasks:** advance another P1 partial through shared E07, starting with
-  mixed-format inputs for the bounded T20 batch-remesh workflow. Continue
-  remaining partial templates and provider/workflow engines; keep engine and
-  physical acceptance evidence separate.
-- **Cargo artifacts:** src-tauri and its only Cargo target directory total
-  11.02 GiB before and after validation: debug 8.16 GiB, release 2.85 GiB,
-  debug/incremental 0.94 GiB, debug/build 7.17 GiB, release/build 2.58 GiB,
-  and release/bundle 0.02 GiB; other reported generated directories rounded
-  to 0.00 GiB. Largest debug/build outputs are modelvault 2.90 GiB, windows
-  0.48 GiB and windows-sys 0.27 GiB. Usage is above the configurable 10 GiB
-  target and below the 15 GiB review threshold. Routine validation used
-  reduced debug symbols and disabled incremental compilation. No cleanup ran.
+- **Latest validation:** full Cargo suite passed 230 library tests and one
+  integration test; 8 diagnostics were ignored. The focused Rust export-scope
+  test passed 1/1. Vitest passed 166/166, the
+  production build passed with existing OCCT externalization and chunk-size
+  warnings, IPC/CSP passed (179 registered commands, 152 literal frontend
+  commands, 214 literal payloads and 26 typed-helper payloads), and Cargo
+  formatting passed after the final Rust edit. Full Studio service
+  suite passed 270/270 in 445.61s on a fresh workspace-local pytest temp base.
+  Focused service tests cover mixed-format batch simplification, OBJ/PLY
+  two-level LODs, workflow skip pass-through and the isolated X05 case.
+- **Current task:** T20/E07 now accepts mixed STL/OBJ/PLY batch inputs through
+  bounded temporary conversion, keeps per-item errors/results and source
+  artifacts, and shows a grouped Processing Center comparison. Custom single
+  workflows also pass source format to the service; T21 OBJ/PLY LOD regressions
+  check two retained levels with decreasing triangle counts. Processing Center
+  lists and exports each level separately, with a Rust checksum-membership
+  guard. T20/T21 remain partial pending external engine/DCC acceptance and LOD
+  package comparison/export.
+- **Next tasks:** advance T49's measured silhouette-error reporting, then
+  continue the next highest-priority partial template and shared processing
+  capability.
+- **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
+  8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
+  Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is
+  2.58 GiB and release/bundle 0.02 GiB. Examples and other listed generated
+  directories round to 0.00 GiB. Prior detailed crate sizing identified
+  modelvault, windows and windows-sys among the unusually large debug/build
+  outputs. Usage is above the configurable 10 GiB target and below the 15 GiB
+  review threshold. Routine validation used reduced debug symbols and
+  disabled incremental compilation. No cleanup ran.
 - **Recovery:** X08 pipeline commits c034ac7 and d2794ca are covered by
   refs/codex/recovery-stageb-x08-photo-bust (pointing to d2794ca); X10
   multi-bore profile 1f60158 is protected at
   refs/codex/recovery-stageb-x10-multibore. Docs checkpoints are protected at
   refs/codex/recovery-stageb-x10-progress and
-  refs/codex/recovery-stageb-x10-sync-review. Existing X12, X14 and font
+  refs/codex/recovery-stageb-x10-sync-review. T24 is protected at
+  refs/codex/recovery-stageb-t24-cross-format. Existing X12, X14 and font
   recovery refs remain intact.
 - **Blockers:** no provisioned TripoSR weights/worker inference or representative
   slicer/physical acceptance evidence is available here. X10 STEP conversion

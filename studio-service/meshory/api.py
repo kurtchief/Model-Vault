@@ -169,11 +169,17 @@ class ImageRequest(BaseModel):
 class BatchWorkflow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sources: Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]], Field(min_length=1, max_length=32)]
+    source_formats: list[Literal["stl", "obj", "ply"]] | None = None
     steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
 
     @model_validator(mode="after")
     def validate_steps(self):
-        Workflow(sha256=self.sources[0], steps=self.steps)
+        if self.source_formats is None:
+            self.source_formats = ["stl"] * len(self.sources)
+        if len(self.source_formats) != len(self.sources):
+            raise ValueError("Each batch source requires one input format")
+        for source_format in set(self.source_formats):
+            Workflow(sha256=self.sources[0], source_format=source_format, steps=self.steps)
         return self
 
 
@@ -434,9 +440,9 @@ def create_app(root: Path | None = None, token: str | None = None,
     @app.post("/v1/workflows/batch", status_code=201)
     def run_batch(body: BatchWorkflow):
         requests = []
-        for source in body.sources:
+        for source, source_format in zip(body.sources, body.source_formats):
             artifact = require_artifact(source)
-            workflow = Workflow(sha256=source, steps=body.steps)
+            workflow = Workflow(sha256=source, source_format=source_format, steps=body.steps)
             if workflow.steps[0].operation == "svg_extrude" and artifact.stat().st_size > 256 * 1024:
                 raise HTTPException(413, "SVG exceeds 256 KiB")
             requests.append({"operation":"workflow", **workflow.model_dump(mode="json")})

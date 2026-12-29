@@ -253,3 +253,27 @@ certified Hausdorff or silhouette-error guarantee.
 The sampled deviation gate applies to each generated LOD when requested. Every
 LOD is checked against the original input to the LOD workflow step, and the
 entire output set remains staged until all quality checks pass.
+
+## T20 mixed-format batch inputs
+
+Automation Studio batches accept up to 32 standalone STL, OBJ or PLY sources
+with a common workflow. The desktop sends each model's indexed format with its
+content hash; the service rejects unsupported or mismatched format lists before
+queue insertion. OBJ and PLY are validated and converted into a private,
+short-lived STL workspace through the same bounded conversion routines used by
+T24. The source artifact and source hash remain unchanged, and conversion
+provenance is included in each successful job result. Existing per-item queue
+failure, output retention and retry behavior applies to conversion and
+simplification failures. The common bounded T49 simplifier remains the batch
+triangle-remesh engine; custom single and batch workflows can also select an
+optional quad-remesh step when a configured provider is available. The same
+bounded source conversion serves single LOD workflows. The Processing Center
+groups visible batch items into a comparison table with source format, status,
+target/result triangle counts and retained output hash, alongside each item's
+existing export and retry controls. It also lists every retained LOD level and
+provides individual save/import actions. Tauri verifies each requested LOD hash
+against the completed job record before download. Service tests verify mixed
+batch and single-workflow formats, malformed item isolation, LOD bounds, output
+availability, source preservation and schema rejection; UI and Rust tests
+cover comparison and export scoping. These are local synthetic/automated
+results; no external DCC or slicer acceptance is claimed.

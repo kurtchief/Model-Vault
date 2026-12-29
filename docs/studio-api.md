@@ -60,7 +60,7 @@ dimensions and preserves the source artifact.
 | `GET /v1/templates` | List executable workflow templates and parameter schemas |
 | `POST /v1/templates/{id}/run` | `sha256`, optional `scale` and `translation` |
 | `POST /v1/workflows/run` | `sha256` and 1–16 typed `steps` |
-| `POST /v1/workflows/batch` | 1–32 `sources` and shared `steps` |
+| `POST /v1/workflows/batch` | 1–32 `sources`, shared `steps`, and optional one-per-source `source_formats` (`stl`, `obj`, or `ply`; omitted means all STL) |
 | `POST /v1/schedules` | Workflow `sha256`, `steps` and `interval_seconds` (60–86400) |
 | `GET /v1/schedules` | List recurring workflows |
 | `POST /v1/schedules/{id}/{action}` | Pause, resume or delete using `pause`, `resume` or `delete` |
@@ -80,6 +80,11 @@ by the health endpoint. Mesh conversion includes bounded STL↔OBJ/PLY and OBJ�
 transform by ID. An optional condition references an earlier analysis step and
 compares `triangles` or `degenerate_triangles` using `gt`, `lt` or `eq`.
 Skipped transforms pass their input through. Skipped analyses have no value.
+For OBJ/PLY workflow inputs, the first step must produce a mesh without a
+conditional skip. The service validates and converts each source through its
+bounded converter into a temporary STL before executing the shared workflow;
+conversion provenance is included in the result and the original artifact
+remains unchanged.
 
 Image recipes support resize, adjustment, color keying, relief and texture
 packages. The service validates bounds and rejects unsupported inputs. HTTP 401

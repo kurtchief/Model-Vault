@@ -1436,6 +1436,18 @@ pub async fn studio_job_action(
     Ok(result)
 }
 
+fn studio_job_contains_lod_artifact(job: &Value, digest: &str) -> bool {
+    job["request"]["operation"] == "workflow"
+        && job["result"]["steps"].as_array().is_some_and(|steps| {
+            steps.iter().any(|step| {
+                step["operation"] == "generate_lods"
+                    && step["result"]["lods"]
+                        .as_array()
+                        .is_some_and(|levels| levels.iter().any(|level| level["sha256"] == digest))
+            })
+        })
+}
+
 #[tauri::command]
 pub async fn studio_export(
     token: String,
@@ -1443,6 +1455,7 @@ pub async fn studio_export(
     destination: String,
     import: bool,
     intermediate: Option<bool>,
+    artifact_sha256: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Option<i64>, String> {
     if !valid_id(&job_id) {
@@ -1468,17 +1481,28 @@ pub async fn studio_export(
                 .ok_or("Invalid Studio source checksum")?
                 .to_string();
             let intermediate = intermediate.unwrap_or(false);
-            if intermediate && job["request"]["operation"] != "text_to_3d" {
+            if intermediate
+                && (job["request"]["operation"] != "text_to_3d" || artifact_sha256.is_some())
+            {
                 return Err("This job has no intermediate image".into());
             }
-            let digest = job["result"][if intermediate {
-                "intermediate_image_sha256"
+            let digest = if let Some(requested) = artifact_sha256.as_deref() {
+                if !valid_digest(requested) || !studio_job_contains_lod_artifact(&job, requested) {
+                    return Err(
+                        "The requested LOD output does not belong to this completed job".into(),
+                    );
+                }
+                requested
             } else {
-                "sha256"
-            }]
-            .as_str()
-            .filter(|s| valid_digest(s))
-            .ok_or("This job has no exportable model")?;
+                job["result"][if intermediate {
+                    "intermediate_image_sha256"
+                } else {
+                    "sha256"
+                }]
+                .as_str()
+                .filter(|s| valid_digest(s))
+                .ok_or("This job has no exportable model")?
+            };
             let response = client
                 .get(format!("{BASE}/artifacts/{digest}"))
                 .bearer_auth(token)
@@ -1497,6 +1521,8 @@ pub async fn studio_export(
             }
             let format = if intermediate {
                 "png"
+            } else if artifact_sha256.is_some() {
+                "stl"
             } else if matches!(
                 job["request"]["operation"].as_str(),
                 Some("image_to_3d" | "text_to_3d")
@@ -2383,6 +2409,20 @@ pub async fn studio_raster_stencil(
     Ok(result)
 }
 
+fn batch_workflow_source_format(path: &str) -> Result<&'static str, String> {
+    match Path::new(path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("stl") => Ok("stl"),
+        Some("obj") => Ok("obj"),
+        Some("ply") => Ok("ply"),
+        _ => Err("Batch workflows support standalone STL, OBJ and PLY models".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn studio_submit_batch(
     token: String,
@@ -2401,19 +2441,18 @@ pub async fn studio_submit_batch(
     {
         return Err("Choose 1 to 32 distinct models and a valid workflow".into());
     }
-    let mut paths = Vec::new();
+    let mut sources = Vec::new();
     for id in &asset_ids {
         let path = preview::model_path(*id, &db)?;
-        if !path.to_ascii_lowercase().ends_with(".stl") {
-            return Err("Batch workflows require standalone binary STL models".into());
-        }
-        paths.push(path);
+        let source_format = batch_workflow_source_format(&path)?;
+        sources.push((path, source_format));
     }
     let parameters_steps = steps.clone();
-    let (response, hashes) = tauri::async_runtime::spawn_blocking(move || {
+    let (response, hashes, source_formats) = tauri::async_runtime::spawn_blocking(move || {
         let client = client(&token)?;
         let mut hashes = Vec::new();
-        for path in paths {
+        let mut source_formats = Vec::new();
+        for (path, source_format) in sources {
             let bytes = preview::read_preview(&path)?;
             let hash = format!("{:x}", Sha256::digest(&bytes));
             response_json(
@@ -2425,16 +2464,17 @@ pub async fn studio_submit_batch(
                     .map_err(send_error)?,
             )?;
             hashes.push(hash);
+            source_formats.push(source_format);
         }
         let response = response_json(
             client
                 .post(format!("{BASE}/workflows/batch"))
                 .bearer_auth(token)
-                .json(&json!({"sources":hashes,"steps":steps}))
+                .json(&json!({"sources":&hashes,"source_formats":&source_formats,"steps":steps}))
                 .send()
                 .map_err(send_error)?,
         )?;
-        Ok::<_, String>((response, hashes))
+        Ok::<_, String>((response, hashes, source_formats))
     })
     .await
     .map_err(db_err)??;
@@ -2454,7 +2494,9 @@ pub async fn studio_submit_batch(
                 .ok_or("Invalid batch job ID")
         })
         .collect::<Result<_, _>>()?;
-    let parameters = json!({"batch_id":batch_id,"steps":parameters_steps}).to_string();
+    let parameters = json!({"batch_id":batch_id,"steps":parameters_steps,
+                            "source_formats":source_formats})
+    .to_string();
     let mut connection = db.0.lock().map_err(db_err)?;
     let tx = connection.transaction().map_err(db_err)?;
     for ((asset_id, hash), job_id) in asset_ids.iter().zip(hashes.iter()).zip(job_ids) {
@@ -3030,12 +3072,17 @@ pub async fn studio_submit(
         return Err("Invalid Studio workflow".into());
     }
     let path = preview::model_path(asset_id, &db)?;
-    if !studio_source_path_allowed(&operation, &path) {
-        return Err("Mesh tools accept STL; binary conversions accept STL or PLY; batch compression accepts GLB or ZIP".into());
+    let workflow_source_format = if steps.is_some() {
+        Some(batch_workflow_source_format(&path)?)
+    } else {
+        None
+    };
+    if workflow_source_format.is_none() && !studio_source_path_allowed(&operation, &path) {
+        return Err("Mesh workflows accept STL, OBJ or PLY; conversion tools validate their source format; batch compression accepts GLB or ZIP".into());
     }
-    let parameters =
-        json!({"scale":scale,"translation":translation,"template":template_id,"steps":steps,"edit_options":edit_options})
-            .to_string();
+    let parameters = json!({"scale":scale,"translation":translation,"template":template_id,
+              "steps":steps,"edit_options":edit_options,"source_format":workflow_source_format})
+    .to_string();
     let operation_copy = if template_id.is_some() || steps.is_some() {
         "workflow".to_string()
     } else {
@@ -3058,7 +3105,8 @@ pub async fn studio_submit(
         let (endpoint, payload) = if let Some(id) = template_id {
             (format!("templates/{id}/run"), json!({"sha256":hash,"scale":scale,"translation":translation}))
         } else if let Some(steps) = steps {
-            ("workflows/run".to_string(), json!({"sha256":hash,"steps":steps}))
+            ("workflows/run".to_string(), json!({"sha256":hash,
+                "source_format":workflow_source_format.unwrap_or("stl"),"steps":steps}))
         } else {
             ("jobs".to_string(), json!({"operation":operation,"sha256":hash,"scale":scale,"translation":translation,
                 "iterations":edit_options.map_or(1,|e|e.iterations),"strength":edit_options.map_or(0.25,|e|e.strength),
@@ -3151,6 +3199,29 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batch_workflow_source_formats_are_case_insensitive_and_bounded() {
+        assert_eq!(batch_workflow_source_format("part.STL").unwrap(), "stl");
+        assert_eq!(batch_workflow_source_format("part.obj").unwrap(), "obj");
+        assert_eq!(batch_workflow_source_format("part.Ply").unwrap(), "ply");
+        assert!(batch_workflow_source_format("part.3mf").is_err());
+        assert!(batch_workflow_source_format("part.obj.zip").is_err());
+    }
+
+    #[test]
+    fn studio_export_only_accepts_lod_artifacts_listed_by_the_completed_workflow() {
+        let digest = "a".repeat(64);
+        let job = json!({"request":{"operation":"workflow"},"result":{"steps":[
+            {"operation":"generate_lods","result":{"lods":[{"sha256":digest}]}}
+        ]}});
+        assert!(studio_job_contains_lod_artifact(&job, &digest));
+        assert!(!studio_job_contains_lod_artifact(&job, &"b".repeat(64)));
+        let unrelated = json!({"request":{"operation":"workflow"},"result":{"steps":[
+            {"operation":"transform_stl","result":{"sha256":digest}}
+        ]}});
+        assert!(!studio_job_contains_lod_artifact(&unrelated, &digest));
+    }
 
     #[test]
     fn edited_svg_source_size_is_bounded_by_utf8_bytes() {

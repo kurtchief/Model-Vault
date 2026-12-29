@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -35,6 +35,26 @@ describe('Studio workspace',()=>{
   expect(html).toContain('No generation provider');
   expect(html).toContain('Processing Center');
   expect(html).not.toContain('Local CPU worker connected');
+ });
+ it('compares mixed-format batch outcomes and retained simplification outputs',()=>{
+  const jobs=[
+   {id:'ok',status:'completed',progress:1,request:{operation:'workflow',sha256:'a'.repeat(64),source_format:'obj'},
+    result:{sha256:'b'.repeat(64),steps:[{operation:'simplify_stl',result:{sha256:'b'.repeat(64),target_triangles:100,triangles:87}}]},error:null,events:[]},
+   {id:'bad',status:'failed',progress:1,request:{operation:'workflow',sha256:'c'.repeat(64),source_format:'ply'},
+    result:null,error:'Invalid PLY input',events:[]},
+  ] as unknown as Parameters<typeof BatchComparison>[0]['jobs'];
+  const html=renderToStaticMarkup(<BatchComparison batchId="batch-123456789" jobs={jobs}/>);
+  expect(html).toContain('OBJ');expect(html).toContain('PLY');expect(html).toContain('100 / 87');
+  expect(html).toContain('Invalid PLY input');expect(html).toContain('Batch comparison');
+ });
+ it('lists and exports each retained LOD artifact independently',()=>{
+  const result={steps:[{operation:'generate_lods',result:{lods:[
+   {sha256:'a'.repeat(64),target_triangles:10,triangles:8},
+   {sha256:'b'.repeat(64),target_triangles:8,triangles:4},
+  ]}}]} as unknown as NonNullable<Parameters<typeof LODOutputs>[0]['result']>;
+  const html=renderToStaticMarkup(<LODOutputs jobId="job-1" result={result} onExport={()=>{}}/>);
+  expect(html).toContain('Level of detail outputs');expect(html).toContain('10');expect(html).toContain('8');
+  expect(html).toContain('Save STL copy');expect(html).toContain('Save and import');
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);
