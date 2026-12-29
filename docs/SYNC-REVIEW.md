@@ -4627,8 +4627,8 @@ Outgoing tracked files:
     src/StudioWorkspace.tsx
 
 Source commit `5d3faf7` is protected by
-`refs/codex/recovery-stageb-workflow-step-artifacts`; publication review is
-pending. User-owned `artifacts/`, `.pytest-tmp/`, and all prior pytest
+`refs/codex/recovery-stageb-workflow-step-artifacts`; it was published in
+checkpoint `5e46181` by normal fast-forward. User-owned `artifacts/`, `.pytest-tmp/`, and all prior pytest
 directories remain untouched and unstaged. The earlier GitHub `create_blob`
 denial was not retried.
 
@@ -4664,3 +4664,8 @@ workflow-output Rust/React files, and `studio-service/meshory/svg_extrude.py`
 plus `studio-service/tests/test_service.py`. The earlier GitHub `create_blob`
 denial was not retried. Existing `artifacts/`, `.pytest-tmp/`, and all prior
 pytest directories remain preserved and unstaged.
+
+The three commits were published at `5e46181` by normal fast-forward. The
+workflow-run connector returned no push runs for that head, so hosted checks
+are unverified. PR #1 remains open, draft and unmerged; its body update to the
+new branch head is pending.

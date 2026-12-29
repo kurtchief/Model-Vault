@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Last published head is `89f8abb`; this local docs checkpoint records source
-  commits `5d3faf7` and `fbc354e`, both committed and protected, and is pending
-  normal publication review. X10 source `7a842a0` and its
+  Published head is `5e46181`, pushed by normal fast-forward from `89f8abb`.
+  This post-push status checkpoint is local and pending synchronization. X10
+  source `7a842a0` and its
   docs checkpoint are published. P22 source
   `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
   `add6988`, are published. P22 source is protected by
@@ -17,12 +17,15 @@
   protected by `refs/codex/recovery-stageb-x12-closed-dashes`; workflow
   artifact source `5d3faf7` is protected by
   `refs/codex/recovery-stageb-workflow-step-artifacts`. PR #1 remains open,
-  draft and unmerged at `89f8abb`. Windows validation run `52532097858` and
+  draft and unmerged; its body update to the current branch head is pending.
+  Windows validation run `52532097858` and
   Dependency audit run `52532097933` passed for P22 head `533b5bc`.
   The workflow-run connector returned no X10 hosted runs; hosted validation is
   unverified here.
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
+  The workflow-run connector returned no push runs for `5e46181`; current
+  hosted validation is unverified.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
@@ -49,9 +52,8 @@
   warnings. Rust's job-scoped intermediate STL membership test passed 1/1
   (242 filtered), and `cargo fmt --check` passed. X10's final focused selection
   passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** review and publish the local source and docs checkpoint by
-  normal fast-forward if permitted, then update PR #1. X08 real inference
-  remains environment-dependent.
+- **Current task:** record post-push and PR status, then implement selected-step
+  workflow reruns for B4/B13. X08 real inference remains environment-dependent.
 - **Next major tasks:** selected-step reruns and style profiles, then continue
   verified shared-engine gaps and remaining templates; STEP interpretation
   beyond aligned circular bores remains open.
