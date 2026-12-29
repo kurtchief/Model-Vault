@@ -21,7 +21,7 @@
   claims. X12 CSS/units recovery tests passed. X14 stand and cable-channel
   functionality is automated-validated; physical acceptance remains open.
 - **Latest validation:** X10 spacer selection passed 18/18 (193 deselected,
-  32.27s), including the locally available locked STEP fixture and synthetic
+  31.34s), including the locally available locked STEP fixture and synthetic
   square/mixed-opening geometry. X14 phone-stand selection passed 5/5
   (206 deselected, 9.85s). X12 CSS/path recovery selection passed 4/4
   (206 deselected, 3.32s). No full Studio suite ran for these increments.
