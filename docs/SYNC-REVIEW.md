@@ -3272,17 +3272,27 @@ records the mode, angle, source and output triangle totals, per-part hashes and
 bounds. The mode reports geometric regions only; semantic object labels remain
 unimplemented. The source is preserved.
 
-Validation passed: focused service segmentation regressions `2/2`, focused Rust
-edit-option validation `1/1`, StudioWorkspace tests `16/16`, `npm run build`,
-`npm run check:ipc`, and `git diff --check`. The app build retains existing
-OCCT externalization and large-chunk warnings. Routine Cargo output measured
-11.22 GiB before and after validation; it is above the 10 GiB target and below
-the 15 GiB review threshold, so no cleanup ran. User-owned `artifacts/` and
-task `.pytest-tmp/` remain excluded.
+Validation passed: from `studio-service`,
+`pytest -q tests/test_service.py -k segmentation` returned 2 passed and 160
+deselected; `cargo test --locked --manifest-path src-tauri/Cargo.toml
+segmentation_options_allow_exact_edges_or_a_bounded_crease_angle` passed 1/1;
+`npm test -- --run src/StudioWorkspace.test.tsx` passed 16/16; `npm run build`
+and `npm run check:ipc` passed; `npm run cargo:fmt` completed; and
+`git diff --check` passed. The app build retains existing OCCT externalization
+and large-chunk warnings. Routine Cargo output measured 11.22 GiB before and
+after validation; it is above the 10 GiB target and below the 15 GiB review
+threshold, so no cleanup ran. User-owned `artifacts/` and task `.pytest-tmp/`
+remain excluded.
 
 T22 remains partial: semantic labels, broader formats and Windows CI are open.
-The outgoing inventory is limited to the T22 backend, Tauri validation, UI,
-tests, and the corresponding requirement, engine, completion, progress and
-sync documents. The credential/private-key scan and fresh remote comparison
-remain to be recorded before publication. The previous GitHub `create_blob`
-denial was not retried.
+Source commit `698b37f` is protected by
+`refs/codex/recovery-stageb-t22-geometric-segmentation`. The reviewed outgoing
+inventory from fetched origin `64dcec4` is exactly: `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/PROGRESS.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.test.tsx`, `src/StudioWorkspace.tsx`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/meshory/segmentation.py`, and
+`studio-service/tests/test_service.py`. Fetch found no remote-only commits.
+The outgoing credential/private-key scan found no matches. The previous GitHub
+`create_blob` denial was not retried.
