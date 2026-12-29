@@ -98,7 +98,7 @@ def _parse_declarations(text):
             raise ValueError("Invalid inline SVG CSS declaration")
         key, value = (part.strip() for part in declaration.split(":", 1))
         if key not in ("fill", "fill-rule", "stroke", "stroke-width",
-                       "stroke-linecap", "stroke-dasharray") or not value or key in properties:
+                       "stroke-linecap", "stroke-dasharray", "stroke-dashoffset") or not value or key in properties:
             raise ValueError("Unsupported or duplicate SVG CSS declaration")
         if "url(" in value.lower() or "!important" in value.lower():
             raise ValueError("Unsupported SVG CSS value")
@@ -135,7 +135,7 @@ def _class_styles(root):
 def _paint_properties(element, inherited, class_styles):
     properties = dict(inherited or {})
     paint_attributes = ("fill", "fill-rule", "stroke", "stroke-width",
-                        "stroke-linecap", "stroke-dasharray")
+                        "stroke-linecap", "stroke-dasharray", "stroke-dashoffset")
     for name in paint_attributes:
         if name in element.attrib:
             properties[name] = element.attrib[name]
@@ -183,6 +183,13 @@ def _stroke_dash_pattern(value):
     return tuple(values)
 
 
+def _stroke_dash_offset(value):
+    offset = length(value)
+    if abs(offset) > 10000:
+        raise ValueError("SVG dash offset must be between -10000 and 10000")
+    return offset
+
+
 def _line_stroke_contour(x1, y1, x2, y2, stroke_width, cap):
     delta_x, delta_y = x2 - x1, y2 - y1
     line_length = math.hypot(delta_x, delta_y)
@@ -217,7 +224,8 @@ def _line_stroke_contour(x1, y1, x2, y2, stroke_width, cap):
             (x1 - normal_x, y1 - normal_y)]
 
 
-def _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap, dash_pattern):
+def _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap, dash_pattern,
+                          dash_offset=0.0):
     delta_x, delta_y = x2 - x1, y2 - y1
     line_length = math.hypot(delta_x, delta_y)
     if line_length == 0:
@@ -231,9 +239,13 @@ def _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap, dash_pattern):
         intervals = []
         position = 0.0
         pattern_index = 0
+        phase = dash_offset % sum(dash_pattern)
+        while phase >= dash_pattern[pattern_index]:
+            phase -= dash_pattern[pattern_index]
+            pattern_index = (pattern_index + 1) % len(dash_pattern)
+        interval = dash_pattern[pattern_index] - phase
         steps = 0
         while position < line_length:
-            interval = dash_pattern[pattern_index]
             next_position = min(line_length, position + interval)
             if next_position <= position:
                 raise ValueError("SVG dash pattern cannot advance across this line")
@@ -243,6 +255,7 @@ def _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap, dash_pattern):
                     raise ValueError("SVG dash pattern exceeds the 16-contour limit")
             position = next_position
             pattern_index = (pattern_index + 1) % len(dash_pattern)
+            interval = dash_pattern[pattern_index]
             steps += 1
             if steps > 512:
                 raise ValueError("SVG dash pattern exceeds the bounded work limit")
@@ -422,7 +435,7 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
     if shape.tag in ("line", NS + "line"):
         allowed = {"id", "class", "x1", "y1", "x2", "y2", "stroke",
                    "stroke-width", "stroke-linecap", "stroke-dasharray",
-                   "transform", "fill", "fill-rule", "style"}
+                   "stroke-dashoffset", "transform", "fill", "fill-rule", "style"}
     elif shape.tag in ("rect", NS + "rect"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y", "width", "height", "rx", "ry", "transform"}
     elif shape.tag in ("circle", NS + "circle"):
@@ -436,7 +449,7 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         raise ValueError("SVG filled shapes require a visible fill")
     if (shape.tag not in ("line", NS + "line")
             and any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
-                                               "stroke-dasharray"))):
+                                               "stroke-dasharray", "stroke-dashoffset"))):
         raise ValueError("SVG stroke styling is only supported for line elements")
     if shape.tag in ("line", NS + "line"):
         stroke = paint.get("stroke", "").strip().lower()
@@ -454,8 +467,9 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         if cap not in ("butt", "square", "round"):
             raise ValueError("SVG line cap must be butt, square or round")
         dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"))
+        dash_offset = _stroke_dash_offset(paint.get("stroke-dashoffset", "0"))
         contours = _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap,
-                                         dash_pattern)
+                                         dash_pattern, dash_offset)
         transform = " ".join(value for value in
                              (inherited_transform, shape.attrib.get("transform", ""))
                              if value)
@@ -617,7 +631,8 @@ def _read_svg(source, cancelled=lambda: False):
     if (root.tag not in ("svg", NS+"svg") or
         set(root.attrib) - {"width", "height", "viewBox", "version", "transform",
                                 "fill", "fill-rule", "stroke", "stroke-width",
-                                "stroke-linecap", "stroke-dasharray", "style", "class"}):
+                                "stroke-linecap", "stroke-dasharray", "stroke-dashoffset",
+                                "style", "class"}):
         raise ValueError("SVG must contain supported elements and attributes")
     class_styles = _class_styles(root)
     unit_context = _unit_context(root)
@@ -634,7 +649,7 @@ def _read_svg(source, cancelled=lambda: False):
         if element.tag in ("g", NS+"g"):
             if set(element.attrib) - {"id", "class", "fill", "fill-rule", "stroke",
                                       "stroke-width", "stroke-linecap", "stroke-dasharray",
-                                      "style", "transform"} or not len(element):
+                                      "stroke-dashoffset", "style", "transform"} or not len(element):
                 raise ValueError("SVG groups must be non-empty and use supported attributes")
             paint = _paint_properties(element, inherited_paint, class_styles)
             for child in element:

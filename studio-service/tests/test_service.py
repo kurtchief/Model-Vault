@@ -3192,7 +3192,7 @@ def test_svg_lines_become_bounded_filled_contours(tmp_path):
         '<svg><line x2="10" y2="0" stroke="black" stroke-width="0"/></svg>',
         '<svg><line x2="10" y2="0" stroke="black" stroke-width="501"/></svg>',
         '<svg><line x2="0" y2="0" stroke="black"/></svg>',
-        '<svg><line x2="10" y2="0" style="stroke:black; stroke-dashoffset:2"/></svg>',
+        '<svg><line x2="10" y2="0" style="stroke:black; stroke-linejoin:round"/></svg>',
     )
     for svg in invalid_svgs:
         source.write_text(svg, encoding="utf-8")
@@ -3277,6 +3277,27 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
         'stroke-dasharray="none"/></svg>', encoding="utf-8")
     assert len(read_polygons(source)) == 1
 
+    source.write_text(
+        '<svg><style>.offset { stroke: black; stroke-width: 2; '
+        'stroke-dasharray: 4 2; stroke-dashoffset: 1; }</style>'
+        '<line class="offset" x2="12"/></svg>', encoding="utf-8")
+    positive_offset = read_polygons(source)
+    assert [bounds(polygon) for polygon in positive_offset] == [
+        (0, -1, 3, 1), (5, -1, 9, 1), (11, -1, 12, 1)]
+
+    source.write_text(
+        '<svg><line x2="12" stroke="black" stroke-width="2" '
+        'stroke-dasharray="4,2" style="stroke-dashoffset:-1"/></svg>',
+        encoding="utf-8")
+    negative_offset = read_polygons(source)
+    assert [bounds(polygon) for polygon in negative_offset] == [
+        (1, -1, 5, 1), (7, -1, 11, 1)]
+
+    source.write_text(
+        '<svg><line x2="12" stroke="black" stroke-dasharray="none" '
+        'stroke-dashoffset="10000"/></svg>', encoding="utf-8")
+    assert len(read_polygons(source)) == 1
+
     invalid_arrays = (
         "0 2", "-1 2", "1,,2", "10%", "1001",
         "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
@@ -3285,6 +3306,12 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
         source.write_text(
             f'<svg><line x2="12" stroke="black" stroke-dasharray="{dash_array}"/></svg>',
             encoding="utf-8")
+        with pytest.raises(ValueError):
+            read_polygons(source)
+    for dash_offset in ("10001", "-10001", "10%", "2px 3px"):
+        source.write_text(
+            f'<svg><line x2="12" stroke="black" stroke-dasharray="4 2" '
+            f'stroke-dashoffset="{dash_offset}"/></svg>', encoding="utf-8")
         with pytest.raises(ValueError):
             read_polygons(source)
     source.write_text(
