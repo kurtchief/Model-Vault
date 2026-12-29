@@ -4906,3 +4906,11 @@ including the locally available locked STEP fixture and synthetic square-hole
 Manifold geometry. The latter uses a mocked STEP converter. Full service,
 slicer and physical fit acceptance were not run. Source/test and register
 documentation are pending review and publication.
+
+## X12 CSS and relative-unit recovery — 2026-12-29
+
+Inspection found the requested X12 restricted fill/fill-rule CSS and relative
+unit functionality already committed in the active branch; no uncommitted X12
+source diff existed. The focused recovery selection passed 4/4 (206 deselected,
+3.32s), including unsupported/duplicate CSS declarations and path-unit export.
+No X12 source files were staged as part of the X10 increment.

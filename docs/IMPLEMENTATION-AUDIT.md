@@ -989,3 +989,13 @@ passed 17/17 (193 deselected, 38.69s). The locally available locked STEP fixture
 used the configured converter; the added square-opening fixture uses a mocked
 conversion of synthetic Manifold geometry. No full service suite, slicer, or
 physical fit check was run.
+
+## X12 relative-unit and restricted CSS recovery, 2026-12-29
+
+The working tree contained no uncommitted X12 parser changes; the requested
+relative shape/path units and restricted inline/local class CSS for fill and
+fill-rule, including rejection of unsupported properties and duplicate fill
+declarations, were already committed on the active branch. Focused recovery
+validation passed 4/4 (206 deselected, 3.32s): class CSS validation, relative
+shape units, bounded path units/percentages with exported mesh, and CSS class
+plus viewport percentage integration. No production change was needed.
