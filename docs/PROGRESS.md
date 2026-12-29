@@ -3,10 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local head `af52aea`; published head last verified at `94fa680`. One reviewed
-  E15 increment is ready for fast-forward publication after a fresh comparison.
-  PR #1 remains open, draft and unmerged. Windows validation and Dependency
-  audit are running for `94fa680`.
+  Local and published head `c68aff8`; branches are synchronized after a fresh
+  fetch showed no remote-only commits. PR #1 remains open, draft and unmerged.
+  No hosted workflow runs were returned for this exact head at checkpoint time.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
