@@ -5237,6 +5237,53 @@ def test_svg_relative_path_commands_match_absolute_lines_curves_and_arcs(tmp_pat
         read_polygons(source)
 
 
+def test_svg_path_coordinates_accept_bounded_units_and_percentages(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "path-units.svg"
+
+    def parse(data, view_box=""):
+        source.write_text(f'<svg {view_box}><path d="{data}"/></svg>', encoding="utf-8")
+        return read_polygons(source)[0]
+
+    def assert_points(actual, expected):
+        assert len(actual) == len(expected)
+        assert all(point == pytest.approx(target)
+                   for point, target in zip(actual, expected))
+
+    inch_and_millimeter = parse("M1in 1in h25.4mm v1in h-25.4mm z")
+    assert_points(inch_and_millimeter, [(96, 96), (192, 96), (192, 192), (96, 192)])
+
+    relative_font_units = parse("m1em 1ex h1rem v1em h-1rem z")
+    assert_points(relative_font_units, [(16, 8), (32, 8), (32, 24), (16, 24)])
+
+    viewport_percentages = parse(
+        "M10% 10% h80% v80% h-80% z", 'viewBox="10 20 100 50"')
+    assert_points(viewport_percentages, [(20, 25), (100, 25), (100, 65), (20, 65)])
+
+    curved = parse("M0 0 C10mm 0 10mm 10mm 20mm 10mm L0 10mm Z")
+    assert curved[0] == pytest.approx((0, 0))
+    assert curved[8] == pytest.approx((20 * 96 / 25.4, 10 * 96 / 25.4))
+    assert curved[-1] == pytest.approx((0, 10 * 96 / 25.4))
+
+    arc = parse("M0 10mm A10mm 5mm 0 0 1 20mm 10mm L20mm 20mm L0 20mm Z")
+    assert arc[0] == pytest.approx((0, 10 * 96 / 25.4))
+    assert arc[-3] == pytest.approx((20 * 96 / 25.4, 10 * 96 / 25.4))
+
+    with pytest.raises(ValueError, match="Unsupported SVG path coordinate syntax"):
+        parse("M1foo 0 L10 0 L10 10 Z")
+
+    valid_svg = ('<svg viewBox="0 0 20 20"><path d="M2mm 2mm L18mm 2mm '
+                 'L18mm 18mm L2mm 18mm Z"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, valid_svg.encode())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+
+
 def test_dice_tray_p21_exports_closed_stl_and_3mf_with_dimension_report(tmp_path):
     recipe = {"shape":"dice_tray", "width":120, "depth":90, "height":16,
               "floor_mm":2, "wall_mm":2, "compartments_x":2, "compartments_y":2}

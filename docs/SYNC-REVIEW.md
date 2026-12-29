@@ -4038,3 +4038,36 @@ pushed fast-forward from af4c4ed. The outgoing inventory had no known
 credential markers. PR #1 remains open, draft and unmerged with its body
 refreshed to 3cab1c4. The check-diagnostics query returned no hosted checks for
 that head yet. User artifacts/ and .pytest-tmp/ remain unstaged and unchanged.
+
+
+## Stage B X12 unit-bearing SVG path coordinates — 2026-12-29
+
+SVG path data now accepts bounded unit suffixes on coordinate-bearing
+arguments: px, in, cm, mm, pt, pc, q, %, em, ex and rem. Absolute percentage
+coordinates include the viewBox origin; relative percentages use the x/y
+extent for their axis. The conversion applies to M/L/H/V, quadratic/cubic
+control and endpoint coordinates, and elliptical-arc radii/endpoints. Arc
+rotation and flags remain numeric. Unsupported units and malformed token
+sequences reject, while the existing 2,048-token, 256-flattened-vertex and
+1,000,000-coordinate bounds remain.
+
+Validation passed: focused tests/test_service.py -k svg passed 27/27 with
+161 deselected; the complete tests/test_service.py suite passed 188/188 in
+422.99s. Python compileall and git diff --check passed. Tests verify inch and
+millimeter conversion, relative em/ex/rem, viewBox-origin percentages, cubic
+controls, arc radii, invalid units and an authenticated closed-manifold STL
+export. No slicer or physical print was run.
+
+Outgoing tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/MESH-PROCESSING-ENGINES.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/SYNC-REVIEW.md
+    docs/TEMPLATE-CATALOG.md
+    studio-service/meshory/svg_extrude.py
+    studio-service/tests/test_service.py
+
+The current path-unit source and register changes are not yet committed or
+published. User artifacts/ and .pytest-tmp/ remain unstaged and unchanged.

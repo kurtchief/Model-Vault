@@ -3,11 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin are synchronized at 3cab1c4. PR #1 remains open, draft
-  and unmerged; its body reflects this head. All five hosted checks on
-  af4c4ed passed; no checks were reported yet for 3cab1c4. The prior
-  GitHub create_blob denial was not retried. User artifacts/ and .pytest-tmp/
-  remain untouched.
+  Local and origin were synchronized at 787bbc5 before the current X12
+  unit-bearing path-coordinate increment. PR #1 remains open, draft and
+  unmerged; its body reflected 787bbc5. Rust, frontend, JavaScript and
+  studio-service hosted checks passed there; backend was still running. The
+  previous GitHub create_blob denial was not retried. User artifacts/ and
+  .pytest-tmp/ remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -20,21 +21,20 @@
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
 - **Latest validation:** complete studio-service/tests/test_service.py
-  passed 187/187 in 420.13s; focused SVG selection passed 26/26 with 161
-  deselected. Python compileall and git diff --check passed. Tests cover
-  open-polyline dash phase and joins, solid closed-shape outlines, CSS and
-  percentage offsets, bounds and closed-manifold export.
-- **Latest increment:** solid outlines for closed SVG polygons, paths,
-  rectangles, circles and ellipses use bounded outer/inner contour offsets
-  with miter, bevel or round joins. They require fill=none and a solid stroke;
-  dashed closed strokes and fill-plus-stroke compositions remain unsupported.
-  Commit 335b4c1 is protected by
-  refs/codex/recovery-stageb-x12-closed-shape-strokes. T27 and E01 remain
-  partial; X12 remains automated-validation complete.
-- **Current task:** publish the closed-shape stroke increment, then continue
-  with unit-bearing path coordinates and other unblocked Stage B engine gaps.
-  X03's licensed-font selector and X14's cable-notch phone-stand work are
-  already implemented; their external acceptance remains open.
+  passed 188/188 in 422.99s; focused SVG selection passed 27/27 with 161
+  deselected. Python compileall and git diff --check passed. Coverage includes
+  unit-bearing absolute/relative paths, percent origins, cubic controls and
+  arc radii, alongside all prior SVG and closed-manifold regressions.
+- **Latest increment:** path coordinates now accept bounded px/in/cm/mm/pt/pc/q
+  units, viewBox-relative percentages, and deterministic em/ex/rem units for
+  absolute and relative coordinate commands, including curves and arc radii.
+  Existing token, coordinate, curve and output bounds remain. T27/E01 remain
+  partial for other SVG features and external acceptance; X12 stays automated
+  validation complete.
+- **Current task:** checkpoint and publish the path-unit increment, then
+  continue the next shared Stage B engine gap. X03's licensed-font selector and
+  X14 cable-notch phone-stand work are implemented; external acceptance remains
+  open.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
   STEP conversion and physical fit remain open. Windows installer,

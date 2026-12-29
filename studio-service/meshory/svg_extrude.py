@@ -16,6 +16,8 @@ from .mesh_edit import normal
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 LENGTH = re.compile(r"^\s*(" + NUMBER + r")\s*(px|in|cm|mm|pt|pc|q|rem|em|ex|%)?\s*$")
 TOKEN = re.compile(NUMBER + r"|[A-Za-z]")
+PATH_TOKEN = re.compile(r"[MmLlHhVvQqCcAaZz]|" + NUMBER
+                        + r"(?:px|in|cm|mm|pt|pc|q|rem|em|ex|%)?")
 TRANSFORM_FUNCTION = re.compile(r"([A-Za-z]+)\s*\(([^()]*)\)")
 TRANSFORM_SEPARATOR = re.compile(r"\s*(?:,\s*|\s+)\s*")
 CSS_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
@@ -28,6 +30,18 @@ def tokens(text):
     for match in TOKEN.finditer(text):
         if text[end:match.start()].strip(" ,\t\r\n"):
             raise ValueError("Unsupported SVG coordinate syntax")
+        result.append(match.group())
+        end = match.end()
+    if text[end:].strip(" ,\t\r\n") or len(result) > 2048:
+        raise ValueError("SVG path exceeds supported limits")
+    return result
+
+
+def _path_tokens(text):
+    result, end = [], 0
+    for match in PATH_TOKEN.finditer(text):
+        if text[end:match.start()].strip(" ,\t\r\n"):
+            raise ValueError("Unsupported SVG path coordinate syntax")
         result.append(match.group())
         end = match.end()
     if text[end:].strip(" ,\t\r\n") or len(result) > 2048:
@@ -819,15 +833,17 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
             raise ValueError("SVG point shapes require coordinate pairs")
         points = list(zip(values[::2],values[1::2]))
     elif shape.tag in ("path", NS+"path") and "d" in shape.attrib and "points" not in shape.attrib:
-        values = tokens(shape.attrib["d"])
+        values = _path_tokens(shape.attrib["d"])
         if not values or values[0].upper() != "M":
             raise ValueError("SVG path must begin with M or m")
         points, i, command, relative = [], 0, None, False
 
         def path_point(x, y):
             origin = points[-1] if relative and points else (0.0, 0.0)
-            return (number(str(number(x) + origin[0])),
-                    number(str(number(y) + origin[1])))
+            x_value = _shape_length(x, unit_context, "x", not relative)
+            y_value = _shape_length(y, unit_context, "y", not relative)
+            return (number(str(x_value + origin[0])),
+                    number(str(y_value + origin[1])))
 
         while i < len(values):
             if values[i].isalpha():
@@ -846,7 +862,8 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
                 i += 2
                 command = "L"
             elif command in ("H","V") and points and i < len(values):
-                v = number(values[i]); i += 1
+                axis = "x" if command == "H" else "y"
+                v = _shape_length(values[i], unit_context, axis, not relative); i += 1
                 if command == "H":
                     x = number(str(points[-1][0] + v)) if relative else v
                     points.append((x, points[-1][1]))
@@ -877,7 +894,9 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
                                    number(str(u**3*start[1] + 3*u*u*t*control_a[1]
                                                + 3*u*t*t*control_b[1] + t**3*end[1]))))
             elif command == "A" and points and i + 6 < len(values):
-                rx, ry, rotation = (number(values[i+j]) for j in range(3))
+                rx = _shape_length(values[i], unit_context, "x")
+                ry = _shape_length(values[i+1], unit_context, "y")
+                rotation = number(values[i+2])
                 large_value, sweep_value = number(values[i+3]), number(values[i+4])
                 if large_value not in (0, 1) or sweep_value not in (0, 1):
                     raise ValueError("SVG arc flags must be zero or one")
