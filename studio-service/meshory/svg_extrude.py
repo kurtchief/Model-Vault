@@ -344,64 +344,78 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         points = list(zip(values[::2],values[1::2]))
     elif shape.tag in ("path", NS+"path") and "d" in shape.attrib and "points" not in shape.attrib:
         values = tokens(shape.attrib["d"])
-        if not values or values[0] != "M":
-            raise ValueError("SVG path must begin with M")
-        points, i, command = [], 0, None
+        if not values or values[0].upper() != "M":
+            raise ValueError("SVG path must begin with M or m")
+        points, i, command, relative = [], 0, None, False
+
+        def path_point(x, y):
+            origin = points[-1] if relative and points else (0.0, 0.0)
+            return (number(str(number(x) + origin[0])),
+                    number(str(number(y) + origin[1])))
+
         while i < len(values):
             if values[i].isalpha():
-                command = values[i]
+                raw_command = values[i]
                 i += 1
-                if command == "Z":
+                if raw_command.upper() == "Z":
                     if i != len(values) or not points:
                         raise ValueError("Only one closed SVG path is supported")
                     break
+                relative = raw_command.islower()
+                command = raw_command.upper()
                 if command not in ("M","L","H","V","Q","C","A") or (command == "M" and points):
-                    raise ValueError("Only bounded absolute SVG path commands are supported")
+                    raise ValueError("Only bounded absolute or relative SVG path commands are supported")
             if command in ("M","L") and i+1 < len(values):
-                points.append((number(values[i]),number(values[i+1])))
+                points.append(path_point(values[i], values[i+1]))
                 i += 2
                 command = "L"
             elif command in ("H","V") and points and i < len(values):
                 v = number(values[i]); i += 1
-                points.append((v,points[-1][1]) if command == "H" else (points[-1][0],v))
+                if command == "H":
+                    x = number(str(points[-1][0] + v)) if relative else v
+                    points.append((x, points[-1][1]))
+                else:
+                    y = number(str(points[-1][1] + v)) if relative else v
+                    points.append((points[-1][0], y))
             elif command == "Q" and points and i + 3 < len(values):
                 start = points[-1]
-                control = (number(values[i]), number(values[i+1]))
-                end = (number(values[i+2]), number(values[i+3]))
+                control = path_point(values[i], values[i+1])
+                end = path_point(values[i+2], values[i+3])
                 i += 4
                 for step in range(1, 9):
                     t = step / 8
                     u = 1 - t
-                    points.append((u*u*start[0] + 2*u*t*control[0] + t*t*end[0],
-                                   u*u*start[1] + 2*u*t*control[1] + t*t*end[1]))
+                    points.append((number(str(u*u*start[0] + 2*u*t*control[0] + t*t*end[0])),
+                                   number(str(u*u*start[1] + 2*u*t*control[1] + t*t*end[1]))))
             elif command == "C" and points and i + 5 < len(values):
                 start = points[-1]
-                control_a = (number(values[i]), number(values[i+1]))
-                control_b = (number(values[i+2]), number(values[i+3]))
-                end = (number(values[i+4]), number(values[i+5]))
+                control_a = path_point(values[i], values[i+1])
+                control_b = path_point(values[i+2], values[i+3])
+                end = path_point(values[i+4], values[i+5])
                 i += 6
                 for step in range(1, 9):
                     t = step / 8
                     u = 1 - t
-                    points.append((u**3*start[0] + 3*u*u*t*control_a[0]
-                                   + 3*u*t*t*control_b[0] + t**3*end[0],
-                                   u**3*start[1] + 3*u*u*t*control_a[1]
-                                   + 3*u*t*t*control_b[1] + t**3*end[1]))
+                    points.append((number(str(u**3*start[0] + 3*u*u*t*control_a[0]
+                                               + 3*u*t*t*control_b[0] + t**3*end[0])),
+                                   number(str(u**3*start[1] + 3*u*u*t*control_a[1]
+                                               + 3*u*t*t*control_b[1] + t**3*end[1]))))
             elif command == "A" and points and i + 6 < len(values):
                 rx, ry, rotation = (number(values[i+j]) for j in range(3))
                 large_value, sweep_value = number(values[i+3]), number(values[i+4])
                 if large_value not in (0, 1) or sweep_value not in (0, 1):
                     raise ValueError("SVG arc flags must be zero or one")
-                end = (number(values[i+5]), number(values[i+6]))
+                end = path_point(values[i+5], values[i+6])
                 i += 7
-                points.extend(_flatten_arc(points[-1], rx, ry, rotation,
-                                           bool(large_value), bool(sweep_value), end))
+                points.extend((number(str(x)), number(str(y))) for x, y in
+                               _flatten_arc(points[-1], rx, ry, rotation,
+                                            bool(large_value), bool(sweep_value), end))
             else:
                 raise ValueError("Invalid SVG path command")
             if len(points) > 256:
                 raise ValueError("SVG path exceeds 256 flattened vertices")
-        if not values or values[-1] != "Z":
-            raise ValueError("SVG path must end with Z")
+        if not values or values[-1].upper() != "Z":
+            raise ValueError("SVG path must end with Z or z")
     else:
         raise ValueError("SVG must contain a supported filled shape or closed absolute path")
     if len(points) > 1 and points[0] == points[-1]:

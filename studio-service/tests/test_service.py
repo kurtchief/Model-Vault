@@ -4611,6 +4611,39 @@ def test_svg_extrusion_flattens_elliptical_arcs_and_validates_flags(tmp_path):
         assert "arc flags" in job["error"]
 
 
+def test_svg_relative_path_commands_match_absolute_lines_curves_and_arcs(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "relative-path.svg"
+
+    def parse(data):
+        source.write_text(f'<svg><path d="{data}"/></svg>', encoding="utf-8")
+        return read_polygons(source)[0]
+
+    command_pairs = (
+        ("M 0 0 L 20 0 L 20 20 L 0 20 Z",
+         "m 0 0 20 0 0 20 -20 0 z"),
+        ("M 0 0 H 20 V 20 H 0 Z",
+         "m 0 0 h 20 v 20 h -20 z"),
+        ("M 0 0 L 20 0 C 20 0 20 20 10 20 Q 0 20 0 0 Z",
+         "m 0 0 l 20 0 c 0 0 0 20 -10 20 q -10 0 -10 -20 z"),
+        ("M 0 10 A 10 10 0 0 1 20 10 L 20 20 L 0 20 Z",
+         "m 0 10 a 10 10 0 0 1 20 0 l 0 10 h -20 z"),
+    )
+    for absolute, relative in command_pairs:
+        expected = parse(absolute)
+        actual = parse(relative)
+        assert len(actual) == len(expected)
+        assert all(point == pytest.approx(target)
+                   for point, target in zip(actual, expected))
+
+    source.write_text(
+        '<svg><path d="m 0 0 l 1000000 0 1000000 1 l -2000000 0 z"/></svg>',
+        encoding="utf-8")
+    with pytest.raises(ValueError, match="coordinate exceeds supported bounds"):
+        read_polygons(source)
+
+
 def test_dice_tray_p21_exports_closed_stl_and_3mf_with_dimension_report(tmp_path):
     recipe = {"shape":"dice_tray", "width":120, "depth":90, "height":16,
               "floor_mm":2, "wall_mm":2, "compartments_x":2, "compartments_y":2}

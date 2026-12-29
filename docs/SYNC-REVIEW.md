@@ -3512,3 +3512,57 @@ zero matches. Commit `c5dcd3c` was pushed as a fast-forward to
 draft and unmerged. Hosted Windows validation and dependency audit runs
 `52453125507` and `52453125600` are in progress. No production release or merge
 is requested.
+
+Register reconciliation during the next-work audit counted all 92 individual
+template rows and compared each catalog state with the completion register and
+automated evidence. The catalog had marked P11, X07 and X13 partial only
+because external lighting, slicer or physical acceptance remains open, while
+the completion register already classified them as automated-validation
+complete. Focused tests passed 23/23 across the P11, X07, X13, X03-font and
+X14 stand paths. After correcting those labels, the current exclusive counts
+are 74 Not started, 3 Partially implemented, 15 Automated validation complete,
+and 0 in each other class. Reference subtotals are 74 not started, 1 partial
+and 2 automated; additional subtotals are 0 not started, 2 partial and 13
+automated. The partial rows are P21, X08 and X10. Physical and slicer evidence
+remains separate and open.
+
+## X12 absolute and relative closed-path commands — 2026-12-29
+
+The shared bounded SVG parser now accepts lowercase relative move, line,
+horizontal, vertical, quadratic, cubic and arc commands in closed paths, in
+addition to the existing uppercase absolute commands. Relative point groups
+are accumulated from the current point; arc radii, rotation and flags retain
+their SVG absolute semantics. Cumulative coordinates remain subject to the
+existing finite coordinate limit. Open paths, multiple subpaths, unit-bearing
+path tokens, SVG line elements and text are still rejected.
+
+Validation:
+
+- From `studio-service/`, `.\.venv\Scripts\python.exe -m pytest -q
+  tests/test_service.py -k svg --basetemp
+  ..\.pytest-tmp\x12-svg-relative-regressions-final` passed 18/18, 158
+  deselected. This includes the direct absolute/relative line, quadratic,
+  cubic and arc equivalence test plus rejection of accumulated coordinates
+  beyond the parser limit. `.\.venv\Scripts\python.exe -m compileall -q
+  meshory/svg_extrude.py tests/test_service.py` passed.
+- The adjacent font/phone and printing-template audit passed 23/23 before this
+  parser change; no font or phone-stand implementation was duplicated.
+
+Candidate outgoing file inventory for the SVG source, tests and reconciled
+template register:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/PROGRESS.md
+docs/STAGE-B-COMPLETION.md
+docs/SYNC-REVIEW.md
+docs/TEMPLATE-CATALOG.md
+studio-service/meshory/svg_extrude.py
+studio-service/tests/test_service.py
+```
+
+Fresh remote reconciliation, outgoing sensitive-content scan, commit and
+publication are pending. P21 remains published at the prior checkpoint; this
+increment does not change the open external slicer, printer, GPU or X10 STEP
+acceptance gates.

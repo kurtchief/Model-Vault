@@ -3,9 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. P21 source commit `c5dcd3c` is pushed and local/remote match at that
-  head. PR #1 was updated and remains open, draft and unmerged. Hosted Windows
-  validation and dependency audit are in progress in runs 52453125507 and
+  1.2.0. P21 source commit `c5dcd3c` and documentation checkpoint `fa6e1f5`
+  are pushed; local and remote match at `fa6e1f5` before the current X12
+  relative-path worktree increment. PR #1 reflects the published head and
+  remains open, draft and unmerged. Hosted Windows validation and
+  dependency audit are in progress for the P21 source in runs 52453125507 and
   52453125600. The earlier GitHub `create_blob` denial remains in force and
   will not be retried. Untracked user `artifacts/` and `.pytest-tmp/` remain
   untouched.
@@ -23,22 +25,39 @@
 - **Latest validation:** P21 dice tray service regressions passed 3/3 (172
   deselected); StudioWorkspace passed 21/21; native Rust recipe test passed
   1/1 (241 filtered); `cargo fmt --check`, `npm run check:ipc` and
-  `npm run build` passed. The build retains existing OCCT externalization and
+  `npm run build` passed. A focused audit run for X03 fonts, X14 phone stands,
+  P11 lithophanes, X07 layered relief and X13 multicolor logos passed 23 tests
+  (163 deselected). The build retains existing OCCT externalization and
   large-chunk warnings. Recovered X12 relative-unit, restricted CSS and
-  extrusion regressions previously passed 3/3.
-- **Latest local increment:** P21 now builds bounded 1–4 by 1–4 compartment
-  trays through the shared Manifold engine, with optional raised/recessed text
-  using the explicitly licensed font engine. STL/3MF dimensions, label/font
-  provenance, invalid bounds, closed geometry and cancellation cleanup have
-  focused coverage. The browser editor and typed native recipe carry the same
-  bounded options. This remains partial because the reference theme-to-geometry
-  workflow and physical/slicer acceptance are not implemented. Commit
-  `c5dcd3c` is protected by
-  `refs/codex/recovery-stageb-p21-dice-tray` and is published to the draft PR.
-- **Current task:** audit remaining licensed-font capability gaps against X03
-  and other named consumers, then advance X14 phone-stand behavior where a
-  functional gap remains. External slicer, physical-fit and real-inference
-  evidence remain distinct and open.
+  extrusion regressions previously passed 3/3. The X12 SVG-focused selection
+  now passes 18/18 after adding absolute/relative path-command equivalence;
+  the direct relative-path test passes 1/1 and Python compileall passes.
+- **Latest local increment:** X12 closed paths now accept lowercase relative
+  move, line, horizontal, vertical, quadratic, cubic and arc commands, alongside
+  the prior uppercase absolute forms. The test compares equivalent absolute
+  and relative shapes and curve/arc paths and rejects cumulative coordinates
+  outside parser bounds. Changes are validated but uncommitted.
+- **Recent P21 work:** P21 builds bounded 1–4 by 1–4 compartment trays through
+  the shared Manifold engine, with optional raised/recessed text using the
+  explicitly licensed font engine. STL/3MF dimensions, label/font provenance,
+  invalid bounds, closed geometry and cancellation cleanup have focused
+  coverage. It remains partial because theme-driven geometry and physical/
+  slicer acceptance are open. Source `c5dcd3c` and sync checkpoint `fa6e1f5`
+  are protected by `refs/codex/recovery-stageb-p21-dice-tray` and
+  `refs/codex/recovery-stageb-p21-sync-checkpoint` and published to the PR.
+- **Register audit:** the 92 individual template rows in `TEMPLATE-CATALOG.md`
+  were compared with the completion register and focused tests. Three catalog
+  status labels had counted available automated functionality as partial only
+  because physical/slicer acceptance was still open. After reconciling those
+  labels, the exclusive states are 74 not started, 3 partial, 15
+  automated-validation complete and 0 in the other three classes. Reference
+  split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
+- **Current task:** finish and checkpoint X12 relative path-command support.
+  X03's shared licensed font path and X14's angle, optional fit report and
+  cable notch are already functionally covered and locally tested. Continue
+  with P21 theme geometry or another independent P1 gap; X10 STEP processing
+  has no local Blender/FreeCAD/Assimp runtime, and X08 real inference remains
+  unavailable. External acceptance stays separately open.
 - **Recent work:** T49 is published at c85be21: built-in simplification and
   every LOD report a bounded 96×96 orthographic raster IoU mismatch for valid
   principal-axis projections, with per-view and max/mean error. UI summaries
