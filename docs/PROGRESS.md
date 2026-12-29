@@ -3,13 +3,14 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  P22 source `d4eac79` and docs checkpoint `83640ce` are published. P22 source is protected by
+  Published and synchronized head is `51aedaf`; P22 source `d4eac79`, P21
+  source `2ef02a9`, and their docs checkpoints `83640ce` and `add6988` are
+  published. P22 source is protected by
   `refs/codex/recovery-stageb-p22-token-maker` and
   `refs/codex/recovery-stageb-x10-step-checkpoint`. P21 source commit
   `2ef02a9` is protected by `refs/codex/recovery-stageb-p21-motif-composition`;
-  docs checkpoint `add6988` is published, and local `codex/meshory-development`
-  is synchronized with origin at that commit. PR #1 remains open, draft and
-  unmerged at `add6988`. Windows validation run `52532097858` and
+  docs checkpoint `add6988` is published. PR #1 remains open, draft and
+  unmerged at `51aedaf`. Windows validation run `52532097858` and
   Dependency audit run `52532097933` passed for P22 head `533b5bc`.
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
@@ -27,22 +28,22 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest increment:** P21 deterministic descriptions can now compose up to
-  two recognized shallow wall motifs. The service rejects prompts matching
-  three or more families and reports each selected motif. Unrestricted prompt
-  sculpting remains incomplete.
-- **Latest validation:** focused P21 theme/label service tests passed 6/6
-  (190 deselected, 21.08s), including byte-identical STL output and 3MF route
-  packaging. Full JavaScript passed 177/177; `npm run build` and Python
-  compileall passed. The build retains existing OCCT externalization and
-  large-chunk warnings. The full locked Cargo suite at the preceding P22
-  increment passed 235 unit tests (8 ignored) plus 1 event-bus integration
-  test.
-- **Current task:** expand X10 profile/comparison capabilities on top of its
-  validated local geometry paths. X14 and X03 already have automated
-  validation; X08 real inference remains environment-dependent.
-- **Next major tasks:** expand X10 profile and comparison capabilities with
-  existing validated geometry engines, then continue remaining Stage B work.
+- **Latest increment:** X10 now estimates one to four circular STEP through-bores
+  across both end checks and five interior Z sections, reports centers and
+  per-bore diameter/axis/wall measurements, and rejects detected size mismatches.
+  Ambiguous, non-circular and section-changing geometry remains unverified.
+- **Latest validation:** focused X10 STEP selection passed 4/4 (194 deselected,
+  13.42s), including the locked single-bore STEP fixture and a maximum-four-bore
+  synthetic Manifold section fixture. Focused workspace tests passed 25/25 and
+  `npm run build` passed with existing OCCT externalization and large-chunk
+  warnings. The complete service suite passed 198/198 in 478.09s before the
+  final stable-output-order correction; the final X10 selection passed again.
+- **Current task:** record and publish the validated X10 increment, then
+  continue the highest-priority unblocked Stage B requirement. X14 and X03
+  already have automated validation; X08 real inference remains
+  environment-dependent.
+- **Next major tasks:** improve STEP profile interpretation beyond aligned
+  circular bores, then continue remaining shared engines and templates.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

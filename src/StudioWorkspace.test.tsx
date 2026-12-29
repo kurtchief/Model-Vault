@@ -124,11 +124,15 @@ describe('Studio workspace',()=>{
   const step=spacerProfileHelp(false,true);
   expect(step).toContain('across five Z sections');
   expect(step).toContain('bore fit remains unchecked');
+  expect(step).toContain('One to four circular through-bores');
   expect(spacerFitSummary({profile_step_sha256:'a'.repeat(64),overall_envelope_mm:[12,12,8]}))
    .toContain('bore fit not checked from tessellation');
   expect(spacerFitSummary({profile_step_sha256:'b'.repeat(64),overall_envelope_mm:[80,80,100],
    bore_check:'measured_from_tessellation_at_five_sections',bore_diameter_mm:20.96,
    radial_wall_mm:9.44,bore_section_count:5})).toContain('tessellated estimate; use a test print');
+  expect(spacerFitSummary({profile_step_sha256:'c'.repeat(64),overall_envelope_mm:[80,80,100],
+   bore_check:'measured_from_tessellation_at_five_sections',bore_count:2,bore_diameter_mm:10.48,
+   radial_wall_mm:8.2,bore_section_count:5})).toContain('2 bores about 10.48 mm each');
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

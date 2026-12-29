@@ -7,6 +7,7 @@ import struct
 import subprocess
 import tempfile
 import time
+from itertools import permutations
 from pathlib import Path
 
 import manifold3d
@@ -140,75 +141,154 @@ def _point_segment_distance(point, start, end):
     return math.hypot(point[0] - closest[0], point[1] - closest[1])
 
 
+def _step_section_profile(contours, cancelled):
+    """Return one bounded outer contour and one to four circular holes."""
+    outers = []
+    holes = []
+    for index, contour in enumerate(contours):
+        if index % 8 == 0 and cancelled():
+            raise Cancelled()
+        area = _signed_area(contour)
+        if area > 0:
+            if len(contour) > MAX_SECTION_POINTS:
+                return None
+            outers.append(contour)
+        elif area < 0:
+            if len(contour) > MAX_SECTION_POINTS:
+                return None
+            circle = _circle_from_contour(contour)
+            if circle is None:
+                return None
+            holes.append(circle)
+        else:
+            return None
+    if len(outers) != 1 or not 1 <= len(holes) <= 4:
+        return None
+    return outers[0], holes
+
+
+def _match_section_holes(reference, candidates):
+    """Assign contours to reference bores without relying on slicer ordering."""
+    if len(reference) != len(candidates):
+        return None
+    assignments = []
+    for candidate_order in permutations(candidates):
+        cost = sum((left[0] - right[0]) ** 2 + (left[1] - right[1]) ** 2
+                   for left, right in zip(reference, candidate_order))
+        assignments.append((cost, candidate_order))
+    assignments.sort(key=lambda assignment: assignment[0])
+    if len(assignments) > 1 and assignments[1][0] - assignments[0][0] <= 1e-10:
+        return None
+    return assignments[0][1]
+
+
 def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
                        target_bore, cancelled):
-    """Sample a unique circular through-bore at five interior Z sections.
+    """Sample one to four circular through-bores at five interior Z sections.
 
     The result is an estimate from the tessellated mesh, not analytic CAD
-    geometry. Ambiguous, tilted, tapered or non-circular sections remain
-    explicitly unverified.
+    geometry. Ambiguous, tilted, tapered, non-circular or changing sections
+    remain explicitly unverified.
     """
     height = bounds[5] - bounds[2]
     samples = []
+    end_bore_count = None
     for fraction in (0.02, 0.98):
         if cancelled():
             raise Cancelled()
-        end_contours = solid.slice(bounds[2] + height * fraction).to_polygons()
-        if sum(1 for contour in end_contours if _signed_area(contour) < 0) != 1:
+        profile = _step_section_profile(
+            solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
+        if profile is None:
             return None
+        if end_bore_count is not None and len(profile[1]) != end_bore_count:
+            return None
+        end_bore_count = len(profile[1])
+    reference = None
     for fraction in (0.2, 0.35, 0.5, 0.65, 0.8):
         if cancelled():
             raise Cancelled()
-        contours = solid.slice(bounds[2] + height * fraction).to_polygons()
-        holes = [contour for contour in contours if _signed_area(contour) < 0]
-        outers = [contour for contour in contours if _signed_area(contour) > 0]
-        if len(holes) != 1 or len(outers) != 1:
+        profile = _step_section_profile(
+            solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
+        if profile is None:
             return None
-        circle = _circle_from_contour(holes[0])
-        if circle is None or len(holes[0]) > MAX_SECTION_POINTS:
+        outer, holes = profile
+        if len(holes) != end_bore_count:
             return None
-        outer = outers[0]
-        if len(outer) > MAX_SECTION_POINTS:
-            return None
-        wall = math.inf
-        for points, boundary in ((holes[0], outer), (outer, holes[0])):
-            for point_index, point in enumerate(points):
-                if point_index % 64 == 0 and cancelled():
-                    raise Cancelled()
-                for index in range(len(boundary)):
-                    wall = min(wall, _point_segment_distance(
-                        point, boundary[index], boundary[(index + 1) % len(boundary)]))
-        samples.append((circle[0], circle[1], circle[2], circle[3], wall))
+        if reference is None:
+            holes.sort(key=lambda circle: (round(circle[0], 6), round(circle[1], 6)))
+            reference = holes
+            matched_holes = holes
+        else:
+            matched_holes = _match_section_holes(reference, holes)
+            if matched_holes is None:
+                return None
 
-    centers = [(sample[0], sample[1]) for sample in samples]
-    mean_center = (sum(point[0] for point in centers) / len(centers),
-                   sum(point[1] for point in centers) / len(centers))
-    axis_shift = max(math.hypot(point[0] - mean_center[0], point[1] - mean_center[1])
-                     for point in centers) * radial_scale
-    diameters = [2 * sample[2] * radial_scale for sample in samples]
-    diameter = sum(diameters) / len(diameters)
-    diameter_spread = max(diameters) - min(diameters)
+        walls = []
+        for index, circle in enumerate(matched_holes):
+            if index % 2 == 0 and cancelled():
+                raise Cancelled()
+            x, y, radius, _ = circle
+            outer_wall = min(
+                _point_segment_distance((x, y), outer[edge], outer[(edge + 1) % len(outer)])
+                for edge in range(len(outer))
+            ) - radius
+            walls.append(outer_wall)
+        for index, circle in enumerate(matched_holes):
+            for other_index in range(index + 1, len(matched_holes)):
+                other = matched_holes[other_index]
+                inter_bore_wall = (math.dist(circle[:2], other[:2])
+                                   - circle[2] - other[2]) / 2
+                walls[index] = min(walls[index], inter_bore_wall)
+                walls[other_index] = min(walls[other_index], inter_bore_wall)
+        samples.append((matched_holes, walls))
+
+    measurements = []
     center_tolerance = max(0.15, target_bore * 0.005)
-    if axis_shift > 0.2 or diameter_spread > center_tolerance:
-        return None
-    if abs(diameter - target_bore) > center_tolerance:
-        raise ValueError(
-            f"STEP bore measures about {diameter:.3f} mm after scaling; "
-            f"requested bore is {target_bore:.3f} mm (tolerance {center_tolerance:.3f} mm)"
-        )
-    radial_wall = min(sample[4] for sample in samples) * radial_scale
-    if radial_wall < 0.8:
-        raise ValueError("STEP profile leaves less than 0.8 mm radial wall around its bore")
+    for bore_index in range(len(reference)):
+        circles = [section[0][bore_index] for section in samples]
+        centers = [(circle[0], circle[1]) for circle in circles]
+        mean_center = (sum(point[0] for point in centers) / len(centers),
+                       sum(point[1] for point in centers) / len(centers))
+        axis_shift = max(math.dist(point, mean_center) for point in centers) * radial_scale
+        diameters = [2 * circle[2] * radial_scale for circle in circles]
+        diameter = sum(diameters) / len(diameters)
+        diameter_spread = max(diameters) - min(diameters)
+        if axis_shift > 0.2 or diameter_spread > center_tolerance:
+            return None
+        if abs(diameter - target_bore) > center_tolerance:
+            raise ValueError(
+                f"STEP bore {bore_index + 1} measures about {diameter:.3f} mm after scaling; "
+                f"requested bore is {target_bore:.3f} mm (tolerance {center_tolerance:.3f} mm)"
+            )
+        radial_wall = min(section[1][bore_index] for section in samples) * radial_scale
+        if radial_wall < 0.8:
+            raise ValueError("STEP profile leaves less than 0.8 mm material between bores or at its outer wall")
+        measurements.append({
+            "bore_diameter_mm": diameter,
+            "bore_center_mm": [(mean_center[0] - center_x) * radial_scale,
+                                (mean_center[1] - center_y) * radial_scale],
+            "bore_diameter_spread_mm": diameter_spread,
+            "bore_axis_shift_mm": axis_shift,
+            "radial_wall_mm": radial_wall,
+        })
+
+    diameters = [measurement["bore_diameter_mm"] for measurement in measurements]
+    centers = [measurement["bore_center_mm"] for measurement in measurements]
     return {
         "bore_check": "measured_from_tessellation_at_five_sections",
-        "bore_diameter_mm": diameter,
-        "radial_wall_mm": radial_wall,
-        "bore_center_mm": [(mean_center[0] - center_x) * radial_scale,
-                            (mean_center[1] - center_y) * radial_scale],
+        "bore_count": len(measurements),
+        "bore_diameter_mm": sum(diameters) / len(diameters),
+        "bore_diameters_mm": diameters,
+        "bore_center_mm": centers[0] if len(centers) == 1 else None,
+        "bore_centers_mm": centers,
+        "bore_measurements": measurements,
+        "radial_wall_mm": min(measurement["radial_wall_mm"] for measurement in measurements),
         "bore_section_count": len(samples),
         "bore_end_openings_checked": 2,
-        "bore_diameter_spread_mm": diameter_spread,
-        "bore_axis_shift_mm": axis_shift,
+        "bore_diameter_spread_mm": max(
+            measurement["bore_diameter_spread_mm"] for measurement in measurements),
+        "bore_axis_shift_mm": max(
+            measurement["bore_axis_shift_mm"] for measurement in measurements),
     }
 
 

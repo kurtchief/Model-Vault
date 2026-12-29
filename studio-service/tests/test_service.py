@@ -5105,6 +5105,47 @@ def test_step_spacer_measures_a_single_circular_bore_across_z_sections(tmp_path)
         assert "requested bore is" in failed["error"]
 
 
+def test_step_spacer_measures_multiple_circular_bores_in_manifold_sections():
+    import manifold3d
+    from meshory.step_spacer import _measure_step_bore
+
+    shell = manifold3d.Manifold.cylinder(20, 40, circular_segments=96)
+    cutters = [
+        manifold3d.Manifold.cylinder(20.2, 5.24, circular_segments=48)
+        .translate((center_x, center_y, -0.1))
+        for center_x, center_y in ((15, 15), (-15, -15), (15, -15), (-15, 15))
+    ]
+    solid = manifold3d.Manifold.batch_boolean(
+        (shell, *cutters), manifold3d.OpType.Subtract)
+    assert solid.status() == manifold3d.Error.NoError
+
+    fit = _measure_step_bore(
+        solid, solid.bounding_box(), 0, 0, 1, 10.48, lambda: False)
+
+    assert fit is not None
+    assert fit["bore_count"] == 4
+    assert fit["bore_diameters_mm"] == pytest.approx([10.48] * 4, abs=0.15)
+    rounded_centers = [
+        tuple(round(float(value), 6) for value in center)
+        for center in fit["bore_centers_mm"]]
+    assert rounded_centers == sorted(rounded_centers)
+    assert sorted(tuple(round(value, 1) for value in center)
+                  for center in rounded_centers) == [(-15, -15), (-15, 15), (15, -15), (15, 15)]
+    assert fit["bore_check"] == "measured_from_tessellation_at_five_sections"
+    assert fit["bore_section_count"] == 5
+    assert fit["bore_end_openings_checked"] == 2
+    assert fit["radial_wall_mm"] > 0.8
+    assert all(measurement["radial_wall_mm"] > 0.8
+               for measurement in fit["bore_measurements"])
+
+
+def test_step_spacer_rejects_ambiguous_hole_matching():
+    from meshory.step_spacer import _match_section_holes
+
+    duplicate_centers = [(0, 0, 1, 0), (0, 0, 1, 0)]
+    assert _match_section_holes(duplicate_centers, duplicate_centers) is None
+
+
 def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,

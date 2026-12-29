@@ -4538,3 +4538,48 @@ fetch and safe outgoing diff/credential-marker review are required before
 publication. User-owned artifacts/ and `.pytest-tmp/`, along with all existing
 pytest directories, remain unchanged and unstaged. The earlier GitHub
 `create_blob` denial was not retried.
+
+## Stage B X10 multi-bore STEP measurements — 2026-12-29
+
+X10 now measures one to four circular through-bores from the bounded STEP
+mesh. The service requires the same bore count at both near-end checks and all
+five interior Z sections, matches section contours without depending on their
+returned order, and reports per-bore diameter, center, axis shift and the
+minimum outer or between-bore wall. Detected nominal-size mismatches reject.
+Ambiguous assignments, non-circular/tapered profiles and changed section
+counts remain explicitly unverified. STEP measurements remain tessellation
+estimates, and X10 remains partial pending broader profile interpretation and
+real-part, slicer and physical-fit acceptance.
+
+Validation evidence:
+
+- Complete Studio service suite passed 198/198 in 478.09s before the final
+  stable-order correction and four-bore fixture refinement.
+- The final focused STEP selection passed 4/4 (194 deselected, 13.42s),
+  covering the locked single-bore STEP fixture, a maximum-four-bore synthetic
+  Manifold section fixture, mismatch rejection and ambiguous contour matching.
+  An initial four-bore assertion exposed unstable ordering among nearly equal
+  X coordinates; output ordering now rounds centers to six decimal places
+  before sorting, and the final assertion also checks measured geometry without
+  depending on raw contour order.
+- Focused `src/StudioWorkspace.test.tsx` passed 25/25. `npm run build` passed;
+  Vite retained the existing OCCT browser-externalization and large-chunk
+  warnings. Rust files were unchanged.
+- `git diff --check` passed. A common credential-marker scan remains part of
+  the pre-publication review.
+
+Outgoing tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/SYNC-REVIEW.md
+    docs/TEMPLATE-CATALOG.md
+    src/StudioWorkspace.test.tsx
+    src/StudioWorkspace.tsx
+    studio-service/meshory/step_spacer.py
+    studio-service/tests/test_service.py
+
+The source commit and publication review are pending. User-owned
+`artifacts/`, `.pytest-tmp/`, and all prior pytest directories remain
+untouched and unstaged. The earlier GitHub `create_blob` denial was not retried.
