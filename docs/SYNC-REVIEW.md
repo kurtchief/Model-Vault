@@ -3117,3 +3117,59 @@ Complete outgoing tracked-path inventory against the last verified remote:
 
 This includes the progress and sync checkpoint itself. No untracked output is
 in the outgoing set.
+
+## B5-T24 OBJ↔PLY cross-conversion — 2026-12-28
+
+The local T24/E07 increment adds authenticated durable OBJ→binary PLY and
+ASCII/binary PLY→OBJ conversions. Each direction composes existing bounded
+format validators and exporters through a temporary binary STL inside a
+private temporary directory that is removed on success, failure or
+cancellation. Inputs remain unchanged; the result reports the original source
+SHA-256, output dimensions and the attributes omitted by the geometry-only
+conversion. Convex polygons are triangulated and normals are recomputed.
+Materials, texture coordinates, groups and non-XYZ PLY properties are not
+preserved. The Processing Center now exposes the new actions and also exposes
+the existing OBJ→STL service operation.
+
+Automated validation:
+
+- OBJ↔PLY API regression passed 1/1; the test checks deterministic hashes,
+  triangle/vertex counts, source preservation, conversion-loss reporting,
+  cancellation cleanup and transform rejection.
+- Full Studio service suite passed 267/267 in 398.52s using a fresh pytest
+  temp base within the workspace.
+- Vitest passed 164/164; npm build passed with existing OCCT externalization
+  and chunk-size warnings; IPC/CSP passed (179 registered commands, 152
+  literal frontend commands, 214 literal payloads and 26 typed-helper
+  payloads, with no unresolved dynamic calls).
+- Cargo formatting passed; the focused Rust operation and source-extension
+  test passed 1/1. Full Cargo suite was not rerun for this increment.
+- The default pytest temp path outside the workspace produced nine WinError 3
+  artifact-rename failures in one full run. A previously failing ComfyUI
+  upload test passed with workspace-local pytest temp, and the full suite
+  passed on the same workspace-local approach.
+
+T24 remains partial: support is limited to the existing bounded OBJ and PLY
+subsets; material/texture/non-XYZ attribute preservation, additional schemas,
+GLB conversion and external DCC interoperability remain open.
+This increment is tested and pending fast-forward publication. The outgoing
+tracked inventory excludes user-owned artifacts/ and task-local .pytest-tmp/.
+
+Outgoing tracked-path inventory for the local T24 increment:
+
+- docs/AI-STUDIO-REQUIREMENTS.md
+- docs/MESH-PROCESSING-ENGINES.md
+- docs/PROGRESS.md
+- docs/STAGE-B-COMPLETION.md
+- docs/SYNC-REVIEW.md
+- docs/studio-api.md
+- src-tauri/src/studio.rs
+- src/StudioWorkspace.tsx
+- studio-service/meshory/api.py
+- studio-service/meshory/mesh_convert.py
+- studio-service/meshory/queue.py
+- studio-service/tests/test_service.py
+
+Generated pytest data remains in the excluded task-local .pytest-tmp directory;
+user artifacts remain excluded. Nothing from either untracked directory is
+part of this inventory.

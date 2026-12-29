@@ -1773,6 +1773,71 @@ def test_obj_to_stl_conversion_handles_relative_indices_and_rejects_bad_faces(tm
     assert not cancelled_output.exists()
 
 
+def test_obj_ply_cross_conversions_are_deterministic_bounded_and_report_losses(tmp_path):
+    original = (b"# synthetic OBJ with material and UV metadata\n"
+                b"o square\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                b"vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\n"
+                b"usemtl red\nf -4/-4/1 -3/-3/1 -2/-2/1 -1/-1/1\n")
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        obj_digest = upload(client, original)
+        operations = client.get("/v1/health", headers=AUTH).json()["operations"]
+        assert "obj_to_ply" in operations and "ply_to_obj" in operations
+        ply_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"obj_to_ply", "sha256":obj_digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["format"] == "ply" and result["triangles"] == 2
+            assert result["source_sha256"] == obj_digest and not result["lossless"]
+            assert len(result["losses"]) == 2 and "materials" in result["losses"][0]
+            ply_hashes.append(result["sha256"])
+            ply_bytes = client.get("/v1/artifacts/" + result["sha256"],
+                                   headers=AUTH).content
+            assert b"format binary_little_endian 1.0\n" in ply_bytes
+            assert result["output_bytes"] == len(ply_bytes)
+        assert ply_hashes[0] == ply_hashes[1]
+        assert client.get("/v1/artifacts/" + obj_digest, headers=AUTH).content == original
+        assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation":"obj_to_ply", "sha256":obj_digest,
+                                 "translation":[1, 0, 0]}).status_code == 422
+
+        ply_digest = ply_hashes[0]
+        obj_hashes = []
+        for _ in range(2):
+            response = client.post("/v1/jobs", headers=AUTH,
+                                   json={"operation":"ply_to_obj", "sha256":ply_digest})
+            job = wait_for(client, response.json()["id"])
+            assert job["status"] == "completed", job["error"]
+            result = job["result"]
+            assert result["format"] == "obj" and result["triangles"] == 2
+            assert result["vertices"] == 4 and result["source_sha256"] == ply_digest
+            assert not result["lossless"] and "PLY properties" in result["losses"][0]
+            obj_hashes.append(result["sha256"])
+            output = client.get("/v1/artifacts/" + result["sha256"],
+                                headers=AUTH).content.decode("ascii")
+            assert output.count("\nv ") == 4 and output.count("\nf ") == 2
+        assert obj_hashes[0] == obj_hashes[1]
+        assert client.get("/v1/artifacts/" + ply_digest, headers=AUTH).content == ply_bytes
+
+    from meshory.mesh_convert import obj_to_ply, ply_to_obj
+    direct_obj = tmp_path / "cancelled-source.obj"
+    direct_obj.write_bytes(original)
+    cancelled_ply = tmp_path / "cancelled-output.ply"
+    with pytest.raises(Cancelled):
+        obj_to_ply(direct_obj, cancelled_ply, lambda _: None, lambda: True)
+    assert not cancelled_ply.exists()
+
+    direct_ply = tmp_path / "cancelled-source.ply"
+    direct_ply.write_bytes(ply_bytes)
+    cancelled_obj = tmp_path / "cancelled-output.obj"
+    with pytest.raises(Cancelled):
+        ply_to_obj(direct_ply, cancelled_obj, lambda _: None, lambda: True)
+    assert not cancelled_obj.exists()
+    assert not list(tmp_path.glob("meshory-convert-*"))
+
+
 def test_glb_batch_compression_is_deterministic_and_retains_partial_failures(tmp_path):
     import zipfile
 

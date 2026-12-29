@@ -3,6 +3,7 @@
 import hashlib
 import math
 import struct
+import tempfile
 from pathlib import Path
 
 from .mesh import Cancelled, process_stl
@@ -718,3 +719,59 @@ def _ascii_ply_to_stl(source: Path, destination: Path, size: int,
     return {"format": "stl", "source_encoding": "ascii", "triangles": len(triangles),
             "vertices": vertex_element["count"], "input_bytes": size,
             "output_bytes": destination.stat().st_size, "source_sha256": digest.hexdigest()}
+
+
+def obj_to_ply(source: Path, destination: Path, progress, cancelled) -> dict:
+    """Convert supported OBJ geometry to binary PLY through checked binary STL."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="meshory-convert-", dir=destination.parent) as scratch:
+            intermediate = Path(scratch) / "validated.stl"
+            obj_result = obj_to_stl(
+                source, intermediate, lambda value: progress(value * 0.55), cancelled)
+            ply_result = stl_to_ply(
+                intermediate, destination, lambda value: progress(0.55 + value * 0.45),
+                cancelled)
+            if cancelled():
+                raise Cancelled()
+            progress(1.0)
+            return {
+                **ply_result,
+                "format": "ply",
+                "source_sha256": obj_result["source_sha256"],
+                "lossless": False,
+                "losses": [
+                    "OBJ object/group names, texture coordinates, normals and materials are not preserved",
+                    "Supported convex polygons are triangulated; vertex normals are recomputed",
+                ],
+            }
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
+
+
+def ply_to_obj(source: Path, destination: Path, progress, cancelled) -> dict:
+    """Convert supported ASCII/binary PLY geometry to OBJ through checked STL."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="meshory-convert-", dir=destination.parent) as scratch:
+            intermediate = Path(scratch) / "validated.stl"
+            ply_result = ply_to_stl(
+                source, intermediate, lambda value: progress(value * 0.55), cancelled)
+            obj_result = stl_to_obj(
+                intermediate, destination, lambda value: progress(0.55 + value * 0.45),
+                cancelled)
+            if cancelled():
+                raise Cancelled()
+            progress(1.0)
+            return {
+                **obj_result,
+                "format": "obj",
+                "source_sha256": ply_result["source_sha256"],
+                "lossless": False,
+                "losses": [
+                    "PLY properties beyond XYZ coordinates and face vertex indices are not preserved",
+                    "Supported convex polygons are triangulated; vertex normals are recomputed",
+                ],
+            }
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise

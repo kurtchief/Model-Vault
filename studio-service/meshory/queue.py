@@ -31,7 +31,8 @@ from .segmentation import split_stl
 from .mesh_archive import compress_stl
 from .glb_batch import compress_glb_batch
 from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
-                           stl_to_obj, stl_to_ply, ply_to_stl)
+                           obj_to_ply, ply_to_obj, stl_to_obj, stl_to_ply,
+                           ply_to_stl)
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
 from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
 from .blender_adapter import run_blender_operation
@@ -833,6 +834,10 @@ class Queue:
                 result = stl_to_ply(source, temp, progress, cancelled)
             elif request["operation"] == "ply_to_stl":
                 result = ply_to_stl(source, temp, progress, cancelled)
+            elif request["operation"] == "obj_to_ply":
+                result = obj_to_ply(source, temp, progress, cancelled)
+            elif request["operation"] == "ply_to_obj":
+                result = ply_to_obj(source, temp, progress, cancelled)
             elif request["operation"] == "simplify_stl":
                 result = simplify_stl(source, temp, request["target_triangles"], progress, cancelled)
             elif request["operation"] == "compress_glb_batch":
@@ -901,7 +906,7 @@ class Queue:
             if request.get("output_format") == "3mf" and result.get("format") != "3mf":
                 result.update(stl_to_3mf(temp, converted, conversion_progress, cancelled))
                 os.replace(converted, temp)
-            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "photo_bust", "quad_remesh", "blender_mesh"):
+            if request["operation"] in ("transform_stl", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "obj_to_ply", "ply_to_obj", "simplify_stl", "split_stl", "create_print", "image_edit", "image_relief", "text_to_image", "image_inpaint", "image_transform", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "photo_bust", "quad_remesh", "blender_mesh"):
                 digest = hashlib.sha256()
                 with temp.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):

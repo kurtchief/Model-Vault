@@ -2,18 +2,15 @@
 
 ## Live checkpoint — 2026-12-28
 
-- **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`,
-  latest implementation `1f60158` (X10 multi-bore SVG profiles); validation
-  checkpoint `54c1e10`. The last verified
-  `origin/codex/meshory-development` is `9a25180`; three local commits
-  (`c034ac7`, `d2794ca`, `1f60158`) are ahead. A fresh fetch and publication
-  review are pending. PR #1 was last verified open, draft and unmerged at
-  `9a25180`. The earlier GitHub `create_blob` denial remains in force; that
-  route will not be retried. Untracked user `artifacts/` and task `.pytest-tmp/`
-  remain excluded and untouched.
+- **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
+  Remote and PR #1 head: ac677ef; PR remains open, draft and unmerged. The
+  five X08/X10 commits are synchronized. The tested T24 OBJ↔PLY increment is
+  local and pending publication. The earlier GitHub create_blob denial remains
+  in force and that route will not be retried. User artifacts/ and task
+  .pytest-tmp/ remain untracked and excluded from commits.
 - **Stage A:** 19/19 original functional packages complete (100% functional
-  implementation); provisional baseline remains protected. Production
-  acceptance is separately open.
+  implementation); provisional baseline is protected. Production acceptance
+  remains separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
   classifications are 75 Not started, 2 Partially implemented, 15 Automated
   validation complete, 0 Functionally complete without automated validation,
@@ -22,29 +19,28 @@
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
   11 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** full Studio service suite passed 266/266 in 431.56s.
-  After its run began, final X10 multi-bore focused service tests passed 2/2;
-  X08 photo-bust adapter/API tests passed 4/4. Vitest passed 164/164;
-  `npm run build` passed with existing OCCT browser externalization and
-  large-chunk warnings; `npm run check:ipc` passed (179 registered commands,
+- **Latest validation:** full Studio service suite passed 267/267 in 398.52s
+  using a fresh workspace-local pytest temp base. A prior default-temp run
+  reported nine WinError 3 artifact-renames under the sandbox's external
+  temp path; the same isolated test passed with the workspace-local path.
+  The new OBJ↔PLY service regression passed 1/1. Vitest passed 164/164;
+  npm run build passed with existing OCCT browser externalization and
+  large-chunk warnings; npm run check:ipc passed (179 registered commands,
   152 literal frontend commands, 214 literal payloads, 26 typed-helper
-  payloads, no unresolved dynamic calls). Cargo validation passed 229 Rust
-  tests plus one event-bus integration test; 8 environment/benchmark-gated
-  tests were ignored. `npm run cargo:fmt` and `git diff --check` passed.
-- **Current task:** X08 has an optional bounded local TripoSR route that
-  validates and fuses the generated bust with its dimensioned base, then
-  exports STL/3MF. Synthetic adapter and API tests pass; model-weight
-  provisioning, actual inference, slicer and physical acceptance are not
-  verified, so X08 remains partial. X10 accepts one outer SVG contour with
-  one to four matched circular bores, enforces wall/web limits and reports
-  centers and measured clearances. It remains partial pending STEP input and
-  physical fit. X03 licensed fonts and X14 phone-stand geometry remain at
-  their existing automated-validation status.
-- **Next tasks:** continue the P1 template register with a reusable software
-  capability that advances named consumers; then close remaining functional
-  gaps in partial templates and the shared processing/provider/workflow
-  engines. Keep real inference and target-device/slicer evidence separate.
-- **Cargo artifacts:** `src-tauri` and its only Cargo target directory total
+  payloads, no unresolved dynamic calls). Cargo formatting passed and the
+  targeted Rust operation/path test passed 1/1. Full Cargo suite was not rerun
+  for T24.
+- **Current task:** T24 and E07 now add deterministic OBJ↔PLY conversions via
+  the existing bounded OBJ/PLY-to-STL validators and STL exporters. The jobs
+  preserve input artifacts and source hashes, report dropped material,
+  texture-coordinate and non-XYZ PLY properties, and state that normals are
+  recomputed. Processing Center exposes OBJ↔STL/PLY and STL↔OBJ/PLY actions.
+  T24 remains partial pending broader schemas and interoperability.
+- **Next tasks:** advance another P1 partial through shared E07, starting with
+  mixed-format inputs for the bounded T20 batch-remesh workflow. Continue
+  remaining partial templates and provider/workflow engines; keep engine and
+  physical acceptance evidence separate.
+- **Cargo artifacts:** src-tauri and its only Cargo target directory total
   11.02 GiB before and after validation: debug 8.16 GiB, release 2.85 GiB,
   debug/incremental 0.94 GiB, debug/build 7.17 GiB, release/build 2.58 GiB,
   and release/bundle 0.02 GiB; other reported generated directories rounded
@@ -55,10 +51,13 @@
 - **Recovery:** X08 pipeline commits c034ac7 and d2794ca are covered by
   refs/codex/recovery-stageb-x08-photo-bust (pointing to d2794ca); X10
   multi-bore profile 1f60158 is protected at
-  refs/codex/recovery-stageb-x10-multibore. Existing X12, X14 and font
-  recovery refs remain intact.- **Blockers:** no provisioned TripoSR weights/worker inference or representative
+  refs/codex/recovery-stageb-x10-multibore. Docs checkpoints are protected at
+  refs/codex/recovery-stageb-x10-progress and
+  refs/codex/recovery-stageb-x10-sync-review. Existing X12, X14 and font
+  recovery refs remain intact.
+- **Blockers:** no provisioned TripoSR weights/worker inference or representative
   slicer/physical acceptance evidence is available here. X10 STEP conversion
-  and physical fit are also open. Windows installer, network-share,
+  and physical fit remain open. Windows installer, network-share,
   reparse-point, signing and low-space acceptance remain external gates.
   No user decision blocks local software work.
 

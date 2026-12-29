@@ -76,7 +76,7 @@ dimensions and preserves the source artifact.
 | `POST /v1/generation/triposr` | `sha256`, `device`, `resolution` and `seed` when the provider is available |
 
 An STL job includes `operation` and `sha256`. Supported operations are listed
-by the health endpoint. Workflow steps reference `$source` or an earlier
+by the health endpoint. Mesh conversion includes bounded STL↔OBJ/PLY and OBJ↔PLY subsets. Cross-format jobs report dropped attributes and recomputed normals; the original uploaded artifact remains unchanged. Workflow steps reference `$source` or an earlier
 transform by ID. An optional condition references an earlier analysis step and
 compares `triangles` or `degenerate_triangles` using `gt`, `lt` or `eq`.
 Skipped transforms pass their input through. Skipped analyses have no value.

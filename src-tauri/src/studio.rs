@@ -1161,7 +1161,7 @@ fn save_result(
     let canonical = parent.join(filename);
     let canonical_text = canonical.to_str().ok_or("Unsupported destination path")?;
     let tx = db.transaction().map_err(db_err)?;
-    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','photo_bust','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','photo_bust','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','compress_glb_batch','stl_to_obj','stl_to_ply','ply_to_stl','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
+    let linked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM studio_runs WHERE job_id=?1 AND source_sha256=?2 AND (source_asset_id IS NOT NULL OR operation IN ('image_to_3d','photo_bust','text_to_3d','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil')) AND operation IN ('transform_stl','workflow','image_to_3d','photo_bust','text_to_3d','smooth_stl','fill_triangle_holes','cluster_stl','orient_stl','compress_glb_batch','stl_to_obj','obj_to_stl','stl_to_ply','ply_to_stl','obj_to_ply','ply_to_obj','simplify_stl','create_print','image_relief','svg_extrude','cookie_cutter','raster_stencil'))", params![job_id,source_hash], |r| r.get(0)).map_err(db_err)?;
     if !linked {
         return Err("This job has no linked source".into());
     }
@@ -3101,8 +3101,11 @@ fn studio_operation_allowed(operation: &str) -> bool {
             | "compress_stl"
             | "compress_glb_batch"
             | "stl_to_obj"
+            | "obj_to_stl"
             | "stl_to_ply"
             | "ply_to_stl"
+            | "obj_to_ply"
+            | "ply_to_obj"
             | "simplify_stl"
             | "split_stl"
             | "quad_remesh"
@@ -3114,8 +3117,10 @@ fn studio_source_path_allowed(operation: &str, path: &str) -> bool {
     let lower_path = path.to_ascii_lowercase();
     if operation == "compress_glb_batch" {
         lower_path.ends_with(".glb") || lower_path.ends_with(".zip")
-    } else if operation == "ply_to_stl" {
+    } else if matches!(operation, "ply_to_stl" | "ply_to_obj") {
         lower_path.ends_with(".ply")
+    } else if matches!(operation, "obj_to_stl" | "obj_to_ply") {
+        lower_path.ends_with(".obj")
     } else {
         lower_path.ends_with(".stl")
     }
@@ -3131,8 +3136,11 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
             | "compress_stl"
             | "compress_glb_batch"
             | "stl_to_obj"
+            | "obj_to_stl"
             | "stl_to_ply"
             | "ply_to_stl"
+            | "obj_to_ply"
+            | "ply_to_obj"
             | "simplify_stl"
             | "split_stl"
             | "quad_remesh"
@@ -3458,15 +3466,21 @@ mod tests {
         assert!(studio_operation_allowed("compress_stl"));
         assert!(studio_operation_allowed("compress_glb_batch"));
         assert!(studio_operation_allowed("stl_to_obj"));
+        assert!(studio_operation_allowed("obj_to_stl"));
         assert!(studio_operation_allowed("stl_to_ply"));
         assert!(studio_operation_allowed("ply_to_stl"));
+        assert!(studio_operation_allowed("obj_to_ply"));
+        assert!(studio_operation_allowed("ply_to_obj"));
         assert!(studio_operation_allowed("simplify_stl"));
         assert!(studio_operation_forbids_transform("orient_stl"));
         assert!(studio_operation_forbids_transform("compress_stl"));
         assert!(studio_operation_forbids_transform("compress_glb_batch"));
         assert!(studio_operation_forbids_transform("stl_to_obj"));
+        assert!(studio_operation_forbids_transform("obj_to_stl"));
         assert!(studio_operation_forbids_transform("stl_to_ply"));
         assert!(studio_operation_forbids_transform("ply_to_stl"));
+        assert!(studio_operation_forbids_transform("obj_to_ply"));
+        assert!(studio_operation_forbids_transform("ply_to_obj"));
         assert!(studio_operation_forbids_transform("simplify_stl"));
         assert!(!studio_operation_allowed("arbitrary_operation"));
         assert!(studio_source_path_allowed("analyze_stl", "part.STL"));
@@ -3488,7 +3502,12 @@ mod tests {
             "part.zip.exe"
         ));
         assert!(studio_source_path_allowed("ply_to_stl", "mesh.PLY"));
+        assert!(studio_source_path_allowed("ply_to_obj", "mesh.PLY"));
+        assert!(studio_source_path_allowed("obj_to_stl", "mesh.OBJ"));
+        assert!(studio_source_path_allowed("obj_to_ply", "mesh.OBJ"));
         assert!(!studio_source_path_allowed("analyze_stl", "mesh.ply"));
+        assert!(!studio_source_path_allowed("obj_to_ply", "mesh.ply"));
+        assert!(!studio_source_path_allowed("ply_to_obj", "mesh.obj"));
     }
 
     #[test]
