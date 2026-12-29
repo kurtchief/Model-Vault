@@ -98,7 +98,7 @@ def _parse_declarations(text):
             raise ValueError("Invalid inline SVG CSS declaration")
         key, value = (part.strip() for part in declaration.split(":", 1))
         if key not in ("fill", "fill-rule", "stroke", "stroke-width",
-                       "stroke-linecap") or not value or key in properties:
+                       "stroke-linecap", "stroke-dasharray") or not value or key in properties:
             raise ValueError("Unsupported or duplicate SVG CSS declaration")
         if "url(" in value.lower() or "!important" in value.lower():
             raise ValueError("Unsupported SVG CSS value")
@@ -134,7 +134,8 @@ def _class_styles(root):
 
 def _paint_properties(element, inherited, class_styles):
     properties = dict(inherited or {})
-    paint_attributes = ("fill", "fill-rule", "stroke", "stroke-width", "stroke-linecap")
+    paint_attributes = ("fill", "fill-rule", "stroke", "stroke-width",
+                        "stroke-linecap", "stroke-dasharray")
     for name in paint_attributes:
         if name in element.attrib:
             properties[name] = element.attrib[name]
@@ -160,6 +161,96 @@ def _paint_properties(element, inherited, class_styles):
     if properties.get("fill-rule", "nonzero") not in ("nonzero", "evenodd"):
         raise ValueError("Unsupported SVG fill rule")
     return properties
+
+
+def _stroke_dash_pattern(value):
+    if value.strip().lower() == "none":
+        return None
+    text = value.strip()
+    if (not text or text.startswith(",") or text.endswith(",")
+            or re.search(r",\s*,", text)):
+        raise ValueError("SVG dash array must contain bounded length values")
+    parts = re.split(r"[\s,]+", text)
+    if not 1 <= len(parts) <= 16:
+        raise ValueError("SVG dash array must contain 1 to 16 values")
+    values = [length(part) for part in parts]
+    if any(not 1e-6 <= item <= 1000 for item in values):
+        raise ValueError("SVG dash lengths must be greater than 0 and at most 1000")
+    if sum(values) > 4000:
+        raise ValueError("SVG dash pattern exceeds its length limit")
+    if len(values) % 2:
+        values *= 2
+    return tuple(values)
+
+
+def _line_stroke_contour(x1, y1, x2, y2, stroke_width, cap):
+    delta_x, delta_y = x2 - x1, y2 - y1
+    line_length = math.hypot(delta_x, delta_y)
+    if line_length == 0:
+        raise ValueError("SVG dash produced a zero-length line segment")
+    radius = stroke_width / 2
+    unit_x, unit_y = delta_x / line_length, delta_y / line_length
+    normal_x, normal_y = -unit_y * radius, unit_x * radius
+    if cap == "square":
+        x1 -= unit_x * radius
+        y1 -= unit_y * radius
+        x2 += unit_x * radius
+        y2 += unit_y * radius
+    if cap == "round":
+        angle = math.atan2(delta_y, delta_x)
+        points = [(x1 + normal_x, y1 + normal_y),
+                  (x2 + normal_x, y2 + normal_y)]
+        points.extend((x2 + radius * math.cos(angle + math.pi / 2 - math.pi * step / 8),
+                       y2 + radius * math.sin(angle + math.pi / 2 - math.pi * step / 8))
+                      for step in range(1, 9))
+        points.append((x1 - normal_x, y1 - normal_y))
+        points.extend((x1 + radius * math.cos(angle - math.pi / 2 - math.pi * step / 8),
+                       y1 + radius * math.sin(angle - math.pi / 2 - math.pi * step / 8))
+                      for step in range(1, 9))
+        points[-1] = points[0]
+        points.pop()
+        return points
+    # Butt and square caps share one bounded closed quadrilateral.
+    return [(x1 + normal_x, y1 + normal_y),
+            (x2 + normal_x, y2 + normal_y),
+            (x2 - normal_x, y2 - normal_y),
+            (x1 - normal_x, y1 - normal_y)]
+
+
+def _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap, dash_pattern):
+    delta_x, delta_y = x2 - x1, y2 - y1
+    line_length = math.hypot(delta_x, delta_y)
+    if line_length == 0:
+        raise ValueError("SVG lines must have two distinct endpoints")
+    if (dash_pattern is not None and cap != "butt"
+            and any(gap <= stroke_width for gap in dash_pattern[1::2])):
+        raise ValueError("SVG dash gaps must exceed stroke width for square or round caps")
+    if dash_pattern is None:
+        intervals = [(0.0, line_length)]
+    else:
+        intervals = []
+        position = 0.0
+        pattern_index = 0
+        steps = 0
+        while position < line_length:
+            interval = dash_pattern[pattern_index]
+            next_position = min(line_length, position + interval)
+            if next_position <= position:
+                raise ValueError("SVG dash pattern cannot advance across this line")
+            if pattern_index % 2 == 0:
+                intervals.append((position, next_position))
+                if len(intervals) > 16:
+                    raise ValueError("SVG dash pattern exceeds the 16-contour limit")
+            position = next_position
+            pattern_index = (pattern_index + 1) % len(dash_pattern)
+            steps += 1
+            if steps > 512:
+                raise ValueError("SVG dash pattern exceeds the bounded work limit")
+    unit_x, unit_y = delta_x / line_length, delta_y / line_length
+    return [_line_stroke_contour(x1 + unit_x * start, y1 + unit_y * start,
+                                 x1 + unit_x * end, y1 + unit_y * end,
+                                 stroke_width, cap)
+            for start, end in intervals]
 
 
 def _transform_arguments(text):
@@ -330,8 +421,8 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
     allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform"}
     if shape.tag in ("line", NS + "line"):
         allowed = {"id", "class", "x1", "y1", "x2", "y2", "stroke",
-                   "stroke-width", "stroke-linecap", "transform", "fill",
-                   "fill-rule", "style"}
+                   "stroke-width", "stroke-linecap", "stroke-dasharray",
+                   "transform", "fill", "fill-rule", "style"}
     elif shape.tag in ("rect", NS + "rect"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y", "width", "height", "rx", "ry", "transform"}
     elif shape.tag in ("circle", NS + "circle"):
@@ -344,7 +435,8 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
             and paint.get("fill", "black").strip().lower() == "none"):
         raise ValueError("SVG filled shapes require a visible fill")
     if (shape.tag not in ("line", NS + "line")
-            and any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap"))):
+            and any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
+                                               "stroke-dasharray"))):
         raise ValueError("SVG stroke styling is only supported for line elements")
     if shape.tag in ("line", NS + "line"):
         stroke = paint.get("stroke", "").strip().lower()
@@ -358,39 +450,16 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
                                      unit_context, "x")
         if not 0 < stroke_width <= 500:
             raise ValueError("SVG line stroke width must be greater than zero and at most 500")
-        delta_x, delta_y = x2 - x1, y2 - y1
-        line_length = math.hypot(delta_x, delta_y)
-        if line_length == 0:
-            raise ValueError("SVG lines must have two distinct endpoints")
         cap = paint.get("stroke-linecap", "butt").strip().lower()
         if cap not in ("butt", "square", "round"):
             raise ValueError("SVG line cap must be butt, square or round")
-        radius = stroke_width / 2
-        unit_x, unit_y = delta_x / line_length, delta_y / line_length
-        normal_x, normal_y = -unit_y * radius, unit_x * radius
-        if cap == "square":
-            x1 -= unit_x * radius
-            y1 -= unit_y * radius
-            x2 += unit_x * radius
-            y2 += unit_y * radius
-        if cap == "round":
-            angle = math.atan2(delta_y, delta_x)
-            points = [(x1 + normal_x, y1 + normal_y),
-                      (x2 + normal_x, y2 + normal_y)]
-            points.extend((x2 + radius * math.cos(angle + math.pi / 2 - math.pi * step / 8),
-                           y2 + radius * math.sin(angle + math.pi / 2 - math.pi * step / 8))
-                          for step in range(1, 9))
-            points.append((x1 - normal_x, y1 - normal_y))
-            points.extend((x1 + radius * math.cos(angle - math.pi / 2 - math.pi * step / 8),
-                           y1 + radius * math.sin(angle - math.pi / 2 - math.pi * step / 8))
-                          for step in range(1, 9))
-            points[-1] = points[0]
-        else:
-            # Butt and square caps share one bounded closed quadrilateral.
-            points = [(x1 + normal_x, y1 + normal_y),
-                      (x2 + normal_x, y2 + normal_y),
-                      (x2 - normal_x, y2 - normal_y),
-                      (x1 - normal_x, y1 - normal_y)]
+        dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"))
+        contours = _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap,
+                                         dash_pattern)
+        transform = " ".join(value for value in
+                             (inherited_transform, shape.attrib.get("transform", ""))
+                             if value)
+        return [_transform_points(contour, transform) for contour in contours]
     elif shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
         center_x = _shape_length(shape.attrib.get("cx", "0"), unit_context, "x", True)
         center_y = _shape_length(shape.attrib.get("cy", "0"), unit_context, "y", True)
@@ -548,7 +617,7 @@ def _read_svg(source, cancelled=lambda: False):
     if (root.tag not in ("svg", NS+"svg") or
         set(root.attrib) - {"width", "height", "viewBox", "version", "transform",
                                 "fill", "fill-rule", "stroke", "stroke-width",
-                                "stroke-linecap", "style", "class"}):
+                                "stroke-linecap", "stroke-dasharray", "style", "class"}):
         raise ValueError("SVG must contain supported elements and attributes")
     class_styles = _class_styles(root)
     unit_context = _unit_context(root)
@@ -564,7 +633,8 @@ def _read_svg(source, cancelled=lambda: False):
         transform = " ".join(value for value in (inherited_transform, own_transform) if value)
         if element.tag in ("g", NS+"g"):
             if set(element.attrib) - {"id", "class", "fill", "fill-rule", "stroke",
-                                      "stroke-width", "stroke-linecap", "style", "transform"} or not len(element):
+                                      "stroke-width", "stroke-linecap", "stroke-dasharray",
+                                      "style", "transform"} or not len(element):
                 raise ValueError("SVG groups must be non-empty and use supported attributes")
             paint = _paint_properties(element, inherited_paint, class_styles)
             for child in element:
@@ -578,8 +648,12 @@ def _read_svg(source, cancelled=lambda: False):
             text_fonts[font_id] = {**font_info(font_id),
                                    "geometry_method": "4x_raster_contours"}
         else:
-            polygons.append(_read_shape(element, inherited_transform, inherited_paint,
-                                        class_styles, unit_context))
+            shape_polygons = _read_shape(element, inherited_transform, inherited_paint,
+                                         class_styles, unit_context)
+            if element.tag in ("line", NS + "line"):
+                polygons.extend(shape_polygons)
+            else:
+                polygons.append(shape_polygons)
         if len(polygons) > 16:
             raise ValueError("SVG must contain at most 16 contours")
 

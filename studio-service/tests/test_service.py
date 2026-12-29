@@ -3192,7 +3192,7 @@ def test_svg_lines_become_bounded_filled_contours(tmp_path):
         '<svg><line x2="10" y2="0" stroke="black" stroke-width="0"/></svg>',
         '<svg><line x2="10" y2="0" stroke="black" stroke-width="501"/></svg>',
         '<svg><line x2="0" y2="0" stroke="black"/></svg>',
-        '<svg><line x2="10" y2="0" style="stroke:black; stroke-dasharray:2,2"/></svg>',
+        '<svg><line x2="10" y2="0" style="stroke:black; stroke-dashoffset:2"/></svg>',
     )
     for svg in invalid_svgs:
         source.write_text(svg, encoding="utf-8")
@@ -3245,6 +3245,76 @@ def test_svg_line_caps_use_bounded_attributes_and_class_css(tmp_path):
         source.write_text(svg, encoding="utf-8")
         with pytest.raises(ValueError):
             read_polygons(source)
+
+
+def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "line-dashes.svg"
+    source.write_text(
+        '<svg viewBox="0 0 24 10"><style>'
+        '.dash { stroke: black; stroke-width: 2; stroke-dasharray: 4, 2; }'
+        '</style><line class="dash" x1="1" y1="5" x2="19" y2="5"/></svg>',
+        encoding="utf-8")
+    polygons = read_polygons(source)
+
+    def bounds(polygon):
+        return (min(point[0] for point in polygon), min(point[1] for point in polygon),
+                max(point[0] for point in polygon), max(point[1] for point in polygon))
+
+    assert [bounds(polygon) for polygon in polygons] == [
+        (1, 4, 5, 6), (7, 4, 11, 6), (13, 4, 17, 6)]
+
+    source.write_text(
+        '<svg><line x2="12" stroke="black" stroke-width="2" '
+        'stroke-dasharray="3 2 1"/></svg>', encoding="utf-8")
+    odd_pattern = read_polygons(source)
+    assert [bounds(polygon) for polygon in odd_pattern] == [
+        (0, -1, 3, 1), (5, -1, 6, 1), (9, -1, 11, 1)]
+
+    source.write_text(
+        '<svg><line x2="12" stroke="black" stroke-width="2" '
+        'stroke-dasharray="none"/></svg>', encoding="utf-8")
+    assert len(read_polygons(source)) == 1
+
+    invalid_arrays = (
+        "0 2", "-1 2", "1,,2", "10%", "1001",
+        "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+    )
+    for dash_array in invalid_arrays:
+        source.write_text(
+            f'<svg><line x2="12" stroke="black" stroke-dasharray="{dash_array}"/></svg>',
+            encoding="utf-8")
+        with pytest.raises(ValueError):
+            read_polygons(source)
+    source.write_text(
+        '<svg><line x2="100" stroke="black" stroke-dasharray="1 1"/></svg>',
+        encoding="utf-8")
+    with pytest.raises(ValueError, match="16-contour"):
+        read_polygons(source)
+    source.write_text(
+        '<svg><line x2="18" stroke="black" stroke-width="2" '
+        'stroke-dasharray="4 2" stroke-linecap="round"/></svg>',
+        encoding="utf-8")
+    with pytest.raises(ValueError, match="gaps must exceed stroke width"):
+        read_polygons(source)
+    source.write_text(
+        '<svg><style>.bad { stroke-dasharray: 1 1; }</style>'
+        '<polygon class="bad" points="0,0 10,0 10,10"/></svg>',
+        encoding="utf-8")
+    with pytest.raises(ValueError, match="line elements"):
+        read_polygons(source)
+
+    valid_svg = ('<svg viewBox="0 0 24 10"><line x1="1" y1="5" x2="19" y2="5" '
+                 'stroke="black" stroke-width="2" stroke-dasharray="4 4" '
+                 'stroke-linecap="round"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, valid_svg.encode())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
 
 
 def test_svg_line_extrusion_exports_closed_manifold(tmp_path):
