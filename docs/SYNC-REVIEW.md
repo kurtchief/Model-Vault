@@ -95,9 +95,15 @@ current change has focused geometry and export coverage.
 This increment follows `84474cf` (X10 profile guidance) and `6820a2c` (P21
 multiline labels), protected by `refs/codex/recovery-stageb-x10-svg-guidance`
 and `refs/codex/recovery-stageb-p21-multiline-labels`. The most recent
-confirmed remote is still `6591444`; github.com DNS resolution failed on the
-last remote query. No user artifacts or pytest output are staged, and no
-publication is claimed.
+confirmed remote at the implementation review was `6591444`. A credential and
+private-key marker scan over the outgoing diff returned no matches; the
+inventory contained only the tracked implementation, tests and documentation
+listed above. User `artifacts/`, `.pytest-tmp/` and pytest output directories
+were excluded. Commits `6820a2c`, `84474cf` and `23ab5d4` were pushed by normal
+fast-forward from `6591444` to `23ab5d4`; local and cached remote refs now
+match. Draft PR #1 was updated and remains open, draft and unmerged at
+`23ab5d4`. Hosted JavaScript and frontend checks passed; backend, Studio service
+and Rust checks were still running at the last check inspection.
 
 ## Stage B T54 mirrored hand stamp — 2026-12-28
 

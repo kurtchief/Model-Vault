@@ -3,19 +3,17 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Latest commit 84474cf (X10 SVG profile guidance) is protected by
-  `refs/codex/recovery-stageb-x10-svg-guidance`; P21 multiline labels are
-  protected at `refs/codex/recovery-stageb-p21-multiline-labels`. The current
-  P21 chevron-theme increment is locally validated and uncommitted. The local
-  branch is two commits ahead of
-  cached origin/codex/meshory-development at 6591444. A fresh remote query
-  could not resolve github.com, so live sync is unverified. PR #1 remains open,
-  draft and unmerged at the last confirmed head 6591444. On that head, four
-  hosted checks passed and the Studio service check failed on a stale assertion
-  expecting the pre-multiline 24-character schema limit; the assertion is now
-  corrected and the full local suite passes. The earlier GitHub create_blob
+  Latest commit 23ab5d4 (P21 chevron wall relief) is protected by
+  `refs/codex/recovery-stageb-p21-chevron-walls`; P21 multiline labels and X10
+  profile guidance are also protected by named recovery refs. Local and cached
+  origin/codex/meshory-development are synchronized at 23ab5d4. PR #1 was
+  updated and remains open, draft and unmerged at that head. Hosted JavaScript
+  and frontend checks passed; backend, Studio service and Rust checks are
+  running. At 6591444, the Studio service check had failed on the stale X04
+  schema assertion expecting the pre-multiline 24-character total; it was
+  corrected and the complete local suite passed. The earlier GitHub create_blob
   denial was not retried. User artifacts/ and all existing pytest directories
-  are preserved; test output directories remain unstaged.
+  are preserved; generated test output remains unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -42,13 +40,14 @@
   acceptance remain open. The preceding P21 increment added four-line
   licensed-font labels with line-count/font/license provenance. No assets or
   dependencies were added.
-- **Current task:** checkpoint the P21 chevron theme, then continue the open
-  P21 prompt workflow and review remaining shared-engine consumers. X14 phone-stand software
-  is automated-validation complete; physical fit and stability remain external.
+- **Current task:** continue the highest-priority Stage B shared-engine work,
+  starting with P21 prompt-driven detail integration and verified provider
+  capability boundaries. X14 phone-stand software is automated-validation
+  complete; physical fit and stability remain external.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
-  STEP conversion and physical fit remain open. A fresh GitHub fetch/remote
-  query currently fails because github.com cannot be resolved. Windows installer,
+  STEP conversion and physical fit remain open. ComfyUI/TripoSR weights and a
+  real worker are not provisioned. Windows installer,
   network-share, reparse-point, signing and low-space acceptance remain
   external gates. No user decision blocks local software work.
 
