@@ -39,7 +39,7 @@ class ImageRecipe(BaseModel):
     resolution: Annotated[int, Field(ge=2, le=96)] = 64
     invert: bool = False
     normal_strength: Annotated[float, Field(ge=0.1, le=5)] = 1
-    template_id: Literal["P11", "T55", "X01", "X06", "X07", "X13"] | None = None
+    template_id: Literal["P11", "P15", "T55", "X01", "X06", "X07", "X13"] | None = None
     border_mm: Annotated[float, Field(ge=3, le=20)] = 6
     mounting_holes: bool = False
     mount_hole_diameter_mm: Annotated[float, Field(ge=2, le=4)] = 2.4
@@ -68,6 +68,18 @@ class ImageRecipe(BaseModel):
             raise ValueError("Texture size must be between 16 and 1024 pixels")
         if self.template_id == "P11" and (self.operation != "relief" or not self.invert):
             raise ValueError("Lithophane requires an inverted relief")
+        if self.template_id == "P15" and (
+            self.operation != "relief"
+            or self.invert
+            or not 20 <= self.width_mm <= 300
+            or not 1 <= self.base_mm <= 10
+            or not 0.4 <= self.relief_mm <= 20
+            or not 32 <= self.resolution <= 96
+        ):
+            raise ValueError(
+                "P15 relief wall art requires non-inverted grayscale relief, 20–300 mm width, "
+                "a 1–10 mm base, 0.4–20 mm relief, and a 32–96 cell grid"
+            )
         if self.template_id == "X01" and (
             self.operation != "relief"
             or self.invert
@@ -546,7 +558,7 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
         if result["degenerate_triangles"]:
             raise ValueError("Relief dimensions exceed STL precision")
         relief_report = None
-        if recipe.get("template_id") == "T55":
+        if recipe.get("template_id") in ("P15", "T55"):
             rows = max(2, min(96, round(recipe["resolution"] * image.height / image.width)))
             depth_mm = recipe["width_mm"] * image.height / image.width
             if depth_mm > 500:
@@ -555,7 +567,11 @@ def process_image(source: Path, destination: Path, recipe: dict, progress, cance
                 (recipe["resolution"], rows), Image.Resampling.LANCZOS
             ).getextrema()
             relief_report = {
-                "method": "deterministic grayscale luminance height field; no inferred photo depth",
+                "method": (
+                    "deterministic grayscale relief plaque height field; hidden photo depth is not inferred"
+                    if recipe.get("template_id") == "P15"
+                    else "deterministic grayscale luminance height field; no inferred photo depth"
+                ),
                 "width_mm": recipe["width_mm"],
                 "depth_mm": depth_mm,
                 "base_thickness_mm": recipe["base_mm"],

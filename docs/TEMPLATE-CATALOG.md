@@ -32,7 +32,7 @@ Every row is an individually tracked implementation. **Workflow** describes the 
 | P12 | Printing — Pet Memorial | Pet photo | STL, 3MF | photo → memorial figurine → print prep | E0 | P | planned |
 | P13 | Printing — House Miniature | Home photo | STL, 3MF | photo → house miniature → print prep | E0 | P | planned |
 | P14 | Printing — Car Scale Model | Car photo | STL, 3MF | photo → vehicle model → scale and print prep | E0 | P | planned |
-| P15 | Printing — Relief Wall Art | Photo | STL, 3MF | image → relief plaque → print prep | E0 | P | planned |
+| P15 | Printing — Relief Wall Art | PNG/JPEG photo | STL, 3MF | bounded grayscale image → dimensioned relief plaque → print prep | E05 | P | automated validation complete: selectable Image Studio/gallery workflow; 20–300 mm width, 1–10 mm base, 0.4–20 mm relief and 32–96 cell grid; closed STL or 3MF with source preservation and scale/grid report. Hidden photo depth is not inferred; slicer and physical print acceptance remain open |
 | P16 | Printing — Holiday Ornament | Pet/photo | STL, 3MF | image → ornament → print prep | E0 | P | planned |
 | P17 | Printing — Christmas Elf of You | Person photo | STL, 3MF | photo → seasonal figurine → print prep | E0 | P | planned |
 | P18 | Printing — Elf Head of You | Person photo | STL, 3MF | photo → bust → print prep | E0 | P | planned |

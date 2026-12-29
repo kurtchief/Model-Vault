@@ -3,26 +3,29 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  X10 bore implementation commit `a1bbba6` and section-sampling safety commit
-  `10f34a8` are protected by `refs/codex/recovery-stageb-x10-step-bore`.
-  Local is three commits ahead of cached origin/codex/meshory-development at
-  `14bfb4c`; the register update and publication review are in progress. PR #1
-  remains open, draft and unmerged at `14bfb4c`; its Windows validation and
-  Dependency audit were in progress at that head. The earlier GitHub
-  `create_blob` denial was not retried. User artifacts and all existing pytest
-  directories are preserved and unstaged.
+  X10 bore implementation and safety commits are protected by
+  `refs/codex/recovery-stageb-x10-step-bore`; published head is `81b24a4`.
+  The P15 implementation and documentation are being prepared locally from
+  that synchronized base. PR #1 remains open, draft and unmerged at `81b24a4`;
+  its Windows validation and Dependency audit were in progress at that head.
+  The earlier GitHub `create_blob` denial was not retried. User artifacts and
+  all existing pytest directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are 74 Not started, 3 Partially implemented, 15 Automated
+  classifications are 73 Not started, 3 Partially implemented, 16 Automated
   validation complete, 0 Functionally complete without automated validation,
-  and 0 External acceptance complete. Subtotals: reference 74/1/2 and
+  and 0 External acceptance complete. Subtotals: reference 73/1/3 and
   additional 0/2/13 (not started/partial/automated). The 60-tool register is
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** X10 STEP/SVG/cancellation service selection passed
+- **Latest validation:** P15, T55 and print-gallery service tests passed 3/3
+  (190 deselected, 17.47s). The focused native image-recipe test passed 1/1
+  (242 filtered), the StudioWorkspace file passed 23/23, and `npm run build`
+  passed with existing OCCT browser externalization and large-chunk warnings.
+  X10 STEP/SVG/cancellation service selection passed
   4/4 (188 deselected, 15.97s), including an unmeasured cube path, a locked
   circular-bore STEP fixture, five-section diameter/wall estimates, two
   near-end checks, STL/3MF output and mismatch rejection. The focused
@@ -36,13 +39,14 @@
   bounded. Multiple, ambiguous, non-circular or larger sections stay explicitly
   unverified. Measurements come from tessellation, not analytic CAD or physical
   fit evidence. X10 remains partial.
-- **Current task:** advance the next implementable Stage B workflow using the
-  existing shared image-relief engine. P15 Relief Wall Art is cataloged but
-  not started; X14 phone stand and X03 shared-font workflows already have
-  automated-validation completion.
-- **Next major tasks:** implement and validate P15; review other partial
-  workflows such as X08 where real inference is available; advance shared
-  engine consumers and the verified reference catalog.
+- **Current task:** finish the P15 checkpoint: review, commit and publish the
+  implemented grayscale relief plaque workflow through the existing E05 engine.
+  X14 phone stand and X03 shared-font workflows already have automated
+  validation; X08 real inference remains environment-dependent.
+- **Next major tasks:** select the next feasible reference template (starting
+  with P16 ornament if its needed geometry is supported), then advance other
+  partial workflows and shared-engine consumers. Physical slicer/print checks
+  remain external acceptance, not automated validation.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and
