@@ -3,14 +3,15 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  X10 bore implementation and safety commits are protected by
-  `refs/codex/recovery-stageb-x10-step-bore`. P15 source commit `1dbe460` is
-  protected by `refs/codex/recovery-stageb-p15-relief-wall-art`; its follow-up
-  sync checkpoint is `64ead78`, the current published base. P16 source and
-  register changes are validated locally from this synchronized base. PR #1
-  remains open, draft and unmerged at `64ead78`.
-  The earlier GitHub `create_blob` denial was not retried. User artifacts and
-  all existing pytest directories are preserved and unstaged.
+  P16 source commit `5cc0369` is protected by
+  `refs/codex/recovery-stageb-p16-photo-ornament` and
+  `refs/codex/recovery-stageb-x10-step-checkpoint`. It is based on freshly
+  fetched `origin/codex/meshory-development` at `64ead78`, with no remote-only
+  commits. A safe outgoing inventory and validation record are in
+  `docs/SYNC-REVIEW.md`; the documentation checkpoint and publication are
+  pending. PR #1 remains open, draft and unmerged at the published base. The earlier
+  GitHub `create_blob` denial was not retried. User artifacts and all existing
+  pytest directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -42,9 +43,9 @@
   source provenance and reports the exact fixed hanger dimensions; depth is
   derived from image brightness rather than inferred from a photo. Slicer and
   physical strength/hanging acceptance remain open.
-- **Current task:** review, commit and publish the tested P16 template and
-  shared E05/E06 engine update. X14 and X03 already have automated validation;
-  X08 real inference remains environment-dependent.
+- **Current task:** publish the reviewed P16 source increment and update PR #1.
+  X14 and X03 already have automated validation; X08 real inference remains
+  environment-dependent.
 - **Next major tasks:** advance the next feasible reference workflow (P22
   D&D Token Maker can reuse circular print geometry and the existing image/font
   engines), then continue with remaining templates and shared capabilities.

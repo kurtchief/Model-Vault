@@ -3556,6 +3556,51 @@ inventory from fetched origin `64dcec4` is exactly: `docs/AI-STUDIO-REQUIREMENTS
 The outgoing credential/private-key scan found no matches. The previous GitHub
 `create_blob` denial was not retried.
 
+## Stage B P16 photo ornament — 2026-12-29
+
+The P16 photo ornament uses the existing bounded image-relief workflow and
+Manifold boolean operations to fuse an integrated hanging loop to the relief.
+The loop retains a 4 mm through-hole; the result report identifies the fixed
+12 mm outer diameter and 4 mm connector. Source bytes and provenance remain
+preserved. The automated mesh checks verify a closed single component, two
+contours at the loop section, the open hole, image-dependent relief, expected
+bounds and STL/3MF output. No slicer or physical strength test was available.
+
+Validation evidence:
+
+- Focused P16 service selection: 3 passed, 191 deselected, 16.94 seconds.
+- Full Studio service suite: 194 passed in 572.43 seconds.
+- `npm test`: 176 passed across 42 files. `npm run build` passed with the
+  existing OCCT externalization and large-chunk warnings.
+- Full locked Cargo suite: 235 unit tests passed, 8 ignored, and 1 event-bus
+  integration test passed. Focused P16 native recipe test: 1 passed, 242
+  filtered. Rust formatting and Python compileall passed.
+- `git diff --check` passed. The outgoing diff was reviewed and scanned for
+  common credential markers; no matches were found.
+
+Outgoing source increment `5cc03696d15c1e56c13c504e1c8aa8870e9ed7d2`
+(`feat(studio): add validated photo ornament workflow`) is protected by
+`refs/codex/recovery-stageb-p16-photo-ornament` and
+`refs/codex/recovery-stageb-x10-step-checkpoint`. It changes exactly these ten
+tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/TEMPLATE-CATALOG.md
+    src-tauri/src/studio.rs
+    src/StudioWorkspace.test.tsx
+    src/StudioWorkspace.tsx
+    studio-service/meshory/image_tools.py
+    studio-service/meshory/print_gallery.py
+    studio-service/tests/test_service.py
+
+The source commit is one commit ahead of freshly fetched
+`origin/codex/meshory-development` at `64ead78`, with no remote-only commits.
+The documentation checkpoint is pending. The existing GitHub `create_blob`
+denial was not retried. User-owned `artifacts/`, `.pytest-tmp/`, and all
+pytest artifact directories remain unchanged and unstaged.
+
 Source commit `698b37f` and sync checkpoint `b2b6961` were pushed fast-forward
 to `codex/meshory-development` after the final fetch and review. Hosted Windows
 validation run `52440671074` and Dependency audit run `52440671087` passed for
