@@ -2,10 +2,10 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Published head `779ce4d` on `codex/meshory-development`, matching the remote
+- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Published head `a3677fc` on `codex/meshory-development`, matching the remote
   and local recovery ref `refs/codex/recovery-x12-auto-tspan-flow`. PR #1 remains
   open, draft and unmerged. Windows validation and Dependency audit are in
-  progress for `779ce4d`; no runs were returned for P21 head `996a6c7`.
+  progress for E12 head `779ce4d`; no runs were returned for P21 head `996a6c7`.
 - **Stage A:** 19/19 original functional packages complete; the provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,18 +16,18 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** E12 Boolean workflow steps can rerun using both recorded
-  operands in a standalone durable job. The service checks both artifact hashes;
-  Tauri records the second digest in rerun provenance. Existing inputs remain
-  immutable.
-- **Latest validation:** `pytest -q tests/test_service.py -k
-  "workflow_step_rerun or boolean_workflow_combines"` passed 2/2 (215 deselected,
-  6.70s). `npm test -- --run src/StudioWorkspace.test.tsx` passed 29/29;
-  `cargo check --locked --manifest-path src-tauri/Cargo.toml --lib` passed;
-  Rust formatting and `npm run build` passed. The frontend build emitted existing
+- **Latest increment:** E12 Boolean workflow steps rerun from both recorded
+  operands in standalone durable jobs. Condition gates now support strict and
+  inclusive comparisons (`gt`, `lt`, `eq`, `gte`, `lte`) on prior analysis
+  metrics.
+- **Latest validation:** conditional workflow comparison selection passed 1/1
+  (216 deselected, 5.59s); `npm test -- --run src/WorkflowEditor.test.ts` passed
+  12/12. Boolean rerun passed 2/2 (215 deselected, 6.70s), Studio workspace
+  passed 29/29, `cargo check --locked --manifest-path src-tauri/Cargo.toml
+  --lib`, Rust formatting and `npm run build` passed. The frontend build emitted existing
   OCCT externalization and chunk-size warnings. No full Studio suite ran.
-- **Current task:** resume with the next unblocked partial shared-engine/template behavior after
-  E12 Boolean rerun support; no external acceptance gate blocks local work.
+- **Current task:** continue E12/B13 durable workflow capabilities after conditional comparison
+  support; no external acceptance gate blocks local work.
 - **Next major tasks:** address remaining feasible P21/X10/shared-engine gaps;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.

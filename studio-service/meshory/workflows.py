@@ -31,14 +31,16 @@ class Condition(BaseModel):
     model_config = ConfigDict(extra="forbid")
     step: StepId
     metric: Literal["triangles", "degenerate_triangles"]
-    operator: Literal["gt", "lt", "eq"]
+    operator: Literal["gt", "lt", "eq", "gte", "lte"]
     value: Annotated[int, Field(ge=0, le=2_000_000)]
 
     def matches(self, results):
         measured = results.get(self.step, {}).get(self.metric)
         if measured is None:
             return False
-        return {"gt": measured > self.value, "lt": measured < self.value, "eq": measured == self.value}[self.operator]
+        return {"gt": measured > self.value, "lt": measured < self.value,
+                "eq": measured == self.value, "gte": measured >= self.value,
+                "lte": measured <= self.value}[self.operator]
 
 
 class Step(BaseModel):

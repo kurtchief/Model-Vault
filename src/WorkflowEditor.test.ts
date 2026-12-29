@@ -101,6 +101,11 @@ describe('mesh workflow editing',()=>{
   const steps=parseWorkflowSteps(JSON.stringify([{id:'measure',operation:'analyze_stl'},
    {id:'move',operation:'transform_stl',condition:{step:'measure',metric:'triangles',operator:'gt',value:10}}]));
   expect(steps[1].condition?.step).toBe('measure');
+  for(const operator of ['gte','lte'] as const){
+   const bounded=parseWorkflowSteps(JSON.stringify([{id:'measure',operation:'analyze_stl'},
+    {id:'move',operation:'transform_stl',condition:{step:'measure',metric:'triangles',operator,value:10}}]));
+   expect(bounded[1].condition?.operator).toBe(operator);
+  }
   expect(removeWorkflowStep(steps,'measure')).toEqual(steps);
   expect(()=>parseWorkflowSteps(JSON.stringify([{id:'move',operation:'transform_stl',condition:{step:'missing',metric:'triangles',operator:'gt',value:1}}]))).toThrow();
  });

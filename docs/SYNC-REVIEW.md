@@ -1,5 +1,13 @@
 # GitHub synchronization review
 
+## Stage B E12 inclusive condition gates — 2026-12-29
+
+Durable workflow conditions now support inclusive `gte` and `lte` comparisons
+alongside `gt`, `lt` and `eq`. Python and the visual-workflow parser validate
+the same bounded operator set. Tests exercise true inclusive boundaries and a
+false strict boundary. The conditional service selection passed 1/1 (216
+deselected, 5.59s); `WorkflowEditor.test.ts` passed 12/12.
+
 ## Stage B E12 Boolean step rerun — 2026-12-29
 
 Completed Boolean workflow steps now rerun as a standalone durable operation

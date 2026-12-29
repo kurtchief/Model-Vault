@@ -2959,13 +2959,24 @@ def test_conditional_workflows_skip_and_pass_mesh_through(tmp_path):
              "condition":{"step":"measure", "metric":"triangles", "operator":"gt", "value":10}},
             {"id":"apply", "operation":"transform_stl", "input":"skip", "scale":3,
              "condition":{"step":"measure", "metric":"triangles", "operator":"eq", "value":1}},
-            {"id":"check", "operation":"analyze_stl", "input":"apply"},
+            {"id":"at_least", "operation":"transform_stl", "input":"apply", "scale":1,
+             "condition":{"step":"measure", "metric":"triangles", "operator":"gte", "value":1}},
+            {"id":"at_most", "operation":"transform_stl", "input":"at_least", "scale":1,
+             "condition":{"step":"measure", "metric":"degenerate_triangles", "operator":"lte", "value":0}},
+            {"id":"below", "operation":"transform_stl", "input":"at_most", "scale":1,
+             "condition":{"step":"measure", "metric":"triangles", "operator":"lt", "value":1}},
+            {"id":"check", "operation":"analyze_stl", "input":"below"},
         ]
         response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps})
         assert response.status_code == 201
         result = wait_for(client, response.json()["id"])["result"]
         assert result["steps"][1]["result"] == {"skipped":True,"sha256":digest,"format":"stl"}
-        assert result["sha256"] != digest and result["steps"][2]["result"]["sha256"] == result["sha256"]
+        assert result["sha256"] != digest
+        assert result["steps"][3]["result"].get("skipped") is not True
+        assert result["steps"][4]["result"].get("skipped") is not True
+        assert result["steps"][5]["result"]["skipped"] is True
+        assert result["steps"][5]["result"]["sha256"] == result["steps"][4]["result"]["sha256"]
+        assert result["steps"][6]["result"]["triangles"] == result["steps"][4]["result"]["triangles"]
         steps[1]["condition"]["step"] = "apply"
         assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps}).status_code == 422
 

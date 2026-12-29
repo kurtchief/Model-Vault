@@ -1,6 +1,6 @@
 import {useMemo} from 'react';
 
-type WorkflowCondition={step:string;metric:'triangles'|'degenerate_triangles';operator:'gt'|'lt'|'eq';value:number};
+type WorkflowCondition={step:string;metric:'triangles'|'degenerate_triangles';operator:'gt'|'lt'|'eq'|'gte'|'lte';value:number};
 type BlenderOperation='decimate'|'smooth'|'transform'|'uv_unwrap'|'cleanup';
 export type MeshStep={id:string;operation:'analyze_stl'|'transform_stl'|'simplify_stl'|'generate_lods'|'repair_stl'|'add_base'|'svg_extrude'|'quad_remesh'|'boolean_stl'|'blender_mesh';input:string;operand?:string;boolean_operation?:'union'|'difference'|'intersection';engine_operation?:BlenderOperation;engine_settings?:Record<string,number|number[]>;max_surface_deviation?:number;scale:number;translation:[number,number,number];target_triangles?:number;target_quads?:number;remesher?:'autoremesher'|'instant_meshes'|'blender';lod_targets?:number[];base_shape?:'rectangular'|'circular';base_margin?:number;base_thickness?:number;width_mm?:number;height_mm?:number;bridge_mm?:number;condition:WorkflowCondition|null};
 const idPattern=/^[a-z][a-z0-9_]{0,31}$/;
@@ -61,7 +61,8 @@ export function parseWorkflowSteps(json:string):MeshStep[]{
    if(typeof s.condition!=='object'||Array.isArray(s.condition))throw Error('Invalid condition');
    const c=s.condition as Record<string,unknown>;
    if(Object.keys(c).some(k=>!['step','metric','operator','value'].includes(k))||typeof c.step!=='string'||!analyses.has(c.step)||
-    (c.metric!=='triangles'&&c.metric!=='degenerate_triangles')||(c.operator!=='gt'&&c.operator!=='lt'&&c.operator!=='eq')||
+    (c.metric!=='triangles'&&c.metric!=='degenerate_triangles')||
+    (c.operator!=='gt'&&c.operator!=='lt'&&c.operator!=='eq'&&c.operator!=='gte'&&c.operator!=='lte')||
     typeof c.value!=='number'||!Number.isInteger(c.value)||c.value<0||c.value>2_000_000)throw Error('Invalid analysis condition');
    condition={step:c.step,metric:c.metric,operator:c.operator,value:c.value};
   }
