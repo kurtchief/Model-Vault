@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `17e7a9a`; local X12 multiline-text implementation/tests/docs
-  are in progress. PR #1 remains open, draft and unmerged. The last published
-  head had no push workflows or reported status checks.
+  Local head `44ca800`; published remote last verified at `3cc22b7` before this
+  increment. One reviewed commit is ready for fast-forward publication after a
+  fresh remote comparison. PR #1 remains open, draft and unmerged. The last
+  published head had no push workflows or reported status checks.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,17 +17,17 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** P21 deterministic theme prompts compose up to three
-  recognized families under the cutter bound. X12 supports solid filled
-  closed-shape strokes and up to four explicitly positioned tspan lines with
-  selected licensed fonts; filled dashed strokes remain rejected.
+- **Latest increment:** X12 positioned tspan lines can independently select
+  licensed font family and weight with deterministic provenance. B0's public
+  template listing was rechecked on 2026-12-29 and still enumerates 77 entries
+  (35/32/5/5); the stale navigation discrepancy remains documented.
 - **Latest validation:** SVG-focused selection passed 29/29 (184 deselected,
-  54.43s), including positioned multiline text, provenance, and closed export.
+  53.78s), including mixed Aileron/IBM Plex Sans lines, provenance, and closed export.
   P21 theme/label selection passed 6/6 (206 deselected, 17.97s). X10 spacer
   selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand selection
   passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
-- **Current task:** continue with the next unblocked shared-engine/template
-  requirement after the X10/X12/X03/X14/P21 increments.
+- **Current task:** continue with remaining unblocked X10 profile interpretation
+  and then the next partially implemented shared engine/template requirement.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.

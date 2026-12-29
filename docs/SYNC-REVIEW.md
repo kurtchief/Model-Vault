@@ -5021,3 +5021,4 @@ The source/test changes are in `studio-service/meshory/svg_extrude.py` and
 `studio-service/tests/test_service.py`; this entry and the public B0/T27/X12
 register refresh describe the increment. No user assets, model files,
 credentials or generated outputs are included.
+The coherent feature commit is `44ca80088c86cca92ab69aa019b542953c4b97fe`.
