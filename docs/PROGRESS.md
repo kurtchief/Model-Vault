@@ -2,8 +2,9 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Published head `57bfce2` on `codex/meshory-development`, matching the remote
-  and local recovery ref `refs/codex/recovery-x12-auto-tspan-flow`. PR #1 remains
+- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Local head
+  `be268a1` is one tested commit ahead of remote `124cca9`; recovery ref
+  `refs/codex/recovery-x12-auto-tspan-flow` points to local HEAD. PR #1 remains
   open, draft and unmerged. Windows validation and Dependency audit are in
   progress for E12 head `57bfce2` (Windows validation #315 and Dependency audit #310).
 - **Stage A:** 19/19 original functional packages complete; the provisional
