@@ -3751,3 +3751,43 @@ user library files or generated output. PR #1's draft body was refreshed at
 `7ff9bfd`. Windows validation and dependency audit for predecessor `2e941da`
 passed; hosted checks for `7ff9bfd` had not appeared when recorded. Untracked
 user `artifacts/` and `.pytest-tmp/` were not staged or modified.
+
+## Stage B X12 bounded SVG dash arrays — 2026-12-29
+
+X12/T27 line strokes now accept a restricted `stroke-dasharray` through direct
+attributes, inline CSS and simple local classes. Values are positive lengths
+from `1e-6` through `1000` user units, with at most 16 input values and a
+maximum pattern sum of 4000. Odd value lists repeat to create alternating dash
+and gap phases; `none` keeps the stroke solid. One line may emit at most 16
+contours, the parser caps dash-loop work at 512 steps, and patterns that cannot
+advance at the current line scale reject. For square or round caps, every
+pattern gap must exceed stroke width so separate contours do not touch. CSS
+stroke-dashoffset and stroke styling on non-line shapes remain unsupported.
+
+Validation: `.venv\Scripts\python.exe -m pytest -q tests\test_service.py -k
+svg` passed 23 tests with 159 deselected. Coverage includes class CSS and
+comma/space list syntax, odd-list repetition, `none`, exact dash bounds,
+invalid and excessive patterns, 16-contour/work bounds, collision rejection
+for round caps, non-line rejection, and a round-dash closed-manifold export.
+Python compileall and `git diff --check` passed. The full Studio service suite
+was not rerun for this parser increment.
+
+Candidate outgoing files:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/STAGE-B-COMPLETION.md
+docs/TEMPLATE-CATALOG.md
+studio-service/meshory/svg_extrude.py
+studio-service/tests/test_service.py
+```
+
+Commit `8939ce9` is protected by
+`refs/codex/recovery-stageb-x12-dash-arrays`. A fresh fetch found no
+remote-only commits; the reviewed source/register increment was pushed
+fast-forward from `71b1a8c` to `8939ce9`. Credential-marker scan found none in
+the outgoing files. Windows validation run `52470973094` was in progress and
+dependency audit run `52470973218` was queued at publication. PR #1 remains
+open, draft and unmerged. Untracked user `artifacts/` and `.pytest-tmp/` were
+not staged or modified.

@@ -3,14 +3,15 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. Local and origin HEAD are synchronized at `7ff9bfd`, which adds
-  bounded SVG line-cap handling and restricted stroke CSS. PR #1 reflects
-  `7ff9bfd` and remains open, draft and unmerged.
+  1.2.0. Local and origin HEAD are synchronized at `8939ce9`, which adds
+  bounded SVG dash arrays. PR #1 reflects `8939ce9` and remains open, draft
+  and unmerged.
   P21 gallery correction at `d2fb295` passed Windows validation run
   `52458106586` and dependency audit run `52458106464`. Windows validation
   `52459877064` and dependency audit `52459877066` for `19d91b4` passed. The
   predecessor `2e941da` passed Windows validation `52466654059` and dependency
-  audit `52466654063`; checks for `7ff9bfd` have not yet appeared. The prior
+  audit `52466654063`; Windows validation run `52470973094` is in progress
+  and dependency audit run `52470973218` is queued for `8939ce9`. The prior
   GitHub `create_blob` denial remains in force and will not be retried.
   Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
@@ -24,8 +25,9 @@
   60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
   are 2 not started, 12 partial and 1 automated. Functional estimates remain
   about 26% for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** the X12 SVG selection passed 22/22 (159 deselected),
-  including CSS class line caps, cap-specific bounds, closed-manifold output
+- **Latest validation:** the X12 SVG selection passed 23/23 (159 deselected),
+  including CSS class line caps and dash arrays, exact cap/dash bounds,
+  closed-manifold output
   and rejection cases; Python compileall and `git diff --check` passed. P21
   service selection passed 4/4, covering plain,
   brick, rune and panel themes, stable bounds, closed geometry and theme-label
@@ -33,7 +35,7 @@
   with 8 ignored and no failures. `cargo fmt --check --manifest-path
   src-tauri/Cargo.toml`, `npm run check:ipc` and `npm run build` passed. The
   full Studio service suite last passed 289/289 after initial X12 text
-  integration; it was not rerun for the line-cap increment.
+  integration; it was not rerun for the SVG stroke increments.
   P21 gallery regression and earlier P21 tray tests passed. A focused audit
   run for X03 fonts, X14 phone stands,
   P11 lithophanes, X07 layered relief and X13 multicolor logos passed 23 tests
@@ -44,12 +46,13 @@
   (158 deselected) and Python compileall passed. The direct new test compares
   line, quadratic, cubic and arc geometry and rejects cumulative coordinates
   beyond parser bounds.
-- **Latest increment:** X12 now supports butt, square and round line caps and
-  restricted `stroke`, `stroke-width` and `stroke-linecap` properties on SVG
-  line elements through direct attributes, inline CSS and local class rules.
-  Unsupported declarations, duplicate inline values and stroke styling on
-  non-line shapes still reject. Commit `7ff9bfd` is published and protected by
-  `refs/codex/recovery-stageb-x12-line-css`.
+- **Latest increment:** X12 line elements support butt, square and round caps
+  plus restricted `stroke-dasharray` from direct attributes, inline CSS and
+  local classes. Odd dash lists repeat, at most 16 positive bounded lengths
+  are accepted, and output is limited to 16 contours per SVG. Square/round
+  dash gaps must exceed stroke width so neighboring contours stay separate.
+  Commit `8939ce9` is published and protected by
+  `refs/codex/recovery-stageb-x12-dash-arrays`.
 - **Recent P21 increment:** P21 now supports plain, brick-groove, rune-mark and
   inset-panel exterior wall themes. The shallow relief is bounded to preserve
   the tray's external dimensions and minimum wall material; result metadata
@@ -85,9 +88,9 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** extend the bounded X12 line styling with a validated dash
-  pattern path, then continue through remaining shared-engine and template
-  gaps. X12 native glyph outlines remain distinct from raster-derived licensed
+- **Current task:** complete the next feasible X12 line-style gap, then continue
+  through remaining shared-engine and template work. X12 native glyph outlines
+  remain distinct from raster-derived licensed
   text; prompt-driven P21 themes and external acceptance remain open.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
