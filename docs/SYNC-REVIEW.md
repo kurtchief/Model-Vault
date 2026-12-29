@@ -3706,3 +3706,8 @@ studio-service/tests/test_service.py
 The outgoing files contain source, synthetic tests and documentation only;
 there are no credentials, user library assets, private data or generated
 meshes.
+
+Commit `dcd2b3a` contains this increment and is protected by
+`refs/codex/recovery-stageb-p21-themed-walls`. The outgoing inventory above
+matches the committed change and the working diff was checked for whitespace
+errors before commit.

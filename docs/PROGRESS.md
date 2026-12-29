@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. Published local/remote head `40f9189` includes the X12 licensed-text
-  increment and is reflected by open draft PR #1. The P21 exterior-theme
-  increment is locally validated and awaiting its implementation checkpoint.
+  1.2.0. Local HEAD `dcd2b3a` contains validated P21 exterior-theme support;
+  cached remote remains `40f9189` pending final fetch and publication. PR #1
+  currently reflects `40f9189` and remains open, draft and unmerged.
   P21 gallery correction at `d2fb295` passed Windows validation run
   `52458106586` and dependency audit run `52458106464`. Windows validation
   `52459877064` and dependency audit `52459877066` for `19d91b4` passed. The
@@ -48,6 +48,8 @@
   meshes passed manifold/bounds checks, and rune relief works with either
   raised or recessed licensed-font labels. P21 remains partial because
   prompt-driven sculpted themes and external slicer/physical acceptance remain.
+  Commit `dcd2b3a` is protected by
+  `refs/codex/recovery-stageb-p21-themed-walls` and awaits synchronization.
 - **Recent X12 increment:** bounded one-line SVG text now uses bundled Aileron
   Regular or IBM Plex Sans catalog weights. Raster-derived glyph contours keep
   counters and report font/license provenance. Commit `3e658fa` is published
@@ -74,8 +76,8 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** checkpoint P21's deterministic outer-wall themes, then
-  advance the next feasible P1 item. X12 text uses licensed bundled fonts and
+- **Current task:** advance the next feasible P1 item after P21's deterministic
+  exterior-wall theme increment. X12 text uses licensed bundled fonts and
   remains distinct from native font Bézier outlines; prompt-driven P21 themes
   and external acceptance remain open.
   X03's shared licensed font path and X14's angle, optional fit report and
