@@ -3489,7 +3489,7 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
         '<svg><style>.bad { stroke-dasharray: 1 1; }</style>'
         '<polygon class="bad" points="0,0 10,0 10,10"/></svg>',
         encoding="utf-8")
-    with pytest.raises(ValueError, match="line and open polyline"):
+    with pytest.raises(ValueError, match="Closed SVG shapes require a visible solid stroke"):
         read_polygons(source)
 
     valid_svg = ('<svg viewBox="0 0 24 10"><line x1="1" y1="5" x2="19" y2="5" '
@@ -3623,6 +3623,64 @@ def test_svg_dashed_polyline_strokes_are_bounded_and_exportable(tmp_path):
     valid_svg = ('<svg viewBox="0 0 30 30"><polyline points="5,5 20,5 20,20" '
                  'fill="none" stroke="black" stroke-width="2" '
                  'stroke-dasharray="5 3"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, valid_svg.encode())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+
+
+def test_svg_closed_shape_strokes_create_bounded_outline_meshes(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "closed-stroke.svg"
+
+    def bounds(polygon):
+        return (min(point[0] for point in polygon), min(point[1] for point in polygon),
+                max(point[0] for point in polygon), max(point[1] for point in polygon))
+
+    source.write_text(
+        '<svg><rect x="0" y="0" width="10" height="8" fill="none" stroke="black" '
+        'stroke-width="2" stroke-linejoin="miter"/></svg>', encoding="utf-8")
+    rect = read_polygons(source)
+    assert len(rect) == 2
+    assert sorted(bounds(contour) for contour in rect) == [
+        pytest.approx((-1, -1, 11, 9)), pytest.approx((1, 1, 9, 7))]
+
+    source.write_text(
+        '<svg><style>.border { stroke: black; stroke-width: 2; stroke-linejoin: bevel; }</style>'
+        '<polygon class="border" fill="none" points="0,0 12,0 12,8 0,8"/></svg>',
+        encoding="utf-8")
+    polygon = read_polygons(source)
+    assert len(polygon) == 2
+
+    for shape in (
+        '<circle cx="5" cy="5" r="4" fill="none" stroke="black" stroke-width="2"/>',
+        '<ellipse cx="5" cy="5" rx="5" ry="3" fill="none" stroke="black" '
+        'stroke-width="2" stroke-linejoin="round"/>',
+        '<path d="M0,0 L12,0 L12,8 L0,8 Z" fill="none" stroke="black" '
+        'stroke-width="2" stroke-linejoin="bevel"/>',
+    ):
+        source.write_text(f'<svg>{shape}</svg>', encoding="utf-8")
+        assert len(read_polygons(source)) == 2
+
+    for svg, reason in (
+        ('<svg><rect width="10" height="8" stroke="black"/></svg>', "fill=none"),
+        ('<svg><circle r="5" fill="none" stroke="black" '
+         'stroke-dasharray="2 2"/></svg>', "Dashed closed SVG strokes"),
+        ('<svg><rect width="10" height="8" fill="none" stroke="black" '
+         'stroke-linejoin="arcs"/></svg>', "line join"),
+        ('<svg><polygon fill="none" stroke="black" points="0,0 10,10 0,10 10,0"/></svg>',
+         "Self-intersecting"),
+    ):
+        source.write_text(svg, encoding="utf-8")
+        with pytest.raises(ValueError, match=reason):
+            read_polygons(source)
+
+    valid_svg = ('<svg viewBox="0 0 20 20"><rect x="2" y="3" width="12" height="10" '
+                 'fill="none" stroke="black" stroke-width="2"/></svg>')
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, valid_svg.encode())
         response = client.post("/v1/print/svg", headers=AUTH,

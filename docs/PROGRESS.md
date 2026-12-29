@@ -4,7 +4,7 @@
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
   Local source commit is 7be183e; origin was last verified at fa0f081.
-  Publication is pending. PR #1 remains open, draft and unmerged; its body
+  The current closed-shape stroke increment is uncommitted. PR #1 remains open, draft and unmerged; its body
   reflected fa0f081. All five hosted checks on fa0f081 passed. The prior
   GitHub create_blob denial was not retried. User artifacts/ and .pytest-tmp/
   remain untouched.
@@ -20,16 +20,19 @@
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
 - **Latest validation:** complete studio-service/tests/test_service.py
-  passed 186/186 in 426.90s; focused SVG selection passed 25/25 with 161
+  passed 187/187 in 420.13s; focused SVG selection passed 26/26 with 161
   deselected. Python compileall and git diff --check passed. The tests cover
-  dash phase across vertices, joins within visible runs, CSS/percentage
-  offsets, contour and work limits, cap gaps, and closed-manifold export.
-- **Latest increment:** X12/T27 supports bounded open-polyline stroke dashes
-  with line caps, miter/bevel/round joins, path-wide dash phase and preserved
-  joins inside visible runs. It keeps 16-contour and 512-step limits; dashed
-  gaps with non-butt caps must exceed the stroke width. Commit 7be183e is
-  protected by refs/codex/recovery-stageb-x12-dashed-polyline. Closed-shape
-  strokes, other SVG features and external print acceptance remain open.
+  dash phase across vertices, joins within visible runs, solid closed-shape
+  contours, CSS/percentage offsets, bounds and closed-manifold export.
+- **Latest increment:** solid outlines for closed SVG polygons, paths,
+  rectangles, circles and ellipses now use bounded outer/inner contour offsets
+  with miter, bevel or round joins. They require fill=none and a solid stroke;
+  dashed closed strokes and filled-plus-stroke composition remain unsupported.
+  T27 and E01 remain partial; X12 remains automated-validation complete.
+- **Current task:** checkpoint and publish the closed-shape stroke increment,
+  then continue with unit-bearing path coordinates and the next Stage B engine
+  gaps. X03's licensed-font selector and X14's cable-notch phone-stand work
+  are already implemented; physical acceptance remains open.
 - **Current task:** checkpoint and publish this X12 increment, then implement
   bounded strokes for closed SVG shapes where shared contour geometry applies.
   The reusable licensed font engine and X14 cable-notch phone-stand work are

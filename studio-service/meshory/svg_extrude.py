@@ -287,6 +287,41 @@ def _polyline_dash_runs(points, dash_pattern, dash_offset):
     return runs
 
 
+def _closed_stroke_contours(points, stroke_width, join, miter_limit=4.0):
+    """Create bounded outline contours around one closed SVG shape."""
+    if not 3 <= len(points) <= 256 or len(set(points)) != len(points):
+        raise ValueError("Closed SVG strokes require 3 to 256 distinct vertices")
+    count = len(points)
+    for first in range(count):
+        first_end = (first + 1) % count
+        for second in range(first + 1, count):
+            second_end = (second + 1) % count
+            if second == first_end or (first == 0 and second_end == 0):
+                continue
+            if _segments_intersect(points[first], points[first_end],
+                                   points[second], points[second_end]):
+                raise ValueError("Self-intersecting closed SVG strokes are unsupported")
+    if abs(sum(points[index][0] * points[(index + 1) % count][1]
+               - points[(index + 1) % count][0] * points[index][1]
+               for index in range(count))) <= 1e-12:
+        raise ValueError("Closed SVG strokes require non-zero contour area")
+    join_type = {"miter": JoinType.Miter, "bevel": JoinType.Bevel,
+                 "round": JoinType.Round}[join]
+    radius = stroke_width / 2
+    try:
+        centerline = CrossSection([points], FillRule.EvenOdd)
+        outer = centerline.offset(radius, join_type, miter_limit,
+                                  circular_segments=24)
+        inner = centerline.offset(-radius, join_type, miter_limit,
+                                  circular_segments=24)
+        contours = (outer - inner).to_polygons()
+    except (RuntimeError, TypeError, ValueError):
+        raise ValueError("Closed SVG stroke could not be composed safely") from None
+    if not 1 <= len(contours) <= 16 or sum(map(len, contours)) > 512:
+        raise ValueError("Closed SVG stroke exceeds the bounded contour limit")
+    return contours
+
+
 def _stroke_polyline_contours(points, stroke_width, cap, join, miter_limit=4.0):
     """Create bounded closed stroke contours for one open SVG polyline."""
     directions, _ = _polyline_geometry(points)
@@ -599,7 +634,16 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
     has_polyline_stroke = is_polyline and any(
         name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
                                    "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset"))
-    allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform"}
+    allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform",
+               "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+               "stroke-dasharray", "stroke-dashoffset"}
+    closed_shape = shape.tag in ("polygon", NS + "polygon", "path", NS + "path",
+                                 "rect", NS + "rect", "circle", NS + "circle",
+                                 "ellipse", NS + "ellipse")
+    has_closed_stroke = closed_shape and any(
+        name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
+                                   "stroke-linejoin", "stroke-dasharray",
+                                   "stroke-dashoffset"))
     if shape.tag in ("line", NS + "line"):
         allowed = {"id", "class", "x1", "y1", "x2", "y2", "stroke",
                    "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
@@ -614,16 +658,40 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "r", "transform"}
     elif shape.tag in ("ellipse", NS + "ellipse"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "rx", "ry", "transform"}
+    if closed_shape:
+        allowed.update({"stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+                        "stroke-dasharray", "stroke-dashoffset"})
     if len(shape) or set(shape.attrib) - allowed:
         raise ValueError("SVG styles and nested shapes are unsupported")
     if (shape.tag not in ("line", NS + "line") and not has_polyline_stroke
+            and not has_closed_stroke
             and paint.get("fill", "black").strip().lower() == "none"):
         raise ValueError("SVG filled shapes require a visible fill")
     if (shape.tag not in ("line", NS + "line") and not has_polyline_stroke
+            and not has_closed_stroke
             and any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
                                                "stroke-linejoin",
                                                "stroke-dasharray", "stroke-dashoffset"))):
         raise ValueError("SVG stroke styling is only supported for line and open polyline elements")
+    if has_closed_stroke:
+        stroke = paint.get("stroke", "").strip().lower()
+        if not stroke or stroke == "none" or "url(" in stroke:
+            raise ValueError("Closed SVG shapes require a visible solid stroke")
+        if paint.get("fill", "black").strip().lower() != "none":
+            raise ValueError("Closed SVG strokes require fill=none")
+        if _stroke_dash_pattern(paint.get("stroke-dasharray", "none"), unit_context) is not None:
+            raise ValueError("Dashed closed SVG strokes are unsupported")
+        _stroke_dash_offset(paint.get("stroke-dashoffset", "0"), unit_context)
+        stroke_width = _shape_length(paint.get("stroke-width", "1"),
+                                     unit_context, "x")
+        if not 0 < stroke_width <= 500:
+            raise ValueError("Closed SVG stroke width must be greater than zero and at most 500")
+        cap = paint.get("stroke-linecap", "butt").strip().lower()
+        if cap not in ("butt", "square", "round"):
+            raise ValueError("SVG line cap must be butt, square or round")
+        join = paint.get("stroke-linejoin", "miter").strip().lower()
+        if join not in ("miter", "bevel", "round"):
+            raise ValueError("SVG line join must be miter, bevel or round")
     if shape.tag in ("line", NS + "line"):
         stroke = paint.get("stroke", "").strip().lower()
         if not stroke or stroke == "none" or "url(" in stroke:
@@ -832,6 +900,9 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         raise ValueError("SVG requires 3 to 256 distinct vertices")
     transform = " ".join(value for value in
                          (inherited_transform, shape.attrib.get("transform", "")) if value)
+    if has_closed_stroke:
+        contours = _closed_stroke_contours(points, stroke_width, join)
+        return [_transform_points(contour, transform) for contour in contours]
     return _transform_points(points, transform)
 
 
@@ -891,7 +962,15 @@ def _read_svg(source, cancelled=lambda: False):
                 and any(name in stroke_paint for name in
                         ("stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
                          "stroke-dasharray", "stroke-dashoffset")))
-            if element.tag in ("line", NS + "line") or stroked_polyline:
+            stroked_closed_shape = (
+                element.tag in ("polygon", NS + "polygon", "path", NS + "path",
+                                "rect", NS + "rect", "circle", NS + "circle",
+                                "ellipse", NS + "ellipse")
+                and any(name in stroke_paint for name in
+                        ("stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+                         "stroke-dasharray", "stroke-dashoffset")))
+            if (element.tag in ("line", NS + "line") or stroked_polyline
+                    or stroked_closed_shape):
                 polygons.extend(shape_polygons)
             else:
                 polygons.append(shape_polygons)

@@ -3995,3 +3995,38 @@ previous head fa0f081 passed all five hosted checks and PR #1 was current at
 that head. Fresh fetch, divergence review, push, PR refresh and new hosted
 checks remain pending. User artifacts/ and .pytest-tmp/ remain unstaged and
 unchanged.
+
+
+## Stage B X12 solid closed-shape outlines — 2026-12-29
+
+The SVG extrusion parser now supports solid stroke outlines for closed
+polygons, paths, rectangles, circles and ellipses. A locked Manifold3D
+CrossSection offset expands and contracts each contour by half the stroke width;
+their difference forms the outline ring, preserving the inner contour for
+downstream hole detection. Miter, bevel and round joins use bounded 2D
+operations, with a fixed 4× miter limit. The parser rejects self-intersecting
+closed contours, dashed closed strokes, visible fill combined with stroke,
+invalid joins and contour/vertex output beyond its limits.
+
+Validation passed: focused tests/test_service.py -k svg passed 26/26 with
+161 deselected; the complete tests/test_service.py suite passed 187/187 in
+420.13s. Python compileall and git diff --check passed. Coverage includes
+rectangles, polygons, circles, ellipses and closed paths, CSS class styling,
+exact outer/inner bounds, invalid composition, self-intersection rejection
+and authenticated STL output with closed-manifold geometry. No slicer or
+physical print was run.
+
+Outgoing tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/MESH-PROCESSING-ENGINES.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/SYNC-REVIEW.md
+    docs/TEMPLATE-CATALOG.md
+    studio-service/meshory/svg_extrude.py
+    studio-service/tests/test_service.py
+
+The source and register update for this increment remains in the working tree
+and is not yet committed or published. User artifacts/ and .pytest-tmp/ remain
+unstaged and unchanged.
