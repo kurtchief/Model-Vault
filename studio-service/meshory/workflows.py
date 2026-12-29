@@ -201,6 +201,66 @@ def template_workflow(name: str, parameters: TemplateParameters) -> Workflow:
     return Workflow(sha256=parameters.sha256, steps=steps)
 
 
+def workflow_step_rerun_request(job: dict, step_id: str) -> dict:
+    """Build a durable single-step workflow from a completed workflow history."""
+    if job.get("status") != "completed" or not isinstance(job.get("result"), dict):
+        raise ValueError("Only completed workflows can rerun a step")
+    request = job.get("request")
+    if not isinstance(request, dict) or request.get("operation") != "workflow":
+        raise ValueError("The selected job is not a workflow")
+    try:
+        workflow = Workflow.model_validate({
+            "sha256": request.get("sha256"),
+            "source_format": request.get("source_format", "stl"),
+            "steps": request.get("steps"),
+        })
+    except ValueError:
+        raise ValueError("The stored workflow request is invalid") from None
+    results = job["result"].get("steps")
+    if not isinstance(results, list) or len(results) != len(workflow.steps):
+        raise ValueError("The completed workflow step history is incomplete")
+
+    mesh_digests = {"$source": workflow.sha256}
+    mesh_operations = {"transform_stl", "simplify_stl", "generate_lods", "repair_stl",
+                       "add_base", "svg_extrude", "quad_remesh", "boolean_stl",
+                       "blender_mesh"}
+    for step, recorded in zip(workflow.steps, results):
+        if (not isinstance(recorded, dict) or recorded.get("id") != step.id
+                or recorded.get("operation") != step.operation
+                or not isinstance(recorded.get("result"), dict)):
+            raise ValueError("The completed workflow step history does not match its request")
+        result = recorded["result"]
+        if step.id == step_id:
+            if result.get("skipped") is True:
+                raise ValueError("A skipped workflow step cannot be rerun")
+            if step.operation == "boolean_stl":
+                raise ValueError("Boolean step reruns require the two-input rerun editor")
+            input_digest = mesh_digests.get(step.input)
+            if input_digest is None:
+                raise ValueError("The selected step's input artifact is unavailable")
+            rerun_step = step.model_dump(mode="json")
+            rerun_step["input"] = "$source"
+            rerun_step["condition"] = None
+            source_format = workflow.source_format if step.input == "$source" else "stl"
+            try:
+                rerun = Workflow(sha256=input_digest, source_format=source_format,
+                                 steps=[rerun_step])
+            except ValueError:
+                raise ValueError("The selected step cannot run independently") from None
+            payload = {"operation": "workflow", **rerun.model_dump(mode="json"),
+                       "rerun_of": {"job_id": job.get("id"), "step_id": step.id}}
+            if isinstance(request.get("template"), dict):
+                payload["template"] = request["template"]
+            return payload
+        if step.operation in mesh_operations:
+            digest = result.get("sha256")
+            if (not isinstance(digest, str) or len(digest) != 64
+                    or any(character not in "0123456789abcdef" for character in digest)):
+                raise ValueError("The completed workflow is missing a step artifact")
+            mesh_digests[step.id] = digest
+    raise ValueError("Workflow step not found")
+
+
 def run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                  cancelled: Callable[[], bool], publish=None,
                  mesh_engines: tuple[MeshEngine, ...] = (), timeout_seconds: int = 1800) -> dict:

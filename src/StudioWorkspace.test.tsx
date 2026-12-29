@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, WorkflowStepReruns, workflowRerunnableSteps, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
 import {tokenSummary, validTokenSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
@@ -121,6 +121,30 @@ describe('Studio workspace',()=>{
   expect(markup).toContain('Save STL copy');
   expect(markup).toContain('Save and import');
   expect(markup).not.toContain('blender_mesh');
+ });
+ it('offers reruns only for completed supported single-input workflow steps',()=>{
+  const result={steps:[
+   {id:'analyze',operation:'analyze_stl',result:{triangles:24}},
+   {id:'simplify',operation:'simplify_stl',result:{sha256:'a'.repeat(64)}},
+   {id:'skip',operation:'repair_stl',result:{skipped:true}},
+   {id:'join',operation:'boolean_stl',result:{sha256:'b'.repeat(64)}},
+   {id:'missing',operation:'repair_stl'},
+   {id:'malformed-id!',operation:'repair_stl',result:{sha256:'c'.repeat(64)}},
+   {id:'unwrap',operation:'blender_mesh',result:{sha256:'d'.repeat(64)}},
+   {id:'outside',operation:'delete_source',result:{sha256:'e'.repeat(64)}},
+  ]};
+  expect(workflowRerunnableSteps(result)).toEqual([
+   {id:'analyze',operation:'analyze_stl'},
+   {id:'simplify',operation:'simplify_stl'},
+   {id:'unwrap',operation:'blender_mesh'},
+  ]);
+  const markup=renderToStaticMarkup(WorkflowStepReruns({jobId:'workflow-1',result:result as never,onRerun:()=>{}}));
+  expect(markup).toContain('Completed workflow steps available to rerun');
+  expect(markup).toContain('Conditional gates are bypassed');
+  expect(markup).toContain('Rerun step');
+  expect(markup).not.toContain('boolean_stl');
+  const disabled=renderToStaticMarkup(WorkflowStepReruns({jobId:'workflow-1',result:result as never,onRerun:()=>{},disabled:true}));
+  expect(disabled).toContain('disabled=""');
  });
  it('reports P21 tray wells, measured dimensions and optional font provenance',()=>{
   expect(diceTraySummary({compartments_x:2,compartments_y:2,cell_width_mm:57,cell_depth_mm:42,

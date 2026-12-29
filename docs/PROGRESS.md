@@ -3,8 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published head is `5e46181`, pushed by normal fast-forward from `89f8abb`.
-  This post-push status checkpoint is local and pending synchronization. X10
+  Published head is `49491bd`, pushed by normal fast-forward from `5e46181`.
+  Local and remote were synchronized before the current B4/B13 rerun increment;
+  its source and documentation changes are under validation. X10
   source `7a842a0` and its
   docs checkpoint are published. P22 source
   `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
@@ -17,14 +18,14 @@
   protected by `refs/codex/recovery-stageb-x12-closed-dashes`; workflow
   artifact source `5d3faf7` is protected by
   `refs/codex/recovery-stageb-workflow-step-artifacts`. PR #1 remains open,
-  draft and unmerged; its body update to the current branch head is pending.
+  draft and unmerged; its body was updated for `49491bd`.
   Windows validation run `52532097858` and
   Dependency audit run `52532097933` passed for P22 head `533b5bc`.
   The workflow-run connector returned no X10 hosted runs; hosted validation is
   unverified here.
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
-  The workflow-run connector returned no push runs for `5e46181`; current
+  The workflow-run connector returned no push runs for `49491bd`; current
   hosted validation is unverified.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
@@ -40,23 +41,26 @@
   44 not started, 15 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest increment:** recovered and verified X12 CSS classes and relative
-  lengths, then added seam-aware bounded dash strokes for closed SVG shapes.
-  T41 also exposes checked earlier workflow STL outputs for save/import. X03's
-  licensed multilingual font path and X14's dimensional stand/cable channel
-  are already implemented and automated-tested; physical fit remains open.
-- **Latest validation:** the full SVG-focused selection passed 27/27 in
-  49.52s; recovered CSS/unit tests passed 2/2. The workflow-output increment's
-  focused workspace tests passed 26/26 and
+- **Latest increment:** B4/B13 selected-step workflow reruns now start a new
+  durable job from the completed step's recorded input artifact and saved
+  settings. The Processing Center filters skipped/unsupported steps and tells
+  the user that conditional gates are bypassed. Boolean reruns remain open.
+  Earlier checked workflow STL export/import and X12 class CSS, relative units
+  and seam-aware closed-shape dashes remain validated. X03's licensed
+  multilingual font path and X14's dimensional stand/cable channel are already
+  implemented and automated-tested; physical fit remains open.
+- **Latest validation:** `src/StudioWorkspace.test.tsx` passed 27/27;
   `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings. Rust's job-scoped intermediate STL membership test passed 1/1
-  (242 filtered), and `cargo fmt --check` passed. X10's final focused selection
+  warnings. The focused Rust step-ID test passed 1/1 and `cargo fmt --check`
+  passed. Service rerun tests passed 2/2 before UI integration. The full
+  SVG-focused selection passed 27/27 in 49.52s. X10's final focused selection
   passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** record post-push and PR status, then implement selected-step
-  workflow reruns for B4/B13. X08 real inference remains environment-dependent.
-- **Next major tasks:** selected-step reruns and style profiles, then continue
-  verified shared-engine gaps and remaining templates; STEP interpretation
-  beyond aligned circular bores remains open.
+- **Current task:** commit and publish the validated selected-step rerun path,
+  then implement style profiles for B13. X08 real inference remains
+  environment-dependent.
+- **Next major tasks:** style profiles; continue verified shared-engine gaps
+  and remaining templates; STEP interpretation beyond aligned circular bores
+  remains open.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

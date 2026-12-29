@@ -1348,6 +1348,13 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
+fn valid_workflow_step_id(id: &str) -> bool {
+    let mut bytes = id.bytes();
+    bytes.next().is_some_and(|first| first.is_ascii_lowercase())
+        && id.len() <= 32
+        && bytes.all(|value| value.is_ascii_lowercase() || value.is_ascii_digit() || value == b'_')
+}
+
 fn valid_digest(value: &str) -> bool {
     value.len() == 64
         && value
@@ -2469,6 +2476,54 @@ pub async fn studio_submit_svg_workflow(
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_asset_id,source_sha256,operation,parameters) VALUES(?1,NULL,?2,'workflow',?3)",
         params![job_id,hash,json!({"steps":stored_steps,"source":"svg"}).to_string()]).map_err(db_err)?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn studio_rerun_workflow_step(
+    token: String,
+    job_id: String,
+    step_id: String,
+    db: State<'_, Database>,
+) -> Result<Value, String> {
+    if !valid_id(&job_id) || !valid_workflow_step_id(&step_id) {
+        return Err("Invalid workflow step reference".into());
+    }
+    let parent_job_id = job_id.clone();
+    let requested_step_id = step_id.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let client = client(&token)?;
+        response_json(
+            client
+                .post(format!("{BASE}/workflows/{job_id}/steps/{step_id}/rerun"))
+                .bearer_auth(token)
+                .send()
+                .map_err(send_error)?,
+        )
+    })
+    .await
+    .map_err(db_err)??;
+    let rerun_job_id = result["id"]
+        .as_str()
+        .filter(|value| valid_id(value))
+        .ok_or("Invalid Studio rerun job response")?;
+    let input_sha256 = result["request"]["sha256"]
+        .as_str()
+        .filter(|value| valid_digest(value))
+        .ok_or("Invalid Studio rerun input")?;
+    let parameters = json!({
+        "parent_job_id": parent_job_id,
+        "step_id": requested_step_id,
+        "steps": result["request"]["steps"],
+    })
+    .to_string();
+    db.0.lock()
+        .map_err(db_err)?
+        .execute(
+            "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'workflow_step_rerun',?3)",
+            params![rerun_job_id, input_sha256, parameters],
+        )
+        .map_err(db_err)?;
     Ok(result)
 }
 
@@ -4209,6 +4264,16 @@ mod tests {
         assert!(valid_checkpoint("safe-model.safetensors"));
         assert!(!valid_checkpoint("../model.safetensors"));
         assert!(!valid_checkpoint("model.ckpt"));
+    }
+
+    #[test]
+    fn workflow_step_ids_match_the_service_path_bounds() {
+        assert!(valid_workflow_step_id("analyze_1"));
+        assert!(valid_workflow_step_id(&format!("a{}", "b".repeat(31))));
+        assert!(!valid_workflow_step_id(""));
+        assert!(!valid_workflow_step_id("1step"));
+        assert!(!valid_workflow_step_id("step-name"));
+        assert!(!valid_workflow_step_id(&format!("a{}", "b".repeat(32))));
     }
 
     #[test]

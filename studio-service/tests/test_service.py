@@ -20,7 +20,7 @@ from meshory.mesh_edit import _triangulate_planar_hole
 from meshory.mesh_deviation import sampled_silhouette_error
 from meshory.print_primitives import create_primitive
 from meshory.queue import Queue, QueueCapacityError
-from meshory.workflows import run_workflow
+from meshory.workflows import run_workflow, workflow_step_rerun_request
 
 TOKEN = "test-token-" + "x" * 32
 AUTH = {"Authorization": "Bearer " + TOKEN}
@@ -2893,6 +2893,81 @@ def test_conditional_workflows_skip_and_pass_mesh_through(tmp_path):
         assert result["sha256"] != digest and result["steps"][2]["result"]["sha256"] == result["sha256"]
         steps[1]["condition"]["step"] = "apply"
         assert client.post("/v1/workflows/run", headers=AUTH, json={"sha256":digest,"steps":steps}).status_code == 422
+
+
+def test_completed_workflow_can_rerun_a_step_from_its_recorded_input(tmp_path):
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        source = upload(client, stl())
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256": source,
+            "steps": [
+                {"id": "move", "operation": "transform_stl", "scale": 2},
+                {"id": "inspect", "operation": "analyze_stl", "input": "move"},
+            ],
+        })
+        parent = wait_for(client, response.json()["id"])
+        assert parent["status"] == "completed", parent["error"]
+        input_digest = parent["result"]["steps"][0]["result"]["sha256"]
+
+        rerun_response = client.post(
+            f"/v1/workflows/{parent['id']}/steps/inspect/rerun", headers=AUTH)
+        assert rerun_response.status_code == 201, rerun_response.text
+        rerun_job = rerun_response.json()
+        assert rerun_job["request"]["sha256"] == input_digest
+        assert rerun_job["request"]["rerun_of"] == {
+            "job_id": parent["id"], "step_id": "inspect"}
+        assert rerun_job["request"]["steps"] == [{
+            "id": "inspect", "operation": "analyze_stl", "input": "$source",
+            "operand": None, "boolean_operation": None, "scale": 1.0,
+            "translation": [0.0, 0.0, 0.0], "target_triangles": None,
+            "target_quads": None, "max_surface_deviation": None,
+            "remesher": "autoremesher", "engine_operation": None,
+            "engine_settings": {}, "lod_targets": None, "base_shape": None,
+            "base_margin": None, "base_thickness": None, "width_mm": None,
+            "height_mm": None, "bridge_mm": None, "condition": None,
+        }]
+        rerun = wait_for(client, rerun_job["id"])
+        assert rerun["status"] == "completed", rerun["error"]
+        assert rerun["result"]["triangles"] == 1
+
+        assert client.post("/v1/workflows/not-a-job/steps/inspect/rerun",
+                           headers=AUTH).status_code == 422
+
+
+def test_workflow_step_rerun_rejects_skipped_and_two_input_steps():
+    digest = "a" * 64
+    skipped_job = {
+        "id": "b" * 32, "status": "completed",
+        "request": {"operation": "workflow", "sha256": digest, "steps": [
+            {"id": "measure", "operation": "analyze_stl"},
+            {"id": "skip", "operation": "transform_stl", "condition": {
+                "step": "measure", "metric": "triangles", "operator": "gt", "value": 10}},
+        ]},
+        "result": {"steps": [
+            {"id": "measure", "operation": "analyze_stl", "result": {"triangles": 1}},
+            {"id": "skip", "operation": "transform_stl", "result": {
+                "skipped": True, "sha256": digest, "format": "stl"}},
+        ]},
+    }
+    with pytest.raises(ValueError, match="skipped"):
+        workflow_step_rerun_request(skipped_job, "skip")
+
+    boolean_job = {
+        "id": "c" * 32, "status": "completed",
+        "request": {"operation": "workflow", "sha256": digest, "steps": [
+            {"id": "left", "operation": "transform_stl"},
+            {"id": "cut", "operation": "boolean_stl", "input": "left",
+             "operand": "$source", "boolean_operation": "difference"},
+        ]},
+        "result": {"steps": [
+            {"id": "left", "operation": "transform_stl", "result": {
+                "sha256": "d" * 64, "format": "stl"}},
+            {"id": "cut", "operation": "boolean_stl", "result": {
+                "sha256": "e" * 64, "format": "stl"}},
+        ]},
+    }
+    with pytest.raises(ValueError, match="two-input rerun editor"):
+        workflow_step_rerun_request(boolean_job, "cut")
 
 
 def test_batch_simplification_uses_shared_remesh_step_and_keeps_partial_results(tmp_path):

@@ -17,7 +17,8 @@ from .artifact_store import ArtifactDigestError, ArtifactQuotaError, ArtifactSiz
 from .generation import DEVICE_IDS, TripoAdapter
 from .queue import Queue, QueueCapacityError
 from .models import registry as provider_registry
-from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
+from .workflows import (TEMPLATES, Step, StepId, TemplateParameters, Workflow,
+                        template_workflow, workflow_step_rerun_request)
 from .print_primitives import Coaster, Keychain, Primitive, Spacer, Token
 from .svg_spacer import inspect_svg_spacer_profile
 from .step_spacer import MAX_STEP_BYTES, step_import_status
@@ -464,6 +465,20 @@ def create_app(root: Path | None = None, token: str | None = None,
         if body.steps[0].operation == "svg_extrude" and source.stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
         return queue.create({"operation": "workflow", **body.model_dump(mode="json")})
+
+    @app.post("/v1/workflows/{job_id}/steps/{step_id}/rerun", status_code=201)
+    def rerun_workflow_step(job_id: JobId, step_id: StepId):
+        job = queue.get(job_id)
+        if job is None:
+            raise HTTPException(404, "Workflow job not found")
+        try:
+            rerun = workflow_step_rerun_request(job, step_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+        source = require_artifact(rerun["sha256"])
+        if rerun["steps"][0]["operation"] == "svg_extrude" and source.stat().st_size > 256 * 1024:
+            raise HTTPException(413, "SVG exceeds 256 KiB")
+        return queue.create(rerun)
 
     @app.post("/v1/workflows/batch", status_code=201)
     def run_batch(body: BatchWorkflow):

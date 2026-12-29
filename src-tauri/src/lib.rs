@@ -597,6 +597,7 @@ pub fn run() {
             studio::studio_lineage,
             studio::studio_submit,
             studio::studio_submit_svg_workflow,
+            studio::studio_rerun_workflow_step,
             monitor::folder_monitoring,
             monitor::set_folder_monitoring,
             background::startup_settings,
