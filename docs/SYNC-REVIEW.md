@@ -4821,7 +4821,8 @@ and `studio-service/tests/test_service.py`. Register/progress updates are in
 `docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
 `docs/IMPLEMENTATION-AUDIT.md`, and `docs/PROGRESS.md`. Generated pytest
 directories and existing user artifacts remain unstaged and preserved. Source/test commit `2839179` is protected by
-`refs/codex/recovery-stageb-x10-cardinal-bore-axis`. Fetch confirmed remote
-head `3587e90` with no remote-only commits. The nine tracked outgoing files
-were reviewed for private-key and credential-token markers; none matched.
-Publication and the PR #1 body refresh are pending.
+`refs/codex/recovery-stageb-x10-cardinal-bore-axis`. Documentation checkpoint
+`26061da` is protected by `refs/codex/recovery-stageb-x10-cardinal-bore-docs`.
+Fetch confirmed remote head `3587e90` with no remote-only commits. The nine
+tracked outgoing files were reviewed for private-key and credential-token
+markers; none matched. Publication and the PR #1 body refresh are pending.

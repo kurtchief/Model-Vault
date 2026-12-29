@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Remote is `3587e90`; fetch found no remote-only commits. Tested X10 source
-  commit `2839179` is protected by
-  `refs/codex/recovery-stageb-x10-cardinal-bore-axis`. Register updates are
-  uncommitted. PR #1 remains open, draft and unmerged; update its body after
-  publication. Hosted checks for `7052e0d` were not returned.
+  Remote is `3587e90`; fetch found no remote-only commits. X10 source/test
+  commit `2839179` and docs checkpoint `26061da` are local and unpublished.
+  Recovery refs protect both commits: `refs/codex/recovery-stageb-x10-cardinal-bore-axis`
+  and `refs/codex/recovery-stageb-x10-cardinal-bore-docs`. PR #1 remains open,
+  draft and unmerged; update its body after publication. Hosted checks for `7052e0d` were not returned.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -30,8 +30,8 @@
   geometry and a mocked STEP converter. The full Cargo suite was not rerun for
   this increment. Existing frontend, IPC/CSP and Rust validations are recorded
   in their prior checkpoints.
-- **Current task:** commit and publish the reviewed X10 register updates and
-  refresh PR #1, then resume remaining Stage B functional gaps.
+- **Current task:** publish the reviewed X10 source and docs commits and refresh
+  PR #1, then resume remaining Stage B functional gaps.
 - **Next major tasks:** broader X10 STEP interpretation; continue shared-engine
   consumers and remaining templates; keep real inference, slicer and physical
   acceptance separate.
