@@ -4076,3 +4076,57 @@ commit ahead of published 787bbc5; the checkpoint update is pending. No push
 attempt has been made for this increment. User artifacts/, .pytest-tmp/ and the
 pytest artifact directories remain unstaged and unchanged. The earlier GitHub
 create_blob denial was not retried.
+
+## Stage B X03/X04/T28 multiline licensed text — 2026-12-29
+
+The shared text mask engine now lays out up to four centered lines for X03
+Nameplate, X04 Multicolor Wall Sign and T28 Font to 3D. Each line is limited
+to 24 supported characters, the complete mask is fitted to requested width and
+depth, invalid/empty/overlong lines are rejected, and the result reports line
+count with the selected font ID/family/license. The existing Aileron CC0 and
+IBM Plex Sans OFL catalog and selected-font glyph checks remain in use. No
+font asset or dependency was added. Native Tauri recipe validation and the
+studio UI use the same line/character bounds.
+
+Validation evidence:
+
+- The first focused command used the long Windows app-container `$env:TEMP`
+  path and failed while atomically publishing test output with `WinError 3`;
+  no assertion failed. Re-running with a fresh short repository-local temp
+  root passed the six selected tests: 6 passed, 183 deselected, 19.08s.
+- Complete `studio-service/tests/test_service.py` passed 189/189 in 419.13s
+  using `studio-service/.pytest-x03-multiline-full`.
+- `npm test`: 174 passed across 42 files. `npm run build` passed; Vite emitted
+  existing `occt-import-js` browser externalization and large-chunk warnings.
+- Focused native recipe check passed: `cargo test --locked --manifest-path
+  src-tauri/Cargo.toml --lib
+  licensed_font_recipes_accept_unicode_and_preserve_selected_font` — 1
+  passed, 242 filtered. `cargo fmt --manifest-path src-tauri/Cargo.toml --
+  --check`, Python compileall and `git diff --check` passed.
+
+Outgoing source increment, commit
+793b95438b2dc0727af5b9174959fe4216787ab8 (`feat(fonts): support bounded
+multiline print lettering`), is protected by
+`refs/codex/recovery-stageb-multiline-fonts`. It changes the following 13
+tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/MESH-PROCESSING-ENGINES.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/TEMPLATE-CATALOG.md
+    src-tauri/src/studio.rs
+    src/StudioWorkspace.tsx
+    studio-service/meshory/font_masks.py
+    studio-service/meshory/multicolor_sign.py
+    studio-service/meshory/nameplate.py
+    studio-service/meshory/print_primitives.py
+    studio-service/meshory/text_geometry.py
+    studio-service/tests/test_service.py
+
+This source commit is one commit ahead of the published e68aef8; the live
+documentation checkpoint is pending. No push has been attempted yet. A fresh
+fetch and safe outgoing diff/credential-marker review are required before
+publication. User-owned artifacts/ and `.pytest-tmp/`, along with all existing
+pytest directories, remain unchanged and unstaged. The earlier GitHub
+`create_blob` denial was not retried.

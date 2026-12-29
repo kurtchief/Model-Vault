@@ -3,12 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin were synchronized at e68aef8 before the current multiline
-  licensed-font increment. PR #1 remains open, draft and unmerged at e68aef8;
-  all five hosted checks passed there. Current font source, tests and register
-  updates are local and uncommitted. The earlier GitHub create_blob denial was
-  not retried. User artifacts/ and all existing pytest directories remain
-  untouched and unstaged.
+  Local implementation commit 793b95438b2dc0727af5b9174959fe4216787ab8 is
+  protected by `refs/codex/recovery-stageb-multiline-fonts` and one commit
+  ahead of published e68aef8. Documentation checkpoint is pending. PR #1
+  remains open, draft and unmerged at e68aef8; all five hosted checks passed
+  there. The earlier GitHub create_blob denial was not retried. User artifacts/
+  and all existing pytest directories remain untouched and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -28,18 +28,19 @@
 - **Latest increment:** X03, X04 and T28 now compose up to four centered lines
   using the selected licensed font, with 1–24 supported characters per line.
   The shared mask fits the full block to the requested dimensions, rejects
-  empty/unsupported/overlong lines, and reports the line count with font and
-  license provenance. Native Tauri validation and the UI accept the same
-  bounded format. No font assets or new dependencies were added.
-- **Current task:** commit and publish the tested multiline font increment,
-  then advance remaining partial templates, starting with P21, X08 and X10
-  after dependency review. X14 phone-stand software is automated-validation
+  empty/unsupported/overlong lines, and reports line count with font/license
+  provenance. Native Tauri validation and the UI accept the same bounded
+  format. No font assets or new dependencies were added.
+- **Current task:** checkpoint and publish the multiline font increment, then
+  advance remaining partial templates, starting with P21, X08 and X10 after
+  dependency review. X14 phone-stand software is automated-validation
   complete; physical fit and stability remain external.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
   STEP conversion and physical fit remain open. Windows installer,
   network-share, reparse-point, signing and low-space acceptance remain
   external gates. No user decision blocks local software work.
+
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 ## Current status — 2026-12-24
 
