@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local head `494dbe6`; published head last verified at `b43cdad`. One reviewed
-  X10 STEP fixture regression is ready for fast-forward publication after a fresh
-  remote comparison. PR #1 remains open, draft and unmerged.
+  X10 source-axis implementation/test commit `36b8222`; locked-fixture regression
+  commit `494dbe6`. Branches are synchronized through checkpoint `4c326ce`.
+  PR #1 is open, draft and unmerged. Windows validation and Dependency audit
+  passed at `94fa680`; no hosted workflow runs were returned for `4c326ce`.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
