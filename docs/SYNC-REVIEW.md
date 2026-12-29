@@ -3610,7 +3610,7 @@ CSS classes; Python compileall passed. The service integration verifies closed
 manifold output with an exact `[80, 6, 3]` mm envelope. The full Studio service
 suite had passed 286/286 after the separate P21 gallery expectation fix.
 
-Candidate outgoing files:
+Outgoing tracked files:
 
 ```text
 docs/AI-STUDIO-REQUIREMENTS.md
@@ -3686,7 +3686,7 @@ checks passed, and `cargo fmt --check --manifest-path src-tauri/Cargo.toml`
 passed. Cargo measured 11.22 GiB before and 11.03 GiB after validation; no
 cleanup ran.
 
-Candidate outgoing files:
+Outgoing tracked files:
 
 ```text
 docs/AI-STUDIO-REQUIREMENTS.md
@@ -3732,7 +3732,7 @@ polygon. The integration case exports a round-cap line as a closed manifold.
 Python compileall and `git diff --check` passed. The full Studio service suite
 was not rerun for this increment.
 
-Candidate outgoing files:
+Outgoing tracked files:
 
 ```text
 docs/AI-STUDIO-REQUIREMENTS.md
@@ -3772,7 +3772,7 @@ for round caps, non-line rejection, and a round-dash closed-manifold export.
 Python compileall and `git diff --check` passed. The full Studio service suite
 was not rerun for this parser increment.
 
-Candidate outgoing files:
+Outgoing tracked files:
 
 ```text
 docs/AI-STUDIO-REQUIREMENTS.md
@@ -3812,7 +3812,7 @@ continues to export a bounded round-dash line as a closed manifold. Python
 compileall and `git diff --check` passed. The full Studio suite was not rerun
 for this parser increment.
 
-Candidate outgoing files:
+Outgoing tracked files:
 
 ```text
 docs/AI-STUDIO-REQUIREMENTS.md
@@ -3930,7 +3930,7 @@ acute miter fallback and reject invalid joins, dashed strokes, self-intersection
 duplicate points and excessive dash offsets. An authenticated SVG print job
 exported a closed-manifold STL. Slicer and physical acceptance were not run.
 
-Candidate outgoing files:
+Outgoing tracked files:
 
     docs/AI-STUDIO-REQUIREMENTS.md
     docs/MESH-PROCESSING-ENGINES.md
@@ -3941,8 +3941,12 @@ Candidate outgoing files:
     studio-service/meshory/svg_extrude.py
     studio-service/tests/test_service.py
 
-The current X12 increment is not yet committed or published. The full service
-suite's temporary roots are task-owned under studio-service/.pytest-x12-joins-*;
-the user-owned repository-root .pytest-tmp/ and artifacts/ remain unstaged and
-unchanged. Publication review, recovery-ref update, fresh remote fetch,
-outgoing inventory scan, push, PR #1 refresh and hosted checks are pending.
+Source commit fddb05adc465286ccdf446ee6c9d89fa3a2b1264
+(feat(svg): support bounded polyline stroke joins) is protected by
+refs/codex/recovery-stageb-x12-polyline-joins. The reviewed outgoing diff from
+a1a437789ec04375cba7d3394285964bbd768dd7 contains the eight tracked files
+listed above and no known private-key, GitHub-token or AWS-key markers. The
+full service suite's temporary roots are task-owned under
+studio-service/.pytest-x12-joins-*; the user-owned repository-root .pytest-tmp/
+and artifacts/ remain unstaged and unchanged. Fresh remote fetch, divergence
+review, push, PR #1 refresh and hosted checks for this increment are pending.

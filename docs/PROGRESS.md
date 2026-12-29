@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Last published head is a1a4377; the current tree has uncommitted X12
-  stroked-polyline join changes. PR #1 remains open, draft and unmerged. The
-  five hosted checks for a1a4377 completed successfully. The prior GitHub
+  Local source checkpoint is fddb05a; last published head is a1a4377.
+  Source and register changes are committed locally, with publication pending.
+  PR #1 remains open, draft and unmerged. The five hosted checks for a1a4377
+  completed successfully. The prior GitHub
   create_blob denial was not retried. User artifacts/ and .pytest-tmp/ remain
   untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
