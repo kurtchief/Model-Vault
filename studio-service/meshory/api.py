@@ -20,6 +20,7 @@ from .models import registry as provider_registry
 from .workflows import TEMPLATES, TemplateParameters, Workflow, Step, template_workflow
 from .print_primitives import Coaster, Keychain, Primitive, Spacer
 from .svg_spacer import inspect_svg_spacer_profile
+from .step_spacer import MAX_STEP_BYTES, step_import_status
 from .image_tools import ImageRecipe
 from .font_masks import font_catalog
 from .raster_vector import RasterVectorRecipe
@@ -377,12 +378,16 @@ def create_app(root: Path | None = None, token: str | None = None,
 
     @app.get("/v1/health")
     def health():
+        step_importer = step_import_status()
         return {"api_version": 1, "service_version": "0.1.0", "worker_ready": queue.worker_ready(),
                 "devices": [{"id": "cpu", "kind": "cpu", "concurrency": queue.cpu_workers}] +
                            ([{**d, "concurrency": queue.resource_limits.get(d["id"], 0)}
                              for d in generator.devices if d["id"] != "cpu"] if generator else []),
                 "operations": ["analyze_stl", "transform_stl", "inspect_print", "smooth_stl", "fill_triangle_holes", "cluster_stl", "orient_stl", "compress_stl", "compress_glb_batch", "stl_to_obj", "obj_to_stl", "stl_to_ply", "ply_to_stl", "obj_to_ply", "ply_to_obj", "simplify_stl", "split_stl", "quad_remesh", "blender_mesh", "image_edit", "image_relief", "svg_extrude", "cookie_cutter", "raster_vectorize", "raster_stencil", "photo_bust"], "max_artifact_bytes": MAX_BYTES,
                 "generation_available": generator is not None,
+                "step_import_available": step_importer["available"],
+                "step_import_engine": step_importer["engine"],
+                "step_import_reason": step_importer.get("reason"),
                 "background_removal_available": background_remover is not None,
                 "text_image_available": text_provider is not None,
                 "text_image_checkpoint": text_provider.checkpoint if text_provider else None,
@@ -601,6 +606,14 @@ def create_app(root: Path | None = None, token: str | None = None,
                                            body.nominal_bore, body.clearance)
             except ValueError as error:
                 raise HTTPException(422, str(error)) from None
+        if isinstance(body, Spacer) and body.profile_step_sha256 is not None:
+            if not step_import_status()["available"]:
+                raise HTTPException(503, "STEP conversion requires Node.js and the configured occt-import-js module")
+            profile = require_artifact(body.profile_step_sha256)
+            if profile.stat().st_size > MAX_STEP_BYTES:
+                raise HTTPException(413, "STEP spacer profile exceeds 64 MiB")
+            if profile.stat().st_size < 128:
+                raise HTTPException(422, "STEP spacer profile is too short to parse")
         recipe = body.model_dump(mode="json")
         encoded = json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode()
         checksum = hashlib.sha256(encoded).hexdigest()

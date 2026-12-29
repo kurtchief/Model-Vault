@@ -586,6 +586,8 @@ pub enum PrintRecipe {
         flange_height: f64,
         #[serde(default)]
         profile_svg_sha256: Option<String>,
+        #[serde(default)]
+        profile_step_sha256: Option<String>,
     },
     #[serde(rename = "decorative_insert")]
     DecorativeInsert {
@@ -1124,6 +1126,7 @@ impl PrintRecipe {
                 flange_diameter,
                 flange_height,
                 profile_svg_sha256,
+                profile_step_sha256,
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 let bore = nominal_bore + clearance;
@@ -1139,7 +1142,10 @@ impl PrintRecipe {
                         || (flange_diameter >= outer_diameter + 2.0
                             && (flange_diameter - bore) / 2.0 >= 1.0))
                     && profile_svg_sha256.as_deref().is_none_or(valid_digest)
-                    && (profile_svg_sha256.is_none() || flange_diameter == 0.0)
+                    && profile_step_sha256.as_deref().is_none_or(valid_digest)
+                    && !(profile_svg_sha256.is_some() && profile_step_sha256.is_some())
+                    && ((profile_svg_sha256.is_none() && profile_step_sha256.is_none())
+                        || flange_diameter == 0.0)
             }
             Self::DecorativeInsert {
                 opening_width,
@@ -3006,6 +3012,7 @@ pub async fn studio_create_print(
     output_format: Option<String>,
     image_path: Option<String>,
     profile_svg_path: Option<String>,
+    profile_step_path: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     let requested_format = print_format(output_format)?;
@@ -3027,11 +3034,14 @@ pub async fn studio_create_print(
     if !recipe.clone().valid() {
         return Err("Invalid print dimensions".into());
     }
-    if image_path.is_some() && profile_svg_path.is_some() {
-        return Err("Choose either an image or an SVG print profile".into());
+    if image_path.is_some() && (profile_svg_path.is_some() || profile_step_path.is_some()) {
+        return Err("Choose either print artwork or a custom spacer profile".into());
+    }
+    if profile_svg_path.is_some() && profile_step_path.is_some() {
+        return Err("Choose either an SVG or STEP spacer profile".into());
     }
     let submitted_recipe = recipe.clone();
-    let (result, image_sha256, profile_svg_sha256, submitted_recipe) =
+    let (result, image_sha256, profile_svg_sha256, profile_step_sha256, submitted_recipe) =
         tauri::async_runtime::spawn_blocking(move || {
             let client = client(&token)?;
             let mut submitted_recipe = submitted_recipe;
@@ -3129,6 +3139,49 @@ pub async fn studio_create_print(
             } else {
                 None
             };
+            let profile_step_sha256 = if let Some(profile_step_path) = profile_step_path {
+                if !matches!(&submitted_recipe, PrintRecipe::Spacer { .. }) {
+                    return Err("STEP profiles are supported only for X10 spacers".into());
+                }
+                let profile_path = Path::new(&profile_step_path);
+                let metadata = super::file_safety::regular(profile_path)?;
+                if !(128..=64 * 1024 * 1024).contains(&metadata.len())
+                    || !profile_path.extension().is_some_and(|extension| {
+                        extension.eq_ignore_ascii_case("step")
+                            || extension.eq_ignore_ascii_case("stp")
+                    })
+                {
+                    return Err("Choose a STEP/STP profile from 128 bytes to 64 MiB".into());
+                }
+                let mut bytes = Vec::new();
+                fs::File::open(profile_path)
+                    .map_err(db_err)?
+                    .take(64 * 1024 * 1024 + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(db_err)?;
+                if !(128..=64 * 1024 * 1024).contains(&bytes.len()) {
+                    return Err("STEP profile size is outside the supported range".into());
+                }
+                let digest = format!("{:x}", Sha256::digest(&bytes));
+                response_json(
+                    client
+                        .put(format!("{BASE}/artifacts/{digest}"))
+                        .bearer_auth(&token)
+                        .body(bytes)
+                        .send()
+                        .map_err(send_error)?,
+                )?;
+                match &mut submitted_recipe {
+                    PrintRecipe::Spacer {
+                        profile_step_sha256,
+                        ..
+                    } => *profile_step_sha256 = Some(digest.clone()),
+                    _ => unreachable!("recipe kind checked above"),
+                }
+                Some(digest)
+            } else {
+                None
+            };
             let response = response_json(
                 client
                     .post(format!("{BASE}/print/primitives?format={format}"))
@@ -3137,7 +3190,13 @@ pub async fn studio_create_print(
                     .send()
                     .map_err(send_error)?,
             )?;
-            Ok::<_, String>((response, image_sha256, profile_svg_sha256, submitted_recipe))
+            Ok::<_, String>((
+                response,
+                image_sha256,
+                profile_svg_sha256,
+                profile_step_sha256,
+                submitted_recipe,
+            ))
         })
         .await
         .map_err(db_err)??;
@@ -3152,7 +3211,8 @@ pub async fn studio_create_print(
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,'create_print',?3)",
         params![job_id,source_hash,json!({"recipe":submitted_recipe,"format":format,
-            "image_sha256":image_sha256,"profile_svg_sha256":profile_svg_sha256}).to_string()]).map_err(db_err)?;
+            "image_sha256":image_sha256,"profile_svg_sha256":profile_svg_sha256,
+            "profile_step_sha256":profile_step_sha256}).to_string()]).map_err(db_err)?;
     Ok(result)
 }
 
@@ -3673,6 +3733,33 @@ mod tests {
         .unwrap();
         assert!(profile.valid());
 
+        let step_profile: PrintRecipe = serde_json::from_value(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8, "flange_diameter":0,
+            "profile_step_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }))
+        .unwrap();
+        assert!(step_profile.clone().valid());
+        assert_eq!(
+            serde_json::to_value(step_profile.clone()).unwrap()["profile_step_sha256"],
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        );
+        assert!(!serde_json::from_value::<PrintRecipe>(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8,
+            "profile_step_sha256":"not-a-digest"
+        }))
+        .unwrap()
+        .valid());
+        assert!(!serde_json::from_value::<PrintRecipe>(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8,
+            "profile_svg_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "profile_step_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }))
+        .unwrap()
+        .valid());
+
         let bad_digest: PrintRecipe = serde_json::from_value(json!({
             "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
             "clearance":0.2, "height":8, "profile_svg_sha256":"not-a-digest"
@@ -3687,6 +3774,13 @@ mod tests {
         }))
         .unwrap();
         assert!(!profile_with_flange.valid());
+        let step_with_flange: PrintRecipe = serde_json::from_value(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8, "flange_diameter":44,
+            "profile_step_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }))
+        .unwrap();
+        assert!(!step_with_flange.valid());
     }
 
     #[test]

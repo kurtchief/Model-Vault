@@ -159,6 +159,7 @@ class Spacer(BaseModel):
     flange_diameter: Annotated[float, Field(ge=0, le=200)] = 0
     flange_height: Annotated[float, Field(ge=0.8, le=10)] = 2
     profile_svg_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
+    profile_step_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
 
     @model_validator(mode="after")
     def wall_fits(self):
@@ -169,8 +170,10 @@ class Spacer(BaseModel):
             raise ValueError("Flange diameter must exceed spacer diameter by at least 2 mm")
         if self.flange_diameter and (self.flange_diameter - bore)/2 < 1:
             raise ValueError("Flange needs at least 1 mm of radial material around the bore")
-        if self.profile_svg_sha256 is not None and self.flange_diameter:
-            raise ValueError("SVG spacer profiles do not support an additional flange")
+        if self.profile_svg_sha256 is not None and self.profile_step_sha256 is not None:
+            raise ValueError("Choose either an SVG or STEP spacer profile")
+        if (self.profile_svg_sha256 is not None or self.profile_step_sha256 is not None) and self.flange_diameter:
+            raise ValueError("Custom spacer profiles do not support an additional flange")
         return self
 
 
@@ -598,7 +601,8 @@ def primitive_triangles(recipe):
 
 def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                     image_source: Path | None = None,
-                    profile_svg_source: Path | None = None):
+                    profile_svg_source: Path | None = None,
+                    profile_step_source: Path | None = None):
     if recipe["shape"] == "trophy":
         return create_trophy(recipe, destination, progress, cancelled)
     if recipe["shape"] == "gridfinity":
@@ -616,7 +620,16 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         return write_text_relief(recipe, destination, progress, cancelled, "T28")
     if recipe["shape"] == "decorative_insert":
         return create_insert(recipe, destination, progress, cancelled)
-    if recipe["shape"] == "dice_tray":
+    step_profile_report = None
+    if recipe["shape"] == "spacer" and recipe.get("profile_step_sha256"):
+        if profile_step_source is None:
+            raise ValueError("STEP spacer profile source is unavailable")
+        from .step_spacer import step_spacer_triangles
+        triangles, step_profile_report = step_spacer_triangles(
+            recipe, profile_step_source, destination.parent, progress, cancelled)
+        dice_tray_solid = None
+        dice_tray_theme = None
+    elif recipe["shape"] == "dice_tray":
         triangles, dice_tray_solid, dice_tray_theme = dice_tray_triangles(
             recipe, cancelled, progress)
     else:
@@ -733,7 +746,7 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         bore = recipe["nominal_bore"] + recipe["clearance"]
         envelope = [result["bounds_max"][axis] - result["bounds_min"][axis]
                     for axis in range(3)]
-        details = {"template":"X10", "dimensions_mm":envelope, "fit_report":{
+        fit_report = {
                    "fit_check":"dimension_only",
                    "outer_diameter_mm":recipe["outer_diameter"],
                    "nominal_bore_mm":recipe["nominal_bore"],
@@ -743,7 +756,15 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                    "flange_diameter_mm":recipe.get("flange_diameter", 0) or None,
                    "flange_height_mm":recipe.get("flange_height", 2) if recipe.get("flange_diameter", 0) else 0,
                    "overall_envelope_mm":envelope,
-                   "overall_height_mm":envelope[2]}}
+                   "overall_height_mm":envelope[2]}
+        if step_profile_report is not None:
+            fit_report.update(step_profile_report)
+            fit_report["profile_step_sha256"] = recipe["profile_step_sha256"]
+            fit_report["bore_diameter_mm"] = None
+            fit_report["radial_wall_mm"] = None
+        details = {"template":"X10", "dimensions_mm":envelope, "fit_report":fit_report}
+        if step_profile_report is not None:
+            details["closed_manifold_output"] = True
     elif recipe["shape"] == "phone_stand":
         details = {"template":"X14", "fit_report":{
             "cable_channel":(

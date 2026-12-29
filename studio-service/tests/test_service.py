@@ -4845,6 +4845,37 @@ def test_svg_spacer_profile_is_bounded_closed_and_preserved(tmp_path):
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == svg_bytes
 
 
+def test_step_spacer_profile_uses_optional_occt_engine_and_reports_unchecked_bore(tmp_path):
+    from meshory.step_spacer import step_import_status
+
+    if not step_import_status()["available"]:
+        pytest.skip("optional Node.js/occt-import-js STEP engine is unavailable")
+    fixture = Path(__file__).resolve().parents[2] / "node_modules" / "occt-import-js" / "test" / "testfiles" / "simple-basic-cube" / "cube.stp"
+    if not fixture.is_file():
+        pytest.skip("locked occt-import-js STEP fixture is unavailable")
+    source = fixture.read_bytes()
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        assert client.get("/v1/health", headers=AUTH).json()["step_import_available"] is True
+        digest = upload(client, source)
+        recipe = {"shape":"spacer", "outer_diameter":24, "nominal_bore":6,
+                  "clearance":0.2, "height":10, "profile_step_sha256":digest}
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"], timeout_seconds=150)
+        assert job["status"] == "completed", job.get("error")
+        result = job["result"]
+        assert result["template"] == "X10" and result["closed_manifold_output"]
+        assert result["dimensions_mm"] == pytest.approx([24, 24, 10], abs=0.05)
+        fit = result["fit_report"]
+        assert fit["profile_step_sha256"] == digest
+        assert fit["source_format"] == "step"
+        assert fit["bore_check"] == "not_measured_from_step_tessellation"
+        assert fit["bore_diameter_mm"] is None and fit["radial_wall_mm"] is None
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        assert package.startswith(b"PK")
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == source
+
+
 def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
