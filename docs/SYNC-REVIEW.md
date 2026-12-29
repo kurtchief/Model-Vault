@@ -4981,3 +4981,11 @@ recognized motif families, retaining the 512-cutter cap and rejecting four or
 more. Focused theme tests passed 3/3 (209 deselected, 10.90s), including stable
 ordering and reproducible STL output. Unrestricted sculpted prompts remain
 outside this deterministic path.
+
+## P21 three-family motif publication — 2026-12-29
+
+The three-family P21 change was pushed in `b89651d` after fresh fetch and
+outgoing marker review. PR #1 remains open, draft and unmerged, with the new
+capability and 3/3 focused test result recorded. GitHub returned no push
+workflow runs and zero status checks for the head. Four-family prompts and
+unrestricted sculpted geometry remain unsupported.

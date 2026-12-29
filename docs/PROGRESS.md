@@ -3,7 +3,7 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `01cb21c`; P21 three-family implementation/tests/docs are in
+  Published head `b89651d`; P21 three-family implementation/tests/docs are in
   progress locally. PR #1 remains open, draft and unmerged. The last published
   head had no push workflows or reported status checks.
 - **Stage A:** 19/19 original functional packages complete; provisional
