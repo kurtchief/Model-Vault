@@ -5269,6 +5269,20 @@ def test_step_spacer_measures_multiple_circular_bores_in_manifold_sections():
                for measurement in fit["bore_measurements"])
 
 
+def test_step_spacer_circle_classifier_rejects_square_and_keeps_tessellated_circle():
+    import math
+    from meshory.step_spacer import _circle_from_contour
+
+    polygon = [(8 * math.cos(index * 2 * math.pi / 8),
+                8 * math.sin(index * 2 * math.pi / 8))
+               for index in range(8)]
+    circle = [(8 * math.cos(index * 2 * math.pi / 48),
+               8 * math.sin(index * 2 * math.pi / 48))
+              for index in range(48)]
+    assert _circle_from_contour(polygon) is None
+    assert _circle_from_contour(circle)[2] == pytest.approx(8, abs=0.02)
+
+
 @pytest.mark.parametrize(("source_axis", "rotation"), [
     ("z", (0, 0, 0)), ("x", (0, 90, 0)), ("y", (90, 0, 0)),
     ("arbitrary", (20, 35, 10)),
@@ -5317,6 +5331,50 @@ def test_step_spacer_reorients_detected_circular_bores_to_print_axis(
     output_solid = from_triangles(output)
     assert output_solid.status() == manifold3d.Error.NoError
     bounds = output_solid.bounding_box()
+    assert [bounds[index + 3] - bounds[index] for index in range(3)] == pytest.approx(
+        [80, 80, 100], abs=0.001)
+
+
+def test_step_spacer_reports_non_circular_step_opening_without_fit_claim(
+        tmp_path, monkeypatch):
+    import manifold3d
+    import meshory.step_spacer as step_spacer
+    from meshory.mesh_boolean import from_triangles, to_triangles
+
+    outer = manifold3d.Manifold.cylinder(60, 20, circular_segments=96)
+    cutter = manifold3d.Manifold.cube((8, 8, 60.2), center=True).translate((0, 0, 30))
+    solid = manifold3d.Manifold.batch_boolean((outer, cutter), manifold3d.OpType.Subtract)
+    assert solid.status() == manifold3d.Error.NoError
+    triangles = list(to_triangles(solid))
+    data = bytearray(b"synthetic square-opening STEP".ljust(80, b"\0")
+                     + struct.pack("<I", len(triangles)))
+    for triangle in triangles:
+        data.extend(struct.pack("<12fH", 0, 0, 0,
+                                *(coordinate for point in triangle for coordinate in point), 0))
+
+    def convert(_source, destination, _cancelled):
+        destination.write_bytes(data)
+        return {"triangles": len(triangles), "degenerate_triangles": 0}
+
+    monkeypatch.setattr(step_spacer, "convert_step_to_stl", convert)
+    source = tmp_path / "square-opening.step"
+    source.write_bytes(b"synthetic STEP input")
+    recipe = {"outer_diameter":80, "nominal_bore":15.8, "clearance":0.2, "height":100}
+    output, report = step_spacer.step_spacer_triangles(
+        recipe, source, tmp_path, lambda _value: None, lambda: False)
+
+    assert report["bore_axis_source"] == "z"
+    assert report["bore_check"] == "non_circular_openings_unverified_for_fit"
+    assert report["bore_measurement_status"] == "non_circular_shape_only"
+    assert report["non_circular_bore_count"] == 1
+    assert "bore_diameter_mm" not in report
+    assert report["bore_section_count"] == 5
+    assert report["bore_end_openings_checked"] == 2
+    assert report["non_circular_bores"][0]["width_mm"] == pytest.approx(16, abs=0.01)
+    assert report["non_circular_bores"][0]["depth_mm"] == pytest.approx(16, abs=0.01)
+    result = from_triangles(output)
+    assert result.status() == manifold3d.Error.NoError
+    bounds = result.bounding_box()
     assert [bounds[index + 3] - bounds[index] for index in range(3)] == pytest.approx(
         [80, 80, 100], abs=0.001)
 

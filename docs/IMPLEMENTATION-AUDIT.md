@@ -972,3 +972,20 @@ service suite was not rerun for competing-axis work. The converter remained
 mocked, so no real STEP file or OpenCascade conversion was exercised. Source/test commit `36b0499` is protected by
 `refs/codex/recovery-stageb-x10-competing-axis` and was published with docs
 checkpoint `0be533d` by normal fast-forward.
+
+## X10 stable non-circular STEP opening report, 2026-12-29
+
+Circular classification now checks both sampled vertex radii and polygon-edge
+sagitta, preventing regular polygon openings such as squares from being
+misreported as circular bores. Stable non-circular openings are tracked through
+two near-end and five interior sections and report count, center, area,
+perimeter, width/depth, and axis drift. The fit report explicitly states that
+this is shape-only evidence and does not contain a circular bore diameter or
+fit verification. Synthetic square-hole geometry verifies closed scaled output.
+
+Validation: `studio-service/.venv/Scripts/python.exe -m pytest -q
+tests/test_service.py -k "spacer" --basetemp=.pytest-x10-noncircular-final`
+passed 17/17 (193 deselected, 38.69s). The locally available locked STEP fixture
+used the configured converter; the added square-opening fixture uses a mocked
+conversion of synthetic Manifold geometry. No full service suite, slicer, or
+physical fit check was run.

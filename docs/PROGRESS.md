@@ -3,11 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `0be533d`; source/test commit `36b0499` and docs checkpoint
-  `0be533d` have recovery refs. The branch fast-forwarded from `5362616` with
-  no remote-only commits. PR #1 remains open, draft and unmerged; its body was
-  refreshed for `0be533d`. GitHub returned no push runs and pending combined
-  status with zero reported statuses.
+  Published head `754ed81`; X10 non-circular source/tests/docs are in progress
+  locally. PR #1 remains open, draft and unmerged. Hosted checks have returned
+  no workflow runs and a pending combined status with zero reported statuses.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -18,23 +16,21 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 now ranks up to eight oblique axis candidates from
-  a bounded face-normal sample in addition to the cardinal checks. A candidate
-  must pass both end openings and five consistent interior sections before it
-  is exported; multiple passing axes remain ambiguous. P22 has an optional
-  TripoSR generation path with synthetic provider validation; real inference
-  is unverified. X12 relative units and
-  restricted fill CSS, the reusable licensed font path for X03 and peers, and
-  X14 stand/cable-channel geometry are implemented and automated-tested.
-- **Latest validation:** the X10 spacer selection passed 15/15 (193 deselected,
-  32.65s), including cardinal and oblique exports, rectangular-profile axis
-  inference, competing-axis candidates, cancellation, SVG and flange cases.
-  The preceding cardinal checkpoint passed the full Studio service suite
-  205/205; the full service and Cargo suites were not rerun for this increment.
-  STEP conversion remained mocked.
-- **Current task:** continue X10 non-circular STEP section behavior, then resume
-  other Stage B P1 gaps.
-- **Next major tasks:** improve X10 non-circular section analysis and limits;
+- **Latest increment:** X10 ranks up to eight oblique axis candidates from a
+  bounded face-normal sample in addition to cardinal checks. Stable
+  non-circular STEP openings now report shape measurements and section
+  consistency without claiming a circular fit. P22 has an optional TripoSR
+  generation path with synthetic provider validation; real inference is
+  unverified. X12 relative units and restricted fill CSS, the reusable
+  licensed font path for X03 and peers, and X14 stand/cable-channel geometry
+  are implemented and automated-tested.
+- **Latest validation:** X10 spacer selection passed 17/17 (193 deselected,
+  38.69s), including the locally available locked STEP fixture and synthetic
+  square-opening conversion. No full Studio suite was run for this increment.
+  Non-circular STEP measurements describe sampled mesh sections, not physical
+  fit. X12 CSS/path selection is pending recovery validation.
+- **Current task:** record X10 non-circular work, then recover and validate
+  X12 CSS/path behavior before the next shared-engine/template gap.- **Next major tasks:** improve mixed/section-changing X10 cases and limits;
   continue shared-engine consumers and remaining templates;
   keep real inference, slicer and physical acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.

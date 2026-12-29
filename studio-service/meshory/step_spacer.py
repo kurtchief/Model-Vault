@@ -127,6 +127,15 @@ def _circle_from_contour(points):
     radius = sum(radii) / len(radii)
     if radius <= 0 or max(radii) - min(radii) > max(0.12, radius * 0.025):
         return None
+    # Corner radii alone accept regular polygons (a square's four vertices
+    # share a circumcircle). A tessellated circle's chords sit close to that
+    # circle, while polygon edges have a much larger radial sagitta.
+    radial_tolerance = max(0.12, radius * 0.025)
+    center = (center_x, center_y)
+    if any(abs(_point_segment_distance(center, points[index], points[(index + 1) % len(points)])
+               - radius) > radial_tolerance
+           for index in range(len(points))):
+        return None
     return center_x, center_y, radius, max(abs(value - radius) for value in radii)
 
 
@@ -143,9 +152,10 @@ def _point_segment_distance(point, start, end):
 
 
 def _step_section_profile(contours, cancelled):
-    """Return one bounded outer contour and one to four circular holes."""
+    """Return one bounded outer contour plus classified circular and other holes."""
     outers = []
     holes = []
+    non_circular = []
     for index, contour in enumerate(contours):
         if index % 8 == 0 and cancelled():
             raise Cancelled()
@@ -159,13 +169,14 @@ def _step_section_profile(contours, cancelled):
                 return None
             circle = _circle_from_contour(contour)
             if circle is None:
-                return None
-            holes.append(circle)
+                non_circular.append(contour)
+            else:
+                holes.append(circle)
         else:
             return None
-    if len(outers) != 1 or not 1 <= len(holes) <= 4:
+    if len(outers) != 1 or not 1 <= len(holes) + len(non_circular) <= 4:
         return None
-    return outers[0], holes
+    return outers[0], holes, non_circular
 
 
 def _match_section_holes(reference, candidates):
@@ -201,6 +212,8 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
             solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
         if profile is None:
             return None
+        if profile[2]:
+            return None
         if end_bore_count is not None and len(profile[1]) != end_bore_count:
             return None
         end_bore_count = len(profile[1])
@@ -210,9 +223,9 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
             raise Cancelled()
         profile = _step_section_profile(
             solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
-        if profile is None:
+        if profile is None or profile[2]:
             return None
-        outer, holes = profile
+        outer, holes, _non_circular = profile
         if len(holes) != end_bore_count:
             return None
         if reference is None:
@@ -290,6 +303,119 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
             measurement["bore_diameter_spread_mm"] for measurement in measurements),
         "bore_axis_shift_mm": max(
             measurement["bore_axis_shift_mm"] for measurement in measurements),
+    }
+
+
+def _non_circular_hole_signature(contour):
+    """Summarize a bounded polygon hole without treating it as a circular bore."""
+    twice_area = sum(
+        contour[index][0] * contour[(index + 1) % len(contour)][1]
+        - contour[(index + 1) % len(contour)][0] * contour[index][1]
+        for index in range(len(contour)))
+    if abs(twice_area) <= 1e-10:
+        return None
+    center_x = sum(
+        (contour[index][0] + contour[(index + 1) % len(contour)][0])
+        * (contour[index][0] * contour[(index + 1) % len(contour)][1]
+           - contour[(index + 1) % len(contour)][0] * contour[index][1])
+        for index in range(len(contour))) / (3 * twice_area)
+    center_y = sum(
+        (contour[index][1] + contour[(index + 1) % len(contour)][1])
+        * (contour[index][0] * contour[(index + 1) % len(contour)][1]
+           - contour[(index + 1) % len(contour)][0] * contour[index][1])
+        for index in range(len(contour))) / (3 * twice_area)
+    perimeter = sum(math.dist(contour[index], contour[(index + 1) % len(contour)])
+                    for index in range(len(contour)))
+    xs = [point[0] for point in contour]
+    ys = [point[1] for point in contour]
+    return (center_x, center_y, abs(twice_area) / 2, perimeter,
+            max(xs) - min(xs), max(ys) - min(ys))
+
+
+def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
+                                        radial_scale, cancelled):
+    """Report stable polygon openings while leaving nominal circular fit unverified."""
+    height = bounds[5] - bounds[2]
+    end_profiles = []
+    for fraction in (0.02, 0.98):
+        if cancelled():
+            raise Cancelled()
+        profile = _step_section_profile(
+            solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
+        if profile is None or profile[1] or not profile[2]:
+            return None
+        end_profiles.append(profile[2])
+
+    sections = []
+    for fraction in (0.2, 0.35, 0.5, 0.65, 0.8):
+        if cancelled():
+            raise Cancelled()
+        profile = _step_section_profile(
+            solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
+        if profile is None or profile[1] or not profile[2]:
+            return None
+        signatures = [_non_circular_hole_signature(contour) for contour in profile[2]]
+        if any(signature is None for signature in signatures):
+            return None
+        sections.append(signatures)
+
+    hole_count = len(sections[0])
+    if not 1 <= hole_count <= 4 or any(len(section) != hole_count for section in sections):
+        return None
+    if any(len(profile) != hole_count for profile in end_profiles):
+        return None
+    reference = sorted(sections[0], key=lambda signature: (signature[0], signature[1]))
+    matched_sections = [reference]
+    for section in sections[1:]:
+        matched = _match_section_holes(reference, section)
+        if matched is None:
+            return None
+        matched_sections.append(matched)
+
+    center_tolerance = 0.2
+    dimension_tolerance = 0.2
+    bore_reports = []
+    max_axis_shift = 0.0
+    for bore_index in range(hole_count):
+        measurements = [section[bore_index] for section in matched_sections]
+        centers = [(measurement[0], measurement[1]) for measurement in measurements]
+        mean_center = (sum(point[0] for point in centers) / len(centers),
+                       sum(point[1] for point in centers) / len(centers))
+        axis_shift = max(math.dist(point, mean_center) for point in centers) * radial_scale
+        max_axis_shift = max(max_axis_shift, axis_shift)
+        mean_shape = [sum(measurement[index] for measurement in measurements) / len(measurements)
+                      for index in range(2, 6)]
+        if axis_shift > center_tolerance:
+            return None
+        if any(max(abs(measurement[index + 2] - mean_shape[index]) * radial_scale
+                   for measurement in measurements) > dimension_tolerance
+               for index in (2, 3)):
+            return None
+        if max(abs(measurement[3] - mean_shape[1]) * radial_scale
+               for measurement in measurements) > 0.5:
+            return None
+        area_tolerance = max(0.25, mean_shape[0] * radial_scale * radial_scale * 0.01)
+        if max(abs(measurement[2] - mean_shape[0]) * radial_scale * radial_scale
+               for measurement in measurements) > area_tolerance:
+            return None
+        bore_reports.append({
+            "center_mm": [(mean_center[0] - center_x) * radial_scale,
+                          (mean_center[1] - center_y) * radial_scale],
+            "area_mm2": mean_shape[0] * radial_scale * radial_scale,
+            "perimeter_mm": mean_shape[1] * radial_scale,
+            "width_mm": mean_shape[2] * radial_scale,
+            "depth_mm": mean_shape[3] * radial_scale,
+            "axis_shift_mm": axis_shift,
+        })
+    return {
+        "bore_check": "non_circular_openings_unverified_for_fit",
+        "bore_measurement_status": "non_circular_shape_only",
+        "bore_count": hole_count,
+        "non_circular_bore_count": hole_count,
+        "non_circular_bores": bore_reports,
+        "bore_section_count": len(sections),
+        "bore_end_openings_checked": len(end_profiles),
+        "bore_axis_shift_mm": max_axis_shift,
     }
 
 
@@ -488,6 +614,9 @@ def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
         except ValueError as error:
             measurements_rejected.append(error)
             continue
+        if report is None:
+            report = _inspect_non_circular_step_openings(
+                candidate, bounds, center_x, center_y, radial_scale, cancelled)
         if report is not None:
             report["bore_axis_source"] = axis
             report["bore_axis_source_vector"] = {
@@ -518,6 +647,9 @@ def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
         except ValueError as error:
             measurements_rejected.append(error)
         else:
+            if report is None:
+                report = _inspect_non_circular_step_openings(
+                    candidate, bounds, center_x, center_y, radial_scale, cancelled)
             if report is not None:
                 report["bore_axis_source"] = "arbitrary"
                 report["bore_axis_source_vector"] = inferred_axis

@@ -4893,3 +4893,16 @@ inventory passed marker review and was published by normal fast-forward. PR #1
 remains open, draft and unmerged; its body was refreshed for `0be533d`. GitHub
 returned no push workflow runs and pending combined status with zero reported
 statuses. Existing pytest output and user artifacts were not staged.
+
+## X10 stable non-circular STEP openings — 2026-12-29
+
+The X10 section analyzer now distinguishes stable polygon openings from
+circular bores. It reports measured opening shape and section stability while
+explicitly leaving fit unverified. Circle recognition also rejects regular
+polygon corners whose edges do not follow the fitted circle.
+
+Validation: the focused spacer suite passed 17/17 (193 deselected, 38.69s),
+including the locally available locked STEP fixture and synthetic square-hole
+Manifold geometry. The latter uses a mocked STEP converter. Full service,
+slicer and physical fit acceptance were not run. Source/test and register
+documentation are pending review and publication.
