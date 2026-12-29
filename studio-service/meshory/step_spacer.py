@@ -17,6 +17,7 @@ from .mesh_boolean import from_triangles, to_triangles
 
 MAX_STEP_BYTES = 64 * 1024 * 1024
 MAX_STEP_TRIANGLES = 250_000
+MAX_STEP_AXIS_NORMALS = 50_000
 STEP_TIMEOUT_SECONDS = 120
 MAX_SECTION_POINTS = 512
 
@@ -292,8 +293,115 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
     }
 
 
+def _infer_step_axis_from_normals(solid, cancelled):
+    """Estimate a cylindrical axis from the bounded unique tessellation normals."""
+    normal_buckets = {}
+    for index, triangle in enumerate(to_triangles(solid)):
+        if index % 512 == 0 and cancelled():
+            raise Cancelled()
+        first = tuple(triangle[1][axis] - triangle[0][axis] for axis in range(3))
+        second = tuple(triangle[2][axis] - triangle[0][axis] for axis in range(3))
+        normal = (
+            first[1] * second[2] - first[2] * second[1],
+            first[2] * second[0] - first[0] * second[2],
+            first[0] * second[1] - first[1] * second[0],
+        )
+        length = math.sqrt(sum(component * component for component in normal))
+        if length <= 1e-10:
+            continue
+        normal = tuple(component / length for component in normal)
+        for component in normal:
+            if abs(component) > 1e-5:
+                if component < 0:
+                    normal = tuple(-value for value in normal)
+                break
+        key = tuple(round(component, 3) for component in normal)
+        bucket = normal_buckets.get(key)
+        if bucket is None:
+            bucket = [0.0, 0.0, 0.0, 0]
+            normal_buckets[key] = bucket
+        for axis in range(3):
+            bucket[axis] += normal[axis]
+        bucket[3] += 1
+        if len(normal_buckets) > MAX_STEP_AXIS_NORMALS:
+            return None
+
+    if len(normal_buckets) < 12:
+        return None
+    ordered_directions = []
+    for key in sorted(normal_buckets):
+        bucket = normal_buckets[key]
+        average = [bucket[axis] / bucket[3] for axis in range(3)]
+        length = math.sqrt(sum(component * component for component in average))
+        ordered_directions.append(tuple(component / length for component in average))
+    covariance = [[sum(normal[row] * normal[column] for normal in ordered_directions)
+                   for column in range(3)] for row in range(3)]
+    eigenvectors = [[1.0 if row == column else 0.0 for column in range(3)]
+                    for row in range(3)]
+    for _ in range(32):
+        p, q = max(((0, 1), (0, 2), (1, 2)),
+                   key=lambda pair: abs(covariance[pair[0]][pair[1]]))
+        off_diagonal = covariance[p][q]
+        if abs(off_diagonal) <= 1e-12:
+            break
+        tau = (covariance[q][q] - covariance[p][p]) / (2 * off_diagonal)
+        tangent = (1 if tau >= 0 else -1) / (abs(tau) + math.sqrt(1 + tau * tau))
+        cosine = 1 / math.sqrt(1 + tangent * tangent)
+        sine = tangent * cosine
+        for index in range(3):
+            if index in (p, q):
+                continue
+            left, right = covariance[index][p], covariance[index][q]
+            covariance[index][p] = covariance[p][index] = cosine * left - sine * right
+            covariance[index][q] = covariance[q][index] = sine * left + cosine * right
+        covariance[p][p] -= tangent * off_diagonal
+        covariance[q][q] += tangent * off_diagonal
+        covariance[p][q] = covariance[q][p] = 0.0
+        for index in range(3):
+            left, right = eigenvectors[index][p], eigenvectors[index][q]
+            eigenvectors[index][p] = cosine * left - sine * right
+            eigenvectors[index][q] = sine * left + cosine * right
+
+    eigenvalue_order = sorted(range(3), key=lambda index: covariance[index][index])
+    smallest, middle = (covariance[index][index] for index in eigenvalue_order[:2])
+    if middle <= 1e-10 or smallest / middle > 0.25:
+        return None
+    axis = [eigenvectors[row][eigenvalue_order[0]] for row in range(3)]
+    length = math.sqrt(sum(component * component for component in axis))
+    axis = [component / length for component in axis]
+    first_significant = next((component for component in axis if abs(component) > 1e-6), 1.0)
+    if axis[2] < -1e-6 or (abs(axis[2]) <= 1e-6 and first_significant < 0):
+        axis = [-component for component in axis]
+    return axis
+
+
+def _rotation_to_print_z(axis):
+    """Return an orthogonal affine matrix mapping an unoriented axis to print Z."""
+    length = math.sqrt(sum(component * component for component in axis))
+    if length <= 1e-12:
+        raise ValueError("STEP bore axis must be a nonzero vector")
+    axis = tuple(component / length for component in axis)
+    if axis[2] < 0:
+        axis = tuple(-component for component in axis)
+    cross = (axis[1], -axis[0], 0.0)
+    cross_squared = sum(component * component for component in cross)
+    if cross_squared <= 1e-12:
+        return ((1.0, 0.0, 0.0, 0.0),
+                (0.0, 1.0, 0.0, 0.0),
+                (0.0, 0.0, 1.0, 0.0))
+    skew = ((0.0, -cross[2], cross[1]),
+            (cross[2], 0.0, -cross[0]),
+            (-cross[1], cross[0], 0.0))
+    denominator = 1.0 + axis[2]
+    rotation = [[(1.0 if row == column else 0.0) + skew[row][column]
+                 + sum(skew[row][index] * skew[index][column] for index in range(3))
+                 / denominator for column in range(3)] for row in range(3)]
+    return tuple(tuple(rotation[row][column] for column in range(3)) + (0.0,)
+                 for row in range(3))
+
+
 def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
-    """Find a unique circular bore aligned with one of the source cardinal axes."""
+    """Find a uniquely measurable circular bore aligned to an inferred axis."""
     candidates = []
     measurements_rejected = []
     for axis, rotation in (("z", (0, 0, 0)), ("x", (0, -90, 0)), ("y", (-90, 0, 0))):
@@ -317,9 +425,38 @@ def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
             continue
         if report is not None:
             report["bore_axis_source"] = axis
+            report["bore_axis_source_vector"] = {
+                "x": [1.0, 0.0, 0.0], "y": [0.0, 1.0, 0.0],
+                "z": [0.0, 0.0, 1.0],
+            }[axis]
             report["bore_axis_reoriented"] = axis != "z"
             candidates.append((candidate, bounds, dimensions, report, axis))
 
+    if len(candidates) == 1:
+        return candidates[0]
+    if len(candidates) > 1:
+        return solid, solid.bounding_box(), None, None, "ambiguous"
+    inferred_axis = _infer_step_axis_from_normals(solid, cancelled)
+    if inferred_axis is not None:
+        candidate = solid.transform(_rotation_to_print_z(inferred_axis))
+        bounds = candidate.bounding_box()
+        dimensions = [bounds[index + 3] - bounds[index] for index in range(3)]
+        source_width = max(dimensions[0], dimensions[1])
+        radial_scale = outer_diameter / source_width
+        center_x = (bounds[0] + bounds[3]) / 2
+        center_y = (bounds[1] + bounds[4]) / 2
+        try:
+            report = _measure_step_bore(
+                candidate, bounds, center_x, center_y, radial_scale,
+                target_bore, cancelled)
+        except ValueError as error:
+            measurements_rejected.append(error)
+        else:
+            if report is not None:
+                report["bore_axis_source"] = "arbitrary"
+                report["bore_axis_source_vector"] = inferred_axis
+                report["bore_axis_reoriented"] = True
+                candidates.append((candidate, bounds, dimensions, report, "arbitrary"))
     if len(candidates) == 1:
         return candidates[0]
     if len(candidates) > 1:

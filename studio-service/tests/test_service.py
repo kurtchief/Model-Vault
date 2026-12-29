@@ -5271,8 +5271,9 @@ def test_step_spacer_measures_multiple_circular_bores_in_manifold_sections():
 
 @pytest.mark.parametrize(("source_axis", "rotation"), [
     ("z", (0, 0, 0)), ("x", (0, 90, 0)), ("y", (90, 0, 0)),
+    ("arbitrary", (20, 35, 10)),
 ])
-def test_step_spacer_reorients_cardinal_circular_bores_to_print_axis(
+def test_step_spacer_reorients_detected_circular_bores_to_print_axis(
         tmp_path, monkeypatch, source_axis, rotation):
     import manifold3d
     import meshory.step_spacer as step_spacer
@@ -5303,13 +5304,21 @@ def test_step_spacer_reorients_cardinal_circular_bores_to_print_axis(
     assert report["bore_axis_reoriented"] is (source_axis != "z")
     assert report["bore_diameter_mm"] == pytest.approx(16, abs=0.15)
     assert report["bore_section_count"] == 5 and report["bore_end_openings_checked"] == 2
-    assert report["source_dimensions_mm"] == pytest.approx(
-        [60, 40, 40] if source_axis == "x" else [40, 60, 40] if source_axis == "y" else [40, 40, 60])
-    assert report["oriented_source_dimensions_mm"] == pytest.approx([40, 40, 60])
+    source_bounds = source_solid.bounding_box()
+    source_dimensions = [source_bounds[index + 3] - source_bounds[index] for index in range(3)]
+    assert report["source_dimensions_mm"] == pytest.approx(source_dimensions)
+    assert report["oriented_source_dimensions_mm"] == pytest.approx(
+        [40, 40, 60], abs=0.0002)
+    axis_vector = report["bore_axis_source_vector"]
+    assert sum(value * value for value in axis_vector) == pytest.approx(1, abs=1e-6)
+    if source_axis == "arbitrary":
+        assert report["bore_axis_reoriented"] is True
+        assert max(abs(value) for value in axis_vector) < 0.95
     output_solid = from_triangles(output)
     assert output_solid.status() == manifold3d.Error.NoError
     bounds = output_solid.bounding_box()
-    assert [bounds[index + 3] - bounds[index] for index in range(3)] == pytest.approx([80, 80, 100])
+    assert [bounds[index + 3] - bounds[index] for index in range(3)] == pytest.approx(
+        [80, 80, 100], abs=0.001)
 
 
 def test_step_spacer_rejects_ambiguous_hole_matching():
@@ -5317,6 +5326,32 @@ def test_step_spacer_rejects_ambiguous_hole_matching():
 
     duplicate_centers = [(0, 0, 1, 0), (0, 0, 1, 0)]
     assert _match_section_holes(duplicate_centers, duplicate_centers) is None
+
+
+def test_step_spacer_infers_oblique_bore_axis_from_rectangular_profile_normals():
+    import math
+    import manifold3d
+    from meshory.step_spacer import _infer_step_axis_from_normals, _rotation_to_print_z
+
+    outer = manifold3d.Manifold.cube((40, 40, 60), center=True).translate((0, 0, 30))
+    cutter = manifold3d.Manifold.cylinder(60.2, 4, circular_segments=48).translate((0, 0, -0.1))
+    solid = manifold3d.Manifold.batch_boolean((outer, cutter), manifold3d.OpType.Subtract)
+    oblique = solid.rotate((20, 35, 10))
+
+    axis = _infer_step_axis_from_normals(oblique, lambda: False)
+    assert axis is not None
+    x, y, z = (math.radians(value) for value in (20, 35, 10))
+    expected = [
+        math.cos(z) * math.sin(y) * math.cos(x) + math.sin(z) * math.sin(x),
+        math.sin(z) * math.sin(y) * math.cos(x) - math.cos(z) * math.sin(x),
+        math.cos(y) * math.cos(x),
+    ]
+    assert sum(left * right for left, right in zip(axis, expected)) > 0.99999
+
+    rotation = _rotation_to_print_z(axis)
+    assert [sum(rotation[row][column] * axis[column] for column in range(3))
+            for row in range(3)] == pytest.approx([0, 0, 1], abs=1e-6)
+    assert _infer_step_axis_from_normals(outer, lambda: False) is None
 
 
 def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
