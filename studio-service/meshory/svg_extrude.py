@@ -99,7 +99,8 @@ def _parse_declarations(text):
             raise ValueError("Invalid inline SVG CSS declaration")
         key, value = (part.strip() for part in declaration.split(":", 1))
         if key not in ("fill", "fill-rule", "stroke", "stroke-width",
-                       "stroke-linecap", "stroke-dasharray", "stroke-dashoffset") or not value or key in properties:
+                       "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
+                       "stroke-dashoffset") or not value or key in properties:
             raise ValueError("Unsupported or duplicate SVG CSS declaration")
         if "url(" in value.lower() or "!important" in value.lower():
             raise ValueError("Unsupported SVG CSS value")
@@ -136,7 +137,8 @@ def _class_styles(root):
 def _paint_properties(element, inherited, class_styles):
     properties = dict(inherited or {})
     paint_attributes = ("fill", "fill-rule", "stroke", "stroke-width",
-                        "stroke-linecap", "stroke-dasharray", "stroke-dashoffset")
+                        "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
+                        "stroke-dashoffset")
     for name in paint_attributes:
         if name in element.attrib:
             properties[name] = element.attrib[name]
@@ -191,6 +193,89 @@ def _stroke_dash_offset(value, unit_context=None):
     if abs(offset) > 10000:
         raise ValueError("SVG dash offset must be between -10000 and 10000")
     return offset
+
+
+def _stroke_polyline_contours(points, stroke_width, cap, join, miter_limit=4.0):
+    """Create bounded closed stroke contours for one open SVG polyline."""
+    if not 2 <= len(points) <= 32:
+        raise ValueError("SVG polylines require 2 to 32 coordinate pairs")
+    for index in range(1, len(points)):
+        if points[index] == points[index - 1]:
+            raise ValueError("SVG polylines cannot contain consecutive duplicate points")
+    for first in range(len(points) - 1):
+        for second in range(first + 2, len(points) - 1):
+            if _segments_intersect(points[first], points[first + 1],
+                                   points[second], points[second + 1]):
+                raise ValueError("Self-intersecting SVG polylines are unsupported")
+
+    radius = stroke_width / 2
+    directions = []
+    for start, end in zip(points, points[1:]):
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        segment_length = math.hypot(dx, dy)
+        if segment_length == 0:
+            raise ValueError("SVG polylines cannot contain zero-length segments")
+        directions.append((dx / segment_length, dy / segment_length))
+
+    sections = []
+    for index, (start, end) in enumerate(zip(points, points[1:])):
+        unit_x, unit_y = directions[index]
+        normal_x, normal_y = -unit_y * radius, unit_x * radius
+        extend_start = radius if index == 0 and cap == "square" else 0.0
+        extend_end = radius if index == len(directions) - 1 and cap == "square" else 0.0
+        first = (start[0] - unit_x * extend_start, start[1] - unit_y * extend_start)
+        last = (end[0] + unit_x * extend_end, end[1] + unit_y * extend_end)
+        sections.append([(first[0] + normal_x, first[1] + normal_y),
+                         (last[0] + normal_x, last[1] + normal_y),
+                         (last[0] - normal_x, last[1] - normal_y),
+                         (first[0] - normal_x, first[1] - normal_y)])
+
+    if cap == "round":
+        sections.extend((CrossSection.circle(radius, circular_segments=24).translate(points[0]).to_polygons()[0],
+                         CrossSection.circle(radius, circular_segments=24).translate(points[-1]).to_polygons()[0]))
+
+    for index in range(1, len(points) - 1):
+        previous, following = directions[index - 1], directions[index]
+        turn = previous[0] * following[1] - previous[1] * following[0]
+        dot = previous[0] * following[0] + previous[1] * following[1]
+        if abs(turn) < 1e-12:
+            if dot < 0:
+                raise ValueError("SVG polylines cannot reverse direction at a join")
+            continue
+        vertex = points[index]
+        if join == "round":
+            sections.append(CrossSection.circle(radius, circular_segments=24)
+                            .translate(vertex).to_polygons()[0])
+            continue
+        side = -1 if turn > 0 else 1
+        first_normal = (-previous[1] * side, previous[0] * side)
+        second_normal = (-following[1] * side, following[0] * side)
+        first_outer = (vertex[0] + radius * first_normal[0],
+                       vertex[1] + radius * first_normal[1])
+        second_outer = (vertex[0] + radius * second_normal[0],
+                        vertex[1] + radius * second_normal[1])
+        if join == "miter":
+            delta = (second_outer[0] - first_outer[0],
+                     second_outer[1] - first_outer[1])
+            distance = delta[0] * following[1] - delta[1] * following[0]
+            along = distance / turn
+            miter = (first_outer[0] + along * previous[0],
+                     first_outer[1] + along * previous[1])
+            if math.hypot(miter[0] - vertex[0], miter[1] - vertex[1]) / radius <= miter_limit:
+                sections.append([vertex, first_outer, miter, second_outer])
+                continue
+        sections.append([vertex, first_outer, second_outer])
+
+    try:
+        result = CrossSection([sections[0]], FillRule.EvenOdd)
+        for section in sections[1:]:
+            result = result + CrossSection([section], FillRule.EvenOdd)
+        contours = result.to_polygons()
+    except (RuntimeError, TypeError, ValueError):
+        raise ValueError("SVG polyline stroke could not be composed safely") from None
+    if not 1 <= len(contours) <= 16 or sum(map(len, contours)) > 512:
+        raise ValueError("SVG polyline stroke exceeds the bounded contour limit")
+    return contours
 
 
 def _line_stroke_contour(x1, y1, x2, y2, stroke_width, cap):
@@ -414,8 +499,9 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
     if len(shape) or set(shape.attrib) - allowed:
         raise ValueError("SVG text supports one bounded line and no nested text elements")
     paint = _paint_properties(shape, inherited_paint, class_styles)
-    if any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap")):
-        raise ValueError("SVG stroke styling is only supported for line elements")
+    if any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
+                                      "stroke-linejoin")):
+        raise ValueError("SVG stroke styling is only supported for line and open polyline elements")
     if paint.get("fill", "black").strip().lower() == "none":
         raise ValueError("SVG text requires a visible fill")
     text = shape.text or ""
@@ -434,10 +520,18 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
 def _read_shape(shape, inherited_transform="", inherited_paint=None,
                 class_styles=None, unit_context=None):
     paint = _paint_properties(shape, inherited_paint, class_styles or {})
+    is_polyline = shape.tag in ("polyline", NS + "polyline")
+    has_polyline_stroke = is_polyline and any(
+        name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
+                                   "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset"))
     allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform"}
     if shape.tag in ("line", NS + "line"):
         allowed = {"id", "class", "x1", "y1", "x2", "y2", "stroke",
-                   "stroke-width", "stroke-linecap", "stroke-dasharray",
+                   "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
+                   "stroke-dashoffset", "transform", "fill", "fill-rule", "style"}
+    elif shape.tag in ("polyline", NS + "polyline"):
+        allowed = {"id", "class", "points", "stroke", "stroke-width",
+                   "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
                    "stroke-dashoffset", "transform", "fill", "fill-rule", "style"}
     elif shape.tag in ("rect", NS + "rect"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y", "width", "height", "rx", "ry", "transform"}
@@ -447,17 +541,20 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         allowed = {"id", "class", "fill", "fill-rule", "style", "cx", "cy", "rx", "ry", "transform"}
     if len(shape) or set(shape.attrib) - allowed:
         raise ValueError("SVG styles and nested shapes are unsupported")
-    if (shape.tag not in ("line", NS + "line")
+    if (shape.tag not in ("line", NS + "line") and not has_polyline_stroke
             and paint.get("fill", "black").strip().lower() == "none"):
         raise ValueError("SVG filled shapes require a visible fill")
-    if (shape.tag not in ("line", NS + "line")
+    if (shape.tag not in ("line", NS + "line") and not has_polyline_stroke
             and any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap",
+                                               "stroke-linejoin",
                                                "stroke-dasharray", "stroke-dashoffset"))):
-        raise ValueError("SVG stroke styling is only supported for line elements")
+        raise ValueError("SVG stroke styling is only supported for line and open polyline elements")
     if shape.tag in ("line", NS + "line"):
         stroke = paint.get("stroke", "").strip().lower()
         if not stroke or stroke == "none" or "url(" in stroke:
             raise ValueError("SVG lines require a visible solid stroke")
+        if "stroke-linejoin" in paint:
+            raise ValueError("SVG line joins require an open polyline")
         x1 = _shape_length(shape.attrib.get("x1", "0"), unit_context, "x", True)
         y1 = _shape_length(shape.attrib.get("y1", "0"), unit_context, "y", True)
         x2 = _shape_length(shape.attrib.get("x2", "0"), unit_context, "x", True)
@@ -469,6 +566,9 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         cap = paint.get("stroke-linecap", "butt").strip().lower()
         if cap not in ("butt", "square", "round"):
             raise ValueError("SVG line cap must be butt, square or round")
+        join = paint.get("stroke-linejoin", "miter").strip().lower()
+        if join not in ("miter", "bevel", "round"):
+            raise ValueError("SVG line join must be miter, bevel or round")
         dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"), unit_context)
         dash_offset = _stroke_dash_offset(paint.get("stroke-dashoffset", "0"), unit_context)
         contours = _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap,
@@ -477,6 +577,36 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
                              (inherited_transform, shape.attrib.get("transform", ""))
                              if value)
         return [_transform_points(contour, transform) for contour in contours]
+    elif has_polyline_stroke:
+        stroke = paint.get("stroke", "").strip().lower()
+        if not stroke or stroke == "none" or "url(" in stroke:
+            raise ValueError("SVG polylines require a visible solid stroke")
+        if paint.get("fill", "black").strip().lower() != "none":
+            raise ValueError("Stroked SVG polylines require fill=none")
+        if paint.get("stroke-dasharray", "none").strip().lower() != "none":
+            raise ValueError("Dashed SVG polyline strokes are unsupported")
+        _stroke_dash_offset(paint.get("stroke-dashoffset", "0"), unit_context)
+        stroke_width = _shape_length(paint.get("stroke-width", "1"),
+                                     unit_context, "x")
+        if not 0 < stroke_width <= 500:
+            raise ValueError("SVG polyline stroke width must be greater than zero and at most 500")
+        cap = paint.get("stroke-linecap", "butt").strip().lower()
+        if cap not in ("butt", "square", "round"):
+            raise ValueError("SVG line cap must be butt, square or round")
+        join = paint.get("stroke-linejoin", "miter").strip().lower()
+        if join not in ("miter", "bevel", "round"):
+            raise ValueError("SVG line join must be miter, bevel or round")
+        values = [number(token) for token in tokens(shape.attrib.get("points", ""))]
+        if len(values) < 4 or len(values) % 2 or len(values) > 64:
+            raise ValueError("SVG polylines require 2 to 32 coordinate pairs")
+        points = list(zip(values[::2], values[1::2]))
+        contours = _stroke_polyline_contours(points, stroke_width, cap, join)
+        if len(contours) != 1:
+            raise ValueError("SVG polyline stroke must form one connected contour")
+        transform = " ".join(value for value in
+                             (inherited_transform, shape.attrib.get("transform", ""))
+                             if value)
+        return _transform_points(contours[0], transform)
     elif shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
         center_x = _shape_length(shape.attrib.get("cx", "0"), unit_context, "x", True)
         center_y = _shape_length(shape.attrib.get("cy", "0"), unit_context, "y", True)
@@ -634,7 +764,8 @@ def _read_svg(source, cancelled=lambda: False):
     if (root.tag not in ("svg", NS+"svg") or
         set(root.attrib) - {"width", "height", "viewBox", "version", "transform",
                                 "fill", "fill-rule", "stroke", "stroke-width",
-                                "stroke-linecap", "stroke-dasharray", "stroke-dashoffset",
+                                "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
+                                "stroke-dashoffset",
                                 "style", "class"}):
         raise ValueError("SVG must contain supported elements and attributes")
     class_styles = _class_styles(root)
@@ -651,7 +782,8 @@ def _read_svg(source, cancelled=lambda: False):
         transform = " ".join(value for value in (inherited_transform, own_transform) if value)
         if element.tag in ("g", NS+"g"):
             if set(element.attrib) - {"id", "class", "fill", "fill-rule", "stroke",
-                                      "stroke-width", "stroke-linecap", "stroke-dasharray",
+                                      "stroke-width", "stroke-linecap", "stroke-linejoin",
+                                      "stroke-dasharray",
                                       "stroke-dashoffset", "style", "transform"} or not len(element):
                 raise ValueError("SVG groups must be non-empty and use supported attributes")
             paint = _paint_properties(element, inherited_paint, class_styles)

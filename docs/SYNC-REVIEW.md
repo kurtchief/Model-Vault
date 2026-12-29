@@ -3910,3 +3910,39 @@ zero known credential markers. PR #1 remains open and draft; its body was
 refreshed to head `fb7fcb6`. GitHub reported no push-triggered workflow runs
 yet, and the commit status endpoint returned `pending` with zero status
 records. Hosted validation remains pending, not passed.
+
+## Stage B X12 stroked open-polyline joins — 2026-12-29
+
+X12/T27 now converts supported open SVG polyline strokes into one bounded
+closed contour. Butt, square and round caps combine with miter, bevel and round
+joins; miter is the default and uses a fixed 4× limit with bevel fallback.
+Direct attributes, inline CSS and restricted local class rules are supported.
+Self-intersections, repeated adjacent points, disconnected results, dashed
+polyline strokes, and excessive contour/vertex output are rejected. Existing
+filled polylines and line-element dash support remain intact. The miter default
+and fallback follow the [W3C SVG Strokes specification](https://www.w3.org/TR/svg-strokes/).
+
+Validation passed: focused tests/test_service.py -k svg passed 24/24 with
+161 deselected; the full tests/test_service.py suite passed 185/185 in
+422.29s; Python compileall and git diff --check passed. Tests compare bevel,
+round and miter contour areas and bounds, exercise class and inline CSS, check
+acute miter fallback and reject invalid joins, dashed strokes, self-intersection,
+duplicate points and excessive dash offsets. An authenticated SVG print job
+exported a closed-manifold STL. Slicer and physical acceptance were not run.
+
+Candidate outgoing files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/MESH-PROCESSING-ENGINES.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/SYNC-REVIEW.md
+    docs/TEMPLATE-CATALOG.md
+    studio-service/meshory/svg_extrude.py
+    studio-service/tests/test_service.py
+
+The current X12 increment is not yet committed or published. The full service
+suite's temporary roots are task-owned under studio-service/.pytest-x12-joins-*;
+the user-owned repository-root .pytest-tmp/ and artifacts/ remain unstaged and
+unchanged. Publication review, recovery-ref update, fresh remote fetch,
+outgoing inventory scan, push, PR #1 refresh and hosted checks are pending.

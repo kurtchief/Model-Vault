@@ -2,13 +2,12 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** `codex/meshory-development`, Model-Vault 1.2.0.
-  Local and origin are synchronized at `fb7fcb6`; X12 source commit `7a9e773`
-  is published. PR #1 remains open, draft and unmerged; its body is current at
-  this head. A hosted workflow query returned no runs and the commit status is
-  pending with zero status records; hosted validation is not claimed passed.
-  The prior GitHub `create_blob` denial was not retried. User `artifacts/` and
-  `.pytest-tmp/` remain untouched.
+- **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
+  Last published head is a1a4377; the current tree has uncommitted X12
+  stroked-polyline join changes. PR #1 remains open, draft and unmerged. The
+  five hosted checks for a1a4377 completed successfully. The prior GitHub
+  create_blob denial was not retried. User artifacts/ and .pytest-tmp/ remain
+  untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -20,29 +19,26 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** complete `studio-service/tests/test_service.py`
-  passed 184/184 in 415.03s using a repository-local pytest temp root. The
-  focused SVG set passed 23/23 (161 deselected), including percentage
-  conversion, class/inline phases, limit rejection and closed-manifold export.
-  Python compileall and `git diff --check` passed. No frontend or Rust source
-  changed in this X12 increment.
-- **Latest increment:** X12 dash lengths and signed offsets now accept
-  percentages resolved from `sqrt((viewBox width² + height²) / 2)`. Values keep
-  the existing per-length, aggregate, offset, contour-count and work limits.
-  Direct attributes, local classes and inline CSS use the same conversion.
-  Commit `7a9e773` is protected by
-  `refs/codex/recovery-stageb-x12-percent-dashes`. X12/T27 remains partial for
-  other restricted SVG features and external print acceptance.
-- **Current task:** continue the highest-priority independent Stage B gap.
-  Remaining local X12 scope includes bounded line joins and non-line strokes;
-  X03 font processing and X14 phone-stand functionality are already present.
-  Hosted checks for `fb7fcb6` have not appeared yet. Physical fit, slicer and
-  other external checks remain separate.
+- **Latest validation:** complete studio-service/tests/test_service.py
+  passed 185/185 in 422.29s; focused SVG selection passed 24/24 with 161
+  deselected. Python compileall and git diff --check passed. The full suite
+  includes miter, bevel and round joins, default miter fallback, class/inline
+  CSS, invalid path rejection and closed-manifold STL export.
+- **Latest increment:** X12/T27 now extrudes a bounded solid open polyline
+  stroke with butt/square/round caps and miter/bevel/round joins. Miter limit
+  is fixed at 4; acute miters fall back to bevel. Dashed polyline strokes and
+  closed-shape strokes remain unsupported. X12 stays automated-validation
+  complete; T27 and E01 remain partial.
+- **Current task:** finish the X12 join register and publication checkpoint,
+  then continue with the next highest-priority unblocked Stage B capability.
+  The reusable licensed font engine and X14 cable-notch phone-stand work are
+  already implemented; their external print/device acceptance remains open.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
   STEP conversion and physical fit remain open. Windows installer,
   network-share, reparse-point, signing and low-space acceptance remain
   external gates. No user decision blocks local software work.
+
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 ## Current status — 2026-12-24
 

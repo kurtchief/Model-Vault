@@ -3489,12 +3489,89 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
         '<svg><style>.bad { stroke-dasharray: 1 1; }</style>'
         '<polygon class="bad" points="0,0 10,0 10,10"/></svg>',
         encoding="utf-8")
-    with pytest.raises(ValueError, match="line elements"):
+    with pytest.raises(ValueError, match="line and open polyline"):
         read_polygons(source)
 
     valid_svg = ('<svg viewBox="0 0 24 10"><line x1="1" y1="5" x2="19" y2="5" '
                  'stroke="black" stroke-width="2" stroke-dasharray="15% 15%" '
                  'stroke-linecap="round"/></svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, valid_svg.encode())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+
+
+def test_svg_polyline_strokes_support_bounded_join_styles(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "joined-polyline.svg"
+
+    def read(join):
+        source.write_text(
+            f'<svg><polyline points="0,0 10,0 10,10" fill="none" stroke="black" '
+            f'stroke-width="2" stroke-linejoin="{join}"/></svg>', encoding="utf-8")
+        return read_polygons(source)
+
+    def area(polygon):
+        return float(abs(sum(polygon[index][0] * polygon[(index + 1) % len(polygon)][1]
+                             - polygon[(index + 1) % len(polygon)][0] * polygon[index][1]
+                             for index in range(len(polygon))) / 2))
+
+    bevel = read("bevel")
+    miter = read("miter")
+    round_join = read("round")
+    assert len(bevel) == len(miter) == len(round_join) == 1
+    assert area(bevel[0]) < area(round_join[0]) < area(miter[0])
+    assert (min(point[0] for point in miter[0]), min(point[1] for point in miter[0]),
+            max(point[0] for point in miter[0]), max(point[1] for point in miter[0])) == pytest.approx(
+                (0, -1, 11, 10))
+
+    source.write_text(
+        '<svg><style>.path { stroke: black; stroke-width: 2; stroke-linecap: round; '
+        'stroke-linejoin: round; }</style><polyline class="path" fill="none" '
+        'points="0,0 10,0 10,10"/></svg>', encoding="utf-8")
+    class_contour = read_polygons(source)[0]
+    assert (min(point[0] for point in class_contour), min(point[1] for point in class_contour),
+            max(point[0] for point in class_contour), max(point[1] for point in class_contour)) == pytest.approx(
+                (-1, -1, 11, 11))
+
+    source.write_text(
+        '<svg><polyline points="0,0 10,0 0.152,1.736" fill="none" stroke="black" '
+        'stroke-width="2" stroke-linejoin="miter"/></svg>', encoding="utf-8")
+    acute_miter = read_polygons(source)[0]
+    source.write_text(
+        '<svg><polyline points="0,0 10,0 0.152,1.736" fill="none" stroke="black" '
+        'stroke-width="2" stroke-linejoin="bevel"/></svg>', encoding="utf-8")
+    assert area(acute_miter) == pytest.approx(area(read_polygons(source)[0]))
+
+    source.write_text(
+        '<svg><polyline points="0,0 10,0 10,10" fill="none" style="stroke: black; '
+        'stroke-width: 2; stroke-linejoin: bevel"/></svg>', encoding="utf-8")
+    assert area(read_polygons(source)[0]) == pytest.approx(area(bevel[0]))
+
+    for svg, reason in (
+        ('<svg><polyline points="0,0 1,0" stroke="black"/></svg>', "fill=none"),
+        ('<svg><polyline points="0,0 1,0" fill="none" stroke="black" '
+         'stroke-linejoin="arcs"/></svg>', "line join"),
+        ('<svg><polyline points="0,0 1,0" fill="none" stroke="black" '
+         'stroke-dasharray="1 1"/></svg>', "Dashed SVG polyline"),
+        ('<svg><polyline points="0,0 10,10 0,10 10,0" fill="none" '
+         'stroke="black"/></svg>', "Self-intersecting"),
+        ('<svg><polyline points="0,0 10,0 10,0" fill="none" stroke="black"/></svg>',
+         "duplicate points"),
+        ('<svg viewBox="0 0 1000 1000"><polyline points="0,0 10,0" fill="none" '
+         'stroke="black" stroke-dashoffset="10001%"/></svg>', "between -10000 and 10000"),
+    ):
+        source.write_text(svg, encoding="utf-8")
+        with pytest.raises(ValueError, match=reason):
+            read_polygons(source)
+
+    valid_svg = ('<svg viewBox="0 0 30 30"><polyline points="5,5 20,5 20,20" '
+                 'fill="none" stroke="black" stroke-width="2" stroke-linejoin="miter"/>'
+                 '</svg>')
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, valid_svg.encode())
         response = client.post("/v1/print/svg", headers=AUTH,
