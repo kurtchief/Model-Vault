@@ -1,5 +1,34 @@
 # GitHub synchronization review
 
+## Stage B X09 multiline licensed-font plaques — 2026-12-29
+
+X09 trophy plaques now accept up to four centered lines in the selected
+licensed font. The shared overlay applies the same glyph checks and multiline
+layout as P21, X03, X04 and T28, and the fit report records line count, font
+identifier and license for raised or recessed lettering. The UI and typed
+Tauri recipe use the same 99-character/four-line limit. The template remains
+automated-validation complete; strength, slicer and physical acceptance remain
+separate open gates.
+
+Outgoing tracked inventory: `studio-service/meshory/font_masks.py`,
+`studio-service/meshory/trophy.py`, `studio-service/tests/test_trophy.py`,
+`src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/PROGRESS.md`, and this review. Focused trophy service tests passed 5/5
+in 15.90s, including raised/recessed two-line STL and service 3MF output plus
+blank-line, five-line and overlong rejection. The native licensed-font recipe
+test passed 1 with 242 filtered; the workspace test file passed 23/23; the
+frontend build passed with existing OCCT externalization and chunk-size
+warnings; Cargo fmt check and `git diff --check` passed. The complete Studio
+suite remains recorded at 299/299 from the P21 multiline-label checkpoint.
+No font assets or dependencies were added.
+
+This change follows synchronized commit `4a9b2e6`, protected by
+`refs/codex/recovery-stageb-p21-x10-synced`. It is currently local and
+uncommitted; the last confirmed remote and PR head remain `4a9b2e6`. No
+publication or PR update is claimed for the X09 increment.
+
 ## Stage B P21 multiline licensed-font labels — 2026-12-29
 
 P21's optional raised and recessed tray label now accepts up to four centered

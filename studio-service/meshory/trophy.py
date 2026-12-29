@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .mesh import Cancelled, process_stl
 from .mesh_edit import normal
-from .font_masks import FontId, OPTIONAL_TEXT_PATTERN, validate_font_text
+from .font_masks import (FontId, MULTILINE_TEXT_MAX_LENGTH,
+                         OPTIONAL_MULTILINE_TEXT_PATTERN, validate_font_text)
 
 
 class Trophy(BaseModel):
@@ -25,7 +26,8 @@ class Trophy(BaseModel):
     handles: bool = False
     handle_projection: Annotated[float, Field(ge=8, le=24)] = 14
     handle_tube_diameter: Annotated[float, Field(ge=3, le=6)] = 4
-    inscription: Annotated[str, Field(max_length=16, pattern=OPTIONAL_TEXT_PATTERN)] = ""
+    inscription: Annotated[str, Field(max_length=MULTILINE_TEXT_MAX_LENGTH,
+                                      pattern=OPTIONAL_MULTILINE_TEXT_PATTERN)] = ""
     inscription_font: FontId = "aileron_regular"
     inscription_style: Literal["raised", "recessed"] = "raised"
     inscription_height: Annotated[float, Field(ge=0.4, le=1.0)] = 0.6
@@ -45,7 +47,7 @@ class Trophy(BaseModel):
         if self.inscription and not any(character.isalnum() for character in self.inscription):
             raise ValueError("Trophy inscription must include a letter or digit")
         if self.inscription:
-            validate_font_text(self.inscription, self.inscription_font)
+            validate_font_text(self.inscription, self.inscription_font, multiline=True)
         return self
 
 
@@ -195,7 +197,8 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
                         plaque_depth - 1, recipe["base_height"] + 1.2,
                         recipe.get("inscription_height", 0.6), center_x, 0,
                         cancelled, lambda value: progress(0.2 + value * 0.2),
-                        recipe.get("inscription_font", "aileron_regular"))
+                        recipe.get("inscription_font", "aileron_regular"),
+                        multiline=True)
                     solid = from_triangles(lettered)
                 if recipe.get("handles"):
                     left = from_triangles(_handle_triangles(recipe, -1, cancelled))
@@ -246,6 +249,7 @@ def create_trophy(recipe: dict, destination: Path, progress, cancelled):
             "inscription_style": recipe.get("inscription_style", "raised") if recipe.get("inscription") else None,
             "raised_inscription": bool(recipe.get("inscription")) and recipe.get("inscription_style", "raised") == "raised",
             "inscription_text": recipe.get("inscription") or None,
+            "inscription_line_count": text_report.get("text_line_count") if text_report else None,
             "inscription_font": text_report["font"] if text_report else None,
             "inscription_font_id": text_report.get("font_id") if text_report else None,
             "inscription_font_license": text_report.get("font_license") if text_report else None,

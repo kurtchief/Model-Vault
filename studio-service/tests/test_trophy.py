@@ -71,6 +71,7 @@ def test_trophy_exports_closed_dimensioned_stl_and_3mf(tmp_path):
         entry = next(item for item in templates if item["id"] == "X09")
         assert entry["editor"] == "trophy"
         assert entry["parameter_schema"]["properties"]["wall_thickness"]["minimum"] == 1
+        assert entry["parameter_schema"]["properties"]["inscription"]["maxLength"] == 99
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe())
         assert response.status_code == 201
         job_id = response.json()["id"]
@@ -111,6 +112,9 @@ def test_trophy_rejects_unprintable_proportions_and_cleans_cancellation(tmp_path
         {"cup_height": 4.8},
         {"base_diameter": 20},
         {"stem_height": 100},
+        {"inscription":"ONE\n\nTHREE"},
+        {"inscription":"ONE\nTWO\nTHREE\nFOUR\nFIVE"},
+        {"inscription":"x" * 25},
     ):
         with pytest.raises(ValueError):
             Trophy.model_validate({**recipe(), **changes})
@@ -154,11 +158,12 @@ def test_trophy_fit_report_includes_handles_past_the_cup_rim(tmp_path):
 
 def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
     destination = tmp_path / "inscribed.stl"
-    result = create_trophy({**recipe(), "inscription":"Γειά 2026",
+    result = create_trophy({**recipe(), "inscription":"Γειά\n2026",
                             "inscription_font":"ibm_plex_sans_semibold"}, destination,
                            lambda _: None, lambda: False)
     assert result["fit_report"]["raised_inscription"] is True
-    assert result["fit_report"]["inscription_text"] == "Γειά 2026"
+    assert result["fit_report"]["inscription_text"] == "Γειά\n2026"
+    assert result["fit_report"]["inscription_line_count"] == 2
     assert result["fit_report"]["inscription_font"] == "IBM Plex Sans"
     assert result["fit_report"]["inscription_font_id"] == "ibm_plex_sans_semibold"
     assert result["fit_report"]["inscription_font_license"] == "SIL Open Font License 1.1"
@@ -167,18 +172,19 @@ def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
     assert result["triangles"] == assert_closed_stl(destination.read_bytes())
 
     recessed = tmp_path / "recessed.stl"
-    cut_result = create_trophy({**recipe(), "inscription":"MVP 2026",
+    cut_result = create_trophy({**recipe(), "inscription":"MVP\n2026",
                                 "inscription_style":"recessed"}, recessed,
                                lambda _: None, lambda: False)
     assert cut_result["fit_report"]["raised_inscription"] is False
     assert cut_result["fit_report"]["engraving"] is True
+    assert cut_result["fit_report"]["inscription_line_count"] == 2
     assert cut_result["fit_report"]["inscription_depth_mm"] == 0.6
     assert cut_result["degenerate_triangles"] == 0
     assert cut_result["triangles"] == assert_closed_stl(recessed.read_bytes())
 
     with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH,
-                               json={**recipe(), "handles":True, "inscription":"MVP 2026",
+                               json={**recipe(), "handles":True, "inscription":"MVP\n2026",
                                      "inscription_style":"recessed"})
         assert response.status_code == 201
         job = client.get("/v1/jobs/" + response.json()["id"], headers=AUTH).json()
@@ -190,6 +196,7 @@ def test_trophy_raised_inscription_plaque_is_fused_and_bounded(tmp_path):
         assert job["status"] == "completed", job.get("error")
         assert job["result"]["fit_report"]["raised_inscription"] is False
         assert job["result"]["fit_report"]["engraving"] is True
+        assert job["result"]["fit_report"]["inscription_line_count"] == 2
         assert job["result"]["fit_report"]["handles"] is True
         assert job["result"]["fit_report"]["overall_envelope_mm"] == pytest.approx([66, 48, 56])
         package = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content

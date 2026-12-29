@@ -3,13 +3,13 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Latest commit 23ab5d4 (P21 chevron wall relief) is protected by
-  `refs/codex/recovery-stageb-p21-chevron-walls`; P21 multiline labels and X10
-  profile guidance are also protected by named recovery refs. Local and cached
-  origin/codex/meshory-development are synchronized at 23ab5d4. PR #1 was
-  updated and remains open, draft and unmerged at that head. Hosted JavaScript
-  and frontend checks passed; backend, Studio service and Rust checks are
-  running. At 6591444, the Studio service check had failed on the stale X04
+  Latest commit 4a9b2e6 (P21/X10 sync checkpoint) is protected by
+  `refs/codex/recovery-stageb-p21-x10-synced`; P21 chevron and multiline-label
+  increments plus X10 guidance have separate recovery refs. The current X09
+  multiline plaque increment is locally validated and uncommitted. Local and
+  cached origin/codex/meshory-development are synchronized at 4a9b2e6. PR #1
+  was updated and remains open, draft and unmerged at that head. Its checks
+  were queued. At 6591444, the Studio service check had failed on the stale X04
   schema assertion expecting the pre-multiline 24-character total; it was
   corrected and the complete local suite passed. The earlier GitHub create_blob
   denial was not retried. User artifacts/ and all existing pytest directories
@@ -25,29 +25,26 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** the focused dice-tray service selection passed 4/4
-  in 21.35s; the focused P21/X10 workspace regression file passed 23/23; the
-  targeted native P21 recipe test passed 1/1 (242 filtered); production build
-  passed with existing OCCT externalization and chunk-size warnings; Cargo fmt
-  check and `git diff --check` passed. The complete Studio service suite passed
-  299/299 in 467.80s at the P21 multiline-label checkpoint, and full JavaScript
+- **Latest validation:** X09 focused trophy tests passed 5/5 in 15.90s;
+  focused native licensed-font recipes passed 1/1 (242 filtered); workspace
+  regression file passed 23/23; production build passed with existing OCCT
+  externalization and chunk-size warnings; Cargo fmt check and `git diff --check`
+  passed. The P21 dice-tray selection passed 4/4. The complete Studio service
+  suite passed 299/299 in 467.80s at the P21 multiline-label checkpoint, and full JavaScript
   passed 174/174 there.
-- **Latest increment:** P21 adds a bounded chevron-carving theme to the
-  existing plain/brick/rune/panel wall options. It uses angled cutters with
-  wall, edge and height bounds, reports generated feature count, and produces
-  closed STL/3MF with the selected motif. Native and UI recipe bounds match.
-  P21 remains partial while prompt-driven sculpted themes and external print
-  acceptance remain open. The preceding P21 increment added four-line
-  licensed-font labels with line-count/font/license provenance. No assets or
-  dependencies were added.
+- **Latest increment:** X09 trophy plaques accept up to four centered lines
+  through the shared licensed-font mask in raised or recessed style. The API
+  reports line count, font identifier and license; blank lines, five lines,
+  overlong lines and unsupported glyphs reject. The UI, Rust typed recipe and
+  service share the same four-line bounds. No font assets or dependencies were
+  added.
 - **Current task:** continue the highest-priority Stage B shared-engine work,
-  starting with P21 prompt-driven detail integration and verified provider
-  capability boundaries. X14 phone-stand software is automated-validation
+  with P21 prompt-driven detail integration and X10 STEP fit processing still
+  open. X14 phone-stand software is automated-validation
   complete; physical fit and stability remain external.
-- **Blockers:** no provisioned TripoSR weights/worker inference or
-  representative slicer/physical acceptance evidence is available here. X10
-  STEP conversion and physical fit remain open. ComfyUI/TripoSR weights and a
-  real worker are not provisioned. Windows installer,
+- **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
+  worker are provisioned. Representative slicer/physical acceptance, X10 STEP
+  conversion and physical fit remain open. Windows installer,
   network-share, reparse-point, signing and low-space acceptance remain
   external gates. No user decision blocks local software work.
 

@@ -1133,7 +1133,7 @@ export function StudioWorkspace(){
      {trophyHandles&&<><label>Handle projection (mm)<input type="number" min={8} max={24} step="any" value={trophyHandleProjection} onChange={e=>setTrophyHandleProjection(Number(e.target.value))}/></label>
       <label>Handle tube diameter (mm)<input type="number" min={3} max={6} step="any" value={trophyHandleTube} onChange={e=>setTrophyHandleTube(Number(e.target.value))}/></label></>}
      <p>Lettering is cut into or raised above the small front plaque.</p>
-     <label>Optional plaque inscription<input maxLength={16} value={trophyInscription} onChange={e=>setTrophyInscription(e.target.value)}/></label>
+     <label>Optional plaque inscription (up to four lines)<textarea rows={4} maxLength={99} value={trophyInscription} onChange={e=>setTrophyInscription(e.target.value)}/></label>
      {trophyInscription&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={trophyInscriptionStyle} onChange={e=>setTrophyInscriptionStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{trophyInscriptionStyle==='recessed'?'Engraving depth':'Raised text height'} (mm)<input type="number" min="0.4" max="1" step="any" value={trophyInscriptionHeight} onChange={e=>setTrophyInscriptionHeight(Number(e.target.value))}/></label></>}
     </>}

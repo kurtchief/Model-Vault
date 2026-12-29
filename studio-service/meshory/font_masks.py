@@ -69,6 +69,7 @@ TEXT_LINE_PATTERN = (
 )
 MULTILINE_TEXT_PATTERN = rf"^{TEXT_LINE_PATTERN}(?:\n{TEXT_LINE_PATTERN}){{0,3}}$"
 MULTILINE_TEXT_MAX_LENGTH = 99
+OPTIONAL_MULTILINE_TEXT_PATTERN = rf"^(?:{TEXT_LINE_PATTERN}(?:\n{TEXT_LINE_PATTERN}){{0,3}})?$"
 OPTIONAL_TEXT_PATTERN = TEXT_PATTERN.replace("+$", "*$")
 
 # Backward-compatible constants for callers that do not select a font.

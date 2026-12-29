@@ -1003,7 +1003,7 @@ impl PrintRecipe {
                         && inscription_height == 0.6
                 } else {
                     valid_font_id(&inscription_font)
-                        && valid_text_characters(&inscription, 16)
+                        && valid_multiline_text_characters(&inscription)
                         && matches!(inscription_style.as_str(), "raised" | "recessed")
                         && range(inscription_height, 0.4, 1.0)
                         && base_diameter >= 44.0
@@ -3679,7 +3679,7 @@ mod tests {
             json!({"shape":"keychain","text":"Привет","font":"ibm_plex_sans_regular",
                 "width":35,"depth":18,"height":3,"hole_diameter":4,"edge":2}),
             json!({"shape":"trophy","handles":false,"handle_projection":14,
-                "handle_tube_diameter":4,"inscription":"Γειά Привет",
+                "handle_tube_diameter":4,"inscription":"Γειά\nПривет",
                 "inscription_font":"ibm_plex_sans_semibold","inscription_style":"raised",
                 "inscription_height":0.6}),
         ];
@@ -3731,7 +3731,7 @@ mod tests {
 
         let trophy: PrintRecipe = serde_json::from_value(json!({
             "shape":"trophy", "handles":false, "handle_projection":14,
-            "handle_tube_diameter":4, "inscription":"Γειά Привет",
+            "handle_tube_diameter":4, "inscription":"Γειά\nПривет",
             "inscription_font":"ibm_plex_sans_semibold",
             "inscription_style":"raised", "inscription_height":0.6
         }))
@@ -3745,6 +3745,7 @@ mod tests {
         assert_eq!(trophy_payload["cup_diameter"], 38.0);
         assert_eq!(trophy_payload["cup_height"], 28.0);
         assert_eq!(trophy_payload["wall_thickness"], 1.6);
+        assert_eq!(trophy_payload["inscription"], "Γειά\nПривет");
     }
 
     #[test]
