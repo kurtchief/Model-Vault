@@ -3779,7 +3779,7 @@ def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):
 
 
 def test_nameplate_template_embosses_closed_geometry(tmp_path):
-    recipe = {"shape":"nameplate", "text":"Café Γειά Привет", "width":100, "depth":30, "base":2, "relief":1,
+    recipe = {"shape":"nameplate", "text":"Café Γειά\nПривет", "width":100, "depth":30, "base":2, "relief":1,
               "font":"ibm_plex_sans_semibold"}
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         unsupported_default = client.post("/v1/print/primitives", headers=AUTH,
@@ -3798,6 +3798,7 @@ def test_nameplate_template_embosses_closed_geometry(tmp_path):
         assert job["result"]["font"] == "IBM Plex Sans"
         assert job["result"]["font_id"] == "ibm_plex_sans_semibold"
         assert job["result"]["font_license"] == "SIL Open Font License 1.1"
+        assert job["result"]["text_line_count"] == 2
         check = client.post("/v1/jobs", headers=AUTH, json={"operation":"inspect_print", "sha256":job["result"]["sha256"]})
         report = wait_for(client, check.json()["id"])["result"]
         assert report["closed_consistent_edges"] and report["signed_volume_mm3"] > 0
@@ -3808,7 +3809,7 @@ def test_nameplate_template_embosses_closed_geometry(tmp_path):
 
 def test_font_to_3d_template_reports_licensed_font_and_closed_dimensions(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
-        recipe = {"shape":"text_3d", "text":"Γειά Привет", "width":80,
+        recipe = {"shape":"text_3d", "text":"Γειά\nПривет", "width":80,
                   "depth":24, "base":2, "relief":1, "font":"ibm_plex_sans_regular"}
         response = client.post("/v1/print/primitives", headers=AUTH, json=recipe)
         assert response.status_code == 201, response.text
@@ -3819,6 +3820,7 @@ def test_font_to_3d_template_reports_licensed_font_and_closed_dimensions(tmp_pat
         assert result["font"] == "IBM Plex Sans"
         assert result["font_id"] == "ibm_plex_sans_regular"
         assert result["font_license"] == "SIL Open Font License 1.1"
+        assert result["text_line_count"] == 2
         assert result["units"] == "mm" and result["triangles"] > 0
         check = client.post("/v1/jobs", headers=AUTH, json={
             "operation":"inspect_print", "sha256":result["sha256"]})
@@ -3832,7 +3834,7 @@ def test_font_to_3d_template_reports_licensed_font_and_closed_dimensions(tmp_pat
 def test_multicolor_sign_reuses_shared_bounded_text_mask(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json={
-            "shape":"multicolor_sign", "text":"Γειά Привет", "width":80, "depth":24,
+            "shape":"multicolor_sign", "text":"Γειά\nПривет", "width":80, "depth":24,
             "base":2, "relief":1, "base_color":"#25324A", "text_color":"#F3C969",
             "font":"ibm_plex_sans_bold"})
         assert response.status_code == 201, response.text
@@ -3843,6 +3845,7 @@ def test_multicolor_sign_reuses_shared_bounded_text_mask(tmp_path):
         assert job["result"]["fit_report"]["colors_are_assigned_to_mesh_facets"] is True
         assert job["result"]["font_id"] == "ibm_plex_sans_bold"
         assert job["result"]["font_license"] == "SIL Open Font License 1.1"
+        assert job["result"]["text_line_count"] == 2
 
 
 def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
@@ -3860,6 +3863,10 @@ def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
     assert regular.tobytes() != bold.tobytes()
     accented = render_text_mask("Café Žlutý", 90, 22, font_id="ibm_plex_sans_regular")
     assert accented.getbbox() is not None
+    multiline = render_text_mask("Meshory\nStudio", 90, 30,
+                                 font_id="ibm_plex_sans_semibold", multiline=True)
+    assert multiline.size == (152, 51)
+    assert multiline.getbbox() is not None
     for font_id in ("ibm_plex_sans_regular", "ibm_plex_sans_medium",
                     "ibm_plex_sans_semibold", "ibm_plex_sans_bold"):
         greek_cyrillic = render_text_mask("Μοντέλο Пример", 120, 24, font_id=font_id)
@@ -3872,12 +3879,41 @@ def test_supported_licensed_font_catalog_and_weight_rendering(tmp_path):
         render_text_mask("模型", 90, 22, font_id="ibm_plex_sans_regular")
     with pytest.raises(ValueError, match="supported licensed font catalog"):
         render_text_mask("Meshory", 90, 22, font_id="host_system_font")
+    with pytest.raises(ValueError, match="one to four lines"):
+        render_text_mask("Meshory\n\nStudio", 90, 30,
+                         font_id="ibm_plex_sans_regular", multiline=True)
+    with pytest.raises(ValueError, match="one to four lines"):
+        render_text_mask("\n".join(["Line"] * 5), 90, 30,
+                         font_id="ibm_plex_sans_regular", multiline=True)
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         response = client.get("/v1/templates", headers=AUTH)
         assert response.status_code == 200
         api_fonts = response.json()["fonts"]
         assert [font["id"] for font in api_fonts] == list(catalog)
         assert all("path" not in font for font in api_fonts)
+
+
+def test_multiline_font_recipes_are_bounded_to_four_lines():
+    from pydantic import ValidationError
+
+    from meshory.multicolor_sign import MulticolorSign
+    from meshory.nameplate import Nameplate
+    from meshory.print_primitives import TextMesh
+
+    recipes = (
+        lambda text: Nameplate(shape="nameplate", text=text, width=100,
+                               depth=40, base=2, relief=1),
+        lambda text: TextMesh(shape="text_3d", text=text, width=100,
+                              depth=40, base=2, relief=1),
+        lambda text: MulticolorSign(shape="multicolor_sign", text=text,
+                                    width=100, depth=40, base=2, relief=1),
+    )
+    for create_recipe in recipes:
+        assert create_recipe("First\nSecond\nThird\nFourth")
+        for invalid in ("First\n\nThird", "First\nSecond\nThird\nFourth\nFifth",
+                        "x" * 25):
+            with pytest.raises(ValidationError):
+                create_recipe(invalid)
 
 
 def test_accented_font_validation_is_shared_across_text_consumers():

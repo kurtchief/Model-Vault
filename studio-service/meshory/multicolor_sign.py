@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .image_tools import relief_triangles
 from .mesh import Cancelled
 from .text_geometry import render_text_mask
-from .font_masks import FontId, TEXT_PATTERN, font_info, validate_font_text
+from .font_masks import (FontId, MULTILINE_TEXT_MAX_LENGTH,
+                         MULTILINE_TEXT_PATTERN, font_info, validate_font_text)
 
 Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -16,7 +17,8 @@ Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 class MulticolorSign(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=True)
     shape: Literal["multicolor_sign"]
-    text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)]
+    text: Annotated[str, Field(min_length=1, max_length=MULTILINE_TEXT_MAX_LENGTH,
+                               pattern=MULTILINE_TEXT_PATTERN)]
     width: Annotated[float, Field(ge=30, le=300)]
     depth: Annotated[float, Field(ge=15, le=150)]
     base: Annotated[float, Field(ge=0.8, le=10)]
@@ -27,7 +29,7 @@ class MulticolorSign(BaseModel):
 
     @model_validator(mode="after")
     def validate_sign(self):
-        validate_font_text(self.text, self.font)
+        validate_font_text(self.text, self.font, multiline=True)
         if self.base_color.lower() == self.text_color.lower():
             raise ValueError("Sign body and lettering need different material colors")
         return self
@@ -39,7 +41,7 @@ def create_multicolor_sign(recipe, destination, progress, cancelled):
     font_id = recipe.get("font", "aileron_regular")
     info = font_info(font_id)
     image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"],
-                             font_id=font_id)
+                             font_id=font_id, multiline=True)
     width, depth = image.size
 
     panel_recipe = {
@@ -78,6 +80,7 @@ def create_multicolor_sign(recipe, destination, progress, cancelled):
         "font": info["family"],
         "font_id": font_id,
         "font_license": info["license"],
+        "text_line_count": len(recipe["text"].split("\n")),
         "fit_report": {
             "width_mm": recipe["width"],
             "depth_mm": recipe["depth"],

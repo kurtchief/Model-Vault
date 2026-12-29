@@ -19,7 +19,9 @@ from .gridfinity import GridfinityBin, create_gridfinity
 from .trophy import Trophy, create_trophy
 from .mesh_boolean import from_triangles, subtract_closed_meshes, to_triangles, union_closed_meshes
 from .text_overlay import add_text_overlay, subtract_text_cut
-from .font_masks import FontId, TEXT_PATTERN, validate_font_text
+from .font_masks import (FontId, MULTILINE_TEXT_MAX_LENGTH,
+                         MULTILINE_TEXT_PATTERN, TEXT_PATTERN,
+                         validate_font_text)
 from .image_overlay import add_image_relief
 
 Dimension = Annotated[float, Field(gt=0, le=500)]
@@ -174,7 +176,8 @@ class Spacer(BaseModel):
 class TextMesh(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     shape: Literal["text_3d"]
-    text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)]
+    text: Annotated[str, Field(min_length=1, max_length=MULTILINE_TEXT_MAX_LENGTH,
+                               pattern=MULTILINE_TEXT_PATTERN)]
     width: Annotated[float, Field(ge=10, le=300)]
     depth: Annotated[float, Field(ge=8, le=150)]
     base: Annotated[float, Field(ge=0.8, le=20)]
@@ -183,7 +186,7 @@ class TextMesh(BaseModel):
 
     @model_validator(mode="after")
     def check_text(self):
-        validate_font_text(self.text, self.font)
+        validate_font_text(self.text, self.font, multiline=True)
         return self
 
 

@@ -63,6 +63,12 @@ TEXT_PATTERN = (
     r"^[A-Za-z0-9\u00C0-\u017F\u0370-\u03FF\u0400-\u052F"
     r"\u1F00-\u1FFF\u2DE0-\u2DFF\uA640-\uA69F ._-]+$"
 )
+TEXT_LINE_PATTERN = (
+    r"[A-Za-z0-9\u00C0-\u017F\u0370-\u03FF\u0400-\u052F"
+    r"\u1F00-\u1FFF\u2DE0-\u2DFF\uA640-\uA69F ._-]{1,24}"
+)
+MULTILINE_TEXT_PATTERN = rf"^{TEXT_LINE_PATTERN}(?:\n{TEXT_LINE_PATTERN}){{0,3}}$"
+MULTILINE_TEXT_MAX_LENGTH = 99
 OPTIONAL_TEXT_PATTERN = TEXT_PATTERN.replace("+$", "*$")
 
 # Backward-compatible constants for callers that do not select a font.
@@ -101,18 +107,26 @@ def _load_font(font_id: str, size: int):
     return font
 
 
-def validate_font_text(text: str, font_id: str = "aileron_regular"):
+def validate_font_text(text: str, font_id: str = "aileron_regular",
+                       multiline: bool = False):
     """Validate the shared text repertoire and selected font glyph coverage.
 
     Basic Latin and precomposed Latin, Greek and Cyrillic letters are accepted
     when present in the selected font. Font substitution is never attempted.
     """
     info = font_info(font_id)
-    if (not isinstance(text, str) or not 1 <= len(text) <= 24
-            or not re.fullmatch(TEXT_PATTERN, text)
-            or not any(character.isalnum() for character in text)
-            or any(ord(character) > 127 and not character.isalpha() for character in text)):
+    lines = text.split("\n") if isinstance(text, str) and multiline else [text]
+    max_lines = 4 if multiline else 1
+    if (not isinstance(text, str) or not 1 <= len(lines) <= max_lines
+            or any(not 1 <= len(line) <= 24 or not re.fullmatch(TEXT_PATTERN, line)
+                   or not any(character.isalnum() for character in line)
+                   or any(ord(character) > 127 and not character.isalpha()
+                          for character in line)
+                   for line in lines)):
         raise ValueError(
+            "Text must contain one to four lines of 1 to 24 supported Latin, Greek "
+            "or Cyrillic letters, digits, spaces, periods, underscores or hyphens"
+            if multiline else
             "Text must contain 1 to 24 supported Latin, Greek or Cyrillic letters, "
             "digits, spaces, periods, underscores or hyphens"
         )
@@ -134,9 +148,10 @@ def validate_font_text(text: str, font_id: str = "aileron_regular"):
 
 
 def render_text_mask(text: str, width_mm: float, depth_mm: float,
-                     max_dimension: int = 152, font_id: str = "aileron_regular"):
-    """Center bounded Latin text in a pixel field preserving physical aspect."""
-    validate_font_text(text, font_id)
+                     max_dimension: int = 152, font_id: str = "aileron_regular",
+                     multiline: bool = False):
+    """Center bounded licensed-font text in a pixel field preserving aspect."""
+    validate_font_text(text, font_id, multiline=multiline)
     if (not 2 <= max_dimension <= 256 or not 0 < width_mm <= 500
             or not 0 < depth_mm <= 500):
         raise ValueError("Text mask dimensions exceed the supported bounds")
@@ -146,12 +161,18 @@ def render_text_mask(text: str, width_mm: float, depth_mm: float,
         width, depth = max(2, round(max_dimension * width_mm / depth_mm)), max_dimension
     image = Image.new("L", (width, depth), 0)
     draw = ImageDraw.Draw(image)
+    line_spacing = 0
     font, bounds = None, None
     low, high = 6, min(max_dimension, depth)
     while low <= high:
         size = (low + high) // 2
         candidate = _load_font(font_id, size)
-        left, top, right, bottom = draw.textbbox((0, 0), text, font=candidate)
+        if multiline:
+            line_spacing = max(1, round(size * 0.2))
+            left, top, right, bottom = draw.multiline_textbbox(
+                (0, 0), text, font=candidate, spacing=line_spacing, align="center")
+        else:
+            left, top, right, bottom = draw.textbbox((0, 0), text, font=candidate)
         if right - left <= width * 0.86 and bottom - top <= depth * 0.75:
             font, bounds, low = candidate, (left, top, right, bottom), size + 1
         else:
@@ -161,5 +182,9 @@ def render_text_mask(text: str, width_mm: float, depth_mm: float,
     left, top, right, bottom = bounds
     x = (width - (right - left)) / 2 - left
     y = (depth - (bottom - top)) / 2 - top
-    draw.text((x, y), text, fill=255, font=font)
+    if multiline:
+        draw.multiline_text((x, y), text, fill=255, font=font,
+                            spacing=line_spacing, align="center")
+    else:
+        draw.text((x, y), text, fill=255, font=font)
     return image

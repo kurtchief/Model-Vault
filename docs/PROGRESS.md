@@ -3,13 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local implementation commit 40a043f (recovery ref
-  `refs/codex/recovery-stageb-x12-path-units`) is one commit ahead of the
-  published 787bbc5; the documentation checkpoint is pending. PR #1 remains
-  open, draft and unmerged at 787bbc5. Rust, frontend, JavaScript and
-  studio-service hosted checks passed there; backend was still running. The
-  previous GitHub create_blob denial was not retried. User artifacts/ and
-  .pytest-tmp/ remain untouched.
+  Local and origin were synchronized at e68aef8 before the current multiline
+  licensed-font increment. PR #1 remains open, draft and unmerged at e68aef8;
+  all five hosted checks passed there. Current font source, tests and register
+  updates are local and uncommitted. The earlier GitHub create_blob denial was
+  not retried. User artifacts/ and all existing pytest directories remain
+  untouched and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -21,27 +20,26 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** complete studio-service/tests/test_service.py
-  passed 188/188 in 422.99s; focused SVG selection passed 27/27 with 161
-  deselected. Python compileall and git diff --check passed. Coverage includes
-  unit-bearing absolute/relative paths, percent origins, cubic controls and
-  arc radii, alongside all prior SVG and closed-manifold regressions.
-- **Latest increment:** path coordinates now accept bounded px/in/cm/mm/pt/pc/q
-  units, viewBox-relative percentages, and deterministic em/ex/rem units for
-  absolute and relative coordinate commands, including curves and arc radii.
-  Existing token, coordinate, curve and output bounds remain. T27/E01 remain
-  partial for other SVG features and external acceptance; X12 stays automated
-  validation complete.
-- **Current task:** checkpoint and publish the path-unit increment, then
-  continue the next shared Stage B engine gap. X03's licensed-font selector and
-  X14 cable-notch phone-stand work are implemented; external acceptance remains
-  open.
+- **Latest validation:** complete Studio service suite passed 189/189 in
+  419.13s. Six focused font tests passed; JavaScript 174/174; frontend build
+  passed with existing OCCT externalization and chunk-size warnings; the
+  native licensed-font recipe test passed 1/1 (242 filtered). Cargo fmt check,
+  Python compileall and git diff --check passed.
+- **Latest increment:** X03, X04 and T28 now compose up to four centered lines
+  using the selected licensed font, with 1–24 supported characters per line.
+  The shared mask fits the full block to the requested dimensions, rejects
+  empty/unsupported/overlong lines, and reports the line count with font and
+  license provenance. Native Tauri validation and the UI accept the same
+  bounded format. No font assets or new dependencies were added.
+- **Current task:** commit and publish the tested multiline font increment,
+  then advance remaining partial templates, starting with P21, X08 and X10
+  after dependency review. X14 phone-stand software is automated-validation
+  complete; physical fit and stability remain external.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
   STEP conversion and physical fit remain open. Windows installer,
   network-share, reparse-point, signing and low-space acceptance remain
   external gates. No user decision blocks local software work.
-
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 ## Current status — 2026-12-24
 

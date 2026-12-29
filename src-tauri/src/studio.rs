@@ -794,6 +794,11 @@ fn valid_text_characters(text: &str, maximum: usize) -> bool {
         })
 }
 
+fn valid_multiline_text_characters(text: &str) -> bool {
+    let lines: Vec<_> = text.split('\n').collect();
+    (1..=4).contains(&lines.len()) && lines.iter().all(|line| valid_text_characters(line, 24))
+}
+
 fn valid_color(color: &str) -> bool {
     color.len() == 7
         && color.as_bytes()[0] == b'#'
@@ -932,7 +937,7 @@ impl PrintRecipe {
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 valid_font_id(&font)
-                    && valid_text_characters(&text, 24)
+                    && valid_multiline_text_characters(&text)
                     && range(width, 10.0, 300.0)
                     && range(depth, 8.0, 150.0)
                     && range(base, 0.8, 20.0)
@@ -948,7 +953,7 @@ impl PrintRecipe {
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 valid_font_id(&font)
-                    && valid_text_characters(&text, 24)
+                    && valid_multiline_text_characters(&text)
                     && range(width, 10.0, 300.0)
                     && range(depth, 8.0, 150.0)
                     && range(base, 0.8, 20.0)
@@ -966,7 +971,7 @@ impl PrintRecipe {
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 valid_font_id(&font)
-                    && valid_text_characters(&text, 24)
+                    && valid_multiline_text_characters(&text)
                     && range(width, 30.0, 300.0)
                     && range(depth, 15.0, 150.0)
                     && range(base, 0.8, 10.0)
@@ -3658,11 +3663,11 @@ mod tests {
     #[test]
     fn licensed_font_recipes_accept_unicode_and_preserve_selected_font() {
         let recipes = [
-            json!({"shape":"nameplate","text":"Café Γειά Привет","width":100,
+            json!({"shape":"nameplate","text":"Café Γειά\nПривет","width":100,
                 "depth":30,"base":2,"relief":1,"font":"ibm_plex_sans_semibold"}),
-            json!({"shape":"text_3d","text":"Μοντέλο Пример","width":80,
+            json!({"shape":"text_3d","text":"Μοντέλο\nПример","width":80,
                 "depth":24,"base":2,"relief":1,"font":"ibm_plex_sans_regular"}),
-            json!({"shape":"multicolor_sign","text":"Γειά Привет","width":80,
+            json!({"shape":"multicolor_sign","text":"Γειά\nПривет","width":80,
                 "depth":24,"base":2,"relief":1,"base_color":"#25324A",
                 "text_color":"#F3C969","font":"ibm_plex_sans_bold"}),
             json!({"shape":"coaster","text":"Γειά","font":"ibm_plex_sans_medium",
@@ -3708,6 +3713,15 @@ mod tests {
         assert!(!valid_text_characters("name🙂", 24));
         assert!(!valid_text_characters("漢字", 24));
         assert!(!valid_text_characters(&"a".repeat(25), 24));
+        assert!(valid_multiline_text_characters("Line one\nЛиния два"));
+        assert!(!valid_multiline_text_characters("Line one\n\nLine three"));
+        assert!(!valid_multiline_text_characters(
+            "Line one\nLine two\nLine three\nLine four\nLine five"
+        ));
+        assert!(!valid_multiline_text_characters(&format!(
+            "{}\nLine",
+            "a".repeat(25)
+        )));
 
         let trophy: PrintRecipe = serde_json::from_value(json!({
             "shape":"trophy", "handles":false, "handle_projection":14,

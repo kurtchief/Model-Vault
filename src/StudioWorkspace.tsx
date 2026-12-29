@@ -1100,15 +1100,15 @@ export function StudioWorkspace(){
      <label>Optional inscription<input maxLength={24} value={primitiveText} onChange={e=>setPrimitiveText(e.target.value)}/></label>
      {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
       <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}
-    {(shape==='nameplate'||shape==='text_3d')&&<><p>Use up to 24 supported Latin, Greek or Cyrillic letters, digits or spaces and . _ -. The selected font must contain every glyph. Font and license are recorded with the result.</p>
-     <label>Text<input maxLength={24} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
+    {(shape==='nameplate'||shape==='text_3d')&&<><p>Use up to four lines with 1–24 supported Latin, Greek or Cyrillic letters, digits or spaces and . _ - per line. The selected font must contain every glyph. Font and license are recorded with the result.</p>
+     <label>Text<textarea rows={4} maxLength={99} value={plateText} onChange={e=>setPlateText(e.target.value)}/></label>
      <FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
      <label>Base thickness (mm)<input type="number" min="0.8" max="20" step="any" value={plateBase} onChange={e=>setPlateBase(Number(e.target.value))}/></label>
      <label>Letter depth or height (mm)<input type="number" min="0.4" max="10" step="any" value={plateRelief} onChange={e=>setPlateRelief(Number(e.target.value))}/></label>
      {shape==='nameplate'&&<><label><input type="checkbox" checked={plateRecessed} onChange={e=>setPlateRecessed(e.target.checked)}/> Recessed lettering</label>
      {plateRecessed&&<p>Base thickness is the material remaining beneath the deepest lettering.</p>}</>}</>}
     {shape==='multicolor_sign'&&<><p>Raised lettering is assigned a separate 3MF facet material. Confirm your slicer supports color-per-face assignments before printing.</p>
-     <label>Text<input maxLength={24} value={signText} onChange={e=>setSignText(e.target.value)}/></label>
+     <label>Text<textarea rows={4} maxLength={99} value={signText} onChange={e=>setSignText(e.target.value)}/></label>
      <FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
      <label>Base thickness (mm)<input type="number" min="0.8" max="10" step="any" value={signBase} onChange={e=>setSignBase(Number(e.target.value))}/></label>
      <label>Raised lettering height (mm)<input type="number" min="0.4" max="3" step="any" value={signRelief} onChange={e=>setSignRelief(Number(e.target.value))}/></label>

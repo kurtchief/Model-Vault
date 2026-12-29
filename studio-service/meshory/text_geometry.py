@@ -12,7 +12,7 @@ def write_text_relief(recipe, destination, progress, cancelled, template="T28"):
     font_id = recipe.get("font", "aileron_regular")
     info = font_info(font_id)
     image = render_text_mask(recipe["text"], recipe["width"], recipe["depth"],
-                             font_id=font_id)
+                             font_id=font_id, multiline=True)
     triangles = list(relief_triangles(image, {
         "resolution": image.width,
         "width_mm": recipe["width"],
@@ -39,6 +39,7 @@ def write_text_relief(recipe, destination, progress, cancelled, template="T28"):
     return {**result, "format": "stl", "units": "mm", "template": template,
             "font": info["family"], "font_id": font_id,
             "font_license": info["license"],
+            "text_line_count": len(recipe["text"].split("\n")),
             "width_mm": recipe["width"], "depth_mm": recipe["depth"],
             "base_mm": recipe["base"], "relief_mm": recipe["relief"],
             "recessed": recipe.get("recessed", False)}
