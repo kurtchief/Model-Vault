@@ -5354,6 +5354,32 @@ def test_step_spacer_infers_oblique_bore_axis_from_rectangular_profile_normals()
     assert _infer_step_axis_from_normals(outer, lambda: False) is None
 
 
+def test_step_spacer_axis_hypotheses_keep_competing_cylindrical_axes():
+    import math
+    import manifold3d
+    from meshory.step_spacer import _candidate_step_axes_from_normals
+
+    vertical = manifold3d.Manifold.cylinder(60, 20, circular_segments=64)
+    horizontal = manifold3d.Manifold.cylinder(30, 8, circular_segments=48)
+    horizontal = horizontal.rotate((0, 90, 0)).translate((-10, 0, 30))
+    solid = manifold3d.Manifold.batch_boolean(
+        (vertical, horizontal), manifold3d.OpType.Add).rotate((20, 35, 10))
+    candidates = _candidate_step_axes_from_normals(solid, lambda: False)
+
+    def rotate_global_xyz(vector):
+        x, y, z = (math.radians(value) for value in (20, 35, 10))
+        after_x = (vector[0], vector[1] * math.cos(x) - vector[2] * math.sin(x),
+                   vector[1] * math.sin(x) + vector[2] * math.cos(x))
+        after_y = (after_x[0] * math.cos(y) + after_x[2] * math.sin(y), after_x[1],
+                   -after_x[0] * math.sin(y) + after_x[2] * math.cos(y))
+        return (after_y[0] * math.cos(z) - after_y[1] * math.sin(z),
+                after_y[0] * math.sin(z) + after_y[1] * math.cos(z), after_y[2])
+
+    for expected in (rotate_global_xyz((0, 0, 1)), rotate_global_xyz((1, 0, 0))):
+        assert max(abs(sum(left * right for left, right in zip(expected, candidate)))
+                   for candidate in candidates) > 0.9999
+
+
 def test_svg_spacer_profile_rejects_unsupported_geometry_and_flange(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,

@@ -293,8 +293,8 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
     }
 
 
-def _infer_step_axis_from_normals(solid, cancelled):
-    """Estimate a cylindrical axis from the bounded unique tessellation normals."""
+def _step_normal_directions(solid, cancelled):
+    """Return bounded, deterministically ordered representative face normals."""
     normal_buckets = {}
     for index, triangle in enumerate(to_triangles(solid)):
         if index % 512 == 0 and cancelled():
@@ -327,14 +327,31 @@ def _infer_step_axis_from_normals(solid, cancelled):
             return None
 
     if len(normal_buckets) < 12:
-        return None
+        return []
     ordered_directions = []
     for key in sorted(normal_buckets):
         bucket = normal_buckets[key]
         average = [bucket[axis] / bucket[3] for axis in range(3)]
         length = math.sqrt(sum(component * component for component in average))
         ordered_directions.append(tuple(component / length for component in average))
-    covariance = [[sum(normal[row] * normal[column] for normal in ordered_directions)
+    return ordered_directions
+
+
+def _canonical_step_axis(axis):
+    length = math.sqrt(sum(component * component for component in axis))
+    if length <= 1e-12:
+        return None
+    axis = [component / length for component in axis]
+    first_significant = next((component for component in axis if abs(component) > 1e-6), 1.0)
+    if axis[2] < -1e-6 or (abs(axis[2]) <= 1e-6 and first_significant < 0):
+        axis = [-component for component in axis]
+    return axis
+
+
+def _principal_step_axis(directions):
+    if len(directions) < 12:
+        return None
+    covariance = [[sum(normal[row] * normal[column] for normal in directions)
                    for column in range(3)] for row in range(3)]
     eigenvectors = [[1.0 if row == column else 0.0 for column in range(3)]
                     for row in range(3)]
@@ -367,12 +384,60 @@ def _infer_step_axis_from_normals(solid, cancelled):
     if middle <= 1e-10 or smallest / middle > 0.25:
         return None
     axis = [eigenvectors[row][eigenvalue_order[0]] for row in range(3)]
-    length = math.sqrt(sum(component * component for component in axis))
-    axis = [component / length for component in axis]
-    first_significant = next((component for component in axis if abs(component) > 1e-6), 1.0)
-    if axis[2] < -1e-6 or (abs(axis[2]) <= 1e-6 and first_significant < 0):
-        axis = [-component for component in axis]
-    return axis
+    return _canonical_step_axis(axis)
+
+
+def _infer_step_axis_from_normals(solid, cancelled):
+    """Estimate a dominant cylindrical axis from bounded tessellation normals."""
+    return _principal_step_axis(_step_normal_directions(solid, cancelled))
+
+
+def _candidate_step_axes_from_normals(solid, cancelled):
+    """Generate bounded principal and competing cylindrical-axis hypotheses."""
+    directions = _step_normal_directions(solid, cancelled)
+    if not directions:
+        return []
+    hypotheses = []
+    principal = _principal_step_axis(directions)
+    if principal is not None:
+        hypotheses.append(principal)
+
+    sample_count = min(128, len(directions))
+    if sample_count < 12:
+        return hypotheses
+    sample_indices = sorted({round(index * (len(directions) - 1) / (sample_count - 1))
+                             for index in range(sample_count)})
+    sample = [directions[index] for index in sample_indices]
+    scored_axes = {}
+    minimum_score = max(8, int(len(sample) * 0.12))
+    for first_index, first in enumerate(sample):
+        if first_index % 16 == 0 and cancelled():
+            raise Cancelled()
+        for second in sample[first_index + 1:]:
+            axis = _canonical_step_axis((
+                first[1] * second[2] - first[2] * second[1],
+                first[2] * second[0] - first[0] * second[2],
+                first[0] * second[1] - first[1] * second[0],
+            ))
+            if axis is None:
+                continue
+            score = sum(abs(sum(axis[component] * normal[component]
+                                for component in range(3))) <= 0.08 for normal in sample)
+            if score < minimum_score:
+                continue
+            key = tuple(round(component, 3) for component in axis)
+            previous = scored_axes.get(key)
+            if previous is None or score > previous[0]:
+                scored_axes[key] = (score, axis)
+
+    for _score, axis in sorted(scored_axes.values(), key=lambda value: (-value[0], value[1])):
+        if any(abs(sum(axis[index] * existing[index] for index in range(3))) > 0.995
+               for existing in hypotheses):
+            continue
+        hypotheses.append(axis)
+        if len(hypotheses) == 8:
+            break
+    return hypotheses
 
 
 def _rotation_to_print_z(axis):
@@ -436,11 +501,12 @@ def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
         return candidates[0]
     if len(candidates) > 1:
         return solid, solid.bounding_box(), None, None, "ambiguous"
-    inferred_axis = _infer_step_axis_from_normals(solid, cancelled)
-    if inferred_axis is not None:
+    for inferred_axis in _candidate_step_axes_from_normals(solid, cancelled):
         candidate = solid.transform(_rotation_to_print_z(inferred_axis))
         bounds = candidate.bounding_box()
         dimensions = [bounds[index + 3] - bounds[index] for index in range(3)]
+        if min(dimensions) <= 0.01:
+            continue
         source_width = max(dimensions[0], dimensions[1])
         radial_scale = outer_diameter / source_width
         center_x = (bounds[0] + bounds[3]) / 2
@@ -471,9 +537,9 @@ def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
                           progress, cancelled):
     """Scale an imported closed STEP solid to the requested X10 width and height.
 
-    Circular through-bores aligned to a source cardinal axis are detected from
-    tessellated cross-sections and reoriented to Z for print output. Other bore
-    axes and ambiguous or non-circular sections remain explicitly unverified.
+    Circular through-bores aligned to a source cardinal or confidently inferred
+    oblique axis are detected from tessellated sections and reoriented to Z.
+    Competing axes and non-circular sections remain explicitly unverified.
     """
     with tempfile.TemporaryDirectory(prefix=".meshory-x10-step-", dir=temporary_root) as work:
         converted = Path(work) / "step-profile.stl"
