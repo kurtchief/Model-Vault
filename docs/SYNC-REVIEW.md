@@ -3356,3 +3356,20 @@ segmentation_source_paths_accept_only_stl_obj_and_ply` passed 1/1.
 `npm run build` and `npm run check:ipc` passed; `cargo fmt --manifest-path
 src-tauri/Cargo.toml -- --check` passed. Existing OCCT externalization and
 large-chunk build warnings remain.
+
+Source commit `2de4ff1` is protected by
+`refs/codex/recovery-stageb-t22-cross-format-segmentation`. The reviewed
+outgoing inventory from fetched origin `71c88e7` was exactly
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`,
+`docs/PROGRESS.md`, `docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`,
+`docs/studio-api.md`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.test.tsx`, `src/StudioWorkspace.tsx`,
+`studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+`studio-service/meshory/segmentation.py`, and
+`studio-service/tests/test_service.py`. Fresh fetch found zero remote-only
+commits; the outgoing credential/private-key/private-path/private-IP/email
+scan found no matches. The source commit was pushed as a fast-forward to
+`codex/meshory-development`, and PR #1 was updated at the new head while
+remaining open, draft and unmerged. On source head `2de4ff1`, JavaScript and
+frontend checks pass; studio-service, backend and Rust runs `52444613514` and
+`52444613501` are still in progress.
