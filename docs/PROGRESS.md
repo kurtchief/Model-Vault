@@ -3,12 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  P16 is published at `34489bb`; P22 source commit `d4eac79` and docs
-  checkpoint `533b5bc` are published. P22 source is protected by
+  P22 source `d4eac79` and docs checkpoint `83640ce` are published. P22 source is protected by
   `refs/codex/recovery-stageb-p22-token-maker` and
   `refs/codex/recovery-stageb-x10-step-checkpoint`. PR #1 remains open, draft
-  and unmerged at `533b5bc`; its Windows validation and Dependency audit are
-  pending for that head. Checks for P16 at `34489bb` passed.
+  and unmerged at `83640ce`. Windows validation run `52532097858` and
+  Dependency audit run `52532097933` passed for P22 head `533b5bc`. P21
+  source changes are local and under validation.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
@@ -23,26 +23,22 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest increment:** P22 now produces a bounded 20–100 mm circular token
-  with image-dependent grayscale relief or a single licensed-font inscription.
-  Automated service tests cover closed STL, licensed-font 3MF, exact-input
-  validation, bounds, provenance and source preservation. Full character
-  generation and physical/slicer acceptance remain open.
-- **Latest validation:** P22/gallery focused service selection passed 2/2
-  (193 deselected, 16.87s). The full service suite then passed 304 tests and
-  found one X05 report-shape regression from P22-only fields; after scoping
-  those fields to P22, the affected P22/X05 service selection passed 3/3
-  (192 deselected, 24.23s). Full JavaScript passed 177/177; `npm run build`
-  passed with existing OCCT externalization and large-chunk warnings. Full
-  Cargo passed 235 unit tests (8 ignored) plus 1 event-bus integration test;
-  the final P22 native recipe check passed 1/1 (242 filtered). Rust formatting
-  and Python compileall passed.
-- **Current task:** advance P21's bounded local motif workflow. X14 and X03
-  already have
-  automated validation; X08 real inference remains environment-dependent.
-- **Next major tasks:** expand P21's bounded local theme geometry while keeping
-  unrestricted prompt sculpting accurately marked incomplete, then continue
-  the remaining template and Stage B requirements.
+- **Latest increment:** P21 deterministic descriptions can now compose up to
+  two recognized shallow wall motifs. The service rejects prompts matching
+  three or more families and reports each selected motif. Unrestricted prompt
+  sculpting remains incomplete.
+- **Latest validation:** focused P21 theme/label service tests passed 6/6
+  (190 deselected, 21.08s), including byte-identical STL output and 3MF route
+  packaging. Full JavaScript passed 177/177; `npm run build` and Python
+  compileall passed. The build retains existing OCCT externalization and
+  large-chunk warnings. The full locked Cargo suite at the preceding P22
+  increment passed 235 unit tests (8 ignored) plus 1 event-bus integration
+  test.
+- **Current task:** review and publish the P21 shared parametric/theme engine
+  increment while retaining its partial classification. X14 and X03 already
+  have automated validation; X08 real inference remains environment-dependent.
+- **Next major tasks:** expand X10 profile and comparison capabilities with
+  existing validated geometry engines, then continue remaining Stage B work.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

@@ -5662,7 +5662,7 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
             {"shape":"dice_tray", "theme":"unsupported"},
             {"shape":"dice_tray", "theme_prompt":""},
             {"shape":"dice_tray", "theme_prompt":"a mysterious fantasy design"},
-            {"shape":"dice_tray", "theme_prompt":"wave with dragon scales"},
+            {"shape":"dice_tray", "theme_prompt":"waves, dragon scales and runes"},
             {"shape":"dice_tray", "theme":"panel", "theme_prompt":"dragon scales"},
             {"shape":"dice_tray", "theme_prompt":"dragon\nscales"},
             {"shape":"dice_tray", "theme_prompt":"a" * 161},
@@ -5728,6 +5728,40 @@ def test_dice_tray_prompt_resolves_bounded_wall_motif_and_preserves_description(
     _, solid, report = dice_tray_triangles(recipe.model_dump(mode="json"))
     assert solid.volume() > 0
     assert report["style"] == "wave" and report["theme_prompt"] == "wavy ocean current"
+
+
+def test_dice_tray_prompt_combines_two_bounded_motif_families_reproducibly(tmp_path):
+    from meshory.print_primitives import DiceTray, create_primitive
+
+    prompt = "Dragon scales with ocean waves"
+    recipe = DiceTray(shape="dice_tray", width=100, depth=80, height=16,
+                      wall_mm=2, compartments_x=1, compartments_y=1,
+                      theme_prompt=prompt).model_dump(mode="json")
+    first_path = tmp_path / "combined-dice-tray-a.stl"
+    second_path = tmp_path / "combined-dice-tray-b.stl"
+    first = create_primitive(recipe, first_path, lambda _: None, lambda: False)
+    second = create_primitive(recipe, second_path, lambda _: None, lambda: False)
+    geometry = first["fit_report"]["theme_geometry"]
+    assert geometry["style"] == "scales+wave"
+    assert geometry["theme_prompt"] == prompt
+    assert [motif["style"] for motif in geometry["motif_families"]] == ["scales", "wave"]
+    assert geometry["feature_count"] == sum(
+        motif["feature_count"] for motif in geometry["motif_families"])
+    assert geometry["feature_count"] > 0
+    assert first_path.read_bytes() == second_path.read_bytes()
+    assert first["dimensions_mm"] == pytest.approx([100, 80, 16])
+    assert second["dimensions_mm"] == pytest.approx(first["dimensions_mm"])
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH,
+                               json=recipe)
+        job = wait_for(client, response.json()["id"], timeout_seconds=120)
+        assert job["status"] == "completed", job["error"]
+        report = job["result"]["fit_report"]["theme_geometry"]
+        assert report["style"] == "scales+wave"
+        assert [motif["style"] for motif in report["motif_families"]] == ["scales", "wave"]
+        assert client.get("/v1/artifacts/" + job["result"]["sha256"],
+                          headers=AUTH).content.startswith(b"PK")
 
 
 def test_dice_tray_cancel_before_geometry_leaves_no_partial_output(tmp_path):

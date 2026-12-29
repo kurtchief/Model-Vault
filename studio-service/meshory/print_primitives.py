@@ -262,7 +262,7 @@ def dice_tray_cell_dimensions(recipe: dict) -> tuple[float, float]:
 _DICE_TRAY_PROMPT_TERMS = {
     "plain": ("plain", "smooth", "unadorned"),
     "brick": ("brick", "masonry", "castle", "stonework"),
-    "rune": ("rune", "runic", "glyph", "sigil"),
+    "rune": ("rune", "runes", "runic", "glyph", "sigil"),
     "panel": ("panel", "sci-fi", "science fiction", "starship"),
     "chevron": ("chevron", "arrow", "zigzag", "v-shaped"),
     "scales": ("scale", "scales", "dragon", "reptile", "fish"),
@@ -286,15 +286,36 @@ def resolve_dice_tray_theme(theme: str, prompt: str | None):
         if any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", normalized)
                for term in terms):
             matches.add(style)
-    if len(matches) != 1:
-        raise ValueError("Theme prompt must identify one supported motif: brick, rune, panel, chevron, scales, wave or rivets")
-    return matches.pop(), source_prompt
+    if not matches or len(matches) > 2:
+        raise ValueError("Theme prompt must identify one or two supported motifs: brick, rune, panel, chevron, scales, wave or rivets")
+    return "+".join(sorted(matches)), source_prompt
 
 
 def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
     """Build shallow outer-wall motifs from a choice or bounded prompt vocabulary."""
     theme, prompt = resolve_dice_tray_theme(recipe.get("theme", "plain"),
                                            recipe.get("theme_prompt"))
+    if "+" in theme:
+        motifs = theme.split("+")
+        if len(motifs) != 2 or any(motif not in _DICE_TRAY_PROMPT_TERMS for motif in motifs):
+            raise ValueError("Dice-tray theme combinations support at most two recognized motifs")
+        cutters = []
+        reports = []
+        for motif in motifs:
+            single_recipe = {**recipe, "theme":motif, "theme_prompt":None}
+            motif_cutters, motif_report = dice_tray_theme_cutters(single_recipe, cancelled)
+            cutters.extend(motif_cutters)
+            reports.append({"style":motif, "feature_count":motif_report["feature_count"],
+                            "relief_depth_mm":motif_report["relief_depth_mm"]})
+        if len(cutters) > 512:
+            raise ValueError("Combined dice-tray wall relief exceeds the feature limit")
+        return cutters, {
+            "style":"+".join(motifs), "surface":"outer_walls",
+            "feature_count":sum(item["feature_count"] for item in reports),
+            "relief_depth_mm":max((motif_report["relief_depth_mm"]
+                                   for motif_report in reports), default=0.0),
+            "motif_families":reports, "theme_prompt":prompt,
+        }
     if theme not in ("plain", "brick", "rune", "panel", "chevron",
                      "scales", "wave", "rivets"):
         raise ValueError("Choose a supported dice-tray wall theme")
