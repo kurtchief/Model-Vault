@@ -3,9 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local source commit is 335b4c1; origin was last verified at af4c4ed.
-  Publication is pending. PR #1 remains open, draft and unmerged; its body
-  reflected af4c4ed. All five hosted checks on af4c4ed passed. The prior
+  Local and origin are synchronized at 3cab1c4. PR #1 remains open, draft
+  and unmerged; its body reflects this head. All five hosted checks on
+  af4c4ed passed; no checks were reported yet for 3cab1c4. The prior
   GitHub create_blob denial was not retried. User artifacts/ and .pytest-tmp/
   remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
