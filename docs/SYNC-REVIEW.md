@@ -3573,3 +3573,18 @@ The final pre-publication fetch found no remote-only commits. P21 remains
 published at the prior checkpoint; this
 increment does not change the open external slicer,
 printer, GPU or X10 STEP acceptance gates.
+
+## P21 gallery expectation CI correction — 2026-12-29
+
+The Windows validation workflow for P21 commit `c5dcd3c9adfa42e9173d6b6f185761114f033f93`
+(run `52453125507`) failed in `test_print_gallery_exposes_versioned_schemas`:
+the expected gallery ID set omitted `P21`, although the published gallery
+correctly returns it. Windows validation for the later X12 head `5fbb041`
+failed on the same stale assertion. The dependency audit `52453125600` passed.
+
+The test expectation now includes `P21`. Local validation passed the focused
+test 1/1 and the complete Studio service suite 286/286. The fix changes no
+runtime behavior. The listed outgoing files are `studio-service/tests/test_service.py`,
+`docs/PROGRESS.md` and `docs/SYNC-REVIEW.md`; the full-suite temporary directory
+is under the existing untracked user `.pytest-tmp/` directory and is not staged.
+Fresh remote reconciliation, final content scan, commit and push are pending.

@@ -3,13 +3,13 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. P21 source commit `c5dcd3c` and documentation checkpoint `fa6e1f5`
-  are pushed. The tested X12 source and its review checkpoints are local and
-  queued for reviewed publication; the final pre-publish fetch found no
-  remote-only commits. PR #1 still reflects `fa6e1f5` and
-  remains open, draft and unmerged. Hosted Windows validation and
-  dependency audit are in progress for the P21 source in runs 52453125507 and
-  52453125600. The earlier GitHub `create_blob` denial remains in force and
+  1.2.0. X12 source and review checkpoints through `5fbb041` are pushed and
+  local/remote matched before the current CI-test correction. PR #1 reflects
+  `5fbb041` and remains open, draft and unmerged. Windows validation for
+  source `c5dcd3c` and `5fbb041` failed on the same stale gallery ID assertion;
+  dependency audit `52453125600` passed. The expected-ID fix passes locally and
+  awaits publication and hosted rerun. The earlier GitHub `create_blob` denial
+  remains in force and
   will not be retried. Untracked user `artifacts/` and `.pytest-tmp/` remain
   untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
@@ -23,7 +23,9 @@
   60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
   are 2 not started, 12 partial and 1 automated. Functional estimates remain
   about 26% for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** P21 dice tray service regressions passed 3/3 (172
+- **Latest validation:** the full Studio service suite passed 286/286 after
+  updating the stale gallery expectation to include P21; the focused gallery
+  test passed 1/1. P21 dice tray service regressions passed 3/3 (172
   deselected); StudioWorkspace passed 21/21; native Rust recipe test passed
   1/1 (241 filtered); `cargo fmt --check`, `npm run check:ipc` and
   `npm run build` passed. A focused audit run for X03 fonts, X14 phone stands,
@@ -40,7 +42,8 @@
   the prior uppercase absolute forms. The test compares equivalent absolute
   and relative shapes and curve/arc paths and rejects cumulative coordinates
   outside parser bounds. Commit `4f70180` is protected by
-  `refs/codex/recovery-stageb-x12-relative-paths`; publication is pending.
+  `refs/codex/recovery-stageb-x12-relative-paths`; this work is published at
+  `5fbb041`. The CI gallery-ID correction is a separate uncommitted test edit.
 - **Recent P21 work:** P21 builds bounded 1–4 by 1–4 compartment trays through
   the shared Manifold engine, with optional raised/recessed text using the
   explicitly licensed font engine. STL/3MF dimensions, label/font provenance,
@@ -56,9 +59,9 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** publish the X12 checkpoint, then advance P21 theme-driven
-  geometry or another independent P1 gap. X12 relative path-command support
-  is complete locally.
+- **Current task:** commit and publish the CI gallery-ID correction, then
+  advance P21 theme-driven geometry or the remaining feasible X12 requirements.
+  X12 relative path-command support is complete and published.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
   with P21 theme geometry or another independent P1 gap; X10 STEP processing
