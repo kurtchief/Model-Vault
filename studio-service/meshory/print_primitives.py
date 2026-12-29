@@ -174,6 +174,7 @@ class Spacer(BaseModel):
     flange_height: Annotated[float, Field(ge=0.8, le=10)] = 2
     profile_svg_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
     profile_step_sha256: Annotated[str | None, Field(pattern=r"^[0-9a-f]{64}$")] = None
+    profile_step_axis: Literal["automatic", "x", "y", "z"] = "automatic"
 
     @model_validator(mode="after")
     def wall_fits(self):
@@ -186,6 +187,8 @@ class Spacer(BaseModel):
             raise ValueError("Flange needs at least 1 mm of radial material around the bore")
         if self.profile_svg_sha256 is not None and self.profile_step_sha256 is not None:
             raise ValueError("Choose either an SVG or STEP spacer profile")
+        if self.profile_step_axis != "automatic" and self.profile_step_sha256 is None:
+            raise ValueError("A STEP source axis can be selected only with a STEP profile")
         if (self.profile_svg_sha256 is not None or self.profile_step_sha256 is not None) and self.flange_diameter:
             raise ValueError("Custom spacer profiles do not support an additional flange")
         return self

@@ -511,6 +511,7 @@ export function StudioWorkspace(){
  const [outerDiameter,setOuterDiameter]=useState(12);
  const [spacerProfileSvgPath,setSpacerProfileSvgPath]=useState('');
  const [spacerProfileStepPath,setSpacerProfileStepPath]=useState('');
+ const [spacerProfileStepAxis,setSpacerProfileStepAxis]=useState<'automatic'|'x'|'y'|'z'>('automatic');
  const [spacerFlangeDiameter,setSpacerFlangeDiameter]=useState(0);
  const [spacerFlangeHeight,setSpacerFlangeHeight]=useState(2);
  const [nominalBore,setNominalBore]=useState(6);
@@ -778,7 +779,8 @@ export function StudioWorkspace(){
      ...(primitiveText.trim()?{text:primitiveText,font:printFont,text_height:primitiveTextHeight,text_style:primitiveTextStyle}:{})}:
     shape==='decorative_insert'?{shape,opening_width:width,opening_depth:depth,clearance:insertClearance,base:insertBase,relief:insertRelief,pattern:insertPattern,repeats:insertRepeats}:
     shape==='spacer'?{shape,outer_diameter:outerDiameter,nominal_bore:nominalBore,clearance,height,
-     flange_diameter:spacerFlangeDiameter,flange_height:spacerFlangeHeight}:
+     flange_diameter:spacerFlangeDiameter,flange_height:spacerFlangeHeight,
+     ...(spacerProfileStepPath?{profile_step_axis:spacerProfileStepAxis}:{})}:
     shape==='gridfinity'?{shape,cells_x:gridCellsX,cells_y:gridCellsY,height_units:gridHeightUnits,
      xy_clearance_mm:gridClearance,compartments_x:gridCompartmentsX,compartments_y:gridCompartmentsY,
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
@@ -1294,9 +1296,12 @@ export function StudioWorkspace(){
      <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'SVG spacer profile',extensions:['svg']}]}).then(value=>{if(typeof value==='string'){setSpacerProfileSvgPath(value);setSpacerProfileStepPath('');setSpacerFlangeDiameter(0)}}).catch(e=>setError(String(e)))}>Choose SVG profile</button>
      <p>{spacerProfileSvgPath?spacerProfileSvgPath.split(/[\\/]/).pop():'No SVG profile selected'}</p>
      {spacerProfileSvgPath&&<button className="secondary" onClick={()=>setSpacerProfileSvgPath('')}>Clear SVG profile</button>}
-     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'STEP spacer profile',extensions:['step','stp']}]}).then(value=>{if(typeof value==='string'){setSpacerProfileStepPath(value);setSpacerProfileSvgPath('');setSpacerFlangeDiameter(0)}}).catch(e=>setError(String(e)))}>Choose STEP profile</button>
+     <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'STEP spacer profile',extensions:['step','stp']}]}).then(value=>{if(typeof value==='string'){setSpacerProfileStepPath(value);setSpacerProfileStepAxis('automatic');setSpacerProfileSvgPath('');setSpacerFlangeDiameter(0)}}).catch(e=>setError(String(e)))}>Choose STEP profile</button>
      <p>{spacerProfileStepPath?spacerProfileStepPath.split(/[\\/]/).pop():'No STEP profile selected'}</p>
-     {spacerProfileStepPath&&<><button className="secondary" onClick={()=>setSpacerProfileStepPath('')}>Clear STEP profile</button><p>{health?.step_import_available?'Local OCCT STEP tessellation is available.':'STEP tessellation is unavailable: '+(health?.step_import_reason??'connect a service with Node.js and occt-import-js configured')}</p></>}
+     {spacerProfileStepPath&&<><button className="secondary" onClick={()=>{setSpacerProfileStepPath('');setSpacerProfileStepAxis('automatic')}}>Clear STEP profile</button>
+      <label>STEP source bore axis<select value={spacerProfileStepAxis} onChange={e=>setSpacerProfileStepAxis(e.target.value as typeof spacerProfileStepAxis)}><option value="automatic">Automatic (reject ambiguous)</option><option value="x">Source X</option><option value="y">Source Y</option><option value="z">Source Z</option></select></label>
+      <p>Choose an axis only when the STEP model or engineering drawing identifies the intended through-bore direction. The selected axis must still pass section and clearance checks.</p>
+      <p>{health?.step_import_available?'Local OCCT STEP tessellation is available.':'STEP tessellation is unavailable: '+(health?.step_import_reason??'connect a service with Node.js and occt-import-js configured')}</p></>}
      {!spacerProfileSvgPath&&!spacerProfileStepPath&&<><label>Optional flange diameter (mm; 0 disables)<input type="number" min="0" max="200" step="any" value={spacerFlangeDiameter} onChange={e=>setSpacerFlangeDiameter(Number(e.target.value))}/></label>
      {spacerFlangeDiameter>0&&<label>Flange height (mm)<input type="number" min="0.8" max="10" step="any" value={spacerFlangeHeight} onChange={e=>setSpacerFlangeHeight(Number(e.target.value))}/></label>}</>}</>:
      shape!=='disc'&&shape!=='coaster'&&shape!=='token'?<><label>{shape==='decorative_insert'?'Opening width':'Width'} (mm)<input type="number" min={shape==='multicolor_sign'?30:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?10:0.01} max={shape==='multicolor_sign'?300:shape==='nameplate'||shape==='text_3d'||shape==='decorative_insert'?300:500} step="any" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label>

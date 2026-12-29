@@ -5534,6 +5534,48 @@ def test_step_spacer_rejects_ambiguous_hole_matching():
     assert _match_section_holes(duplicate_centers, duplicate_centers) is None
 
 
+def test_step_spacer_axis_hint_limits_measurement_to_selected_cardinal_axis(monkeypatch):
+    import manifold3d
+    from meshory import step_spacer
+
+    calls = []
+
+    def measured(solid, bounds, center_x, center_y, radial_scale, target_bore, cancelled):
+        calls.append((solid, bounds, target_bore))
+        return {"bore_check":"synthetic_selected_axis"}
+
+    monkeypatch.setattr(step_spacer, "_measure_step_bore", measured)
+    solid = manifold3d.Manifold.cube((20, 30, 40), center=True)
+    selected, _bounds, _dimensions, report, axis = step_spacer._orient_step_for_bore(
+        solid, 30, 6, lambda: False, "x")
+    assert axis == "x" and report["bore_check"] == "synthetic_selected_axis"
+    assert report["bore_axis_source"] == "x"
+    assert report["bore_axis_reoriented"] is True
+    assert len(calls) == 1
+    assert selected.bounding_box()[5] - selected.bounding_box()[2] == pytest.approx(20)
+
+    monkeypatch.setattr(step_spacer, "_measure_step_bore", lambda *_args: None)
+    monkeypatch.setattr(step_spacer, "_inspect_non_circular_step_openings",
+                        lambda *_args: None)
+    with pytest.raises(ValueError, match="Selected STEP source axis"):
+        step_spacer._orient_step_for_bore(
+            solid, 30, 6, lambda: False, "z")
+
+
+def test_step_spacer_axis_hint_requires_a_step_profile():
+    from pydantic import ValidationError
+    from meshory.print_primitives import Spacer
+
+    recipe = {"shape":"spacer", "outer_diameter":36, "nominal_bore":6,
+              "clearance":0.2, "height":10}
+    assert Spacer(**recipe).profile_step_axis == "automatic"
+    with pytest.raises(ValidationError, match="only with a STEP profile"):
+        Spacer(**recipe, profile_step_axis="x")
+    selected = Spacer(**recipe, profile_step_axis="x",
+                      profile_step_sha256="a" * 64)
+    assert selected.profile_step_axis == "x"
+
+
 def test_step_spacer_infers_oblique_bore_axis_from_rectangular_profile_normals():
     import math
     import manifold3d

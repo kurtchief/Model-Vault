@@ -5046,3 +5046,26 @@ Changed files: `studio-service/meshory/glb_geometry.py`,
 `docs/AI-STUDIO-REQUIREMENTS.md`, and `docs/MESH-PROCESSING-ENGINES.md`.
 No user files or generated artifacts are part of the increment.
 The feature commit is `af52aeaeacf7e8eb90379323bb6b3dfd047b5981`.
+## X10 explicit STEP source-axis selection — 2026-12-29
+
+The X10 Printing Studio form can now constrain STEP bore measurement to a
+user-identified source X, Y or Z axis. Automatic mode is unchanged and still
+rejects ambiguous candidates; selecting an axis does not bypass the existing
+five-section, two-end, bore-clearance or wall checks. A selected axis with no
+stable measurable through-bore fails closed. The service model rejects axis
+hints unless a STEP profile is supplied, while Tauri retains an `automatic`
+default for older recipes.
+
+Validation: the Studio service spacer selection passed 20/20 (196 deselected,
+34.31s), including explicit-axis and fail-closed synthetic tests, existing
+cardinal/oblique STEP paths and the locked fixture through the configured local
+converter. The Tauri recipe test passed 1/1 (247 filtered); StudioWorkspace
+tests passed 29/29; `npm run build` passed with the existing OCCT externalization
+and chunk-size warnings; `cargo fmt --manifest-path src-tauri/Cargo.toml --
+--check` passed. The mocked axis-selection unit test does not establish a
+physical part fit. External slicer/part acceptance remains open.
+
+Changed files: `studio-service/meshory/step_spacer.py`,
+`studio-service/meshory/print_primitives.py`,
+`studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, and the X10 requirements/catalog registers.

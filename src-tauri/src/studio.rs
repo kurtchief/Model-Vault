@@ -793,6 +793,8 @@ pub enum PrintRecipe {
         profile_svg_sha256: Option<String>,
         #[serde(default)]
         profile_step_sha256: Option<String>,
+        #[serde(default = "default_step_profile_axis")]
+        profile_step_axis: String,
     },
     #[serde(rename = "decorative_insert")]
     DecorativeInsert {
@@ -871,6 +873,10 @@ fn default_art_relief() -> f64 {
 
 fn default_spacer_flange_height() -> f64 {
     2.0
+}
+
+fn default_step_profile_axis() -> String {
+    "automatic".into()
 }
 
 fn default_phone_fit_clearance() -> f64 {
@@ -1358,6 +1364,7 @@ impl PrintRecipe {
                 flange_height,
                 profile_svg_sha256,
                 profile_step_sha256,
+                profile_step_axis,
             } => {
                 let range = |v: f64, min: f64, max: f64| v.is_finite() && (min..=max).contains(&v);
                 let bore = nominal_bore + clearance;
@@ -1374,6 +1381,7 @@ impl PrintRecipe {
                             && (flange_diameter - bore) / 2.0 >= 1.0))
                     && profile_svg_sha256.as_deref().is_none_or(valid_digest)
                     && profile_step_sha256.as_deref().is_none_or(valid_digest)
+                    && matches!(profile_step_axis.as_str(), "automatic" | "x" | "y" | "z")
                     && !(profile_svg_sha256.is_some() && profile_step_sha256.is_some())
                     && ((profile_svg_sha256.is_none() && profile_step_sha256.is_none())
                         || flange_diameter == 0.0)
@@ -4119,7 +4127,11 @@ mod tests {
             "clearance":0.2, "height":8
         }))
         .unwrap();
-        assert!(legacy.valid());
+        assert!(legacy.clone().valid());
+        assert_eq!(
+            serde_json::to_value(legacy.clone()).unwrap()["profile_step_axis"],
+            "automatic"
+        );
 
         let profile: PrintRecipe = serde_json::from_value(json!({
             "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
@@ -4133,10 +4145,15 @@ mod tests {
         let step_profile: PrintRecipe = serde_json::from_value(json!({
             "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
             "clearance":0.2, "height":8, "flange_diameter":0,
-            "profile_step_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "profile_step_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "profile_step_axis":"x"
         }))
         .unwrap();
         assert!(step_profile.clone().valid());
+        assert_eq!(
+            serde_json::to_value(step_profile.clone()).unwrap()["profile_step_axis"],
+            "x"
+        );
         assert_eq!(
             serde_json::to_value(step_profile.clone()).unwrap()["profile_step_sha256"],
             "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -4145,6 +4162,13 @@ mod tests {
             "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
             "clearance":0.2, "height":8,
             "profile_step_sha256":"not-a-digest"
+        }))
+        .unwrap()
+        .valid());
+        assert!(!serde_json::from_value::<PrintRecipe>(json!({
+            "shape":"spacer", "outer_diameter":36, "nominal_bore":5.8,
+            "clearance":0.2, "height":8,
+            "profile_step_axis":"oblique"
         }))
         .unwrap()
         .valid());

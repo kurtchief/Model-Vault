@@ -618,11 +618,17 @@ def _rotation_to_print_z(axis):
                  for row in range(3))
 
 
-def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
+def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled,
+                          axis_hint="automatic"):
     """Find a uniquely measurable circular bore aligned to an inferred axis."""
+    if axis_hint not in ("automatic", "x", "y", "z"):
+        raise ValueError("STEP bore axis selection must be automatic, x, y or z")
     candidates = []
     measurements_rejected = []
-    for axis, rotation in (("z", (0, 0, 0)), ("x", (0, -90, 0)), ("y", (-90, 0, 0))):
+    cardinal_axes = (("z", (0, 0, 0)), ("x", (0, -90, 0)), ("y", (-90, 0, 0)))
+    if axis_hint != "automatic":
+        cardinal_axes = tuple(item for item in cardinal_axes if item[0] == axis_hint)
+    for axis, rotation in cardinal_axes:
         if cancelled():
             raise Cancelled()
         candidate = solid if axis == "z" else solid.rotate(rotation)
@@ -657,6 +663,10 @@ def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
         return candidates[0]
     if len(candidates) > 1:
         return solid, solid.bounding_box(), None, None, "ambiguous"
+    if axis_hint != "automatic":
+        if measurements_rejected:
+            raise measurements_rejected[0]
+        raise ValueError("Selected STEP source axis has no stable measurable through-bore")
     for inferred_axis in _candidate_step_axes_from_normals(solid, cancelled):
         candidate = solid.transform(_rotation_to_print_z(inferred_axis))
         bounds = candidate.bounding_box()
@@ -715,7 +725,8 @@ def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
             raise ValueError("STEP profile needs positive width, depth and height")
         bore_target = recipe["nominal_bore"] + recipe["clearance"]
         solid, bounds, source_dimensions, bore_report, bore_axis = _orient_step_for_bore(
-            solid, recipe["outer_diameter"], bore_target, cancelled)
+            solid, recipe["outer_diameter"], bore_target, cancelled,
+            recipe.get("profile_step_axis", "automatic"))
         # Keep the transform used for inspection in the actual exported mesh.
         # Applying the measured bounds to the original triangles would scale
         # an X/Y bore without first bringing its axis to the print Z axis.
