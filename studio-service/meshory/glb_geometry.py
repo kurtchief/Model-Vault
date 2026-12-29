@@ -1,0 +1,360 @@
+"""Lossless vertex deduplication for a bounded static glTF 2.0 subset."""
+
+import json
+import struct
+
+from .mesh import MAX_BYTES, Cancelled
+
+_COMPONENTS = {
+    5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2),
+    5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4),
+}
+_COMPONENTS_PER_TYPE = {
+    "SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4,
+    "MAT2": 4, "MAT3": 9, "MAT4": 16,
+}
+_MAX_PRIMITIVES = 4096
+_MAX_VERTICES_PER_PRIMITIVE = 1_000_000
+_MAX_VERTICES_PER_GLB = 1_000_000
+_MAX_INDICES_PER_GLB = 2_000_000
+_MAX_ATTRIBUTES_PER_PRIMITIVE = 16
+
+
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("GLB JSON contains duplicate object keys")
+        result[key] = value
+    return result
+
+
+def _has_extension(value) -> bool:
+    if isinstance(value, dict):
+        return "extensions" in value or any(_has_extension(child) for child in value.values())
+    if isinstance(value, list):
+        return any(_has_extension(child) for child in value)
+    return False
+
+
+def _chunks(data: bytes) -> tuple[dict, bytes, list[tuple[bytes, bytes]]]:
+    if not 20 <= len(data) <= MAX_BYTES:
+        raise ValueError("GLB size is outside the supported range")
+    magic, version, declared_size = struct.unpack_from("<4sII", data)
+    if magic != b"glTF" or version != 2 or declared_size != len(data):
+        raise ValueError("GLB header, version, or declared length is invalid")
+    json_size, kind = struct.unpack_from("<I4s", data, 12)
+    if kind != b"JSON" or json_size % 4 or 20 + json_size > len(data):
+        raise ValueError("GLB JSON chunk is invalid")
+    try:
+        document = json.loads(data[20:20 + json_size].decode("utf-8"),
+                              object_pairs_hook=_unique_keys,
+                              parse_constant=lambda _: (_ for _ in ()).throw(
+                                  ValueError("GLB JSON contains a non-finite number")))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("GLB JSON document is invalid") from None
+    if (not isinstance(document, dict) or not isinstance(document.get("asset"), dict)
+            or document["asset"].get("version") != "2.0"):
+        raise ValueError("GLB must declare glTF asset version 2.0")
+    offset = 20 + json_size
+    binary = None
+    extras = []
+    while offset < len(data):
+        if offset + 8 > len(data):
+            raise ValueError("GLB chunk header is truncated")
+        size, chunk_kind = struct.unpack_from("<I4s", data, offset)
+        offset += 8
+        if size % 4 or offset + size > len(data):
+            raise ValueError("GLB chunk length is invalid")
+        payload = data[offset:offset + size]
+        offset += size
+        if chunk_kind == b"BIN\0":
+            if binary is not None:
+                raise ValueError("GLB contains duplicate binary chunks")
+            binary = payload
+        else:
+            extras.append((chunk_kind, payload))
+    if offset != len(data):
+        raise ValueError("GLB chunks do not fill the declared file length")
+    if binary is None:
+        raise ValueError("Exact vertex deduplication requires an embedded GLB buffer")
+    return document, binary, extras
+
+
+def _accessor_layout(document: dict, binary: bytes, accessor_index: int,
+                     expected_count: int | None) -> tuple[dict, dict, memoryview, int, int, int]:
+    accessors = document.get("accessors")
+    views = document.get("bufferViews")
+    if type(accessor_index) is not int or not isinstance(accessors, list) \
+            or not 0 <= accessor_index < len(accessors):
+        raise ValueError("GLB primitive references an invalid accessor")
+    accessor = accessors[accessor_index]
+    if not isinstance(accessor, dict) or "sparse" in accessor:
+        raise ValueError("Sparse or malformed accessors are not supported for exact deduplication")
+    component = _COMPONENTS.get(accessor.get("componentType"))
+    component_count = _COMPONENTS_PER_TYPE.get(accessor.get("type"))
+    count = accessor.get("count")
+    view_index = accessor.get("bufferView")
+    if (component is None or component_count is None or type(count) is not int
+            or not 1 <= count <= _MAX_VERTICES_PER_PRIMITIVE or type(view_index) is not int
+            or not isinstance(views, list) or not 0 <= view_index < len(views)):
+        raise ValueError("GLB accessor fields exceed the bounded geometry subset")
+    if expected_count is not None and count != expected_count:
+        raise ValueError("Vertex attributes must have matching accessor counts")
+    view = views[view_index]
+    if (not isinstance(view, dict) or view.get("buffer") != 0
+            or type(view.get("buffer", 0)) is not int
+            or type(view.get("byteOffset", 0)) is not int or view.get("byteOffset", 0) < 0
+            or type(view.get("byteLength")) is not int or view.get("byteLength") < 0):
+        raise ValueError("GLB accessor buffer view is invalid")
+    component_format, component_size = component
+    element_size = component_size * component_count
+    stride = view.get("byteStride", element_size)
+    view_offset = view.get("byteOffset", 0)
+    accessor_offset = accessor.get("byteOffset", 0)
+    buffer_length = document["buffers"][0]["byteLength"]
+    if (type(stride) is not int or stride < element_size or stride % component_size
+            or type(accessor_offset) is not int or accessor_offset < 0
+            or view_offset % component_size or accessor_offset % component_size
+            or view_offset + view["byteLength"] > buffer_length or buffer_length > len(binary)):
+        raise ValueError("GLB accessor alignment or byte range is invalid")
+    start = view_offset + accessor_offset
+    end = start + (count - 1) * stride + element_size
+    if end > view_offset + view["byteLength"] or end > buffer_length:
+        raise ValueError("GLB accessor extends beyond its buffer view")
+    return accessor, view, memoryview(binary), start, stride, element_size
+
+
+def _make_glb(document: dict, binary: bytes, extras: list[tuple[bytes, bytes]]) -> bytes:
+    json_bytes = json.dumps(document, sort_keys=True, separators=(",", ":"),
+                            ensure_ascii=False, allow_nan=False).encode("utf-8")
+    json_bytes += b" " * (-len(json_bytes) % 4)
+    padded_binary = binary + b"\0" * (-len(binary) % 4)
+    output = bytearray(b"glTF\x02\0\0\0\0\0\0\0")
+    output.extend(struct.pack("<I4s", len(json_bytes), b"JSON"))
+    output.extend(json_bytes)
+    output.extend(struct.pack("<I4s", len(padded_binary), b"BIN\0"))
+    output.extend(padded_binary)
+    for kind, payload in extras:
+        output.extend(struct.pack("<I4s", len(payload), kind))
+        output.extend(payload)
+    struct.pack_into("<I", output, 8, len(output))
+    return bytes(output)
+
+
+def optimize_glb_geometry(data: bytes, cancelled) -> tuple[bytes, dict]:
+    """Remove byte-identical vertices in static, unskinned triangle primitives.
+
+    Every vertex attribute is part of the deduplication key, so this changes no
+    vertex values or triangle positions. Unsupported glTF features fail closed.
+    """
+    document, binary, extras = _chunks(data)
+    if any(document.get(key) for key in ("animations", "skins", "cameras", "images", "textures",
+                                         "extensionsUsed", "extensionsRequired")):
+        raise ValueError("Exact geometry optimization supports static untextured GLB meshes only")
+    buffers = document.get("buffers")
+    if (not isinstance(buffers, list) or len(buffers) != 1 or not isinstance(buffers[0], dict)
+            or buffers[0].get("uri") is not None):
+        raise ValueError("Exact geometry optimization requires one embedded GLB buffer")
+    if len(extras) > 0 or _has_extension(document):
+        raise ValueError("Exact geometry optimization does not modify GLB extension chunks")
+    nodes = document.get("nodes", [])
+    if not isinstance(nodes, list) or any(not isinstance(node, dict) for node in nodes):
+        raise ValueError("GLB node list is invalid")
+    for node in nodes:
+        if any(key in node for key in ("skin", "weights", "camera", "extensions")):
+            raise ValueError("Exact geometry optimization does not support skinned or extended nodes")
+    meshes = document.get("meshes")
+    if not isinstance(meshes, list) or not meshes:
+        raise ValueError("GLB has no mesh primitives to optimize")
+    if any(not isinstance(mesh, dict) or "weights" in mesh or "extensions" in mesh
+           for mesh in meshes):
+        raise ValueError("Exact geometry optimization does not support morph targets or extensions")
+    if any(not isinstance(mesh.get("primitives"), list) for mesh in meshes):
+        raise ValueError("GLB mesh primitive lists are invalid")
+    primitive_total = sum(len(mesh["primitives"]) for mesh in meshes)
+    if not 1 <= primitive_total <= _MAX_PRIMITIVES:
+        raise ValueError("GLB primitive count exceeds the optimization limit")
+
+    original_buffer_bytes = buffers[0].get("byteLength")
+    if (type(original_buffer_bytes) is not int or not 0 <= original_buffer_bytes <= len(binary)
+            or len(binary) - original_buffer_bytes > 3):
+        raise ValueError("GLB embedded buffer length is invalid")
+    binary = binary[:original_buffer_bytes]
+    output_binary = bytearray()
+    output_views = []
+    output_accessors = []
+    source_vertices = output_vertices = source_index_bytes = output_index_bytes = 0
+    duplicate_count = 0
+    total_index_count = 0
+    total_attribute_bytes = 0
+
+    def read_element(layout, index: int) -> memoryview:
+        _, _, raw, start, stride, element_size = layout
+        offset = start + index * stride
+        return raw[offset:offset + element_size]
+
+    def append_view(payload: bytes, source_view: dict, target: int) -> int:
+        output_binary.extend(b"\0" * (-len(output_binary) % 4))
+        view_index = len(output_views)
+        view = {"buffer": 0, "byteOffset": len(output_binary), "byteLength": len(payload),
+                "target": target}
+        for key in ("name", "extras"):
+            if key in source_view:
+                view[key] = source_view[key]
+        output_views.append(view)
+        output_binary.extend(payload)
+        return view_index
+
+    for mesh in meshes:
+        primitives = mesh.get("primitives")
+        if not isinstance(primitives, list):
+            raise ValueError("GLB mesh primitives are invalid")
+        for primitive in primitives:
+            if not isinstance(primitive, dict) or primitive.get("mode", 4) != 4 \
+                    or "targets" in primitive or "extensions" in primitive:
+                raise ValueError("Exact geometry optimization supports static triangle primitives only")
+            attributes = primitive.get("attributes")
+            if not isinstance(attributes, dict) or "POSITION" not in attributes:
+                raise ValueError("Exact geometry optimization requires POSITION attributes")
+            if not 1 <= len(attributes) <= _MAX_ATTRIBUTES_PER_PRIMITIVE:
+                raise ValueError("GLB primitive attribute count exceeds the optimization limit")
+            ordered_attributes = sorted(attributes.items())
+            if any(type(index) is not int for _, index in ordered_attributes):
+                raise ValueError("GLB primitive attribute accessor is invalid")
+            position_layout = _accessor_layout(document, binary, attributes["POSITION"], None)
+            positions = position_layout[0]
+            if positions.get("type") != "VEC3" or positions.get("componentType") != 5126:
+                raise ValueError("Exact geometry optimization requires float VEC3 positions")
+            vertex_count = positions["count"]
+            source_vertices += vertex_count
+            if source_vertices > _MAX_VERTICES_PER_GLB:
+                raise ValueError("GLB total vertex count exceeds the optimization limit")
+            attribute_layouts = {}
+            attribute_meta = {}
+            for semantic, accessor_index in ordered_attributes:
+                if semantic == "POSITION":
+                    full_layout = position_layout
+                    accessor, view = full_layout[:2]
+                else:
+                    full_layout = _accessor_layout(document, binary, accessor_index, vertex_count)
+                    accessor, view = full_layout[:2]
+                attribute_layouts[semantic] = full_layout
+                attribute_meta[semantic] = (accessor, view)
+                total_attribute_bytes += vertex_count * full_layout[5]
+            if total_attribute_bytes > MAX_BYTES:
+                raise ValueError("GLB vertex attributes exceed the optimization memory limit")
+            if "indices" in primitive:
+                index_layout = _accessor_layout(document, binary, primitive["indices"], None)
+                index_accessor, index_view = index_layout[:2]
+                if index_accessor.get("type") != "SCALAR" or index_accessor.get("normalized", False) \
+                        or index_accessor.get("componentType") not in (5121, 5123, 5125):
+                    raise ValueError("GLB indices must use an unsigned scalar accessor")
+                index_format, index_size = _COMPONENTS[index_accessor["componentType"]]
+                index_count = index_accessor["count"]
+                indices = []
+                for index in range(index_count):
+                    if index % 8192 == 0 and cancelled():
+                        raise Cancelled()
+                    indices.append(struct.unpack("<" + index_format,
+                                                 read_element(index_layout, index))[0])
+            else:
+                index_accessor, index_view = {}, {}
+                index_layout = None
+                index_count = vertex_count
+                indices = range(vertex_count)
+                index_size = 0
+            total_index_count += index_count
+            if total_index_count > _MAX_INDICES_PER_GLB:
+                raise ValueError("GLB total index count exceeds the optimization limit")
+            if not index_count or index_count % 3:
+                raise ValueError("GLB triangle indices must contain complete triangles")
+            if any(type(index) is not int or index < 0 or index >= vertex_count for index in indices):
+                raise ValueError("GLB triangle index is outside its vertex range")
+            old_to_new = []
+            unique_source_indices = []
+            deduplicated = {}
+            for vertex in range(vertex_count):
+                if vertex % 8192 == 0 and cancelled():
+                    raise Cancelled()
+                key = b"".join(read_element(attribute_layouts[semantic], vertex)
+                                for semantic, _ in ordered_attributes)
+                new_index = deduplicated.get(key)
+                if new_index is None:
+                    new_index = len(unique_source_indices)
+                    deduplicated[key] = new_index
+                    unique_source_indices.append(vertex)
+                old_to_new.append(new_index)
+            remapped_indices = [old_to_new[index] for index in indices]
+            unique_count = len(unique_source_indices)
+            duplicate_count += vertex_count - unique_count
+            output_vertices += unique_count
+
+            replacement_attributes = {}
+            for semantic, _ in ordered_attributes:
+                accessor, view = attribute_meta[semantic]
+                layout = attribute_layouts[semantic]
+                packed = b"".join(read_element(layout, index) for index in unique_source_indices)
+                view_index = append_view(packed, view, 34962)
+                replacement = {key: value for key, value in accessor.items()
+                               if key not in ("bufferView", "byteOffset", "count")}
+                replacement.update({"bufferView": view_index, "byteOffset": 0, "count": unique_count})
+                replacement_attributes[semantic] = len(output_accessors)
+                output_accessors.append(replacement)
+
+            maximum_index = unique_count - 1
+            if maximum_index <= 255:
+                index_component, index_format = 5121, "B"
+            elif maximum_index <= 65535:
+                index_component, index_format = 5123, "H"
+            else:
+                index_component, index_format = 5125, "I"
+            packed_indices = bytearray(index_count * struct.calcsize("<" + index_format))
+            minimum_remapped_index = unique_count
+            maximum_remapped_index = 0
+            for index, source_index in enumerate(indices):
+                if index % 8192 == 0 and cancelled():
+                    raise Cancelled()
+                remapped = old_to_new[source_index]
+                minimum_remapped_index = min(minimum_remapped_index, remapped)
+                maximum_remapped_index = max(maximum_remapped_index, remapped)
+                struct.pack_into("<" + index_format, packed_indices,
+                                 index * struct.calcsize("<" + index_format), remapped)
+            if "indices" in primitive:
+                source_index_bytes += index_count * index_size
+            else:
+                source_index_bytes += 0
+            output_index_bytes += len(packed_indices)
+            index_view_index = append_view(bytes(packed_indices), index_view, 34963)
+            replacement_index = {key: value for key, value in index_accessor.items()
+                                 if key not in ("bufferView", "byteOffset", "count", "componentType",
+                                                "type", "min", "max", "normalized")}
+            replacement_index.update({"bufferView": index_view_index, "byteOffset": 0,
+                                      "componentType": index_component, "count": index_count,
+                                      "type": "SCALAR", "min": [minimum_remapped_index],
+                                      "max": [maximum_remapped_index]})
+            primitive["attributes"] = replacement_attributes
+            primitive["indices"] = len(output_accessors)
+            output_accessors.append(replacement_index)
+
+    output_document = dict(document)
+    output_document["bufferViews"] = output_views
+    output_document["accessors"] = output_accessors
+    output_document["buffers"] = [dict(document["buffers"][0], byteLength=len(output_binary))]
+    candidate = _make_glb(output_document, bytes(output_binary), extras)
+    if len(candidate) > MAX_BYTES:
+        raise ValueError("Optimized GLB exceeds the supported output size")
+    geometry_bytes_saved = original_buffer_bytes - len(output_binary)
+    optimized = duplicate_count > 0 and geometry_bytes_saved > 0 and len(candidate) < len(data)
+    if not optimized:
+        return data, {"method": "exact_vertex_deduplication", "optimized": False,
+                      "source_vertices": source_vertices, "output_vertices": source_vertices,
+                      "vertices_removed": 0, "source_index_bytes": source_index_bytes,
+                      "output_index_bytes": source_index_bytes,
+                      "geometry_bytes_saved": 0, "visual_error": 0}
+    return candidate, {"method": "exact_vertex_deduplication", "optimized": True,
+                       "source_vertices": source_vertices, "output_vertices": output_vertices,
+                       "vertices_removed": source_vertices - output_vertices,
+                       "source_index_bytes": source_index_bytes,
+                       "output_index_bytes": output_index_bytes,
+                       "geometry_bytes_saved": geometry_bytes_saved, "visual_error": 0}

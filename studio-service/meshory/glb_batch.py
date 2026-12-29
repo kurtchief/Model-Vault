@@ -6,6 +6,7 @@ import struct
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
+from .glb_geometry import optimize_glb_geometry
 from .mesh import MAX_BYTES, Cancelled
 
 MAX_GLB_BATCH_ITEMS = 64
@@ -120,7 +121,7 @@ def _read_bounded(stream, expected_size: int, cancelled) -> bytes:
 
 def compress_glb_batch(source: Path, destination: Path, source_format: str,
                        progress, cancelled, compression_level: int = 6,
-                       compact_json: bool = False) -> dict:
+                       compact_json: bool = False, optimize_geometry: bool = False) -> dict:
     """Losslessly package one GLB or safe GLB-only archive and report per-file failures."""
     if cancelled():
         raise Cancelled()
@@ -178,6 +179,9 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
     success_count = 0
     compacted_count = 0
     glb_bytes_saved = 0
+    optimized_count = 0
+    geometry_vertices_removed = 0
+    geometry_bytes_saved = 0
     source_digest = hashlib.sha256()
     if not 1 <= compression_level <= 9:
         raise ValueError("Compression level must be between 1 and 9")
@@ -198,9 +202,20 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                 except ValueError as error:
                     record["error"] = str(error)
                 else:
+                    geometry_report = None
+                    if optimize_geometry:
+                        try:
+                            geometry_data, geometry_report = optimize_glb_geometry(data, cancelled)
+                        except ValueError as error:
+                            record["error"] = str(error)
+                            manifest_items.append(record)
+                            progress(0.9 * (index + 1) / len(entries))
+                            continue
+                    else:
+                        geometry_data = data
+                    output_data, json_bytes_saved = (compact_glb_json(geometry_data) if compact_json
+                                                     else (geometry_data, 0))
                     source_digest.update(name.encode("utf-8") + b"\0" + bytes.fromhex(digest))
-                    output_data, json_bytes_saved = (compact_glb_json(data) if compact_json
-                                                     else (data, 0))
                     with output.open(_zip_info(name), "w", force_zip64=True) as member:
                         for offset in range(0, len(output_data), CHUNK_SIZE):
                             if cancelled():
@@ -209,6 +224,10 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                     compressed_bytes = output.getinfo(name).compress_size
                     glb_bytes_saved += json_bytes_saved
                     compacted_count += json_bytes_saved > 0
+                    if geometry_report is not None:
+                        optimized_count += geometry_report["optimized"]
+                        geometry_vertices_removed += geometry_report["vertices_removed"]
+                        geometry_bytes_saved += geometry_report["geometry_bytes_saved"]
                     record.update({"status": "compressed", "source_sha256": digest,
                                    "output_bytes": len(output_data),
                                    "output_sha256": hashlib.sha256(output_data).hexdigest(),
@@ -217,6 +236,8 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
                                    "archive_member_bytes_saved": len(output_data) - compressed_bytes,
                                    "archive_member_ratio": round(compressed_bytes / len(output_data), 6),
                                    "meshes": mesh_count})
+                    if geometry_report is not None:
+                        record["geometry_optimization"] = geometry_report
                     success_count += 1
             manifest_items.append(record)
             progress(0.9 * (index + 1) / len(entries))
@@ -225,6 +246,10 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
         manifest = {"version": 1, "format": "glb_batch", "compression_level": compression_level,
                     "compact_json": compact_json, "glb_json_compacted_files": compacted_count,
                     "glb_json_bytes_saved": glb_bytes_saved,
+                    "optimize_geometry": optimize_geometry,
+                    "geometry_optimized_files": optimized_count,
+                    "geometry_vertices_removed": geometry_vertices_removed,
+                    "geometry_bytes_saved": geometry_bytes_saved,
                     "files": manifest_items,
                     "successful_files": success_count, "failed_files": len(entries) - success_count,
                     "lossless": True}
@@ -243,5 +268,8 @@ def compress_glb_batch(source: Path, destination: Path, source_format: str,
             "compression_level": compression_level,
             "compact_json": compact_json, "glb_json_compacted_files": compacted_count,
             "glb_json_bytes_saved": glb_bytes_saved,
+            "optimize_geometry": optimize_geometry, "geometry_optimized_files": optimized_count,
+            "geometry_vertices_removed": geometry_vertices_removed,
+            "geometry_bytes_saved": geometry_bytes_saved,
             "source_sha256": source_digest.hexdigest(),
             "lossless": True, "files": manifest_items}

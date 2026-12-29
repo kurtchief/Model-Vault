@@ -99,6 +99,17 @@ SHA-256, conversion triangle count and byte sizes in the job result and ZIP
 manifest. Segmentation reports geometric connectivity or crease regions; it
 does not assign semantic object labels.
 
+`compress_glb_batch` accepts `source_format` `glb` or `zip`, `compression_level`
+1–9, and optional `compact_glb_json` and `optimize_geometry` booleans. Geometry
+optimization defaults off. When enabled, it removes only byte-identical
+vertices across every attribute and remaps triangle indices in bounded static,
+untextured GLB meshes. Each optimized file reports source/output vertex counts,
+removed vertices, index bytes, geometry bytes saved and `visual_error: 0`.
+Animated, skinned, textured, extended, malformed or out-of-limit members are
+reported as per-file failures while supported ZIP members continue. The
+uploaded source artifact is unchanged. This operation does not perform lossy
+simplification or accept a visual-tolerance setting.
+
 Image recipes support resize, adjustment, color keying, relief and texture
 packages. The service validates bounds and rejects unsupported inputs. HTTP 401
 indicates missing or invalid authentication, 404 a missing artifact or job,

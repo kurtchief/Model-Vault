@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -83,6 +83,12 @@ describe('Studio workspace',()=>{
    model_footprint:[10,10],footprint:[19.8,19.8],radius:9.9,solid_volume:123.45,boolean_triangles:160}))
    .toContain('19.80 × 19.80 source coordinates footprint · model 10.00 × 10.00');
   expect(baseGeometrySummary(undefined)).toBeNull();
+ });
+ it('reports exact GLB vertex deduplication without claiming a visual approximation',()=>{
+  expect(glbGeometryOptimizationSummary({optimize_geometry:true,geometry_optimized_files:2,
+   geometry_vertices_removed:12,geometry_bytes_saved:96}))
+   .toContain('12 duplicate vertices removed · 96 geometry bytes saved · vertex values unchanged (visual error 0).');
+  expect(glbGeometryOptimizationSummary({optimize_geometry:false})).toBeNull();
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

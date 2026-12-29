@@ -146,6 +146,9 @@ def test_authentication_and_validation(tmp_path):
                            json={"operation": "analyze_stl", "sha256": digest,
                                  "compact_glb_json": True}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH,
+                           json={"operation": "analyze_stl", "sha256": digest,
+                                 "optimize_geometry": True}).status_code == 422
+        assert client.post("/v1/jobs", headers=AUTH,
                            json={"operation": "quad_remesh", "sha256": digest}).status_code == 422
         assert client.post("/v1/jobs", headers=AUTH,
                            json={"operation": "quad_remesh", "sha256": digest,
@@ -1988,6 +1991,97 @@ def test_glb_batch_compacts_json_and_preserves_binary_chunks(tmp_path):
         assert file_record["glb_json_bytes_saved"] == result["glb_json_bytes_saved"]
         assert file_record["output_sha256"] == hashlib.sha256(compacted).hexdigest()
         assert file_record["source_sha256"] == hashlib.sha256(original).hexdigest()
+        assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
+def test_glb_batch_exact_geometry_optimization_deduplicates_vertices_losslessly(tmp_path):
+    import zipfile
+
+    positions = [(0,0,0),(1,0,0),(0,1,0),(0,0,0),(0,1,0),(1,1,0),(0,0,0)]
+    normals = [(0,0,1)] * 6 + [(0,0,-1)]
+    position_bytes = struct.pack("<21f", *(value for point in positions for value in point))
+    normal_bytes = struct.pack("<21f", *(value for point in normals for value in point))
+    index_bytes = struct.pack("<9H", 0,1,2,3,4,5,6,1,2)
+    geometry_bytes = position_bytes + normal_bytes + index_bytes
+    binary = geometry_bytes + b"\0" * (-len(geometry_bytes) % 4)
+    document = {"asset":{"version":"2.0"},"buffers":[{"byteLength":len(geometry_bytes)}],
+                "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":len(position_bytes),"target":34962},
+                               {"buffer":0,"byteOffset":len(position_bytes),"byteLength":len(normal_bytes),"target":34962},
+                               {"buffer":0,"byteOffset":len(position_bytes)+len(normal_bytes),"byteLength":len(index_bytes),"target":34963}],
+                "accessors":[{"bufferView":0,"componentType":5126,"count":7,"type":"VEC3",
+                              "min":[0,0,0],"max":[1,1,0]},
+                             {"bufferView":1,"componentType":5126,"count":7,"type":"VEC3"},
+                             {"bufferView":2,"componentType":5123,"count":9,"type":"SCALAR",
+                              "min":[0],"max":[6]}],
+                "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}],
+                "nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}
+    def build_glb(glb_document):
+        json_bytes = json.dumps(glb_document, indent=2).encode("utf-8")
+        json_bytes += b" " * (-len(json_bytes) % 4)
+        return (struct.pack("<4sII",b"glTF",2,20+len(json_bytes)+8+len(binary))
+                + struct.pack("<I4s",len(json_bytes),b"JSON") + json_bytes
+                + struct.pack("<I4s",len(binary),b"BIN\0") + binary)
+    supported = build_glb(document)
+    unsupported_document = {**document, "animations":[{}]}
+    unsupported = build_glb(unsupported_document)
+    malformed = build_glb({**document, "nodes":None})
+    source_buffer = io.BytesIO()
+    with zipfile.ZipFile(source_buffer, "w", compression=zipfile.ZIP_STORED) as source_archive:
+        source_archive.writestr("models/deduplicate.glb", supported)
+        source_archive.writestr("models/animated.glb", unsupported)
+        source_archive.writestr("models/malformed.glb", malformed)
+    original = source_buffer.getvalue()
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, original)
+        response = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"compress_glb_batch","sha256":digest,"source_format":"zip",
+            "optimize_geometry":True})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["optimize_geometry"] is True
+        assert result["geometry_optimized_files"] == 1
+        assert result["geometry_vertices_removed"] == 2
+        assert result["geometry_bytes_saved"] == 57
+        assert result["successful_files"] == 1 and result["failed_files"] == 2
+        package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            optimized = archive.read("models/deduplicate.glb")
+            manifest = json.loads(archive.read("manifest.json"))
+            assert "models/animated.glb" not in archive.namelist()
+            assert "models/malformed.glb" not in archive.namelist()
+        optimized_document, optimized_binary = _read_glb_chunks(optimized)
+        primitive = optimized_document["meshes"][0]["primitives"][0]
+        position_accessor = optimized_document["accessors"][primitive["attributes"]["POSITION"]]
+        normal_accessor = optimized_document["accessors"][primitive["attributes"]["NORMAL"]]
+        assert position_accessor["count"] == normal_accessor["count"] == 5
+        assert position_accessor["componentType"] == normal_accessor["componentType"] == 5126
+        position_view = optimized_document["bufferViews"][position_accessor["bufferView"]]
+        normal_view = optimized_document["bufferViews"][normal_accessor["bufferView"]]
+        index_accessor = optimized_document["accessors"][primitive["indices"]]
+        index_view = optimized_document["bufferViews"][index_accessor["bufferView"]]
+        def view_bytes(view):
+            offset = view.get("byteOffset", 0)
+            return optimized_binary[offset:offset + view["byteLength"]]
+        output_positions = struct.unpack("<15f", view_bytes(position_view))
+        output_normals = struct.unpack("<15f", view_bytes(normal_view))
+        output_indices = struct.unpack("<9B", view_bytes(index_view))
+        assert output_indices == (0,1,2,0,2,3,4,1,2)
+        assert output_normals[-3:] == (0,0,-1)
+        source_triangles = [(positions[index], normals[index]) for index in (0,1,2,3,4,5,6,1,2)]
+        optimized_triangles = [
+            (tuple(output_positions[index*3:index*3+3]),
+             tuple(output_normals[index*3:index*3+3])) for index in output_indices]
+        assert optimized_triangles == source_triangles
+        report = manifest["files"][0]["geometry_optimization"]
+        assert report["optimized"] is True and report["visual_error"] == 0
+        assert report["vertices_removed"] == 2
+        assert report["geometry_bytes_saved"] == 57
+        assert manifest["files"][1]["status"] == "failed"
+        assert "static untextured" in manifest["files"][1]["error"]
+        assert manifest["files"][2]["status"] == "failed"
+        assert "node list is invalid" in manifest["files"][2]["error"]
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
 
 

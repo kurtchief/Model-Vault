@@ -112,6 +112,7 @@ pub struct EditOptions {
     target_triangles: Option<u32>,
     compression_level: Option<u8>,
     compact_glb_json: Option<bool>,
+    optimize_geometry: Option<bool>,
     segmentation_angle_degrees: Option<f64>,
 }
 
@@ -123,6 +124,7 @@ fn valid_segmentation_edit_options(options: Option<EditOptions>) -> bool {
             && edit.target_triangles.is_none()
             && edit.compression_level.is_none()
             && edit.compact_glb_json.is_none()
+            && edit.optimize_geometry.is_none()
             && edit
                 .segmentation_angle_degrees
                 .is_some_and(|angle| angle.is_finite() && (1.0..=90.0).contains(&angle))
@@ -2999,6 +3001,7 @@ pub async fn studio_submit(
                     && e.target_triangles.is_none()
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
+                    && e.optimize_geometry.is_none()
                     && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "cluster_stl"
@@ -3010,6 +3013,7 @@ pub async fn studio_submit(
                     && e.target_triangles.is_none()
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
+                    && e.optimize_geometry.is_none()
                     && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "simplify_stl"
@@ -3021,6 +3025,7 @@ pub async fn studio_submit(
                         .is_some_and(|v| (1..=49_999).contains(&v))
                     && e.compression_level.is_none()
                     && e.compact_glb_json.is_none()
+                    && e.optimize_geometry.is_none()
                     && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "compress_glb_batch"
@@ -3031,6 +3036,7 @@ pub async fn studio_submit(
                     && e.target_triangles.is_none()
                     && e.compression_level.is_some_and(|v| (1..=9).contains(&v))
                     && e.compact_glb_json.is_some()
+                    && e.optimize_geometry.is_some()
                     && e.segmentation_angle_degrees.is_none()
             }))
         || (operation == "split_stl" && !valid_segmentation_edit_options(edit_options))
@@ -3141,6 +3147,7 @@ pub async fn studio_submit(
                 "segmentation_angle_degrees":edit_options.and_then(|e|e.segmentation_angle_degrees),
                 "compression_level":edit_options.and_then(|e|e.compression_level).unwrap_or(6),
                 "compact_glb_json":edit_options.and_then(|e|e.compact_glb_json).unwrap_or(false),
+                "optimize_geometry":edit_options.and_then(|e|e.optimize_geometry).unwrap_or(false),
                 "target_quads":mesh_options.as_ref().and_then(|o|o.target_quads),
                 "max_surface_deviation":mesh_options.as_ref().and_then(|o|o.max_surface_deviation),
                 "remesher":mesh_options.as_ref().and_then(|o|o.remesher.clone()).unwrap_or_else(||"autoremesher".into()),
@@ -3239,6 +3246,7 @@ mod tests {
             target_triangles: None,
             compression_level: None,
             compact_glb_json: None,
+            optimize_geometry: None,
             segmentation_angle_degrees: Some(angle),
         };
         assert!(valid_segmentation_edit_options(Some(options(30.0))));

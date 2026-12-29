@@ -24,7 +24,7 @@
   and 0 External acceptance complete. Subtotals: reference 75 not started,
   2 automated; additional 2 partial, 13 automated. The 60-tool register is
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
-  11 partial, 1 automated. Functional estimates remain about 26% for Stage B
+  12 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
 - **Latest validation:** T26 service regressions cover rectangular/circular
   bases for STL/OBJ/PLY, actual circle envelope, model footprint, closed output
@@ -38,7 +38,20 @@
   service tests passed 2/2; StudioWorkspace 17/17 and
   build passed. Earlier integration validation includes 271/271 Studio service
   tests, 230 Cargo library tests plus one integration test, and 166/166 Vitest.
-- **Current task:** T26 reports the true circumscribed circular-base envelope
+- **Latest local increment:** T23 opt-in exact GLB vertex deduplication is now
+  implemented in the working tree and validated: GLB batch tests 6/6 (166
+  deselected), StudioWorkspace 20/20, production frontend build, IPC/CSP,
+  targeted Rust test 1/1 and Cargo formatting. The fixture proves that all
+  vertex attributes and expanded triangle coordinates remain exact, vertices
+  with equal positions but different normals stay separate, unsupported and
+  malformed ZIP members fail independently, and the original source artifact
+  remains unchanged. No commit or publication has been made for this increment.
+- **Current task:** Finish T23's docs/register review, protected commit and
+  synchronization. Its opt-in geometry path covers only bounded static,
+  untextured GLB triangle meshes and reports zero visual error. Lossy
+  simplification, visual-tolerance controls, broader GLB interoperability and
+  hosted validation remain open. The recovered X12 relative-unit and restricted
+  CSS-class regressions also passed 3/3. T26 reports the true circumscribed circular-base envelope
   separately from the source model footprint and verifies both base shapes
   through STL/OBJ/PLY workflows. Representative slicer and physical-fit
   acceptance remain external. T22 accepts supported STL/OBJ/PLY; bounded
@@ -58,8 +71,9 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** monitor T26 hosted checks, then
-  continue with the next feasible P1 partial mesh workflow and shared engine.
+- **Next tasks:** after T23 publication, continue with the next feasible P1
+  partial mesh workflow and shared engine; monitor hosted checks for each source
+  head.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is
