@@ -3,13 +3,13 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published head `e5a19fc` was pushed by normal fast-forward from `fa71d78`;
-  local and remote matched before the current style-profile work. The B4/B13
-  rerun checkpoint is protected by
+  Published head `4724e21` was pushed by normal fast-forward from `e5a19fc`;
+  local and remote match. The B13 style-profile checkpoint is protected by
+  `refs/codex/recovery-stageb-b13-style-profiles`. PR #1 remains open, draft
+  and unmerged, with its body refreshed for `4724e21`. No hosted run or
+  combined status was returned. The B4/B13 rerun checkpoint is protected by
   `refs/codex/recovery-stageb-b4-step-reruns`. PR #1 remains open, draft and
-  unmerged, with its body refreshed for `e5a19fc`. No hosted run or combined
-  status was returned. X10
-  source `7a842a0` and its
+  unmerged. X10 source `7a842a0` and its
   docs checkpoint are published. P22 source
   `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
   `add6988`, are published. P22 source is protected by
@@ -27,8 +27,8 @@
   unverified here.
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
-  The workflow-run connector returned no push runs for `e5a19fc`; current
-  hosted validation is unverified.
+  The workflow-run connector returned no push runs or combined statuses for
+  `4724e21`; current hosted validation is unverified.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
@@ -60,10 +60,9 @@
   passed 2/2 before this UI/profile increment. The full
   SVG-focused selection passed 27/27 in 49.52s. X10's final focused selection
   passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** commit the validated B13 profile increment, review its
-  public-safe outgoing inventory, and synchronize through the approved branch
-  workflow; then continue with the remaining P1 template and shared-engine
-  gaps. X08 real inference remains environment-dependent.
+- **Current task:** advance the partially implemented P22 image-to-token
+  workflow using the shared relief engine and identify its next functional
+  gap. X08 real inference remains environment-dependent.
 - **Next major tasks:** advance the partially implemented P22 image-to-token
   workflow where the existing relief engine provides a real functional path;
   continue shared-engine gaps and remaining templates; STEP interpretation

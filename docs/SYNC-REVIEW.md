@@ -4722,3 +4722,38 @@ for `fa71d78`, so hosted validation is unverified. Existing `artifacts/`,
 `.pytest-tmp/`, and all pytest basetemp directories, including
 `.pytest-b4-rerun-verified/`, remain preserved and unstaged. The earlier GitHub
 `create_blob` denial was not retried.
+
+## Stage B B13 local generation style profiles — 2026-12-29
+
+Commit `4724e21` adds bounded reusable generation profiles to local catalog
+settings. The profile schema is versioned; the desktop rejects invalid IDs,
+duplicates, oversized suffixes, control characters, and total storage beyond
+the configured limits. Local ComfyUI text-to-image and text-to-3D requests can
+append positive and negative style suffixes. The selected profile and resolved
+generation recipe are persisted in job provenance. Profile editing remains
+available when no text provider is configured. B13 and B7 remain partial; the
+template classifications do not change.
+
+Validation evidence:
+
+- `npm test -- src/StudioWorkspace.test.tsx` passed 28/28.
+- `npm run build` passed with existing OCCT browser-externalization and
+  large-chunk warnings.
+- `cargo fmt --check` passed; `cargo test --locked style_profile` passed 3/3
+  with 244 filtered.
+- `npm run check:ipc` passed with 181 registered commands, 154 literal
+  frontend commands, CSP/capability checks, and 218 literal plus 26 typed
+  helper payloads.
+- The focused B4/B13 selected-step service tests passed 2/2 in the preceding
+  increment. Full Cargo and service suites were not rerun for profiles.
+- `git diff --cached --check` passed. The eight-file outgoing source/docs
+  inventory contained no known private-key or credential-token markers.
+
+The source commit is protected by
+`refs/codex/recovery-stageb-b13-style-profiles`. Fetch found remote head
+`e5a19fc` with no remote-only commits. Normal fast-forward published
+`4724e21`; local and remote now match. PR #1's body was refreshed and remains
+open, draft, and unmerged. GitHub returned no push runs or combined statuses
+for `4724e21`, so hosted validation is unverified. Existing user artifacts and
+all pytest directories remain preserved and unstaged. The earlier GitHub
+`create_blob` denial was not retried.
