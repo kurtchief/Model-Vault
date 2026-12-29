@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published and synchronized head is `51aedaf`; P22 source `d4eac79`, P21
-  source `2ef02a9`, and their docs checkpoints `83640ce` and `add6988` are
-  published. P22 source is protected by
+  Published and synchronized head is `51aedaf`; local X10 implementation
+  `7a842a0` is committed and publication review is pending. P22 source
+  `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
+  `add6988`, are published. P22 source is protected by
   `refs/codex/recovery-stageb-p22-token-maker` and
   `refs/codex/recovery-stageb-x10-step-checkpoint`. P21 source commit
   `2ef02a9` is protected by `refs/codex/recovery-stageb-p21-motif-composition`;
@@ -38,10 +39,10 @@
   `npm run build` passed with existing OCCT externalization and large-chunk
   warnings. The complete service suite passed 198/198 in 478.09s before the
   final stable-output-order correction; the final X10 selection passed again.
-- **Current task:** record and publish the validated X10 increment, then
-  continue the highest-priority unblocked Stage B requirement. X14 and X03
-  already have automated validation; X08 real inference remains
-  environment-dependent.
+- **Current task:** fetch and review the outgoing X10 commit and publish it by
+  normal fast-forward if permitted, then continue the highest-priority
+  unblocked Stage B requirement. X14 and X03 already have automated
+  validation; X08 real inference remains environment-dependent.
 - **Next major tasks:** improve STEP profile interpretation beyond aligned
   circular bores, then continue remaining shared engines and templates.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation

@@ -4580,6 +4580,9 @@ Outgoing tracked files:
     studio-service/meshory/step_spacer.py
     studio-service/tests/test_service.py
 
-The source commit and publication review are pending. User-owned
-`artifacts/`, `.pytest-tmp/`, and all prior pytest directories remain
-untouched and unstaged. The earlier GitHub `create_blob` denial was not retried.
+Source commit `7a842a0` (`feat(studio): measure multiple STEP spacer bores`)
+is protected by `refs/codex/recovery-stageb-x10-multibore`. It is one local
+commit ahead of published `51aedaf`; the outgoing fetch, file review and
+publication review are pending. User-owned `artifacts/`, `.pytest-tmp/`, and
+all prior pytest directories remain untouched and unstaged. The earlier GitHub
+`create_blob` denial was not retried.
