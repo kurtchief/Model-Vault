@@ -1,5 +1,37 @@
 # GitHub synchronization review
 
+## Stage B X10 bounded STEP profile input — 2026-12-29
+
+X10 now accepts an optional STEP/STP artifact through the local service when
+Node.js and the existing locked `occt-import-js==0.0.23` package are available.
+Tauri hashes and uploads only the selected file and stores that source digest in
+the job provenance. The child process is limited to a 64 MiB source, 120
+seconds, 512 MiB Node heap and 250,000 output triangles. The service requires a
+closed oriented solid, scales radial dimensions to the requested outer width
+and its Z axis to requested height, and returns STL or 3MF. The source bore must
+already lie along Z. STEP and SVG profiles cannot be combined with one another
+or with a flange. The user interface reports the engine capability and says
+plainly that STEP bore diameter and radial wall are not measured from
+triangulation.
+
+Validation: `studio-service/.venv/Scripts/python.exe -m pytest
+tests/test_service.py -k 'spacer_profile or spacer_cancellation' -q
+--basetemp=.pytest-x10-step-profile-validate` passed 4/4 (187 deselected,
+18.14s). This includes actual conversion of the locked STEP fixture using the
+local Node/OCCT adapter and closed output in STL/3MF. The focused native recipe
+test passed 1/1 (242 filtered); `npm test -- --run
+src/StudioWorkspace.test.tsx` passed 23/23; `npm run build` passed with existing
+OCCT externalization and chunk-size warnings; Cargo formatting and `git diff
+--check` passed. This is synthetic fixture coverage, not a real user part,
+verified bore measurement, slicer acceptance or physical fit.
+
+Source implementation commit `77191e1` (`feat(studio): import bounded STEP
+profiles for X10`) is protected by
+`refs/codex/recovery-stageb-x10-step-profile`. The catalog, engine map and B12
+completion row now record the limits and remaining acceptance. Existing user
+artifacts and pytest directories remain preserved and unstaged.
+
+
 ## Stage B P21 bounded theme descriptions and wall motifs — 2026-12-29
 
 P21 now offers scale, wave and rivet wall relief in addition to the prior

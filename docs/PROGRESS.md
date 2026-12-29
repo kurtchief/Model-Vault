@@ -3,17 +3,16 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Latest commit 7a8075d (P21 bounded theme prompts and wall motifs) is protected
-  by `refs/codex/recovery-stageb-p21-theme-prompts`; X09 multiline plaques and
-  prior P21/X10 increments have separate recovery refs. Local is one commit
-  ahead of cached origin/codex/meshory-development at 83b75ec; publication and
-  PR update are pending. PR #1 remains open, draft and unmerged at 83b75ec.
-  Its latest known checks at that head were dependency audit queued and Windows
-  validation in progress. The earlier GitHub create_blob denial was not
-  retried. User artifacts/ and all existing pytest directories are preserved;
-  generated test output remains unstaged.
+  Tested X10 STEP implementation commit `77191e1` is protected by
+  `refs/codex/recovery-stageb-x10-step-profile`. Local is one commit ahead of
+  cached origin/codex/meshory-development at `5b08cb3`; the catalog and
+  completion-register update is in progress before normal synchronization.
+  PR #1 remains open, draft and unmerged at `5b08cb3`. Its latest known checks
+  at that head were Windows validation and Dependency audit in progress. The
+  earlier GitHub `create_blob` denial was not retried. User `artifacts/` and
+  all existing pytest directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
-  implementation); provisional baseline remains protected. Production
+  implementation); the provisional baseline remains protected. Production
   acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
   classifications are 74 Not started, 3 Partially implemented, 15 Automated
@@ -23,27 +22,31 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** P21 dice-tray service selection passed 5/5 in 21.23s,
-  including closed theme meshes, STL/3MF prompt output and rejection bounds;
-  focused native recipe test passed 1/1 (242 filtered); workspace tests passed
-  23/23; production build passed with existing OCCT externalization and
-  chunk-size warnings; Cargo fmt and `git diff --check` passed. The complete
-  Studio service suite passed 299/299 in 467.80s at the P21 multiline-label
-  checkpoint, and full JavaScript passed 174/174 there.
-- **Latest increment:** P21 adds bounded scale, wave and rivet wall motifs and
-  a 160-character description that resolves exactly one recognized theme
-  family locally. The selected motif and trimmed prompt are reported. This is
-  deterministic geometry, not AI inference; unrestricted sculpted prompts and
-  external print acceptance remain open.
-- **Current task:** advance X10 STEP-derived fit processing by checking whether
-  the existing OCCT tessellation path can safely feed the local print service
-  with testable geometry and provenance. X14 phone-stand software is
-  automated-validation complete; physical fit and stability remain external.
+- **Latest validation:** X10 STEP/SVG/cancellation service selection passed
+  4/4 (187 deselected, 18.14s), including locked STEP fixture tessellation
+  through local Node.js `occt-import-js`, closed Manifold output, and STL/3MF
+  artifacts. Focused native Tauri recipe test passed 1/1 (242 filtered), the
+  focused Studio workspace file passed 23/23, and `npm run build` passed with
+  existing OCCT externalization and large-chunk warnings. Cargo formatting and
+  `git diff --check` passed. Broader suite history remains recorded below.
+- **Latest increment:** X10 can select an optional STEP/STP profile when the
+  local Node.js/OCCT adapter is available. Input size, time, heap and triangle
+  counts are bounded; the tessellated solid must be closed, and the bore axis
+  must align with Z. The profile scales to requested width/height, and the
+  source digest and measured output envelope are reported. Bore diameter and
+  radial wall are not inferred from tessellation, so X10 remains partial.
+- **Current task:** review the next unblocked partial Stage B capability after
+  the X10 STEP increment. X14 phone stand and X03 shared-font workflows already
+  have automated-validation completion; device fit, connector fit, stability,
+  slicer behavior and physical acceptance remain external.
+- **Next major tasks:** evaluate X10 bore/axis validation, improve other
+  partial workflows such as X08 where real inference is available, and advance
+  shared-engine consumers and the verified reference catalog.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
-  worker are provisioned. Representative slicer/physical acceptance, X10 STEP
-  conversion and physical fit remain open. Windows installer,
-  network-share, reparse-point, signing and low-space acceptance remain
-  external gates. No user decision blocks local software work.
+  worker are provisioned. Representative slicer/physical acceptance, real
+  model inference, Windows installer, network-share, reparse-point, signing and
+  low-space checks remain external gates. No user decision blocks local
+  software work.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 ## Current status — 2026-12-24
