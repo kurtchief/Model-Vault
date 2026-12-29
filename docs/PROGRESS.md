@@ -2,10 +2,11 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. X12 automatic-tspan-flow code commit `da0fec1` and sync checkpoint `f01818e`
-  are published and protected by `refs/codex/recovery-x12-auto-tspan-flow`. The local branch has one tested P21 commit ahead of remote head `f01818e`;
-  PR #1 remains open, draft and unmerged. Windows validation and Dependency
-  audit are in progress for the published X12 head.
+- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. Published
+  head `b11ac13`; matching remote and recovery ref
+  `refs/codex/recovery-x12-auto-tspan-flow`. PR #1 remains open, draft and
+  unmerged. Hosted checks were reported in progress at X12 head `f01818e`; no
+  runs were returned for subsequent P21 head `996a6c7`.
 - **Stage A:** 19/19 original functional packages complete; the provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,17 +17,17 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** P21 deterministic motif prompts now reject negative
-  wording such as “no waves”, “without rivets” or “instead of runes” rather
-  than enabling a motif that the user asked to avoid. Three positive motif
-  families and bounded output remain unchanged. X12 automatic tspan flow is
-  also published at `f01818e`.
-- **Latest validation:** P21 motif-prompt selection passed 3/3 (214 deselected,
-  10.95s). X12 SVG selection passed 29/29 (187 deselected, 57.39s). No full
-  Studio suite ran.
-- **Current task:** advance another unblocked partial requirement; durable Boolean step rerun is a
-  concrete E12 gap with the current two-input editor limitation documented in
-  the service/UI.
+- **Latest increment:** E12 Boolean workflow steps can rerun using both recorded
+  operands in a standalone durable job. The service checks both artifact hashes;
+  Tauri records the second digest in rerun provenance. Existing inputs remain
+  immutable.
+- **Latest validation:** `pytest -q tests/test_service.py -k
+  "workflow_step_rerun or boolean_workflow_combines"` passed 2/2 (215 deselected,
+  6.70s). `npm test -- --run src/StudioWorkspace.test.tsx` passed 29/29;
+  `cargo check --locked --manifest-path src-tauri/Cargo.toml --lib` passed;
+  Rust formatting passed. No full Studio suite ran.
+- **Current task:** complete the E12 selected-step rerun checkpoint and continue
+  the next unblocked shared-engine/template gap.
 - **Next major tasks:** address remaining feasible P21/X10/shared-engine gaps;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.

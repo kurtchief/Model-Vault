@@ -155,7 +155,7 @@ export function WorkflowStepArtifacts({jobId,result,onExport}:{jobId:string;resu
 }
 export type WorkflowRerunnableStep={id:string;operation:string};
 const RERUNNABLE_WORKFLOW_OPERATIONS=new Set(['analyze_stl','transform_stl','simplify_stl','generate_lods',
- 'repair_stl','add_base','svg_extrude','quad_remesh','blender_mesh']);
+ 'repair_stl','add_base','svg_extrude','quad_remesh','boolean_stl','blender_mesh']);
 export function workflowRerunnableSteps(value:unknown):WorkflowRerunnableStep[]{
  if(!value||typeof value!=='object')return [];
  const report=value as {steps?:unknown};
@@ -175,7 +175,7 @@ export function WorkflowStepReruns({jobId,result,onRerun,disabled=false}:{jobId:
  const steps=workflowRerunnableSteps(result);
  if(!steps.length)return null;
  return <section className="panel batch-comparison" aria-label="Rerun workflow steps"><h4>Rerun a workflow step</h4>
-  <p>Start a new job from the selected step’s recorded input artifact, using its saved settings. Conditional gates are bypassed for the rerun. Boolean steps need a two-input editor and are not available here.</p>
+  <p>Start a new job from the selected step’s recorded input artifact and saved settings. Boolean reruns also reuse the recorded second input. Conditional gates are bypassed for a rerun.</p>
   <table className="batch-comparison-table"><caption>Completed workflow steps available to rerun</caption><thead><tr><th scope="col">Step</th><th scope="col">Operation</th><th scope="col">Action</th></tr></thead>
    <tbody>{steps.map(step=><tr key={step.id}><th scope="row">{step.id}</th><td>{step.operation}</td><td><button disabled={disabled} onClick={()=>onRerun(jobId,step.id)}>Rerun step</button></td></tr>)}</tbody>
   </table>

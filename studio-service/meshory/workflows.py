@@ -117,11 +117,17 @@ class Step(BaseModel):
 class Workflow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sha256: Sha256
+    operand_sha256: Sha256 | None = None
     source_format: Literal["stl", "obj", "ply"] = "stl"
     steps: Annotated[list[Step], Field(min_length=1, max_length=16)]
 
     @model_validator(mode="after")
     def validate_connections(self):
+        if self.operand_sha256 is not None and (
+                len(self.steps) != 1 or self.steps[0].operation != "boolean_stl"
+                or self.steps[0].input != "$source"
+                or self.steps[0].operand != "$operand"):
+            raise ValueError("A secondary artifact is supported only by a standalone two-input Boolean step")
         if self.source_format != "stl" and (
                 self.steps[0].operation not in ("transform_stl", "simplify_stl", "generate_lods",
                                                 "repair_stl", "add_base", "quad_remesh",
@@ -129,6 +135,8 @@ class Workflow(BaseModel):
                 self.steps[0].condition is not None):
             raise ValueError("OBJ and PLY workflow inputs require an unconditional mesh-producing first step")
         meshes = {"$source"}
+        if self.operand_sha256 is not None:
+            meshes.add("$operand")
         ids, analyses = set(), set()
         for step in self.steps:
             if step.id in ids or step.input not in meshes:
@@ -211,6 +219,7 @@ def workflow_step_rerun_request(job: dict, step_id: str) -> dict:
     try:
         workflow = Workflow.model_validate({
             "sha256": request.get("sha256"),
+            "operand_sha256": request.get("operand_sha256"),
             "source_format": request.get("source_format", "stl"),
             "steps": request.get("steps"),
         })
@@ -221,6 +230,8 @@ def workflow_step_rerun_request(job: dict, step_id: str) -> dict:
         raise ValueError("The completed workflow step history is incomplete")
 
     mesh_digests = {"$source": workflow.sha256}
+    if workflow.operand_sha256 is not None:
+        mesh_digests["$operand"] = workflow.operand_sha256
     mesh_operations = {"transform_stl", "simplify_stl", "generate_lods", "repair_stl",
                        "add_base", "svg_extrude", "quad_remesh", "boolean_stl",
                        "blender_mesh"}
@@ -233,8 +244,6 @@ def workflow_step_rerun_request(job: dict, step_id: str) -> dict:
         if step.id == step_id:
             if result.get("skipped") is True:
                 raise ValueError("A skipped workflow step cannot be rerun")
-            if step.operation == "boolean_stl":
-                raise ValueError("Boolean step reruns require the two-input rerun editor")
             input_digest = mesh_digests.get(step.input)
             if input_digest is None:
                 raise ValueError("The selected step's input artifact is unavailable")
@@ -242,8 +251,15 @@ def workflow_step_rerun_request(job: dict, step_id: str) -> dict:
             rerun_step["input"] = "$source"
             rerun_step["condition"] = None
             source_format = workflow.source_format if step.input == "$source" else "stl"
+            operand_digest = None
+            if step.operation == "boolean_stl":
+                operand_digest = mesh_digests.get(step.operand)
+                if operand_digest is None:
+                    raise ValueError("The Boolean step's second input artifact is unavailable")
+                rerun_step["operand"] = "$operand"
             try:
-                rerun = Workflow(sha256=input_digest, source_format=source_format,
+                rerun = Workflow(sha256=input_digest, operand_sha256=operand_digest,
+                                 source_format=source_format,
                                  steps=[rerun_step])
             except ValueError:
                 raise ValueError("The selected step cannot run independently") from None
@@ -295,10 +311,14 @@ def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                   mesh_engines: tuple[MeshEngine, ...] = (), timeout_seconds: int = 1800,
                   source_path: Path | None = None, source_conversion: dict | None = None) -> dict:
     workflow = Workflow.model_validate({"sha256": request["sha256"],
+                                        "operand_sha256": request.get("operand_sha256"),
                                         "source_format": request.get("source_format", "stl"),
                                         "steps": request["steps"]})
     meshes = {"$source": workflow.sha256}
     mesh_paths = {"$source": source_path or root / workflow.sha256}
+    if workflow.operand_sha256 is not None:
+        meshes["$operand"] = workflow.operand_sha256
+        mesh_paths["$operand"] = root / workflow.operand_sha256
     results = []
     measurements = {}
     count = len(workflow.steps)

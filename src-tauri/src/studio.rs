@@ -2717,6 +2717,7 @@ pub async fn studio_rerun_workflow_step(
     let parameters = json!({
         "parent_job_id": parent_job_id,
         "step_id": requested_step_id,
+        "operand_sha256": result["request"]["operand_sha256"],
         "steps": result["request"]["steps"],
     })
     .to_string();

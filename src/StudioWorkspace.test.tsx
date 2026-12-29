@@ -122,7 +122,7 @@ describe('Studio workspace',()=>{
   expect(markup).toContain('Save and import');
   expect(markup).not.toContain('blender_mesh');
  });
- it('offers reruns only for completed supported single-input workflow steps',()=>{
+ it('offers reruns for completed workflow steps, including two-input Boolean steps',()=>{
   const result={steps:[
    {id:'analyze',operation:'analyze_stl',result:{triangles:24}},
    {id:'simplify',operation:'simplify_stl',result:{sha256:'a'.repeat(64)}},
@@ -136,13 +136,14 @@ describe('Studio workspace',()=>{
   expect(workflowRerunnableSteps(result)).toEqual([
    {id:'analyze',operation:'analyze_stl'},
    {id:'simplify',operation:'simplify_stl'},
+   {id:'join',operation:'boolean_stl'},
    {id:'unwrap',operation:'blender_mesh'},
   ]);
   const markup=renderToStaticMarkup(WorkflowStepReruns({jobId:'workflow-1',result:result as never,onRerun:()=>{}}));
   expect(markup).toContain('Completed workflow steps available to rerun');
   expect(markup).toContain('Conditional gates are bypassed');
   expect(markup).toContain('Rerun step');
-  expect(markup).not.toContain('boolean_stl');
+  expect(markup).toContain('Boolean reruns also reuse the recorded second input');
   const disabled=renderToStaticMarkup(WorkflowStepReruns({jobId:'workflow-1',result:result as never,onRerun:()=>{},disabled:true}));
   expect(disabled).toContain('disabled=""');
  });

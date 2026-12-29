@@ -414,8 +414,30 @@ def test_boolean_workflow_combines_two_prior_mesh_outputs_and_keeps_source(tmp_p
         assert boolean["format"] == "stl" and boolean["volume"] > 0
         assert boolean["source_preserved"] is True
         assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
+        missing_operand = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256":source_hash, "operand_sha256":"f" * 64,
+            "steps":[{"id":"union", "operation":"boolean_stl", "input":"$source",
+                      "operand":"$operand", "boolean_operation":"union"}]})
+        assert missing_operand.status_code == 404
         output = client.get("/v1/artifacts/" + boolean["sha256"], headers=AUTH).content
         assert len(output) == 84 + struct.unpack_from("<I", output, 80)[0] * 50
+        rerun_response = client.post(
+            f"/v1/workflows/{job['id']}/steps/union/rerun", headers=AUTH)
+        assert rerun_response.status_code == 201, rerun_response.text
+        rerun = wait_for(client, rerun_response.json()["id"])
+        assert rerun["status"] == "completed", rerun["error"]
+        assert rerun["request"]["sha256"] == job["result"]["steps"][0]["result"]["sha256"]
+        assert rerun["request"]["operand_sha256"] == source_hash
+        assert rerun["request"]["steps"][0]["operand"] == "$operand"
+        assert rerun["result"]["volume"] == pytest.approx(boolean["volume"])
+        assert client.get("/v1/artifacts/" + source_hash, headers=AUTH).content == source
+        rerun_again_response = client.post(
+            f"/v1/workflows/{rerun['id']}/steps/union/rerun", headers=AUTH)
+        assert rerun_again_response.status_code == 201, rerun_again_response.text
+        rerun_again = wait_for(client, rerun_again_response.json()["id"])
+        assert rerun_again["status"] == "completed", rerun_again["error"]
+        assert rerun_again["request"]["operand_sha256"] == source_hash
+        assert rerun_again["result"]["volume"] == pytest.approx(boolean["volume"])
 
 
 def test_boolean_workflow_runs_as_a_partial_success_batch(tmp_path):
@@ -3019,8 +3041,12 @@ def test_workflow_step_rerun_rejects_skipped_and_two_input_steps():
                 "sha256": "e" * 64, "format": "stl"}},
         ]},
     }
-    with pytest.raises(ValueError, match="two-input rerun editor"):
-        workflow_step_rerun_request(boolean_job, "cut")
+    rerun = workflow_step_rerun_request(boolean_job, "cut")
+    assert rerun["sha256"] == "d" * 64
+    assert rerun["operand_sha256"] == digest
+    assert rerun["steps"][0]["input"] == "$source"
+    assert rerun["steps"][0]["operand"] == "$operand"
+    assert rerun["steps"][0]["boolean_operation"] == "difference"
 
 
 def test_batch_simplification_uses_shared_remesh_step_and_keeps_partial_results(tmp_path):

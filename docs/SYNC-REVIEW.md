@@ -1,5 +1,21 @@
 # GitHub synchronization review
 
+## Stage B E12 Boolean step rerun — 2026-12-29
+
+Completed Boolean workflow steps now rerun as a standalone durable operation
+using the previously recorded primary and secondary artifact hashes. The API
+validates availability of both immutable inputs, the service executes the saved
+Boolean operation, and Tauri stores the operand hash in run parameters. The
+focused service selection passed 2/2 (215 deselected, 6.70s), the Studio
+workspace file passed 29/29, Rust library check passed and formatting check
+passed. The outgoing ten-file inventory is `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/PROGRESS.md`, `docs/STAGE-B-COMPLETION.md`, `docs/SYNC-REVIEW.md`,
+`src-tauri/src/studio.rs`, `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `studio-service/meshory/api.py`,
+`studio-service/meshory/workflows.py`, and `studio-service/tests/test_service.py`.
+The outgoing code and tests preserve both recorded inputs and permit rerunning a
+Boolean rerun job.
+
 ## Stage B P21 motif prompt safety — 2026-12-29
 
 The bounded P21 description resolver now rejects negative prompt wording

@@ -465,6 +465,8 @@ def create_app(root: Path | None = None, token: str | None = None,
     @app.post("/v1/workflows/run", status_code=201)
     def run_custom(body: Workflow):
         source = require_artifact(body.sha256)
+        if body.operand_sha256 is not None:
+            require_artifact(body.operand_sha256)
         if body.steps[0].operation == "svg_extrude" and source.stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
         return queue.create({"operation": "workflow", **body.model_dump(mode="json")})
@@ -479,6 +481,8 @@ def create_app(root: Path | None = None, token: str | None = None,
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
         source = require_artifact(rerun["sha256"])
+        if rerun.get("operand_sha256") is not None:
+            require_artifact(rerun["operand_sha256"])
         if rerun["steps"][0]["operation"] == "svg_extrude" and source.stat().st_size > 256 * 1024:
             raise HTTPException(413, "SVG exceeds 256 KiB")
         return queue.create(rerun)
