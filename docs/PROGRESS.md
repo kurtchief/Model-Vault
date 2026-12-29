@@ -3,10 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, Model-Vault 1.2.0.
-  Source commit `994bbe9` extends base `c457457`; fresh fetch and publication
-  review are pending. PR #1 remains open, draft and unmerged. The prior GitHub
-  `create_blob` denial remains in force; it will not be retried. Untracked
-  user `artifacts/` and `.pytest-tmp/` remain untouched.
+  Source commit `994bbe9` and checkpoint `7778523` were two commits ahead of
+  origin at the fresh-fetch review; no remote-only commits were found. The
+  outgoing review found zero known credential markers. PR #1 remains
+  open/draft/unmerged; push review is pending. The old `create_blob` denial
+  will not be retried. User untracked `artifacts/` and `.pytest-tmp/` remain
+  untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance is separately open.
@@ -36,8 +38,8 @@
   non-manifold meshes are reported as unsupported. T23 remains partially implemented; broader format
   interoperability and external viewer checks remain. Source commit `994bbe9`
   is protected by `refs/codex/recovery-stageb-t23-glb-simplification`.
-- **Current task:** fresh-fetch and review T23 commit `994bbe9`, publish it if
-  permitted, then implement X12 percentage dash lengths and offsets against
+- **Current task:** publish the reviewed T23 commits after the command-specific
+  push review; then implement X12 percentage dash lengths and offsets against
   its normalized viewport diagonal. Continue the highest-priority unblocked
   shared engine/template gap. X03 font processing and X14 phone-stand
   functionality are already present; do not duplicate them.

@@ -3866,7 +3866,9 @@ passed. No claim is made for real inference or external viewer acceptance.
 
 Source commit `994bbe9` (`feat(studio): add tolerance-bounded GLB
 simplification`) is protected by
-`refs/codex/recovery-stageb-t23-glb-simplification`. A fresh fetch, outgoing
-secret-marker review, push and draft PR #1 update are pending. The previous
+`refs/codex/recovery-stageb-t23-glb-simplification`. `994bbe9` and `7778523` were two commits ahead at review time; a fresh fetch
+found no remote-only commits. The outgoing diff contained zero known private-
+key, GitHub-token or AWS-key markers. Command-specific push review and draft
+PR #1 update remain pending. The previous
 GitHub `create_blob` denial was not retried. No merge or production release
 was performed.
