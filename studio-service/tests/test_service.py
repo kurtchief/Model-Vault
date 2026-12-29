@@ -5269,6 +5269,49 @@ def test_step_spacer_measures_multiple_circular_bores_in_manifold_sections():
                for measurement in fit["bore_measurements"])
 
 
+@pytest.mark.parametrize(("source_axis", "rotation"), [
+    ("z", (0, 0, 0)), ("x", (0, 90, 0)), ("y", (90, 0, 0)),
+])
+def test_step_spacer_reorients_cardinal_circular_bores_to_print_axis(
+        tmp_path, monkeypatch, source_axis, rotation):
+    import manifold3d
+    import meshory.step_spacer as step_spacer
+    from meshory.mesh_boolean import from_triangles, to_triangles
+
+    outer = manifold3d.Manifold.cylinder(60, 20, circular_segments=96)
+    cutter = manifold3d.Manifold.cylinder(60.2, 4, circular_segments=48).translate((0, 0, -0.1))
+    solid = manifold3d.Manifold.batch_boolean((outer, cutter), manifold3d.OpType.Subtract)
+    source_solid = solid if source_axis == "z" else solid.rotate(rotation)
+    triangles = list(to_triangles(source_solid))
+    data = bytearray(b"synthetic rotated STEP".ljust(80, b"\0") + struct.pack("<I", len(triangles)))
+    for triangle in triangles:
+        data.extend(struct.pack("<12fH", 0, 0, 0,
+                                *(coordinate for point in triangle for coordinate in point), 0))
+
+    def convert(_source, destination, _cancelled):
+        destination.write_bytes(data)
+        return {"triangles": len(triangles), "degenerate_triangles": 0}
+
+    monkeypatch.setattr(step_spacer, "convert_step_to_stl", convert)
+    source = tmp_path / "source.step"
+    source.write_bytes(b"synthetic STEP input")
+    recipe = {"outer_diameter":80, "nominal_bore":15.8, "clearance":0.2, "height":100}
+    output, report = step_spacer.step_spacer_triangles(
+        recipe, source, tmp_path, lambda _value: None, lambda: False)
+
+    assert report["bore_axis_source"] == source_axis
+    assert report["bore_axis_reoriented"] is (source_axis != "z")
+    assert report["bore_diameter_mm"] == pytest.approx(16, abs=0.15)
+    assert report["bore_section_count"] == 5 and report["bore_end_openings_checked"] == 2
+    assert report["source_dimensions_mm"] == pytest.approx(
+        [60, 40, 40] if source_axis == "x" else [40, 60, 40] if source_axis == "y" else [40, 40, 60])
+    assert report["oriented_source_dimensions_mm"] == pytest.approx([40, 40, 60])
+    output_solid = from_triangles(output)
+    assert output_solid.status() == manifold3d.Error.NoError
+    bounds = output_solid.bounding_box()
+    assert [bounds[index + 3] - bounds[index] for index in range(3)] == pytest.approx([80, 80, 100])
+
+
 def test_step_spacer_rejects_ambiguous_hole_matching():
     from meshory.step_spacer import _match_section_holes
 

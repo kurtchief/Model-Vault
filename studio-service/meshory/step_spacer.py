@@ -292,13 +292,51 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
     }
 
 
+def _orient_step_for_bore(solid, outer_diameter, target_bore, cancelled):
+    """Find a unique circular bore aligned with one of the source cardinal axes."""
+    candidates = []
+    measurements_rejected = []
+    for axis, rotation in (("z", (0, 0, 0)), ("x", (0, -90, 0)), ("y", (-90, 0, 0))):
+        if cancelled():
+            raise Cancelled()
+        candidate = solid if axis == "z" else solid.rotate(rotation)
+        bounds = candidate.bounding_box()
+        dimensions = [bounds[index + 3] - bounds[index] for index in range(3)]
+        if min(dimensions) <= 0.01:
+            continue
+        source_width = max(dimensions[0], dimensions[1])
+        radial_scale = outer_diameter / source_width
+        center_x = (bounds[0] + bounds[3]) / 2
+        center_y = (bounds[1] + bounds[4]) / 2
+        try:
+            report = _measure_step_bore(
+                candidate, bounds, center_x, center_y, radial_scale,
+                target_bore, cancelled)
+        except ValueError as error:
+            measurements_rejected.append(error)
+            continue
+        if report is not None:
+            report["bore_axis_source"] = axis
+            report["bore_axis_reoriented"] = axis != "z"
+            candidates.append((candidate, bounds, dimensions, report, axis))
+
+    if len(candidates) == 1:
+        return candidates[0]
+    if len(candidates) > 1:
+        return solid, solid.bounding_box(), None, None, "ambiguous"
+    if measurements_rejected:
+        raise measurements_rejected[0]
+    bounds = solid.bounding_box()
+    return solid, bounds, [bounds[index + 3] - bounds[index] for index in range(3)], None, "unverified"
+
+
 def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
                           progress, cancelled):
     """Scale an imported closed STEP solid to the requested X10 width and height.
 
-    The source must already have its intended bore axis aligned with Z. Bore
-    diameter and wall fit are reported as unverified because tessellation alone
-    does not establish those measurements.
+    Circular through-bores aligned to a source cardinal axis are detected from
+    tessellated cross-sections and reoriented to Z for print output. Other bore
+    axes and ambiguous or non-circular sections remain explicitly unverified.
     """
     with tempfile.TemporaryDirectory(prefix=".meshory-x10-step-", dir=temporary_root) as work:
         converted = Path(work) / "step-profile.stl"
@@ -308,10 +346,20 @@ def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
         solid = from_triangles(triangles)
         if solid.status() != manifold3d.Error.NoError or solid.is_empty():
             raise ValueError("STEP profile must tessellate to one closed, oriented solid")
-        bounds = solid.bounding_box()
-        source_dimensions = [bounds[axis + 3] - bounds[axis] for axis in range(3)]
-        if min(source_dimensions) <= 0.01:
+        original_bounds = solid.bounding_box()
+        original_dimensions = [
+            original_bounds[axis + 3] - original_bounds[axis] for axis in range(3)]
+        if min(original_dimensions) <= 0.01:
             raise ValueError("STEP profile needs positive width, depth and height")
+        bore_target = recipe["nominal_bore"] + recipe["clearance"]
+        solid, bounds, source_dimensions, bore_report, bore_axis = _orient_step_for_bore(
+            solid, recipe["outer_diameter"], bore_target, cancelled)
+        # Keep the transform used for inspection in the actual exported mesh.
+        # Applying the measured bounds to the original triangles would scale
+        # an X/Y bore without first bringing its axis to the print Z axis.
+        triangles = list(to_triangles(solid))
+        if not triangles or len(triangles) > MAX_STEP_TRIANGLES:
+            raise ValueError("Oriented STEP profile exceeds the supported triangle limit")
         source_width = max(source_dimensions[0], source_dimensions[1])
         radial_scale = recipe["outer_diameter"] / source_width
         axial_scale = recipe["height"] / source_dimensions[2]
@@ -334,7 +382,10 @@ def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
         report = {
             "fit_check": "dimension_only",
             "source_format": "step",
-            "source_dimensions_mm": source_dimensions,
+            "source_dimensions_mm": original_dimensions,
+            "oriented_source_dimensions_mm": source_dimensions,
+            "bore_axis_source": bore_axis,
+            "bore_axis_reoriented": bore_axis in ("x", "y"),
             "profile_width_mm": recipe["outer_diameter"],
             "profile_depth_mm": source_dimensions[1] * radial_scale,
             "nominal_bore_mm": recipe["nominal_bore"],
@@ -342,8 +393,6 @@ def step_spacer_triangles(recipe: dict, source: Path, temporary_root: Path,
             "diametral_clearance_mm": recipe["clearance"],
             "bore_check": "not_measured_from_step_tessellation",
         }
-        bore_report = _measure_step_bore(
-            solid, bounds, center_x, center_y, radial_scale, bore_target, cancelled)
         if bore_report is not None:
             report.update(bore_report)
         return output_triangles, report
