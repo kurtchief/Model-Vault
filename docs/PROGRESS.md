@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local and published head `94a918d`; local/remote branches are synchronized.
+  Local head `af52aea`; published head last verified at `94fa680`. One reviewed
+  E15 increment is ready for fast-forward publication after a fresh comparison.
   PR #1 remains open, draft and unmerged. Windows validation and Dependency
-  audit are running for this head.
+  audit are running for `94fa680`.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -16,18 +17,20 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X12 positioned tspan lines can independently select
-  licensed font family and weight with deterministic provenance. B0's public
-  template listing was rechecked on 2026-12-29 and still enumerates 77 entries
-  (35/32/5/5); the stale navigation discrepancy remains documented.
-- **Latest validation:** SVG-focused selection passed 29/29 (184 deselected,
-  53.78s), including mixed Aileron/IBM Plex Sans lines, provenance, and closed export.
+- **Latest increment:** E15 lossy GLB simplification now accepts finite rigid
+  matrix transforms while preserving them; scale and projective transforms
+  still reject. X12 positioned tspan lines can independently select licensed
+  fonts. B0's 77-entry listing was rechecked 2026-12-29 (35/32/5/5).
+- **Latest validation:** GLB simplification selection passed 3/3 (211
+  deselected, 6.96s), including rigid transform preservation and scale/
+  perspective rejection. SVG-focused selection passed 29/29 (184 deselected,
+  53.78s), including mixed licensed fonts and closed export.
   P21 theme/label selection passed 6/6 (206 deselected, 17.97s). X10 spacer
   selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand selection
   passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
-- **Current task:** continue with remaining unblocked X10 profile interpretation
-  and X12 SVG composition, then the next partially implemented shared
-  engine/template requirement.
+- **Current task:** continue with the next unblocked shared engine/template
+  requirement; X12 filled-plus-dashed composition remains rejected because the
+  bounded Boolean composition failed the expected dashed-outline geometry check.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.

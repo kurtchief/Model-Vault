@@ -5045,3 +5045,4 @@ Changed files: `studio-service/meshory/glb_geometry.py`,
 `studio-service/tests/test_service.py`, `docs/STAGE-B-COMPLETION.md`,
 `docs/AI-STUDIO-REQUIREMENTS.md`, and `docs/MESH-PROCESSING-ENGINES.md`.
 No user files or generated artifacts are part of the increment.
+The feature commit is `af52aeaeacf7e8eb90379323bb6b3dfd047b5981`.
