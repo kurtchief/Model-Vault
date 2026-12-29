@@ -97,7 +97,8 @@ def _parse_declarations(text):
         if ":" not in declaration:
             raise ValueError("Invalid inline SVG CSS declaration")
         key, value = (part.strip() for part in declaration.split(":", 1))
-        if key not in ("fill", "fill-rule") or not value or key in properties:
+        if key not in ("fill", "fill-rule", "stroke", "stroke-width",
+                       "stroke-linecap") or not value or key in properties:
             raise ValueError("Unsupported or duplicate SVG CSS declaration")
         if "url(" in value.lower() or "!important" in value.lower():
             raise ValueError("Unsupported SVG CSS value")
@@ -133,7 +134,8 @@ def _class_styles(root):
 
 def _paint_properties(element, inherited, class_styles):
     properties = dict(inherited or {})
-    for name in ("fill", "fill-rule"):
+    paint_attributes = ("fill", "fill-rule", "stroke", "stroke-width", "stroke-linecap")
+    for name in paint_attributes:
         if name in element.attrib:
             properties[name] = element.attrib[name]
     classes = element.attrib.get("class", "").split()
@@ -149,8 +151,8 @@ def _paint_properties(element, inherited, class_styles):
             properties.update(declarations)
     if "style" in element.attrib:
         inline = _parse_declarations(element.attrib["style"])
-        if "fill" in inline and "fill" in element.attrib:
-            raise ValueError("SVG fill cannot be specified twice")
+        if set(inline) & set(element.attrib):
+            raise ValueError("SVG paint properties cannot be specified twice")
         properties.update(inline)
     fill = properties.get("fill", "black")
     if "url(" in fill.lower():
@@ -305,6 +307,8 @@ def _read_text_shape(shape, inherited_transform, inherited_paint,
     if len(shape) or set(shape.attrib) - allowed:
         raise ValueError("SVG text supports one bounded line and no nested text elements")
     paint = _paint_properties(shape, inherited_paint, class_styles)
+    if any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap")):
+        raise ValueError("SVG stroke styling is only supported for line elements")
     if paint.get("fill", "black").strip().lower() == "none":
         raise ValueError("SVG text requires a visible fill")
     text = shape.text or ""
@@ -326,7 +330,8 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
     allowed = {"id", "class", "fill", "fill-rule", "style", "points", "d", "transform"}
     if shape.tag in ("line", NS + "line"):
         allowed = {"id", "class", "x1", "y1", "x2", "y2", "stroke",
-                   "stroke-width", "transform", "fill", "fill-rule", "style"}
+                   "stroke-width", "stroke-linecap", "transform", "fill",
+                   "fill-rule", "style"}
     elif shape.tag in ("rect", NS + "rect"):
         allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y", "width", "height", "rx", "ry", "transform"}
     elif shape.tag in ("circle", NS + "circle"):
@@ -338,15 +343,18 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
     if (shape.tag not in ("line", NS + "line")
             and paint.get("fill", "black").strip().lower() == "none"):
         raise ValueError("SVG filled shapes require a visible fill")
+    if (shape.tag not in ("line", NS + "line")
+            and any(name in paint for name in ("stroke", "stroke-width", "stroke-linecap"))):
+        raise ValueError("SVG stroke styling is only supported for line elements")
     if shape.tag in ("line", NS + "line"):
-        stroke = shape.attrib.get("stroke", "").strip().lower()
+        stroke = paint.get("stroke", "").strip().lower()
         if not stroke or stroke == "none" or "url(" in stroke:
             raise ValueError("SVG lines require a visible solid stroke")
         x1 = _shape_length(shape.attrib.get("x1", "0"), unit_context, "x", True)
         y1 = _shape_length(shape.attrib.get("y1", "0"), unit_context, "y", True)
         x2 = _shape_length(shape.attrib.get("x2", "0"), unit_context, "x", True)
         y2 = _shape_length(shape.attrib.get("y2", "0"), unit_context, "y", True)
-        stroke_width = _shape_length(shape.attrib.get("stroke-width", "1"),
+        stroke_width = _shape_length(paint.get("stroke-width", "1"),
                                      unit_context, "x")
         if not 0 < stroke_width <= 500:
             raise ValueError("SVG line stroke width must be greater than zero and at most 500")
@@ -354,14 +362,35 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         line_length = math.hypot(delta_x, delta_y)
         if line_length == 0:
             raise ValueError("SVG lines must have two distinct endpoints")
-        normal_x = -delta_y * stroke_width / (2 * line_length)
-        normal_y = delta_x * stroke_width / (2 * line_length)
-        # A butt-capped stroke is a closed rectangle and can use the same
-        # bounded contour, boolean, and export path as filled SVG shapes.
-        points = [(x1 + normal_x, y1 + normal_y),
-                  (x2 + normal_x, y2 + normal_y),
-                  (x2 - normal_x, y2 - normal_y),
-                  (x1 - normal_x, y1 - normal_y)]
+        cap = paint.get("stroke-linecap", "butt").strip().lower()
+        if cap not in ("butt", "square", "round"):
+            raise ValueError("SVG line cap must be butt, square or round")
+        radius = stroke_width / 2
+        unit_x, unit_y = delta_x / line_length, delta_y / line_length
+        normal_x, normal_y = -unit_y * radius, unit_x * radius
+        if cap == "square":
+            x1 -= unit_x * radius
+            y1 -= unit_y * radius
+            x2 += unit_x * radius
+            y2 += unit_y * radius
+        if cap == "round":
+            angle = math.atan2(delta_y, delta_x)
+            points = [(x1 + normal_x, y1 + normal_y),
+                      (x2 + normal_x, y2 + normal_y)]
+            points.extend((x2 + radius * math.cos(angle + math.pi / 2 - math.pi * step / 8),
+                           y2 + radius * math.sin(angle + math.pi / 2 - math.pi * step / 8))
+                          for step in range(1, 9))
+            points.append((x1 - normal_x, y1 - normal_y))
+            points.extend((x1 + radius * math.cos(angle - math.pi / 2 - math.pi * step / 8),
+                           y1 + radius * math.sin(angle - math.pi / 2 - math.pi * step / 8))
+                          for step in range(1, 9))
+            points[-1] = points[0]
+        else:
+            # Butt and square caps share one bounded closed quadrilateral.
+            points = [(x1 + normal_x, y1 + normal_y),
+                      (x2 + normal_x, y2 + normal_y),
+                      (x2 - normal_x, y2 - normal_y),
+                      (x1 - normal_x, y1 - normal_y)]
     elif shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
         center_x = _shape_length(shape.attrib.get("cx", "0"), unit_context, "x", True)
         center_y = _shape_length(shape.attrib.get("cy", "0"), unit_context, "y", True)
@@ -517,8 +546,9 @@ def _read_svg(source, cancelled=lambda: False):
     except (UnicodeError, ET.ParseError):
         raise ValueError("Invalid UTF-8 SVG") from None
     if (root.tag not in ("svg", NS+"svg") or
-            set(root.attrib) - {"width", "height", "viewBox", "version", "transform",
-                                "fill", "fill-rule", "style", "class"}):
+        set(root.attrib) - {"width", "height", "viewBox", "version", "transform",
+                                "fill", "fill-rule", "stroke", "stroke-width",
+                                "stroke-linecap", "style", "class"}):
         raise ValueError("SVG must contain supported elements and attributes")
     class_styles = _class_styles(root)
     unit_context = _unit_context(root)
@@ -533,7 +563,8 @@ def _read_svg(source, cancelled=lambda: False):
         own_transform = element.attrib.get("transform", "")
         transform = " ".join(value for value in (inherited_transform, own_transform) if value)
         if element.tag in ("g", NS+"g"):
-            if set(element.attrib) - {"id", "class", "fill", "fill-rule", "style", "transform"} or not len(element):
+            if set(element.attrib) - {"id", "class", "fill", "fill-rule", "stroke",
+                                      "stroke-width", "stroke-linecap", "style", "transform"} or not len(element):
                 raise ValueError("SVG groups must be non-empty and use supported attributes")
             paint = _paint_properties(element, inherited_paint, class_styles)
             for child in element:

@@ -3192,7 +3192,54 @@ def test_svg_lines_become_bounded_filled_contours(tmp_path):
         '<svg><line x2="10" y2="0" stroke="black" stroke-width="0"/></svg>',
         '<svg><line x2="10" y2="0" stroke="black" stroke-width="501"/></svg>',
         '<svg><line x2="0" y2="0" stroke="black"/></svg>',
-        '<svg><line x2="10" y2="0" style="stroke:black"/></svg>',
+        '<svg><line x2="10" y2="0" style="stroke:black; stroke-dasharray:2,2"/></svg>',
+    )
+    for svg in invalid_svgs:
+        source.write_text(svg, encoding="utf-8")
+        with pytest.raises(ValueError):
+            read_polygons(source)
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, ('<svg viewBox="0 0 30 20"><line x1="10" y1="10" '
+                                 'x2="20" y2="10" stroke="black" stroke-width="4" '
+                                 'stroke-linecap="round"/></svg>').encode())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+
+
+def test_svg_line_caps_use_bounded_attributes_and_class_css(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "line-caps.svg"
+    source.write_text(
+        '<svg viewBox="0 0 30 20"><style>'
+        '.round { stroke: #111; stroke-width: 4; stroke-linecap: round; }'
+        '</style><line class="round" x1="10" y1="10" x2="20" y2="10"/>'
+        '<line x1="10" y1="4" x2="20" y2="4" stroke="black" '
+        'stroke-width="4" stroke-linecap="square"/>'
+        '<line x1="10" y1="16" x2="20" y2="16" '
+        'style="stroke: #222; stroke-width: 4; stroke-linecap: butt"/></svg>',
+        encoding="utf-8")
+    round_cap, square_cap, butt_cap = read_polygons(source)
+
+    def bounds(polygon):
+        return (min(point[0] for point in polygon), min(point[1] for point in polygon),
+                max(point[0] for point in polygon), max(point[1] for point in polygon))
+
+    assert bounds(round_cap) == pytest.approx((8, 8, 22, 12))
+    assert bounds(square_cap) == pytest.approx((8, 2, 22, 6))
+    assert bounds(butt_cap) == pytest.approx((10, 14, 20, 18))
+
+    invalid_svgs = (
+        '<svg><line x2="10" stroke="black" stroke-linecap="projecting"/></svg>',
+        '<svg><line x2="10" stroke="black" style="stroke:red"/></svg>',
+        '<svg><style>.bad { stroke-dasharray: 2,2; }</style>'
+        '<line class="bad" x2="10"/></svg>',
+        '<svg><style>.bad { stroke-width: 4; }</style>'
+        '<polygon class="bad" points="0,0 10,0 10,10"/></svg>',
     )
     for svg in invalid_svgs:
         source.write_text(svg, encoding="utf-8")
