@@ -3986,7 +3986,12 @@ Outgoing tracked files:
     studio-service/meshory/svg_extrude.py
     studio-service/tests/test_service.py
 
-The current X12 source and documentation changes are not yet committed or
-published. The previous published head is fa0f081, whose five hosted checks
-passed and whose PR #1 body is current. User artifacts/ and .pytest-tmp/ remain
-untouched and unstaged.
+Source commit 7be183e02f85e860758200e1d0daf151f87ecc15
+(feat(svg): support bounded polyline dashes) is protected by
+refs/codex/recovery-stageb-x12-dashed-polyline. The outgoing diff from
+fa0f08156b6e6acf42a7db667f768738b962a851 contains the eight tracked files
+listed above and no known private-key, GitHub-token or AWS-key markers. The
+previous head fa0f081 passed all five hosted checks and PR #1 was current at
+that head. Fresh fetch, divergence review, push, PR refresh and new hosted
+checks remain pending. User artifacts/ and .pytest-tmp/ remain unstaged and
+unchanged.

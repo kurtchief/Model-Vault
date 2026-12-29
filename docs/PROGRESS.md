@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin were synchronized at fa0f081 before the current X12
-  dashed-polyline increment. PR #1 remains open, draft and unmerged; its body
+  Local source commit is 7be183e; origin was last verified at fa0f081.
+  Publication is pending. PR #1 remains open, draft and unmerged; its body
   reflected fa0f081. All five hosted checks on fa0f081 passed. The prior
   GitHub create_blob denial was not retried. User artifacts/ and .pytest-tmp/
   remain untouched.
@@ -27,8 +27,9 @@
 - **Latest increment:** X12/T27 supports bounded open-polyline stroke dashes
   with line caps, miter/bevel/round joins, path-wide dash phase and preserved
   joins inside visible runs. It keeps 16-contour and 512-step limits; dashed
-  gaps with non-butt caps must exceed the stroke width. Closed-shape strokes,
-  other SVG features and external print acceptance remain open.
+  gaps with non-butt caps must exceed the stroke width. Commit 7be183e is
+  protected by refs/codex/recovery-stageb-x12-dashed-polyline. Closed-shape
+  strokes, other SVG features and external print acceptance remain open.
 - **Current task:** checkpoint and publish this X12 increment, then implement
   bounded strokes for closed SVG shapes where shared contour geometry applies.
   The reusable licensed font engine and X14 cable-notch phone-stand work are
