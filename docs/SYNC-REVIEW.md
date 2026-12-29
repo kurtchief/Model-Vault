@@ -3696,10 +3696,14 @@ seven tracked files:
     studio-service/meshory/print_primitives.py
     studio-service/tests/test_service.py
 
-This source commit is based directly on published `83640ce`; documentation
-checkpoint and publication are pending. User-owned `artifacts/`, `.pytest-tmp/`,
-and all pytest artifact directories remain unchanged and unstaged. The earlier
-GitHub `create_blob` denial was not retried.
+This source commit is based directly on published `83640ce`. Docs checkpoint
+`add69882626b8375ea0b97da4c8ec4269dc92098` was published by normal fast-forward
+from `83640ce`; a final fetch found no remote-only commits. The workflow-run
+connector returned no hosted runs for the P21 source or docs commit, so hosted
+P21 validation remains unverified here. PR #1 is open, draft and unmerged at
+`add6988`. User-owned `artifacts/`, `.pytest-tmp/`, and all pytest artifact
+directories remain unchanged and unstaged. The earlier GitHub `create_blob`
+denial was not retried.
 
 Source commit `698b37f` and sync checkpoint `b2b6961` were pushed fast-forward
 to `codex/meshory-development` after the final fetch and review. Hosted Windows
