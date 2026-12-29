@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local head `36b8222`; published head last verified at `b3105a4`. One reviewed
-  X10 axis-hint increment is ready for fast-forward publication after a fresh
+  Local head `494dbe6`; published head last verified at `b43cdad`. One reviewed
+  X10 STEP fixture regression is ready for fast-forward publication after a fresh
   remote comparison. PR #1 remains open, draft and unmerged.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
@@ -21,7 +21,8 @@
   The selected axis still must pass section and clearance checks.
 - **Latest validation:** Studio spacer selection passed 20/20 (196 deselected,
   34.31s), including explicit-axis selection and rejection when the chosen axis
-  has no stable bore. Tauri recipe test passed 1/1; StudioWorkspace passed
+  has no stable bore. Locked local STEP fixture with explicit Z hint passed
+  1/1 (215 deselected, 9.72s). Tauri recipe test passed 1/1; StudioWorkspace passed
   29/29; frontend build and `cargo fmt --check` passed. The build emitted the
   existing OCCT externalization and chunk-size warnings.
   P21 theme/label selection passed 6/6 (206 deselected, 17.97s). X10 spacer

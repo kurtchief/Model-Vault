@@ -5070,3 +5070,8 @@ Changed files: `studio-service/meshory/step_spacer.py`,
 `studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
 `src/StudioWorkspace.tsx`, and the X10 requirements/catalog registers.
 The implementation commit is `36b8222bbf620b3409ce72cb9a8b783824754aad`.
+The locked single-bore STEP fixture was additionally run with
+`profile_step_axis: "z"` through the authenticated print API and configured
+local converter; its report retained `bore_axis_source: "z"`. This integration
+selection passed 1/1 (215 deselected, 9.72s) in test commit
+`494dbe6fbf3c87366d917334de788b86fa6ba864`.
