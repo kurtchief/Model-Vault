@@ -3601,6 +3601,59 @@ The documentation checkpoint is pending. The existing GitHub `create_blob`
 denial was not retried. User-owned `artifacts/`, `.pytest-tmp/`, and all
 pytest artifact directories remain unchanged and unstaged.
 
+## Stage B P22 bounded tabletop token — 2026-12-29
+
+P22 adds an executable round-token workflow to the existing Printing Studio
+and versioned template gallery. It accepts exactly one PNG/JPEG image or a
+short selected licensed-font inscription, uses existing circular print
+geometry, bounded image relief, Manifold validation and print exports, and
+reports measured token bounds. It does not infer hidden character depth or
+generate a full 3D character. The register classifies P22 as partially
+implemented; full image/description-to-character generation and slicer/physical
+acceptance remain open.
+
+Validation evidence:
+
+- Focused P22/gallery service selection: 2 passed, 193 deselected, 16.87s.
+- The full Studio service suite ran 305 tests: 304 passed and one existing X05
+  report-shape test failed because P22-only design/font fields had also been
+  added to X05. The fields were scoped to P22; the affected P22 and X05 service
+  selection then passed 3/3, 192 deselected, 24.23s. The complete service
+  suite was not rerun after this correction, so it is not recorded as passed.
+- `npm test`: 177 passed across 42 files. `npm run build` passed with the
+  existing OCCT externalization and large-chunk warnings.
+- Full locked Cargo suite: 235 unit tests passed, 8 ignored, and 1 event-bus
+  integration test passed. After a final Tauri bridge input guard,
+  `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` and the focused
+  native print-recipe test passed (1 passed, 242 filtered).
+- Python compileall passed before the final report-scope correction; the
+  subsequent P22/X05 pytest selection imported and exercised the corrected
+  module. `git diff --check` passed. Common credential-marker scan returned no
+  matches.
+
+Outgoing source increment `d4eac79f915a958ae3a4902d167ec23286b9bb36`
+(`feat(studio): add bounded tabletop character token`) is protected by
+`refs/codex/recovery-stageb-p22-token-maker` and
+`refs/codex/recovery-stageb-x10-step-checkpoint`. It changes exactly these 11
+tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/TEMPLATE-CATALOG.md
+    src-tauri/src/studio.rs
+    src/StudioWorkspace.test.tsx
+    src/StudioWorkspace.tsx
+    studio-service/meshory/api.py
+    studio-service/meshory/print_gallery.py
+    studio-service/meshory/print_primitives.py
+    studio-service/tests/test_service.py
+
+The P22 source commit is based directly on published `34489bb`. A fresh fetch
+and outgoing review are required before publication. User-owned `artifacts/`,
+`.pytest-tmp/`, and all pytest artifact directories remain unchanged and
+unstaged. The earlier GitHub `create_blob` denial was not retried.
+
 Source commit `698b37f` and sync checkpoint `b2b6961` were pushed fast-forward
 to `codex/meshory-development` after the final fetch and review. Hosted Windows
 validation run `52440671074` and Dependency audit run `52440671087` passed for
