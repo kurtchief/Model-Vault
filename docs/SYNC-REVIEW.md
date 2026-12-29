@@ -4027,6 +4027,12 @@ Outgoing tracked files:
     studio-service/meshory/svg_extrude.py
     studio-service/tests/test_service.py
 
-The source and register update for this increment remains in the working tree
-and is not yet committed or published. User artifacts/ and .pytest-tmp/ remain
-unstaged and unchanged.
+Source commit 335b4c14a730c2cf64468a048af54d2bca130938
+(feat(svg): support solid closed-shape strokes) is protected by
+refs/codex/recovery-stageb-x12-closed-shape-strokes. The outgoing diff from
+af4c4ede636d9ec3991a9a99f4edab8a815b7dbc contains the eight tracked files
+listed above and no known private-key, GitHub-token or AWS-key markers. The
+previous head af4c4ed passed all five hosted checks and PR #1 was current at
+that head. Fresh fetch, divergence review, push, PR refresh and new hosted
+checks remain pending. User artifacts/ and .pytest-tmp/ remain unstaged and
+unchanged.
