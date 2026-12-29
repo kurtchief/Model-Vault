@@ -3,29 +3,18 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  T20/T25 source commit 039c999 is published; Windows/service/frontend/Rust
-  and JavaScript hosted checks passed on documentation head 71c88e7. T22
-  cross-format source commit 2de4ff1 and sync checkpoint f2b4fbf are published
-  and synchronized with origin; PR #1 is refreshed at f2b4fbf, remains open,
-  draft and unmerged. Its latest JavaScript, frontend, Studio service, Rust and
-  backend checks are in progress. It is
-  protected by refs/codex/recovery-stageb-t25-cross-format-repair. T22 source
-  commit 698b37f and sync checkpoint b2b6961 are published. The T22 checkpoint is protected by
-  refs/codex/recovery-stageb-t22-geometric-segmentation; fresh fetch found no
-  remote-only commits before publication. T22 Windows validation 52440671074
-  and dependency audit 52440671087 passed. Windows/service/frontend/Rust checks
-  in runs 52441983459 and 52441983462 passed on 71c88e7. T49
-  implementation commit c85be21 is protected by
-  refs/codex/recovery-stageb-t49-silhouette-report. T20/T25 cross-format
-  workflow improvements are published. T22 OBJ/PLY segmentation is protected
-  by refs/codex/recovery-stageb-t22-cross-format-segmentation. A fresh fetch
-  from 71c88e7 found no remote-only commits before publication.
-  T20/T21 source commit
-  e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
-  the documentation checkpoint is 4cc8fae. Windows validation and dependency
-  audit passed for 4cc8fae. The earlier GitHub create_blob denial
-  remains in force and that route will not be retried. User artifacts/ and task
-  .pytest-tmp/ remain untracked and excluded from commits.
+  Local and origin are synchronized at `931376d`, T26's circular-base report
+  increment; PR #1 is current at that head, open, draft and unmerged. Hosted
+  JavaScript/frontend/studio-service/backend/Rust checks in runs 52446289368
+  and 52446289435 are queued. T26 is protected by
+  refs/codex/recovery-stageb-t26-circular-base-report. T22 source 2de4ff1 and
+  documentation checkpoint f2b4fbf are published; its earlier Windows and
+  dependency checks 52440671074/52440671087 passed for b2b6961. T20/T25 source
+  039c999 and checkpoint 71c88e7 are published; checks 52441983459/52441983462
+  passed. T20/T21 source e0956b3 and checkpoint 4cc8fae are retained in the
+  recovery history; their Windows validation and dependency audit passed.
+  The earlier GitHub create_blob denial remains in force and that route will
+  not be retried. Untracked user artifacts/ and task .pytest-tmp/ are preserved.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline is protected. Production acceptance
   remains separately open.
@@ -69,7 +58,7 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** commit and publish T26, monitor T22/T26 hosted checks, then
+- **Next tasks:** monitor T26 hosted checks, then
   continue with the next feasible P1 partial mesh workflow and shared engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.

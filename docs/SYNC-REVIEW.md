@@ -3373,3 +3373,33 @@ scan found no matches. The source commit was pushed as a fast-forward to
 remaining open, draft and unmerged. On source head `2de4ff1`, JavaScript and
 frontend checks pass; studio-service, backend and Rust runs `52444613514` and
 `52444613501` are still in progress.
+
+## B6-T26 circular base report and cross-format regressions — 2026-12-29
+
+The circular base report now gives the actual circumscribed diameter and
+radius, separately from the source model's footprint. Rectangular and circular
+base workflows are covered for STL, OBJ and PLY. Processing Center displays
+the base envelope, model footprint, margin, thickness and joined volume in
+source coordinates. Source bytes remain unchanged, and physical/slicer fit
+remain external acceptance.
+
+Validation passed from `studio-service`:
+`.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k
+workflow_adds_dimensioned_manifold_print_base --basetemp ..\.pytest-tmp\t26-base-final` returned 6 passed and 165
+deselected in 14.84s. `npm test -- --run src/StudioWorkspace.test.tsx` passed
+19/19 and `npm run build` passed with existing OCCT browser externalization
+and large-chunk warnings. `git diff --check` passed.
+
+Source commit `931376d` is protected by
+`refs/codex/recovery-stageb-t26-circular-base-report`. The reviewed outgoing
+inventory from fetched origin `f2b4fbf` was exactly
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`,
+`docs/PROGRESS.md`, `docs/STAGE-B-COMPLETION.md`, `docs/studio-api.md`,
+`src/StudioWorkspace.test.tsx`, `src/StudioWorkspace.tsx`,
+`studio-service/meshory/mesh_base.py`, and
+`studio-service/tests/test_service.py`. Fresh fetch found zero remote-only
+commits; the outgoing credential/private-key/private-path/private-IP/email
+scan found no matches. The commit was pushed as a fast-forward to
+`codex/meshory-development` and PR #1 was updated; it remains open, draft and
+unmerged. Hosted JavaScript, frontend, studio-service, backend and Rust checks
+for `931376d` are queued in runs `52446289368` and `52446289435`.
