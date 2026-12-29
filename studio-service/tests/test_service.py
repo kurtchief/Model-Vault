@@ -5365,18 +5365,43 @@ def test_step_spacer_reports_non_circular_step_opening_without_fit_claim(
 
     assert report["bore_axis_source"] == "z"
     assert report["bore_check"] == "non_circular_openings_unverified_for_fit"
-    assert report["bore_measurement_status"] == "non_circular_shape_only"
+    assert report["bore_measurement_status"] == "section_shape_only"
     assert report["non_circular_bore_count"] == 1
     assert "bore_diameter_mm" not in report
     assert report["bore_section_count"] == 5
     assert report["bore_end_openings_checked"] == 2
-    assert report["non_circular_bores"][0]["width_mm"] == pytest.approx(16, abs=0.01)
-    assert report["non_circular_bores"][0]["depth_mm"] == pytest.approx(16, abs=0.01)
+    assert report["openings"][0]["opening_type"] == "non_circular"
+    assert report["openings"][0]["width_mm"] == pytest.approx(16, abs=0.01)
+    assert report["openings"][0]["depth_mm"] == pytest.approx(16, abs=0.01)
     result = from_triangles(output)
     assert result.status() == manifold3d.Error.NoError
     bounds = result.bounding_box()
     assert [bounds[index + 3] - bounds[index] for index in range(3)] == pytest.approx(
         [80, 80, 100], abs=0.001)
+
+
+def test_step_spacer_reports_mixed_circular_and_polygon_openings_without_fit_claim():
+    import manifold3d
+    from meshory.step_spacer import _inspect_non_circular_step_openings
+
+    shell = manifold3d.Manifold.cylinder(40, 20, circular_segments=96)
+    square = manifold3d.Manifold.cube((8, 8, 40.2), center=True).translate((0, 0, 20))
+    circle = manifold3d.Manifold.cylinder(40.2, 3, circular_segments=48).translate((10, 0, -0.1))
+    solid = manifold3d.Manifold.batch_boolean(
+        (shell, square, circle), manifold3d.OpType.Subtract)
+    assert solid.status() == manifold3d.Error.NoError
+
+    report = _inspect_non_circular_step_openings(
+        solid, solid.bounding_box(), 0, 0, 1, lambda: False)
+
+    assert report is not None
+    assert report["bore_measurement_status"] == "section_shape_only"
+    assert report["circular_opening_count"] == 1
+    assert report["non_circular_bore_count"] == 1
+    assert {opening["opening_type"] for opening in report["openings"]} == {
+        "circular", "non_circular"}
+    assert report["bore_section_count"] == 5
+    assert report["bore_end_openings_checked"] == 2
 
 
 def test_step_spacer_rejects_ambiguous_hole_matching():

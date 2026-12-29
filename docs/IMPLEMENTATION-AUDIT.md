@@ -999,3 +999,18 @@ declarations, were already committed on the active branch. Focused recovery
 validation passed 4/4 (206 deselected, 3.32s): class CSS validation, relative
 shape units, bounded path units/percentages with exported mesh, and CSS class
 plus viewport percentage integration. No production change was needed.
+
+## X10 mixed circular and polygonal sections; X14 recovery — 2026-12-29
+
+X10 now matches circular and polygonal openings across sections, reporting each
+opening type and shape measurements while keeping nominal fit unverified for
+mixed/non-circular profiles. Automated section tests passed for a synthetic
+circular-plus-square pair. The full focused X10 selection passed 18/18
+(193 deselected, 32.27s). The optional locked fixture used the local STEP
+converter; synthetic geometry conversion was mocked.
+
+The X14 service selection passed 5/5 (206 deselected, 9.85s). Existing
+implementation covers tilted profile geometry, declared device width/thickness
+clearance, centered cable-notch output, closed topology, unchanged dimensions,
+STL/3MF, legacy recipes, rejected bounds and cancellation. Physical device,
+connector, stability and slicer acceptance remain external and unclaimed.

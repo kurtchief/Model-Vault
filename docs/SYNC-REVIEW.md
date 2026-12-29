@@ -4914,3 +4914,12 @@ unit functionality already committed in the active branch; no uncommitted X12
 source diff existed. The focused recovery selection passed 4/4 (206 deselected,
 3.32s), including unsupported/duplicate CSS declarations and path-unit export.
 No X12 source files were staged as part of the X10 increment.
+
+## X10 mixed opening sections and X14 recovery — 2026-12-29
+
+X10 section matching now includes mixed circular and polygonal openings and
+reports typed shape measurements without a fit claim. Validation passed 18/18
+(193 deselected, 32.27s). X14's existing phone-stand selection passed 5/5
+(206 deselected, 9.85s), covering geometry, clearances, cable-notch STL/3MF,
+legacy requests, invalid dimensions and cancellation. Physical acceptance
+remains open. Both increments are pending source/docs review and publication.

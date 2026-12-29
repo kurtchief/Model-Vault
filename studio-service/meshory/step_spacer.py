@@ -329,7 +329,19 @@ def _non_circular_hole_signature(contour):
     xs = [point[0] for point in contour]
     ys = [point[1] for point in contour]
     return (center_x, center_y, abs(twice_area) / 2, perimeter,
-            max(xs) - min(xs), max(ys) - min(ys))
+            max(xs) - min(xs), max(ys) - min(ys), "non_circular")
+
+
+def _step_opening_signatures(profile):
+    """Return comparable section measurements for circular and polygon holes."""
+    signatures = [
+        (center_x, center_y, math.pi * radius * radius, 2 * math.pi * radius,
+         2 * radius, 2 * radius, "circular")
+        for center_x, center_y, radius, _spread in profile[1]]
+    signatures.extend(_non_circular_hole_signature(contour) for contour in profile[2])
+    if any(signature is None for signature in signatures):
+        return None
+    return signatures
 
 
 def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
@@ -342,9 +354,12 @@ def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
             raise Cancelled()
         profile = _step_section_profile(
             solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
-        if profile is None or profile[1] or not profile[2]:
+        if profile is None:
             return None
-        end_profiles.append(profile[2])
+        signatures = _step_opening_signatures(profile)
+        if not signatures:
+            return None
+        end_profiles.append(signatures)
 
     sections = []
     for fraction in (0.2, 0.35, 0.5, 0.65, 0.8):
@@ -352,10 +367,10 @@ def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
             raise Cancelled()
         profile = _step_section_profile(
             solid.slice(bounds[2] + height * fraction).to_polygons(), cancelled)
-        if profile is None or profile[1] or not profile[2]:
+        if profile is None:
             return None
-        signatures = [_non_circular_hole_signature(contour) for contour in profile[2]]
-        if any(signature is None for signature in signatures):
+        signatures = _step_opening_signatures(profile)
+        if not signatures:
             return None
         sections.append(signatures)
 
@@ -378,6 +393,9 @@ def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
     max_axis_shift = 0.0
     for bore_index in range(hole_count):
         measurements = [section[bore_index] for section in matched_sections]
+        opening_type = measurements[0][6]
+        if any(measurement[6] != opening_type for measurement in measurements):
+            return None
         centers = [(measurement[0], measurement[1]) for measurement in measurements]
         mean_center = (sum(point[0] for point in centers) / len(centers),
                        sum(point[1] for point in centers) / len(centers))
@@ -399,6 +417,7 @@ def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
                for measurement in measurements) > area_tolerance:
             return None
         bore_reports.append({
+            "opening_type": opening_type,
             "center_mm": [(mean_center[0] - center_x) * radial_scale,
                           (mean_center[1] - center_y) * radial_scale],
             "area_mm2": mean_shape[0] * radial_scale * radial_scale,
@@ -409,10 +428,13 @@ def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
         })
     return {
         "bore_check": "non_circular_openings_unverified_for_fit",
-        "bore_measurement_status": "non_circular_shape_only",
+        "bore_measurement_status": "section_shape_only",
         "bore_count": hole_count,
-        "non_circular_bore_count": hole_count,
-        "non_circular_bores": bore_reports,
+        "circular_opening_count": sum(report["opening_type"] == "circular"
+                                       for report in bore_reports),
+        "non_circular_bore_count": sum(report["opening_type"] == "non_circular"
+                                        for report in bore_reports),
+        "openings": bore_reports,
         "bore_section_count": len(sections),
         "bore_end_openings_checked": len(end_profiles),
         "bore_axis_shift_mm": max_axis_shift,

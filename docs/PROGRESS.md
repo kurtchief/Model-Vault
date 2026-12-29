@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Local source commit `3bf9b25` is ahead of published head `754ed81`; the X12
-  recovery docs are being recorded. PR #1 remains open, draft and unmerged.
-  Recent hosted checks returned no workflow runs and pending status with zero
-  reported statuses.
+  Local implementation and validation are ahead of published head `754ed81`;
+  X10 mixed-opening changes and current docs are being committed. PR #1 stays
+  open, draft and unmerged. Recent hosted checks returned no workflow runs and
+  pending status with zero reported statuses.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
@@ -17,19 +17,21 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** X10 stable non-circular STEP openings now report
-  shape measurements and section consistency without claiming circular fit.
-  X12 relative units and restricted fill CSS are already committed and have
-  been recovery-tested. The reusable licensed font path and X14 stand/cable
-  channel geometry are implemented and automated-tested.
-- **Latest validation:** X10 spacer selection passed 17/17 (193 deselected,
-  38.69s), including the locally available locked STEP fixture and synthetic
-  square-opening conversion. No full Studio suite ran for this increment.
-  X12 CSS/path recovery selection passed 4/4 (206 deselected, 3.32s).
-- **Current task:** advance the remaining X14 phone-stand functionality.
-- **Next major tasks:** complete remaining partial templates, then implement
-  shared processing engines and outstanding B0–B16 integrations; keep real
-  inference, slicer, physical and production acceptance separate.
+- **Latest increment:** X10 stable non-circular and mixed circular/polygon
+  STEP openings report typed shape measurements across sections without fit
+  claims. X12 relative units and restricted fill CSS were already committed
+  and are recovery-tested. X14 stand and cable-channel functionality is
+  automated-validated; physical acceptance remains open.
+- **Latest validation:** X10 spacer selection passed 18/18 (193 deselected,
+  32.27s), including the locally available locked STEP fixture and synthetic
+  square/mixed-opening geometry. X14 phone-stand selection passed 5/5
+  (206 deselected, 9.85s). X12 CSS/path recovery selection passed 4/4
+  (206 deselected, 3.32s). No full Studio suite ran for these increments.
+- **Current task:** continue through the remaining partial shared engines and
+  templates after X10/X12/X14 recovery.
+- **Next major tasks:** address X08 real-inference environment constraints and
+  other unblocked partial requirements; continue shared processing engines;
+  keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
   Representative slicer/physical, installer, network-share, reparse-point,
   signing and low-space checks remain external gates. No user decision blocks
