@@ -3948,5 +3948,9 @@ a1a437789ec04375cba7d3394285964bbd768dd7 contains the eight tracked files
 listed above and no known private-key, GitHub-token or AWS-key markers. The
 full service suite's temporary roots are task-owned under
 studio-service/.pytest-x12-joins-*; the user-owned repository-root .pytest-tmp/
-and artifacts/ remain unstaged and unchanged. Fresh remote fetch, divergence
-review, push, PR #1 refresh and hosted checks for this increment are pending.
+and artifacts/ remain unstaged and unchanged. A fresh fetch found no
+remote-only commits; fddb05a and fb9fdb7 were pushed fast-forward from a1a4377.
+The outgoing inventory had no known credential markers. PR #1 remains open,
+draft and unmerged with its body refreshed to fb9fdb7. At that head, JavaScript
+passed; Rust, frontend, backend and studio-service checks were still in
+progress when this checkpoint was written. No merge or release was performed.

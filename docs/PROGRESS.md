@@ -3,12 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local source checkpoint is fddb05a; last published head is a1a4377.
-  Source and register changes are committed locally, with publication pending.
-  PR #1 remains open, draft and unmerged. The five hosted checks for a1a4377
-  completed successfully. The prior GitHub
-  create_blob denial was not retried. User artifacts/ and .pytest-tmp/ remain
-  untouched.
+  Local and origin are synchronized at fb9fdb7. PR #1 remains open, draft and
+  unmerged; its body reflects this head. On fb9fdb7, JavaScript passed while
+  Rust, frontend, backend and studio-service checks are still in progress. The
+  prior GitHub create_blob denial was not retried. User artifacts/ and
+  .pytest-tmp/ remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -31,7 +30,7 @@
   closed-shape strokes remain unsupported. X12 stays automated-validation
   complete; T27 and E01 remain partial.
 - **Current task:** finish the X12 join register and publication checkpoint,
-  then continue with the next highest-priority unblocked Stage B capability.
+  then advance dashed polyline strokes and the next reusable SVG geometry gap.
   The reusable licensed font engine and X14 cable-notch phone-stand work are
   already implemented; their external print/device acceptance remains open.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
