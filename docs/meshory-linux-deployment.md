@@ -20,9 +20,11 @@ production deployment.
   quota. The default artifact quota is 10 GiB.
 - A verified source checkout at
   `/opt/meshory/model-vault`. The current development branch is local because
-  GitHub synchronization remains under the prior security review hold. Transfer
-  a reviewed source snapshot containing the chosen commit. Do not install from
-  an older public remote branch and assume it contains these changes.
+  `codex/meshory-development` is synchronized through commit `266e726` as of
+  2026-12-29. Verify the exact intended commit and a clean working tree on the
+  deployment host; transfer a reviewed source snapshot when needed. Do not
+  install from an older public remote branch and assume it contains these
+  changes.
 - For optional T4 inference, a separately provisioned NVIDIA driver and a
   compatible engine environment. The service base install is CPU-capable and
   does not install PyTorch, CUDA, or model weights.
