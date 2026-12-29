@@ -3,10 +3,10 @@
 ## Live checkpoint — 2026-12-28
 
 - **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest tested implementation `ffd7249` (T54 mirrored hand stamp). Local is
-  one implementation commit ahead of cached `origin/codex/meshory-development`
-  at `6511440`; a fresh fetch is required before publication. Draft PR #1 last
-  recorded head `6511440`, remains open/draft/unmerged. The GitHub `create_blob`
+  latest tested implementation `ffd7249` (T54 mirrored hand stamp). The local
+  branch was pushed fast-forward from `6511440` to `8bad14a`; draft PR #1 now
+  points to `8bad14a` and remains open/draft/unmerged. Windows validation and
+  Dependency audit are in progress on that PR head. The GitHub `create_blob`
   denial remains in force. User-owned untracked `artifacts/` and task-local
   `.pytest-tmp/` are excluded and untouched by commits.
 - **Stage A:** 19/19 original functional packages complete (100% functional
@@ -68,10 +68,11 @@
   capability. Continue the reference and additional template registers after
   each tested increment.
 - **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
-  signing and installer acceptance remain unvalidated. Hosted Windows
-  validation run `52412195267` and Dependency audit run `52412195338`
-  completed successfully for published head `6511440`; checks for local
-  `ffd7249` await publication. Local Cargo audit remains unavailable and
+  signing and installer acceptance remain unvalidated. Windows validation run
+  `52412195267` and Dependency audit run `52412195338` completed successfully
+  for previous head `6511440`. Current Windows validation run `52418102243`
+  and Dependency audit run `52418102258` are in progress for `8bad14a`. Local
+  Cargo audit remains unavailable and
   crates.io DNS blocks full metadata validation. Ruff is not installed in the
   local service environment. The prior denied `create_blob` action remains
   unapproved and will not be retried. No user action is currently needed.

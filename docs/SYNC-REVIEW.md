@@ -36,15 +36,12 @@ Cargo target usage was `11.02 GiB` before and after, below the `15 GiB`
 cleanup-review threshold; no cleanup was run.
 
 Source commit `ffd7249` (`feat(studio): add mirrored T54 hand stamps`) is
-protected by `refs/codex/recovery-stageb-t54-stamp`. Local branch is one
-implementation commit ahead of cached remote head `6511440`; a fresh fetch and
-divergence review are required before publication. Draft PR #1 last recorded
-head `6511440` and remains open/draft/unmerged. The prior denied GitHub
-`create_blob` action was not retried.
-
-The Windows validation run `52412195267` and Dependency audit run
-`52412195338` completed successfully for published head `6511440`. The new
-local T54 commits have not yet run in hosted CI.
+protected by `refs/codex/recovery-stageb-t54-stamp`. A fresh fetch found no
+remote-only commits; the three reviewed commits were pushed fast-forward from
+`6511440` to `8bad14a`. Draft PR #1 body was updated and remains
+open/draft/unmerged at head `8bad14a`. Hosted Windows validation run
+`52418102243` and Dependency audit run `52418102258` are in progress for this
+head. The previously denied GitHub `create_blob` action was not retried.
 
 ## Stage B T54 bounded contour editor — 2026-12-28
 
