@@ -34,7 +34,8 @@ from .mesh_convert import (copy_obj_without_material_libraries, obj_to_stl,
                            obj_to_ply, ply_to_obj, stl_to_obj, stl_to_ply,
                            ply_to_stl)
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
-from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
+from .mesh_deviation import (evaluate_deviation_limit, sampled_silhouette_error,
+                             sampled_surface_deviation)
 from .blender_adapter import run_blender_operation
 from .photo_bust import add_print_base
 
@@ -839,7 +840,10 @@ class Queue:
             elif request["operation"] == "ply_to_obj":
                 result = ply_to_obj(source, temp, progress, cancelled)
             elif request["operation"] == "simplify_stl":
-                result = simplify_stl(source, temp, request["target_triangles"], progress, cancelled)
+                result = simplify_stl(source, temp, request["target_triangles"],
+                                      lambda value: progress(value * 0.85), cancelled)
+                result["silhouette_error"] = sampled_silhouette_error(source, temp, cancelled)
+                progress(0.9)
             elif request["operation"] == "compress_glb_batch":
                 result = compress_glb_batch(source, temp, request["source_format"], progress,
                                             cancelled, request.get("compression_level", 6),

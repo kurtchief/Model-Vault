@@ -3222,15 +3222,33 @@ Outgoing tracked-path inventory for this increment:
 - studio-service/meshory/workflows.py
 - studio-service/tests/test_service.py
 
-Before publication, fetch the development branch, reconcile any remote-only
-commits without rewriting history, inspect the outgoing files for secrets and
-private data, and publish only through the ordinary approved Git path. Update
-PR #1 and record hosted workflow results for the new head.
-
 The implementation is committed as `e0956b3` (`feat(studio): add mixed-format
 remesh and LOD exports`) and protected by
 `refs/codex/recovery-stageb-t20-t21-mixed-formats`. The outgoing inventory
 above was reviewed; a credential/private-key pattern scan found no matches.
-The fresh pre-publication fetch found no remote-only commits. The commit is
-local-only pending the ordinary fast-forward push and PR #1 refresh. The
-previous GitHub `create_blob` denial was not retried.
+The branch was fetched with no remote-only commits, and the implementation plus
+documentation checkpoint were pushed fast-forward from `7d8f07a` to `4cc8fae`.
+PR #1 is updated at `4cc8fae`, remains open/draft/unmerged, and hosted Windows
+validation run `52434867271` and Dependency audit run `52434867255` both passed.
+The previous GitHub `create_blob` denial was not retried.
+
+## B5-T49 sampled silhouette report — 2026-12-29
+
+Bounded triangle simplification and each retained LOD now report a 96×96
+orthographic raster IoU mismatch for each nondegenerate principal-axis view,
+plus maximum and mean mismatch. The source/output share a projected frame;
+unavailable and degenerate projections return explicit not-computed reasons.
+The Processing Center shows direct simplification summaries, batch maximum
+mismatch, and each LOD maximum beside its independently retained output. The
+measurement is a finite raster estimate; it does not guarantee continuous
+silhouette preservation, Hausdorff distance or physical suitability. T49
+remains partial because quad output and external DCC comparison remain open.
+
+Validation passed: full Studio service suite `271 passed in 436.72s` before the
+final progress-pacing-only adjustment; the affected simplification, mixed
+STL/OBJ/PLY batch, workflow and LOD regressions then passed `10/10`. Focused
+StudioWorkspace tests passed `15/15`; `npm run build` passed with the existing
+OCCT externalization and large-chunk warnings. No real external engine or DCC
+was run. `git diff --check` passed and the outgoing credential/private-key
+scan found no matches. User-owned `artifacts/` and task `.pytest-tmp/` remain
+excluded.

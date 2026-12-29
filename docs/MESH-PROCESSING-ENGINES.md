@@ -248,11 +248,25 @@ The opt-in sampled-deviation gate also applies to the built-in triangle
 simplifier. It runs before artifact publication, reports the sampled distance,
 and preserves fail-closed behavior when sampling is unavailable. This supports
 B5 low-poly workflows without requiring an external mesh engine; it is not a
-certified Hausdorff or silhouette-error guarantee.
+certified Hausdorff bound.
 
 The sampled deviation gate applies to each generated LOD when requested. Every
 LOD is checked against the original input to the LOD workflow step, and the
 entire output set remains staged until all quality checks pass.
+
+## T49 sampled silhouette report
+
+Every completed built-in triangle simplification and generated LOD now gets a
+bounded silhouette comparison. The service projects both meshes onto the three
+principal orthographic planes, rasterizes their masks at 96×96 on shared
+source/output bounds, and reports one-minus-IoU per valid view plus maximum and
+mean mismatch. Degenerate views are omitted; an input above 50,000 triangles
+or no valid projected area returns an explicit not-computed reason. The UI
+shows direct simplification and batch reports and adds each LOD's maximum
+mismatch beside its retained artifact. This is a finite raster estimate and
+does not establish continuous silhouette preservation or physical suitability.
+Identical cube and narrowed-cube fixtures verify zero and nonzero reports;
+external DCC comparisons and quad generation remain unvalidated.
 
 ## T20 mixed-format batch inputs
 

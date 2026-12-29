@@ -12,6 +12,7 @@ from .mesh import Cancelled
 
 MAX_DEVIATION_TRIANGLES = 50_000
 SAMPLE_TRIANGLES = 128
+SILHOUETTE_RESOLUTION = 96
 
 
 def evaluate_deviation_limit(report: dict, maximum: float | None) -> dict:
@@ -190,3 +191,82 @@ def sampled_surface_deviation(source: Path, output: Path,
             "sample_count": len(distances), "max_distance": max(distances),
             "rms_distance": math.sqrt(math.fsum(squared) / len(squared)),
             "units": "source_model_units"}
+
+
+def _raster_silhouette(triangles, first_axis, second_axis, low, high,
+                       cancelled: Callable[[], bool]) -> list[bytearray] | None:
+    resolution = SILHOUETTE_RESOLUTION
+    extents = (high[first_axis] - low[first_axis], high[second_axis] - low[second_axis])
+    if min(extents) <= max(1e-12, max(extents) * 1e-12):
+        return None
+    mask = [bytearray(resolution) for _ in range(resolution)]
+    for index, triangle in enumerate(triangles):
+        if index % 256 == 0 and cancelled():
+            raise Cancelled()
+        projected = [((point[first_axis] - low[first_axis]) / extents[0] * (resolution - 1),
+                      (point[second_axis] - low[second_axis]) / extents[1] * (resolution - 1))
+                     for point in triangle]
+        min_y = max(0, math.ceil(min(point[1] for point in projected) - 0.5))
+        max_y = min(resolution - 1, math.floor(max(point[1] for point in projected) - 0.5))
+        for row_index in range(min_y, max_y + 1):
+            if row_index % 32 == 0 and cancelled():
+                raise Cancelled()
+            scan_y = row_index + 0.5
+            intersections = []
+            for edge in range(3):
+                first, second = projected[edge], projected[(edge + 1) % 3]
+                if (first[1] <= scan_y < second[1]) or (second[1] <= scan_y < first[1]):
+                    intersections.append(first[0] + (scan_y - first[1]) *
+                                         (second[0] - first[0]) / (second[1] - first[1]))
+            if len(intersections) < 2:
+                continue
+            start = max(0, math.ceil(min(intersections) - 0.5))
+            end = min(resolution - 1, math.floor(max(intersections) - 0.5))
+            if start <= end:
+                mask[row_index][start:end + 1] = b"\x01" * (end - start + 1)
+    return mask
+
+
+def sampled_silhouette_error(source: Path, output: Path,
+                             cancelled: Callable[[], bool] = lambda: False) -> dict:
+    """Compare bounded orthographic silhouette masks along the three principal axes.
+
+    Each view reports one minus raster-mask IoU on a shared source/output frame.
+    This is a finite-resolution shape diagnostic, not a continuous silhouette bound.
+    """
+    if cancelled():
+        raise Cancelled()
+    source_triangles = _read_triangles(source, cancelled)
+    output_triangles = _read_triangles(output, cancelled)
+    if source_triangles is None or output_triangles is None:
+        return {"status": "not_computed", "reason": "triangle_limit",
+                "max_error": None, "mean_error": None, "views": []}
+    if not source_triangles or not output_triangles:
+        return {"status": "not_computed", "reason": "empty_mesh",
+                "max_error": None, "mean_error": None, "views": []}
+    combined = source_triangles + output_triangles
+    low, high = _bounds(combined)
+    views = []
+    for axis, label in enumerate(("x", "y", "z")):
+        if cancelled():
+            raise Cancelled()
+        projected_axes = tuple(value for value in range(3) if value != axis)
+        source_mask = _raster_silhouette(source_triangles, *projected_axes, low, high, cancelled)
+        output_mask = _raster_silhouette(output_triangles, *projected_axes, low, high, cancelled)
+        if source_mask is None or output_mask is None:
+            continue
+        intersection = sum(sum(left == 1 and right == 1 for left, right in zip(source_row, output_row))
+                           for source_row, output_row in zip(source_mask, output_mask))
+        union = sum(sum(left == 1 or right == 1 for left, right in zip(source_row, output_row))
+                    for source_row, output_row in zip(source_mask, output_mask))
+        if union:
+            views.append({"axis": label, "intersection_pixels": intersection,
+                          "union_pixels": union, "error": 1.0 - intersection / union})
+    if not views:
+        return {"status": "not_computed", "reason": "degenerate_projection",
+                "max_error": None, "mean_error": None, "views": []}
+    errors = [view["error"] for view in views]
+    return {"status": "sampled", "method": "three_axis_orthographic_raster_iou",
+            "resolution": SILHOUETTE_RESOLUTION, "views": views,
+            "max_error": max(errors), "mean_error": math.fsum(errors) / len(errors),
+            "units": "fraction_of_projected_union_area"}

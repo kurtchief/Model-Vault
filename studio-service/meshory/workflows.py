@@ -16,7 +16,8 @@ from .mesh_base import add_base_stl
 from .mesh_edit import edit_stl, simplify_stl
 from .mesh_boolean import boolean_stl
 from .mesh_convert import obj_to_stl, ply_to_stl, stl_to_obj
-from .mesh_deviation import evaluate_deviation_limit, sampled_surface_deviation
+from .mesh_deviation import (evaluate_deviation_limit, sampled_silhouette_error,
+                             sampled_surface_deviation)
 from .mesh_engines import MeshEngine, run_autoremesher, run_instant_meshes
 from .blender_adapter import blender_settings, run_blender_operation
 from .print_checks import inspect_print
@@ -269,8 +270,11 @@ def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                         try:
                             level_result = simplify_stl(
                                 current_path, level_temp, target,
-                                lambda value: progress((index + (level + value) / len(step.lod_targets)) / count),
+                                lambda value: progress((index + (level + value * 0.8) /
+                                                        len(step.lod_targets)) / count),
                                 cancelled)
+                            level_result["silhouette_error"] = sampled_silhouette_error(
+                                original_path, level_temp, cancelled)
                             if step.max_surface_deviation is not None:
                                 deviation = sampled_surface_deviation(original_path, level_temp, cancelled)
                                 quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
@@ -281,6 +285,7 @@ def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                     raise ValueError(message)
                                 level_result["surface_deviation"] = deviation
                                 level_result["quality_gate"] = quality_gate
+                            progress((index + (level + 0.9) / len(step.lod_targets)) / count)
                             digest = hashlib.sha256()
                             with level_temp.open("rb") as stream:
                                 for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -289,6 +294,7 @@ def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                                     digest.update(chunk)
                             checksum = digest.hexdigest()
                             staged.append((level_temp, checksum, {**level_result, "sha256": checksum}))
+                            progress((index + (level + 1) / len(step.lod_targets)) / count)
                             current = checksum
                             current_path = level_temp
                         except Exception:
@@ -309,7 +315,10 @@ def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
             elif step.operation == "simplify_stl":
                 input_path = mesh_paths[step.input]
                 result = simplify_stl(input_path, temporary,
-                                      step.target_triangles, step_progress, cancelled)
+                                      step.target_triangles,
+                                      lambda value: step_progress(value * 0.8), cancelled)
+                result["silhouette_error"] = sampled_silhouette_error(input_path, temporary, cancelled)
+                step_progress(0.9)
                 if step.max_surface_deviation is not None:
                     deviation = sampled_surface_deviation(input_path, temporary, cancelled)
                     quality_gate = evaluate_deviation_limit(deviation, step.max_surface_deviation)
@@ -320,6 +329,7 @@ def _run_workflow(root: Path, request: dict, progress: Callable[[float], None],
                         raise ValueError(message)
                     result["surface_deviation"] = deviation
                     result["quality_gate"] = quality_gate
+                step_progress(1.0)
             elif step.operation == "repair_stl":
                 intermediate = root / (uuid.uuid4().hex + ".partial")
                 try:

@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -49,12 +49,16 @@ describe('Studio workspace',()=>{
  });
  it('lists and exports each retained LOD artifact independently',()=>{
   const result={steps:[{operation:'generate_lods',result:{lods:[
-   {sha256:'a'.repeat(64),target_triangles:10,triangles:8},
+   {sha256:'a'.repeat(64),target_triangles:10,triangles:8,silhouette_error:{status:'sampled',max_error:0.075,mean_error:0.04,resolution:96,views:[{axis:'x',error:0.075}]}},
    {sha256:'b'.repeat(64),target_triangles:8,triangles:4},
   ]}}]} as unknown as NonNullable<Parameters<typeof LODOutputs>[0]['result']>;
   const html=renderToStaticMarkup(<LODOutputs jobId="job-1" result={result} onExport={()=>{}}/>);
   expect(html).toContain('Level of detail outputs');expect(html).toContain('10');expect(html).toContain('8');
-  expect(html).toContain('Save STL copy');expect(html).toContain('Save and import');
+  expect(html).toContain('7.5% max');expect(html).toContain('Save STL copy');expect(html).toContain('Save and import');
+ });
+ it('labels sampled silhouette summaries as raster estimates',()=>{
+  const summary=silhouetteErrorSummary({status:'sampled',method:'three_axis_orthographic_raster_iou',max_error:0.2,mean_error:0.1,resolution:96,views:[{axis:'x',error:0.2},{axis:'y',error:0.1}]});
+  expect(summary).toContain('max 20.0%');expect(summary).toContain('2 valid views');expect(summary).toContain('not a continuous boundary bound');
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

@@ -17,6 +17,7 @@ from meshory.api import create_app
 from meshory.mesh import Cancelled, process_stl
 from meshory.mesh_convert import stl_to_obj, stl_to_ply
 from meshory.mesh_edit import _triangulate_planar_hole
+from meshory.mesh_deviation import sampled_silhouette_error
 from meshory.print_primitives import create_primitive
 from meshory.queue import Queue, QueueCapacityError
 from meshory.workflows import run_workflow
@@ -42,9 +43,10 @@ def closed_tetrahedron_stl(scale=1.0, offset_x=0.0):
     return bytes(data)
 
 
-def closed_cube_stl():
+def closed_cube_stl(scale_x=1.0):
     vertices = ((0,0,0),(1,0,0),(1,1,0),(0,1,0),
                 (0,0,1),(1,0,1),(1,1,1),(0,1,1))
+    vertices = tuple((x * scale_x, y, z) for x, y, z in vertices)
     quads = ((0,3,2,1),(4,5,6,7),(0,1,5,4),
              (1,2,6,5),(2,3,7,6),(3,0,4,7))
     triangles = [(vertices[quad[a]], vertices[quad[b]], vertices[quad[c]])
@@ -1236,6 +1238,7 @@ def test_lod_workflow_checks_each_level_against_original_input(tmp_path, monkeyp
         lod = job["result"]["steps"][0]["result"]["lods"][0]
         assert lod["quality_gate"]["status"] == "within_limit"
         assert lod["surface_deviation"]["status"] == "sampled"
+        assert lod["silhouette_error"]["status"] == "sampled"
         assert len(deviation_sources) == 2
         assert deviation_sources[0] == deviation_sources[1]
 
@@ -2226,9 +2229,31 @@ def test_smart_low_poly_honors_target_and_preserves_source(tmp_path):
         assert 1 <= job["result"]["triangles"] <= 1
         assert job["result"]["removed_triangles"] == 1
         assert job["result"]["max_vertex_displacement"] > 0
+        silhouette = job["result"]["silhouette_error"]
+        assert silhouette["status"] == "sampled"
+        assert silhouette["method"] == "three_axis_orthographic_raster_iou"
+        assert 0 <= silhouette["mean_error"] <= silhouette["max_error"] <= 1
         output = client.get("/v1/artifacts/" + job["result"]["sha256"], headers=AUTH).content
         assert struct.unpack_from("<I", output, 80)[0] == 1
         assert client.get("/v1/artifacts/" + digest, headers=AUTH).content == original
+
+
+def test_silhouette_error_is_zero_for_identical_mesh_and_reports_scaled_outline(tmp_path):
+    source = tmp_path / "source.stl"
+    identical = tmp_path / "identical.stl"
+    compressed = tmp_path / "compressed.stl"
+    source.write_bytes(closed_cube_stl())
+    identical.write_bytes(closed_cube_stl())
+    compressed.write_bytes(closed_cube_stl(scale_x=0.65))
+
+    same = sampled_silhouette_error(source, identical)
+    changed = sampled_silhouette_error(source, compressed)
+    assert same["status"] == "sampled"
+    assert same["max_error"] == 0
+    assert len(same["views"]) == 3
+    assert changed["status"] == "sampled"
+    assert changed["max_error"] > 0
+    assert changed["max_error"] <= 1
 
 
 def test_image_tools_and_relief_preserve_source(tmp_path):
@@ -2604,6 +2629,7 @@ def test_single_mesh_workflow_accepts_bounded_obj_and_ply_sources(tmp_path, sour
         levels = job["result"]["steps"][0]["result"]["lods"]
         assert [level["target_triangles"] for level in levels] == [10, 8]
         assert all(level["triangles"] <= level["target_triangles"] for level in levels)
+        assert all(level["silhouette_error"]["status"] == "sampled" for level in levels)
         assert levels[0]["triangles"] > levels[1]["triangles"]
         assert all(client.get("/v1/artifacts/" + level["sha256"], headers=AUTH).status_code == 200
                    for level in levels)
