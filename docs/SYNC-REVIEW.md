@@ -3558,6 +3558,7 @@ docs/PROGRESS.md
 docs/STAGE-B-COMPLETION.md
 docs/SYNC-REVIEW.md
 docs/TEMPLATE-CATALOG.md
+studio-service/meshory/font_vectors.py
 studio-service/meshory/svg_extrude.py
 studio-service/tests/test_service.py
 ```
@@ -3622,9 +3623,29 @@ studio-service/meshory/svg_extrude.py
 studio-service/tests/test_service.py
 ```
 
-The X12 line implementation and listed docs are committed at `4dd2b42`,
-protected by `refs/codex/recovery-stageb-x12-line-strokes`. The candidate files
-are limited to the inventory above. Final remote reconciliation, outgoing
-content scan and push are pending. The P21 gallery expectation fix is
+The X12 line implementation and listed docs were committed at `4dd2b42`,
+protected by `refs/codex/recovery-stageb-x12-line-strokes`, and published in
+documentation checkpoint `19d91b4` after a clean final fetch and outgoing
+content scan. The P21 gallery expectation fix is
 published at `d2fb295`; Windows validation run `52458106586` and dependency
 audit run `52458106464` both passed.
+
+## X12 licensed SVG text contours — 2026-12-29
+
+X12/T27 now accept one bounded SVG `<text>` run with x/y, font-size, text-anchor,
+font-family and font-weight attributes. Families resolve only to bundled
+Aileron Regular or IBM Plex Sans weights from the shared licensed font
+catalog. Font size is limited to 4–128 SVG user units; anchors are start,
+middle or end. The 4× rasterized licensed glyphs are simplified into closed
+outer/counter contours, use the existing transform and Manifold export path,
+and return family, font identifier, license and source in job metadata.
+Multiple lines, tspan, broad CSS typography, unsupported families/weights,
+font sizes outside bounds and native Bézier glyph contours remain unsupported.
+
+Validation: the SVG text integration passed 1/1, checking an IBM Plex Sans
+Bold “O” produces one hole, closed manifold output, a 20 mm width and font
+license provenance. Invalid family, Aileron weight, anchor, size, fill and
+nested tspan cases reject. The complete SVG-focused selection passed 21/21
+(158 deselected) and Python compileall passed after those bounds checks. The
+full Studio service suite passed 289/289 after initial text integration.
+No external font download or model inference is involved.

@@ -3218,6 +3218,58 @@ def test_svg_line_extrusion_exports_closed_manifold(tmp_path):
         assert report["dimensions_mm"] == pytest.approx([80, 6, 3])
 
 
+def test_svg_text_uses_licensed_font_contours_and_reports_provenance(tmp_path):
+    from meshory.svg_extrude import _contour_depths, read_polygons
+
+    source = tmp_path / "licensed-text.svg"
+    valid_svg = ('<svg viewBox="0 0 100 40"><text x="50" y="30" '
+                 'font-size="20" font-family="IBM Plex Sans" '
+                 'font-weight="700" text-anchor="middle">O</text></svg>')
+    source.write_text(valid_svg, encoding="utf-8")
+    polygons = read_polygons(source)
+    assert len(polygons) == 2
+    parents, depths = _contour_depths(polygons)
+    assert sorted(depths) == [0, 1]
+    min_x = min(point[0] for polygon in polygons for point in polygon)
+    max_x = max(point[0] for polygon in polygons for point in polygon)
+    assert (min_x + max_x) / 2 == pytest.approx(50, abs=0.5)
+    assert sorted(parent is None for parent in parents) == [False, True]
+
+    for unsupported in (
+        '<svg><text font-family="Arial">A</text></svg>',
+        '<svg><text font-family="Aileron" font-weight="bold">A</text></svg>',
+        '<svg><text text-anchor="justify">A</text></svg>',
+        '<svg><text font-size="129">A</text></svg>',
+        '<svg><text fill="none">A</text></svg>',
+        '<svg><text><tspan>O</tspan></text></svg>',
+    ):
+        source.write_text(unsupported, encoding="utf-8")
+        with pytest.raises(ValueError):
+            read_polygons(source)
+
+    source.write_text(valid_svg, encoding="utf-8")
+    # Keep this service root shallow: Windows temp paths can approach MAX_PATH
+    # after the artifact store appends a 64-character SHA-256 filename.
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, source.read_bytes())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["closed_manifold_output"] is True
+        assert result["holes"] == 1
+        assert result["dimensions_mm"][0] == pytest.approx(20)
+        assert result["dimensions_mm"][2] == pytest.approx(3)
+        assert result["text_fonts"] == [{
+            "id":"ibm_plex_sans_bold", "name":"IBM Plex Sans Bold",
+            "family":"IBM Plex Sans", "license":"SIL Open Font License 1.1",
+            "source":"Google Fonts IBM Plex Sans variable font", "weight":700,
+            "geometry_method":"4x_raster_contours",
+        }]
+
+
 def test_svg_extrusion_accepts_css_class_and_viewbox_percentages(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         svg = upload(client, b'<svg viewBox="0 0 100 50"><style>.stencil { fill: #222; '

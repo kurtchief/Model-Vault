@@ -3,16 +3,13 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. X12 source and review checkpoints through `5fbb041` plus P21 gallery
-  assertion fix `d2fb295` are pushed; the tested X12 line-support commit
-  `4dd2b42` is local pending final fetch and publication. PR #1 reflects
-  `d2fb295` and remains
-  open, draft and unmerged. Earlier Windows validation runs failed on the
-  stale gallery-ID expectation; dependency audit `52453125600` passed. The
-  corrected `d2fb295` head passed Windows validation run `52458106586` and
-  dependency audit run `52458106464`. The prior GitHub `create_blob` denial remains in
-  force and will not be retried. Untracked user `artifacts/` and `.pytest-tmp/`
-  remain untouched.
+  1.2.0. X12 line support is published through `19d91b4`; local and remote
+  match. PR #1 reflects `19d91b4` and remains open, draft and unmerged. The
+  P21 gallery correction at `d2fb295` passed Windows validation run
+  `52458106586` and dependency audit run `52458106464`. Current Windows
+  validation `52459877064` and dependency audit `52459877066` both passed. The
+  prior GitHub `create_blob` denial remains in force and will not be retried.
+  Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance is separately open.
@@ -24,10 +21,12 @@
   60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
   are 2 not started, 12 partial and 1 automated. Functional estimates remain
   about 26% for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** after adding bounded line geometry, the X12 SVG-focused
-  selection passed 20/20 (158 deselected) and Python compileall passed. The
-  full Studio service suite passed 286/286 after updating the stale gallery
-  expectation to include P21; the focused gallery test passed 1/1. P21 dice
+- **Latest validation:** the complete SVG-focused selection passed 21/21
+  (158 deselected), the focused licensed-text test passed 1/1 after adding
+  unsupported-font/anchor/size cases, and Python compileall passed. The full
+  Studio service suite passed 289/289 after initial text integration. The
+  P21 gallery assertion passed its focused test 1/1 and hosted Windows/audit
+  runs both passed. P21 dice
   tray service regressions passed 3/3 (172
   deselected); StudioWorkspace passed 21/21; native Rust recipe test passed
   1/1 (241 filtered); `cargo fmt --check`, `npm run check:ipc` and
@@ -40,13 +39,16 @@
   (158 deselected) and Python compileall passed. The direct new test compares
   line, quadratic, cubic and arc geometry and rejects cumulative coordinates
   beyond parser bounds.
-- **Latest increment:** X12 now turns an SVG `<line>` with a visible direct
-  stroke and bounded width into a closed rectangular contour. Default butt
-  caps and existing viewBox, unit, and affine-transform handling apply; stroke
-  CSS and other stroke effects remain unsupported. A service integration test
-  checks the closed manifold and exact output envelope. The 20-test SVG
-  selection and compileall passed. Commit `4dd2b42` is protected by
-  `refs/codex/recovery-stageb-x12-line-strokes` and awaits publication.
+- **Latest increment:** X12 converts one SVG text line to raster-derived closed
+  glyph contours through the licensed Aileron/IBM Plex Sans catalog. Bounded
+  size, family weights and start/middle/end anchors are supported; font/license
+  provenance is returned with the mesh. The “O” integration verifies a hole
+  and a closed manifold. Text bounds, 21/21 SVG tests, compileall and the full
+  289-test suite passed; current source/docs are uncommitted.
+- **Recent X12 increment:** direct visible-stroke `<line>` elements convert to
+  closed rectangular contours with bounded width and butt caps. Commit
+  `4dd2b42` is protected by `refs/codex/recovery-stageb-x12-line-strokes` and
+  published within checkpoint `19d91b4`.
 - **Recent X12 increment:** closed paths accept lowercase relative move, line,
   horizontal, vertical, quadratic, cubic and arc commands alongside uppercase
   absolute forms. Commit `4f70180` is published within checkpoint `5fbb041`.
@@ -65,9 +67,10 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** publish the bounded SVG line support, then finish the next
-  feasible X12 gap or advance P21 theme-driven geometry. The P21 gallery-ID
-  correction is published and its hosted Windows/audit runs passed.
+- **Current task:** finish and checkpoint bounded SVG text support, then
+  advance P21 theme-driven geometry or another unblocked P1 item. X12 text
+  uses licensed bundled fonts and remains distinct from native font Bézier
+  outlines; P21 and external acceptance work remain open.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
   with P21 theme geometry or another independent P1 gap; X10 STEP processing

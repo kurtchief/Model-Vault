@@ -7,6 +7,8 @@ from xml.etree import ElementTree as ET
 
 from manifold3d import CrossSection, FillRule, JoinType
 
+from .font_masks import FONT_CHOICES, font_info
+from .font_vectors import render_font_contours
 from .mesh import Cancelled, process_stl
 from .mesh_boolean import from_triangles, subtract_closed_meshes, union_closed_meshes, to_triangles
 from .mesh_edit import normal
@@ -272,6 +274,52 @@ def _flatten_arc(start, rx, ry, rotation, large_arc, sweep, end):
     return points
 
 
+def _svg_font_id(family, weight):
+    family = (family or "Aileron").strip().strip("\"'").casefold()
+    weight = (weight or "400").strip().casefold()
+    weights = {"normal": 400, "regular": 400, "400": 400,
+               "medium": 500, "500": 500, "semibold": 600, "600": 600,
+               "bold": 700, "700": 700}
+    if weight not in weights:
+        raise ValueError("SVG text uses an unsupported licensed-font weight")
+    numeric_weight = weights[weight]
+    if family in ("aileron", "aileron regular"):
+        if numeric_weight != 400:
+            raise ValueError("Aileron Regular only supports its bundled regular weight")
+        return "aileron_regular"
+    if family == "ibm plex sans":
+        by_weight = {choice["weight"]: font_id
+                     for font_id, choice in FONT_CHOICES.items()
+                     if choice["family"].casefold().startswith("ibm plex sans")}
+        if numeric_weight in by_weight:
+            return by_weight[numeric_weight]
+        raise ValueError("SVG text weight is not available in the licensed font catalog")
+    raise ValueError("SVG text must choose Aileron or IBM Plex Sans from the licensed font catalog")
+
+
+def _read_text_shape(shape, inherited_transform, inherited_paint,
+                     class_styles, unit_context, cancelled):
+    allowed = {"id", "class", "fill", "fill-rule", "style", "x", "y",
+               "font-size", "font-family", "font-weight", "text-anchor",
+               "transform"}
+    if len(shape) or set(shape.attrib) - allowed:
+        raise ValueError("SVG text supports one bounded line and no nested text elements")
+    paint = _paint_properties(shape, inherited_paint, class_styles)
+    if paint.get("fill", "black").strip().lower() == "none":
+        raise ValueError("SVG text requires a visible fill")
+    text = shape.text or ""
+    font_id = _svg_font_id(shape.attrib.get("font-family", "Aileron"),
+                           shape.attrib.get("font-weight", "400"))
+    font_size = _shape_length(shape.attrib.get("font-size", "16"), unit_context, "x")
+    x = _shape_length(shape.attrib.get("x", "0"), unit_context, "x", True)
+    y = _shape_length(shape.attrib.get("y", "0"), unit_context, "y", True)
+    anchor = shape.attrib.get("text-anchor", "start")
+    polygons = render_font_contours(text, font_id, font_size, x, y, anchor, cancelled)
+    transform = " ".join(value for value in
+                         (inherited_transform, shape.attrib.get("transform", "")) if value)
+    return [_transform_points(points, transform) for points in polygons], font_id
+
+
 def _read_shape(shape, inherited_transform="", inherited_paint=None,
                 class_styles=None, unit_context=None):
     paint = _paint_properties(shape, inherited_paint, class_styles or {})
@@ -457,7 +505,7 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
     return _transform_points(points, transform)
 
 
-def read_polygons(source):
+def _read_svg(source, cancelled=lambda: False):
     if source.stat().st_size > 256 * 1024:
         raise ValueError("SVG exceeds 256 KiB")
     try:
@@ -475,7 +523,7 @@ def read_polygons(source):
     class_styles = _class_styles(root)
     unit_context = _unit_context(root)
     root_paint = _paint_properties(root, {}, class_styles)
-    polygons, nodes = [], 0
+    polygons, nodes, text_fonts = [], 0, {}
 
     def visit(element, inherited_transform, inherited_paint, depth):
         nonlocal nodes
@@ -491,8 +539,16 @@ def read_polygons(source):
             for child in element:
                 visit(child, transform, paint, depth + 1)
             return
-        polygons.append(_read_shape(element, inherited_transform, inherited_paint,
-                                    class_styles, unit_context))
+        if element.tag in ("text", NS + "text"):
+            text_polygons, font_id = _read_text_shape(
+                element, inherited_transform, inherited_paint,
+                class_styles, unit_context, cancelled)
+            polygons.extend(text_polygons)
+            text_fonts[font_id] = {**font_info(font_id),
+                                   "geometry_method": "4x_raster_contours"}
+        else:
+            polygons.append(_read_shape(element, inherited_transform, inherited_paint,
+                                        class_styles, unit_context))
         if len(polygons) > 16:
             raise ValueError("SVG must contain at most 16 contours")
 
@@ -505,7 +561,11 @@ def read_polygons(source):
         raise ValueError("SVG must contain 1 to 16 contours")
     if sum(map(len, polygons)) > 512:
         raise ValueError("SVG exceeds the total vertex limit")
-    return polygons
+    return polygons, list(text_fonts.values())
+
+
+def read_polygons(source, cancelled=lambda: False):
+    return _read_svg(source, cancelled)[0]
 
 
 def read_polygon(source):
@@ -538,8 +598,8 @@ def _point_inside(point, polygon):
     return inside
 
 
-def normalized_polygons(source, width, cancelled):
-    polygons = read_polygons(source)
+def _normalized_svg_geometry(source, width, cancelled):
+    polygons, text_fonts = _read_svg(source, cancelled)
     min_x = min(p[0] for polygon in polygons for p in polygon)
     max_x = max(p[0] for polygon in polygons for p in polygon)
     min_y = min(p[1] for polygon in polygons for p in polygon)
@@ -569,7 +629,11 @@ def normalized_polygons(source, width, cancelled):
             if any(_segments_intersect(a, polygon[(index+1)%len(polygon)], b, other[(j+1)%len(other)])
                    for index, a in enumerate(polygon) for j, b in enumerate(other)):
                 raise ValueError("SVG contours must not intersect or touch; holes are unsupported")
-    return polygons
+    return polygons, text_fonts
+
+
+def normalized_polygons(source, width, cancelled):
+    return _normalized_svg_geometry(source, width, cancelled)[0]
 
 
 def inspect_svg_contours(source, width, cancelled=lambda: False):
@@ -894,7 +958,7 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             stamp_head_thickness_mm != 4.0 or stamp_handle_height_mm != 18.0):
         raise ValueError("Stamp dimensions are only configurable for T54 stamps")
     extrusion_height = height + (0.02 if composition in ("plaque", "stamp") else 0)
-    polygons = normalized_polygons(source, width, cancelled)
+    polygons, text_fonts = _normalized_svg_geometry(source, width, cancelled)
     feature_report = (verify_minimum_feature_width(polygons, minimum_feature_width_mm, cancelled)
                       if minimum_feature_width_mm is not None else None)
     stamp_mirror_axis_x = None
@@ -1046,6 +1110,7 @@ def extrude_svg(source, destination, width, height, progress, cancelled, bridge_
             "solid_volume_mm3":solid.volume(), "closed_manifold_output":True,
             "dimensions_mm":dimensions_mm,
             "composition":composition,
+            **({"text_fonts": text_fonts} if text_fonts else {}),
             **({"plaque_report": plaque_report} if plaque_report else {}),
             **({"stamp_report": stamp_report} if stamp_report else {}),
             **({"keychain_attachment": attachment_report} if attachment_report else {}),
