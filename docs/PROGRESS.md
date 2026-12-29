@@ -3,8 +3,8 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
-  Published head `b89651d`; P21 three-family implementation/tests/docs are in
-  progress locally. PR #1 remains open, draft and unmerged. The last published
+  Published head `9f69a6b`; local X12 multiline-text implementation/tests/docs
+  are in progress. PR #1 remains open, draft and unmerged. The last published
   head had no push workflows or reported status checks.
 - **Stage A:** 19/19 original functional packages complete; provisional
   baseline remains protected. Production acceptance is separately open.
@@ -16,17 +16,17 @@
   15 partial and 1 automated. Shared engines are 2 not started, 12 partial
   and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
   estimates remain separate.
-- **Latest increment:** P21 deterministic theme prompts now compose up to three
-  recognized motif families within the existing cutter bound. X12 supports
-  solid filled closed-shape strokes through bounded 2D union; dashed filled
-  strokes remain rejected after topology validation.
-- **Latest validation:** P21 theme/label selection passed 6/6 (206 deselected,
-  17.97s). SVG-focused selection passed 28/28 (184 deselected, 50.37s).
-  Shared licensed-font selection passed 6/6 (206 deselected, 16.94s). X10
-  spacer selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand
-  selection passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
-- **Current task:** finish the P21 checkpoint and continue with the next
-  unblocked shared-engine/template requirement.
+- **Latest increment:** P21 deterministic theme prompts compose up to three
+  recognized families under the cutter bound. X12 supports solid filled
+  closed-shape strokes and up to four explicitly positioned tspan lines with
+  selected licensed fonts; filled dashed strokes remain rejected.
+- **Latest validation:** SVG-focused selection passed 29/29 (184 deselected,
+  54.43s), including positioned multiline text, provenance, and closed export.
+  P21 theme/label selection passed 6/6 (206 deselected, 17.97s). X10 spacer
+  selection passed 18/18 (193 deselected, 31.34s); X14 phone-stand selection
+  passed 5/5 (206 deselected, 9.85s). No full Studio suite ran.
+- **Current task:** continue with the next unblocked shared-engine/template
+  requirement after the X10/X12/X03/X14/P21 increments.
 - **Next major tasks:** address X08 real-inference environment constraints and
   other unblocked partial requirements; continue shared processing engines;
   keep real inference, slicer, physical and production acceptance separate.

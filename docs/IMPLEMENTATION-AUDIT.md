@@ -1068,3 +1068,18 @@ P21 integration follow-up: `studio-service/.venv/Scripts/python.exe -m pytest
 -q tests/test_service.py -k "dice_tray" --basetemp=.pytest-p21-all-focused`
 passed 6/6 (206 deselected, 17.97s), including theme, multi-line label,
 service export, and cancellation-related dice-tray coverage.
+
+## X12 explicitly positioned multiline SVG text — 2026-12-29
+
+SVG `<text>` now accepts up to four direct `<tspan>` children when every line
+provides bounded x and y positions. Lines share the parent’s explicitly
+selected licensed font family/weight and inherited fill; each may set a bounded
+size, anchor, style/class, and transform. Nested tspans, implicit line flow,
+missing positions, and more than four lines reject. The existing font engine
+rasterizes the glyph contours and provenance remains attached to the artifact.
+
+Validation: the complete SVG-focused selection passed 29/29 (184 deselected,
+54.43s). It includes two positioned IBM Plex Sans lines, a closed STL export,
+font-license provenance, and rejection tests for absent positions, nesting and
+the five-line boundary. No full Studio suite, slicer, or physical acceptance
+was run.

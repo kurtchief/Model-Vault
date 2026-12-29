@@ -4002,6 +4002,51 @@ def test_svg_filled_closed_strokes_compose_fill_and_outline(tmp_path):
         assert job["result"]["closed_manifold_output"] is True
 
 
+def test_svg_tspan_multiline_text_uses_licensed_fonts_and_exports_closed_mesh(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "multiline-label.svg"
+    source.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">'
+        '<style>.label { fill: #fff; }</style>'
+        '<text class="label" font-family="IBM Plex Sans" font-weight="500" font-size="18">'
+        '<tspan x="60" y="20" text-anchor="middle">ZONE 1</tspan>'
+        '<tspan x="60" y="46" text-anchor="middle">KEEPER</tspan></text></svg>',
+        encoding="utf-8")
+    contours = read_polygons(source)
+    assert len(contours) >= 2
+    text_y = [point[1] for contour in contours for point in contour]
+    assert max(text_y) - min(text_y) > 20
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        digest = upload(client, source.read_bytes())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest, "width_mm":80, "height_mm":3})
+        assert response.status_code == 201, response.text
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        result = job["result"]
+        assert result["closed_manifold_output"] is True
+        assert result["text_fonts"] == [{
+            "id":"ibm_plex_sans_medium", "name":"IBM Plex Sans Medium",
+            "family":"IBM Plex Sans", "license":"SIL Open Font License 1.1",
+            "source":"Google Fonts IBM Plex Sans variable font", "weight":500,
+            "geometry_method":"4x_raster_contours",
+        }]
+
+    for invalid in (
+        '<svg><text><tspan y="10">MISSING X</tspan></text></svg>',
+        '<svg><text><tspan x="10" y="10"><tspan x="10" y="20">NESTED</tspan>'
+        '</tspan></text></svg>',
+        '<svg><text>' + ''.join(
+            f'<tspan x="10" y="{line * 12}">LINE</tspan>' for line in range(1, 6))
+        + '</text></svg>',
+    ):
+        source.write_text(invalid, encoding="utf-8")
+        with pytest.raises(ValueError, match="tspan lines"):
+            read_polygons(source)
+
+
 def test_svg_line_extrusion_exports_closed_manifold(tmp_path):
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, b'<svg viewBox="0 0 100 40" fill="none">'

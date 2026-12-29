@@ -4989,3 +4989,11 @@ outgoing marker review. PR #1 remains open, draft and unmerged, with the new
 capability and 3/3 focused test result recorded. GitHub returned no push
 workflow runs and zero status checks for the head. Four-family prompts and
 unrestricted sculpted geometry remain unsupported.
+
+## X12 bounded tspan text — 2026-12-29
+
+The SVG parser now supports up to four explicitly positioned `<tspan>` lines
+with shared licensed family/weight selection, bounded per-line size/anchor,
+and inherited style/transform. It rejects nested spans, missing x/y, and more
+than four lines. The full SVG-focused selection passed 29/29 (184 deselected,
+54.43s), including closed mesh output and font provenance.
