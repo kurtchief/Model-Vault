@@ -86,7 +86,8 @@ def _unit_context(root):
         if len(values) != 4 or values[2] <= 0 or values[3] <= 0:
             raise ValueError("SVG viewBox requires a finite origin and positive dimensions")
         origin_x, origin_y, width, height = values
-    return {"origin_x": origin_x, "origin_y": origin_y, "x": width, "y": height}
+    return {"origin_x": origin_x, "origin_y": origin_y, "x": width, "y": height,
+            "dash": math.hypot(width, height) / math.sqrt(2)}
 
 
 def _parse_declarations(text):
@@ -163,7 +164,7 @@ def _paint_properties(element, inherited, class_styles):
     return properties
 
 
-def _stroke_dash_pattern(value):
+def _stroke_dash_pattern(value, unit_context=None):
     if value.strip().lower() == "none":
         return None
     text = value.strip()
@@ -173,7 +174,8 @@ def _stroke_dash_pattern(value):
     parts = re.split(r"[\s,]+", text)
     if not 1 <= len(parts) <= 16:
         raise ValueError("SVG dash array must contain 1 to 16 values")
-    values = [length(part) for part in parts]
+    percent_base = unit_context["dash"] if unit_context is not None else None
+    values = [length(part, percent_base) for part in parts]
     if any(not 1e-6 <= item <= 1000 for item in values):
         raise ValueError("SVG dash lengths must be greater than 0 and at most 1000")
     if sum(values) > 4000:
@@ -183,8 +185,9 @@ def _stroke_dash_pattern(value):
     return tuple(values)
 
 
-def _stroke_dash_offset(value):
-    offset = length(value)
+def _stroke_dash_offset(value, unit_context=None):
+    percent_base = unit_context["dash"] if unit_context is not None else None
+    offset = length(value, percent_base)
     if abs(offset) > 10000:
         raise ValueError("SVG dash offset must be between -10000 and 10000")
     return offset
@@ -466,8 +469,8 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         cap = paint.get("stroke-linecap", "butt").strip().lower()
         if cap not in ("butt", "square", "round"):
             raise ValueError("SVG line cap must be butt, square or round")
-        dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"))
-        dash_offset = _stroke_dash_offset(paint.get("stroke-dashoffset", "0"))
+        dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"), unit_context)
+        dash_offset = _stroke_dash_offset(paint.get("stroke-dashoffset", "0"), unit_context)
         contours = _line_stroke_contours(x1, y1, x2, y2, stroke_width, cap,
                                          dash_pattern, dash_offset)
         transform = " ".join(value for value in

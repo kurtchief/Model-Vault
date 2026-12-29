@@ -3380,7 +3380,10 @@ def test_svg_line_caps_use_bounded_attributes_and_class_css(tmp_path):
 
 
 def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
-    from meshory.svg_extrude import read_polygons
+    import math
+    from xml.etree import ElementTree
+    from meshory.svg_extrude import (_stroke_dash_offset, _stroke_dash_pattern,
+                                    _unit_context, read_polygons)
 
     source = tmp_path / "line-dashes.svg"
     source.write_text(
@@ -3425,13 +3428,33 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
     assert [bounds(polygon) for polygon in negative_offset] == [
         (1, -1, 5, 1), (7, -1, 11, 1)]
 
+    viewport = _unit_context(ElementTree.fromstring('<svg viewBox="0 0 24 10"/>'))
+    normalized_diagonal = math.hypot(24, 10) / math.sqrt(2)
+    assert _stroke_dash_pattern("10% 5%", viewport) == pytest.approx(
+        (normalized_diagonal * 0.1, normalized_diagonal * 0.05))
+    assert _stroke_dash_offset("-10%", viewport) == pytest.approx(-normalized_diagonal * 0.1)
+
+    source.write_text(
+        '<svg viewBox="0 0 10 10"><style>.dash { stroke: black; stroke-width: 2; '
+        'stroke-dasharray: 40% 20%; stroke-dashoffset: 10%; }</style>'
+        '<line class="dash" x2="12"/></svg>', encoding="utf-8")
+    assert [bounds(polygon) for polygon in read_polygons(source)] == [
+        (0, -1, 3, 1), (5, -1, 9, 1), (11, -1, 12, 1)]
+
+    source.write_text(
+        '<svg viewBox="0 0 10 10"><line x2="12" stroke="black" stroke-width="2" '
+        'stroke-dasharray="40%,20%" style="stroke-dashoffset: -10%"/></svg>',
+        encoding="utf-8")
+    assert [bounds(polygon) for polygon in read_polygons(source)] == [
+        (1, -1, 5, 1), (7, -1, 11, 1)]
+
     source.write_text(
         '<svg><line x2="12" stroke="black" stroke-dasharray="none" '
         'stroke-dashoffset="10000"/></svg>', encoding="utf-8")
     assert len(read_polygons(source)) == 1
 
     invalid_arrays = (
-        "0 2", "-1 2", "1,,2", "10%", "1001",
+        "0 2", "-1 2", "1,,2", "1001%", "1001",
         "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
     )
     for dash_array in invalid_arrays:
@@ -3440,12 +3463,17 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
             encoding="utf-8")
         with pytest.raises(ValueError):
             read_polygons(source)
-    for dash_offset in ("10001", "-10001", "10%", "2px 3px"):
+    for dash_offset in ("10001", "-10001", "2px 3px"):
         source.write_text(
             f'<svg><line x2="12" stroke="black" stroke-dasharray="4 2" '
             f'stroke-dashoffset="{dash_offset}"/></svg>', encoding="utf-8")
         with pytest.raises(ValueError):
             read_polygons(source)
+    source.write_text(
+        '<svg viewBox="0 0 1000 1000"><line x2="12" stroke="black" '
+        'stroke-dasharray="4 2" stroke-dashoffset="1001%"/></svg>', encoding="utf-8")
+    with pytest.raises(ValueError, match="between -10000 and 10000"):
+        read_polygons(source)
     source.write_text(
         '<svg><line x2="100" stroke="black" stroke-dasharray="1 1"/></svg>',
         encoding="utf-8")
@@ -3465,7 +3493,7 @@ def test_svg_line_dash_patterns_are_bounded_and_exportable(tmp_path):
         read_polygons(source)
 
     valid_svg = ('<svg viewBox="0 0 24 10"><line x1="1" y1="5" x2="19" y2="5" '
-                 'stroke="black" stroke-width="2" stroke-dasharray="4 4" '
+                 'stroke="black" stroke-width="2" stroke-dasharray="15% 15%" '
                  'stroke-linecap="round"/></svg>')
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, valid_svg.encode())
