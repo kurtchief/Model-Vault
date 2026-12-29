@@ -5158,3 +5158,8 @@ generated or untracked artifacts are included. The latest hosted runs for
 published head `57bfce2` are Windows validation #315 and Dependency audit #310;
 both were in progress when checked. The local code and progress checkpoint are
 ready for the next reviewed publication.
+
+The operator labels are held in the same exported immutable list used by the
+visual selector. The workflow-editor test asserts all five operator/label
+pairs, including both inclusive comparisons; the focused 12-test selection
+passed again after this coverage change.

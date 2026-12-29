@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {addWorkflowStep,parseWorkflowSteps,removeWorkflowStep,parseRecipeDocument} from './WorkflowEditor';
+import {addWorkflowStep,parseWorkflowSteps,removeWorkflowStep,parseRecipeDocument,WORKFLOW_CONDITION_OPERATORS} from './WorkflowEditor';
 
 describe('mesh workflow editing',()=>{
  it('imports versioned recipe documents with validated steps',()=>{
@@ -98,6 +98,13 @@ describe('mesh workflow editing',()=>{
   expect(parseWorkflowSteps(JSON.stringify(removed))).toEqual(removed);
  });
  it('requires earlier analysis for conditions and protects referenced nodes',()=>{
+  expect(WORKFLOW_CONDITION_OPERATORS).toEqual([
+   {value:'gt',label:'Greater than'},
+   {value:'gte',label:'Greater than or equal to'},
+   {value:'lt',label:'Less than'},
+   {value:'lte',label:'Less than or equal to'},
+   {value:'eq',label:'Equal to'},
+  ]);
   const steps=parseWorkflowSteps(JSON.stringify([{id:'measure',operation:'analyze_stl'},
    {id:'move',operation:'transform_stl',condition:{step:'measure',metric:'triangles',operator:'gt',value:10}}]));
   expect(steps[1].condition?.step).toBe('measure');

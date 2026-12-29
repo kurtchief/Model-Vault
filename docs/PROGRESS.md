@@ -22,7 +22,8 @@
   metrics; the visual comparison selector exposes all five operators.
 - **Latest validation:** conditional workflow comparison selection passed 1/1
   (216 deselected, 5.59s); `npm test -- --run src/WorkflowEditor.test.ts` passed
-  12/12. Boolean rerun passed 2/2 (215 deselected, 6.70s), Studio workspace
+  12/12, including an assertion for all five visual comparison labels. Boolean
+  rerun passed 2/2 (215 deselected, 6.70s), Studio workspace
   passed 29/29, `cargo check --locked --manifest-path src-tauri/Cargo.toml
   --lib`, Rust formatting and `npm run build` passed. The frontend build emitted existing
   OCCT externalization and chunk-size warnings. No full Studio suite ran.
