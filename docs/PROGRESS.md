@@ -3,10 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin are synchronized at `931376d`, T26's circular-base report
-  increment; PR #1 is current at that head, open, draft and unmerged. Hosted
-  JavaScript/frontend/studio-service/backend/Rust checks in runs 52446289368
-  and 52446289435 are queued. T26 is protected by
+  T23 source commit `358d60d` is published and origin currently matches it;
+  PR #1 is updated at that head, open, draft and unmerged. Hosted JavaScript,
+  frontend, studio-service, backend and Rust checks in runs 52450017251 and
+  52450017187 are in progress. T23 is protected by
+  refs/codex/recovery-stageb-t23-exact-glb-dedup. T26 is protected by
   refs/codex/recovery-stageb-t26-circular-base-report. T22 source 2de4ff1 and
   documentation checkpoint f2b4fbf are published; its earlier Windows and
   dependency checks 52440671074/52440671087 passed for b2b6961. T20/T25 source
@@ -45,9 +46,11 @@
   vertex attributes and expanded triangle coordinates remain exact, vertices
   with equal positions but different normals stay separate, unsupported and
   malformed ZIP members fail independently, and the original source artifact
-  remains unchanged. No commit or publication has been made for this increment.
-- **Current task:** Finish T23's docs/register review, protected commit and
-  synchronization. Its opt-in geometry path covers only bounded static,
+  remains unchanged. Commit `358d60d` was pushed as a fast-forward from
+  `d3eabdb`; the existing draft PR #1 was updated. X12 CSS/relative-unit and
+  extrusion regressions passed 3/3. Hosted validation is in progress.
+- **Current task:** T23's local increment and sync review are complete. Its
+  opt-in geometry path covers only bounded static,
   untextured GLB triangle meshes and reports zero visual error. Lossy
   simplification, visual-tolerance controls, broader GLB interoperability and
   hosted validation remain open. The recovered X12 relative-unit and restricted
@@ -71,9 +74,8 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** after T23 publication, continue with the next feasible P1
-  partial mesh workflow and shared engine; monitor hosted checks for each source
-  head.
+- **Next tasks:** continue with the next feasible P1 partial mesh workflow and
+  shared engine; monitor hosted checks for each source head.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is
@@ -89,7 +91,8 @@
   refs/codex/recovery-stageb-x10-multibore. Docs checkpoints are protected at
   refs/codex/recovery-stageb-x10-progress and
   refs/codex/recovery-stageb-x10-sync-review. T24 is protected at
-  refs/codex/recovery-stageb-t24-cross-format. Existing X12, X14 and font
+  refs/codex/recovery-stageb-t24-cross-format. T23 is protected at
+  refs/codex/recovery-stageb-t23-exact-glb-dedup. Existing X12, X14 and font
   recovery refs remain intact.
 - **Blockers:** no provisioned TripoSR weights/worker inference or representative
   slicer/physical acceptance evidence is available here. X10 STEP conversion

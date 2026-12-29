@@ -3403,3 +3403,62 @@ scan found no matches. The commit was pushed as a fast-forward to
 `codex/meshory-development` and PR #1 was updated; it remains open, draft and
 unmerged. Hosted JavaScript, frontend, studio-service, backend and Rust checks
 for `931376d` are queued in runs `52446289368` and `52446289435`.
+
+## T23 exact GLB vertex deduplication — 2026-12-29
+
+Source commit `358d60d33c8104a1764819cf727bda6ec771c479` adds opt-in,
+lossless exact vertex deduplication for the bounded static/untextured GLB
+triangle subset. It remaps triangle indices, reports the exact byte and vertex
+counts with `visual_error: 0`, preserves source artifacts, and isolates
+unsupported or malformed ZIP members. Lossy simplification, visual-tolerance
+settings, animation/skinning/texture support and broad GLB interoperability
+remain out of scope for this increment.
+
+Focused validation passed:
+
+- From `studio-service`, `.\.venv\Scripts\python.exe -m pytest -q
+  tests/test_service.py -k glb_batch --basetemp
+  ..\.pytest-tmp\t23-glb-dedup-final`: 6 passed, 166 deselected.
+- The fixture proves every emitted vertex attribute and expanded triangle are
+  byte/value exact, equal-position vertices with different normals remain
+  distinct, animation and malformed-node members fail independently, and the
+  uploaded source archive remains unchanged.
+- The recovered X12 relative-unit, CSS-class and extrusion selection passed
+  3/3 (169 deselected).
+- `npm test -- --run src/StudioWorkspace.test.tsx`: 20/20 passed.
+- `npm run build`: passed with the existing OCCT browser-externalization and
+  large-chunk warnings. `npm run check:ipc` passed (179 commands, 152 literal
+  frontend commands, 214 literal payloads, 26 typed-helper payloads, no
+  dynamic calls). Cargo formatting passed and the targeted segmentation
+  `EditOptions` Rust test passed 1/1.
+- `git diff --check` and staged `git diff --cached --check` passed.
+
+The source commit is protected by
+`refs/codex/recovery-stageb-t23-exact-glb-dedup`. Before publication, a fresh
+fetch found no remote-only commits and exactly one outgoing commit over
+`d3eabdb`. The outgoing file inventory was exactly:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/PROGRESS.md
+docs/STAGE-B-COMPLETION.md
+docs/studio-api.md
+src-tauri/src/studio.rs
+src/StudioWorkspace.test.tsx
+src/StudioWorkspace.tsx
+studio-service/meshory/api.py
+studio-service/meshory/glb_batch.py
+studio-service/meshory/glb_geometry.py
+studio-service/meshory/queue.py
+studio-service/tests/test_service.py
+```
+
+The outgoing credential, private-key, private-path, private-IP and email scan
+found zero matches. Commit `358d60d` was pushed as a fast-forward from
+`d3eabdb` to `codex/meshory-development`. PR #1 was updated at that source
+head and remains open, draft and unmerged. Hosted JavaScript, frontend,
+studio-service, backend and Rust checks were in progress in runs
+`52450017251` and `52450017187` at the last query. User-owned untracked
+`artifacts/` and `.pytest-tmp/` were preserved and excluded from the outgoing
+inventory.
