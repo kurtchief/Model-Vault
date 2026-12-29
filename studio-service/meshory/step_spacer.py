@@ -380,6 +380,11 @@ def _inspect_non_circular_step_openings(solid, bounds, center_x, center_y,
     if any(len(profile) != hole_count for profile in end_profiles):
         return None
     reference = sorted(sections[0], key=lambda signature: (signature[0], signature[1]))
+    for end_profile in end_profiles:
+        matched_end = _match_section_holes(reference, end_profile)
+        if matched_end is None or any(reference[index][6] != matched_end[index][6]
+                                      for index in range(hole_count)):
+            return None
     matched_sections = [reference]
     for section in sections[1:]:
         matched = _match_section_holes(reference, section)

@@ -1014,3 +1014,13 @@ implementation covers tilted profile geometry, declared device width/thickness
 clearance, centered cable-notch output, closed topology, unchanged dimensions,
 STL/3MF, legacy recipes, rejected bounds and cancellation. Physical device,
 connector, stability and slicer acceptance remain external and unclaimed.
+
+## X10 near-end opening type consistency — 2026-12-29
+
+The non-circular/mixed-section analyzer now matches both near-end opening
+contours against interior sections and requires stable opening types at each
+end, in addition to count and five-section shape checks. Validation rerun:
+`studio-service/.venv/Scripts/python.exe -m pytest -q tests/test_service.py -k
+"spacer" --basetemp=.pytest-x10-end-shape-check` passed 18/18 (193 deselected,
+31.34s). This remains tessellation-based shape evidence and does not certify
+nominal or physical fit.

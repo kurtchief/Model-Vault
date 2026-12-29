@@ -4934,3 +4934,9 @@ token patterns. PR #1 remains open, draft and unmerged, and its body was
 refreshed for `2cfe333`. GitHub returned no push workflow runs and zero
 reported status checks for the published head; hosted validation is unverified.
 No generated pytest output, `artifacts/`, or other user artifacts were staged.
+
+## X10 near-end shape consistency — 2026-12-29
+
+Section analysis now matches opening contours at both near-end sections to the
+interior set and rejects opening-type changes. Focused X10 tests passed 18/18
+(193 deselected, 31.34s). No circular or physical fit claim is added.
