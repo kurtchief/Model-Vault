@@ -3,12 +3,17 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local implementation commit 793b95438b2dc0727af5b9174959fe4216787ab8 is
-  protected by `refs/codex/recovery-stageb-multiline-fonts` and one commit
-  ahead of published e68aef8. Documentation checkpoint is pending. PR #1
-  remains open, draft and unmerged at e68aef8; all five hosted checks passed
-  there. The earlier GitHub create_blob denial was not retried. User artifacts/
-  and all existing pytest directories remain untouched and unstaged.
+  Published checkpoint 6591444e63479678da1b5cf8b05d9a8f4ef69ebe is protected
+  by `refs/codex/recovery-stageb-multiline-fonts`; the current P21 increment
+  is locally validated and uncommitted. Local branch and cached
+  origin/codex/meshory-development both point to 6591444. A fresh remote query
+  could not resolve github.com, so live sync is unverified. PR #1 remains open,
+  draft and unmerged at the last confirmed head 6591444. On that head, four
+  hosted checks passed and the Studio service check failed on a stale assertion
+  expecting the pre-multiline 24-character schema limit; the assertion is now
+  corrected and the full local suite passes. The earlier GitHub create_blob
+  denial was not retried. User artifacts/ and all existing pytest directories
+  are preserved; test output directories remain unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -20,24 +25,29 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** complete Studio service suite passed 189/189 in
-  419.13s. Six focused font tests passed; JavaScript 174/174; frontend build
-  passed with existing OCCT externalization and chunk-size warnings; the
-  native licensed-font recipe test passed 1/1 (242 filtered). Cargo fmt check,
-  Python compileall and git diff --check passed.
-- **Latest increment:** X03, X04 and T28 now compose up to four centered lines
-  using the selected licensed font, with 1–24 supported characters per line.
-  The shared mask fits the full block to the requested dimensions, rejects
-  empty/unsupported/overlong lines, and reports line count with font/license
-  provenance. Native Tauri validation and the UI accept the same bounded
-  format. No font assets or new dependencies were added.
-- **Current task:** checkpoint and publish the multiline font increment, then
-  advance remaining partial templates, starting with P21, X08 and X10 after
-  dependency review. X14 phone-stand software is automated-validation
-  complete; physical fit and stability remain external.
+- **Latest validation:** complete Studio service suite `299 passed` in
+  467.80s using `-m pytest -q studio-service/tests --basetemp
+  studio-service/.pytest-all-modules-multiline`; focused P21 cases passed
+  4/4. JavaScript passed 174/174; frontend build passed with existing OCCT
+  externalization and chunk-size warnings; targeted native font/P21 recipe test
+  passed 1/1 (242 filtered). Cargo fmt check, Python compileall and git
+  diff --check passed.
+- **Latest increment:** P21 accepts up to four centered licensed-font label
+  lines with the same 1–24 supported characters per line used by X03, X04 and
+  T28. Both raised and recessed compositions share the multiline mask, report
+  line-count and font/license provenance, and reject blank or overlong blocks.
+  The UI uses a four-row text area; the Tauri typed recipe enforces the same
+  character set. The full service suite also covers and fixes the hosted
+  X04 schema assertion that still expected 24 total characters. No assets or
+  dependencies were added.
+- **Current task:** commit and checkpoint the validated P21 change, then
+  continue with X10's remaining import/interoperability gap and other partial
+  workflows according to shared-engine dependencies. X14 phone-stand software
+  is automated-validation complete; physical fit and stability remain external.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
-  STEP conversion and physical fit remain open. Windows installer,
+  STEP conversion and physical fit remain open. A fresh GitHub fetch/remote
+  query currently fails because github.com cannot be resolved. Windows installer,
   network-share, reparse-point, signing and low-space acceptance remain
   external gates. No user decision blocks local software work.
 

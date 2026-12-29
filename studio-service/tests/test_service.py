@@ -5356,7 +5356,7 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
         for style in ("raised", "recessed"):
             recipe = {"shape":"dice_tray", "width":100, "depth":80, "height":16,
                       "floor_mm":2, "wall_mm":2, "compartments_x":1,
-                      "compartments_y":1, "theme":"rune", "text":"A7",
+                      "compartments_y":1, "theme":"rune", "text":"RULE\nKEEPER",
                       "font":"ibm_plex_sans_medium",
                       "text_height":0.8, "text_style":style}
             response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
@@ -5368,7 +5368,8 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
             assert fit["theme_geometry"]["feature_count"] > 0
             assert 0 < fit["theme_geometry"]["relief_depth_mm"] <= 0.35
             overlay = job["result"]["text_overlay"]
-            assert overlay["text"] == "A7" and overlay["font_id"] == "ibm_plex_sans_medium"
+            assert overlay["text"] == "RULE\nKEEPER" and overlay["font_id"] == "ibm_plex_sans_medium"
+            assert overlay["text_line_count"] == 2
             assert overlay["font_license"] == "SIL Open Font License 1.1"
             assert overlay["manifold_union" if style == "raised" else "manifold_difference"]
             assert client.get("/v1/artifacts/" + job["result"]["sha256"],
@@ -5380,6 +5381,10 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
             {"shape":"dice_tray", "text":"", "compartments_x":1, "compartments_y":1},
             {"shape":"dice_tray", "text":"A7", "compartments_x":1, "compartments_y":1,
              "text_style":"recessed", "floor_mm":1.2, "text_height":0.8},
+            {"shape":"dice_tray", "text":"RULE\n\nKEEPER", "compartments_x":1,
+             "compartments_y":1},
+            {"shape":"dice_tray", "text":"ONE\nTWO\nTHREE\nFOUR\nFIVE",
+             "compartments_x":1, "compartments_y":1},
             {"shape":"dice_tray", "theme":"unsupported"},
         ]
         for recipe in invalid:

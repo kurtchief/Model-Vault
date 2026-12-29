@@ -9,13 +9,13 @@ from .mesh import Cancelled
 
 def add_text_overlay(body_triangles, text, width_mm, depth_mm, z_mm,
                      height_mm, center_x_mm, center_y_mm, cancelled, progress,
-                     font_id="aileron_regular"):
+                     font_id="aileron_regular", multiline=False):
     """Union raised bundled-font text into a generated closed primitive."""
     if cancelled():
         raise Cancelled()
     info = font_info(font_id)
     mask = render_text_mask(text, width_mm, depth_mm, max_dimension=96,
-                            font_id=font_id)
+                            font_id=font_id, multiline=multiline)
     overlay = list(relief_triangles(mask, {
         "resolution": mask.width,
         "max_rows": mask.height,
@@ -39,7 +39,7 @@ def add_text_overlay(body_triangles, text, width_mm, depth_mm, z_mm,
     result = union_closed_meshes((from_triangles(body_triangles), from_triangles(shifted)))
     if cancelled():
         raise Cancelled()
-    return list(to_triangles(result)), {
+    report = {
         "text": text,
         "font": info["family"],
         "font_id": font_id,
@@ -48,17 +48,20 @@ def add_text_overlay(body_triangles, text, width_mm, depth_mm, z_mm,
         "manifold_union": True,
         "volume_mm3": float(result.volume()),
     }
+    if multiline:
+        report["text_line_count"] = len(text.split("\n"))
+    return list(to_triangles(result)), report
 
 
 def subtract_text_cut(body_triangles, text, width_mm, depth_mm, surface_z_mm,
                       cut_depth_mm, center_x_mm, center_y_mm, cancelled, progress,
-                      font_id="aileron_regular"):
+                      font_id="aileron_regular", multiline=False):
     """Cut bounded bundled-font lettering into a closed solid surface."""
     if cancelled():
         raise Cancelled()
     info = font_info(font_id)
     mask = render_text_mask(text, width_mm, depth_mm, max_dimension=96,
-                            font_id=font_id)
+                            font_id=font_id, multiline=multiline)
     cutter = list(relief_triangles(mask, {
         "resolution": mask.width,
         "max_rows": mask.height,
@@ -83,7 +86,7 @@ def subtract_text_cut(body_triangles, text, width_mm, depth_mm, surface_z_mm,
                                    (from_triangles(moved),))
     if cancelled():
         raise Cancelled()
-    return list(to_triangles(solid)), {
+    report = {
         "text": text,
         "font": info["family"],
         "font_id": font_id,
@@ -92,3 +95,6 @@ def subtract_text_cut(body_triangles, text, width_mm, depth_mm, surface_z_mm,
         "manifold_difference": True,
         "volume_mm3": float(solid.volume()),
     }
+    if multiline:
+        report["text_line_count"] = len(text.split("\n"))
+    return list(to_triangles(solid)), report

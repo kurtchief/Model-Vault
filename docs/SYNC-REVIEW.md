@@ -1,5 +1,45 @@
 # GitHub synchronization review
 
+## Stage B P21 multiline licensed-font labels — 2026-12-29
+
+P21's optional raised and recessed tray label now accepts up to four centered
+lines through the shared bundled-font mask. The same selected font, glyph
+validation, line bounds and line-count/font/license provenance used by X03,
+X04 and T28 apply to P21. Tauri typed recipe validation and the print UI expose
+the same four-line limit. Existing blank-line, five-line and per-line length
+rejections remain enforced. P21 stays partially implemented because
+prompt-driven sculpted exterior themes and representative slicer/physical
+acceptance remain open.
+
+Outgoing tracked source/register inventory: `studio-service/meshory/print_primitives.py`,
+`studio-service/meshory/text_overlay.py`, `studio-service/tests/test_service.py`,
+`studio-service/tests/test_multicolor_sign.py`, `src-tauri/src/studio.rs`,
+`src/StudioWorkspace.tsx`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/TEMPLATE-CATALOG.md`, and
+`docs/STAGE-B-COMPLETION.md`. The checkpoint also updates `docs/PROGRESS.md`
+and this review. Untracked `artifacts/`, `.pytest-tmp/`, and all pre-existing
+pytest output directories remain unstaged and untouched.
+
+Validation passed: the full service test directory passed 299/299 in 467.80s
+with `studio-service\.venv\Scripts\python.exe -m pytest -q
+studio-service/tests --basetemp studio-service/.pytest-all-modules-multiline`;
+focused P21 cases passed 4/4; full Vitest passed 174/174; the frontend build
+passed with existing OCCT externalization and large-chunk warnings; the
+focused Rust licensed-font/P21 recipe test passed 1 with 242 filtered; Cargo
+format check, Python compileall and `git diff --check` passed. Hosted Studio
+service CI for previously published head `6591444` exposed one stale X04
+schema assertion (`maxLength == 24` rather than the new multiline maximum 99);
+the assertion is updated and the complete local service suite passes. The
+other four hosted checks on that head passed. No real inference, slicer or
+physical acceptance is claimed.
+
+Current local base is `6591444e63479678da1b5cf8b05d9a8f4ef69ebe`, protected by
+`refs/codex/recovery-stageb-multiline-fonts`. A fresh `git ls-remote` attempt
+failed because github.com could not be resolved; cached origin and local refs
+both still point to 6591444, so live remote sync must be confirmed before
+publication. The prior `create_blob` denial was not retried. No user data or
+generated artifacts were staged.
+
 ## Stage B T54 mirrored hand stamp — 2026-12-28
 
 T54 now builds a horizontally mirrored stamp impression from bounded SVG or

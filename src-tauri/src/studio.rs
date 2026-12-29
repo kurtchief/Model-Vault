@@ -1152,9 +1152,7 @@ impl PrintRecipe {
                     font == "aileron_regular" && text_height == 0.8 && text_style == "raised"
                 } else {
                     valid_font_id(&font)
-                        && text
-                            .as_deref()
-                            .is_some_and(|value| valid_text_characters(value, 24))
+                        && text.as_deref().is_some_and(valid_multiline_text_characters)
                         && range(text_height, 0.4, 1.5)
                         && matches!(text_style.as_str(), "raised" | "recessed")
                         && compartments_x == 1
@@ -3670,6 +3668,9 @@ mod tests {
             json!({"shape":"multicolor_sign","text":"Γειά\nПривет","width":80,
                 "depth":24,"base":2,"relief":1,"base_color":"#25324A",
                 "text_color":"#F3C969","font":"ibm_plex_sans_bold"}),
+            json!({"shape":"dice_tray","width":100,"depth":80,"height":16,
+                "floor_mm":2,"wall_mm":2,"compartments_x":1,"compartments_y":1,
+                "text":"RULE\nKEEPER","font":"ibm_plex_sans_medium"}),
             json!({"shape":"coaster","text":"Γειά","font":"ibm_plex_sans_medium",
                 "diameter":100,"height":4,"rim_height":1.2,"rim_width":2.5}),
             json!({"shape":"keychain","text":"Привет","font":"ibm_plex_sans_regular",
@@ -3684,6 +3685,7 @@ mod tests {
             "ibm_plex_sans_regular",
             "ibm_plex_sans_bold",
             "ibm_plex_sans_medium",
+            "ibm_plex_sans_medium",
             "ibm_plex_sans_regular",
             "ibm_plex_sans_semibold",
         ];
@@ -3691,6 +3693,7 @@ mod tests {
             "nameplate",
             "text_3d",
             "multicolor_sign",
+            "dice_tray",
             "coaster",
             "keychain",
             "trophy",

@@ -41,7 +41,7 @@ def test_multicolor_sign_exports_closed_two_material_3mf(tmp_path):
         templates = client.get("/v1/templates", headers=AUTH).json()["print_templates"]
         template = next(item for item in templates if item["id"] == "X04")
         assert template["editor"] == "multicolor_sign"
-        assert template["parameter_schema"]["properties"]["text"]["maxLength"] == 24
+        assert template["parameter_schema"]["properties"]["text"]["maxLength"] == 99
         assert client.post("/v1/print/primitives", headers=AUTH, json=recipe).status_code == 422
 
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
@@ -81,6 +81,10 @@ def test_multicolor_sign_rejects_invalid_palette_and_bounds():
     for changes in ({"text": "---"}, {"text_color": "#25324a"}, {"width": 29.9}, {"depth": 150.1}):
         with pytest.raises(ValueError):
             MulticolorSign.model_validate({**valid, **changes})
+    for text in ("ONE\n\nTHREE", "ONE\nTWO\nTHREE\nFOUR\nFIVE", "x" * 25):
+        with pytest.raises(ValueError):
+            MulticolorSign.model_validate({**valid, "text": text})
+    assert MulticolorSign.model_validate({**valid, "text": "MESH\nORY"})
 
 
 def test_multicolor_sign_cancellation_does_not_publish_output(tmp_path):

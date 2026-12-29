@@ -201,7 +201,8 @@ class DiceTray(BaseModel):
     compartments_x: Annotated[int, Field(ge=1, le=4)] = 2
     compartments_y: Annotated[int, Field(ge=1, le=4)] = 2
     theme: Literal["plain", "brick", "rune", "panel"] = "plain"
-    text: Annotated[str, Field(min_length=1, max_length=24, pattern=TEXT_PATTERN)] | None = None
+    text: Annotated[str, Field(min_length=1, max_length=MULTILINE_TEXT_MAX_LENGTH,
+                               pattern=MULTILINE_TEXT_PATTERN)] | None = None
     font: FontId = "aileron_regular"
     text_height: Annotated[float, Field(ge=0.4, le=1.5)] = 0.8
     text_style: Literal["raised", "recessed"] = "raised"
@@ -222,7 +223,7 @@ class DiceTray(BaseModel):
                     or cell_width < 28 or cell_depth < 24
                     or (self.text_style == "recessed" and self.floor_mm - self.text_height < 0.8)):
                 raise ValueError("Dice tray labels require one spacious compartment and at least 0.8 mm floor")
-            validate_font_text(self.text, self.font)
+            validate_font_text(self.text, self.font, multiline=True)
         return self
 
 
@@ -561,7 +562,8 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
         triangles, text_report = overlay(
             triangles, recipe["text"], text_width, text_depth, recipe["floor_mm"],
             recipe["text_height"], 0, 0, cancelled,
-            lambda value: progress(0.2 + 0.2 * value), recipe["font"])
+            lambda value: progress(0.2 + 0.2 * value), recipe["font"],
+            multiline=True)
     created = False
     try:
         with destination.open("xb") as output:
