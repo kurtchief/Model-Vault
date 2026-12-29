@@ -3711,3 +3711,43 @@ Commit `dcd2b3a` contains this increment and is protected by
 `refs/codex/recovery-stageb-p21-themed-walls`. The outgoing inventory above
 matches the committed change and the working diff was checked for whitespace
 errors before commit.
+
+## Stage B X12 bounded SVG line caps and stroke CSS — 2026-12-29
+
+X12/T27 line elements now resolve bounded `stroke`, `stroke-width` and
+`stroke-linecap` from SVG attributes, inline style declarations or simple
+local class rules. Butt-capped strokes remain the default; square caps extend
+by half the stroke width and round caps use a bounded contour. The values
+inherit through supported root and group styles, while stroke styling on
+filled shapes and text remains rejected. Unsupported declarations, duplicate
+inline paint properties, invalid cap names, absent/none stroke, zero-length
+lines and widths outside `(0, 500]` still fail closed. Dash patterns and joins
+remain unsupported.
+
+Validation: `.venv\Scripts\python.exe -m pytest -q tests\test_service.py -k
+svg` passed 22 tests with 159 deselected. The new test checks exact bounds for
+all three caps, direct attributes, inline CSS and class CSS, plus rejection of
+invalid caps, duplicate properties, unsupported dashes and CSS stroke on a
+polygon. The integration case exports a round-cap line as a closed manifold.
+Python compileall and `git diff --check` passed. The full Studio service suite
+was not rerun for this increment.
+
+Candidate outgoing files:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/STAGE-B-COMPLETION.md
+docs/TEMPLATE-CATALOG.md
+studio-service/meshory/svg_extrude.py
+studio-service/tests/test_service.py
+```
+
+Commit `7ff9bfd` contains the source and register changes and is protected by
+`refs/codex/recovery-stageb-x12-line-css`. A fresh fetch found no remote-only
+commits; the reviewed commit was pushed fast-forward from `2e941da` to
+`7ff9bfd`. The commit inventory contains no credential markers, private data,
+user library files or generated output. PR #1's draft body was refreshed at
+`7ff9bfd`. Windows validation and dependency audit for predecessor `2e941da`
+passed; hosted checks for `7ff9bfd` had not appeared when recorded. Untracked
+user `artifacts/` and `.pytest-tmp/` were not staged or modified.

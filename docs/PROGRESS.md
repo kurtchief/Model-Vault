@@ -3,13 +3,15 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. Local HEAD `dcd2b3a` contains validated P21 exterior-theme support;
-  cached remote remains `40f9189` pending final fetch and publication. PR #1
-  currently reflects `40f9189` and remains open, draft and unmerged.
+  1.2.0. Local and origin HEAD are synchronized at `7ff9bfd`, which adds
+  bounded SVG line-cap handling and restricted stroke CSS. PR #1 reflects
+  `7ff9bfd` and remains open, draft and unmerged.
   P21 gallery correction at `d2fb295` passed Windows validation run
   `52458106586` and dependency audit run `52458106464`. Windows validation
   `52459877064` and dependency audit `52459877066` for `19d91b4` passed. The
-  prior GitHub `create_blob` denial remains in force and will not be retried.
+  predecessor `2e941da` passed Windows validation `52466654059` and dependency
+  audit `52466654063`; checks for `7ff9bfd` have not yet appeared. The prior
+  GitHub `create_blob` denial remains in force and will not be retried.
   Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
@@ -22,15 +24,16 @@
   60-tool register is 45 not started, 14 partial, 1 automated. Shared engines
   are 2 not started, 12 partial and 1 automated. Functional estimates remain
   about 26% for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** P21 service selection passed 4/4, covering plain,
+- **Latest validation:** the X12 SVG selection passed 22/22 (159 deselected),
+  including CSS class line caps, cap-specific bounds, closed-manifold output
+  and rejection cases; Python compileall and `git diff --check` passed. P21
+  service selection passed 4/4, covering plain,
   brick, rune and panel themes, stable bounds, closed geometry and theme-label
   coexistence; StudioWorkspace passed 21/21; the Rust suite passed 234 tests
   with 8 ignored and no failures. `cargo fmt --check --manifest-path
-  src-tauri/Cargo.toml`, `npm run check:ipc` and `npm run build` passed. X12's
-  SVG selection passed 21/21 and compileall passed; the full Studio service
-  suite passed 289/289 after initial text integration. Windows validation run
-  `52464057021` and dependency audit run `52464057001` for published head
-  `40f9189` passed.
+  src-tauri/Cargo.toml`, `npm run check:ipc` and `npm run build` passed. The
+  full Studio service suite last passed 289/289 after initial X12 text
+  integration; it was not rerun for the line-cap increment.
   P21 gallery regression and earlier P21 tray tests passed. A focused audit
   run for X03 fonts, X14 phone stands,
   P11 lithophanes, X07 layered relief and X13 multicolor logos passed 23 tests
@@ -41,15 +44,21 @@
   (158 deselected) and Python compileall passed. The direct new test compares
   line, quadratic, cubic and arc geometry and rejects cumulative coordinates
   beyond parser bounds.
-- **Latest increment:** P21 now supports plain, brick-groove, rune-mark and
+- **Latest increment:** X12 now supports butt, square and round line caps and
+  restricted `stroke`, `stroke-width` and `stroke-linecap` properties on SVG
+  line elements through direct attributes, inline CSS and local class rules.
+  Unsupported declarations, duplicate inline values and stroke styling on
+  non-line shapes still reject. Commit `7ff9bfd` is published and protected by
+  `refs/codex/recovery-stageb-x12-line-css`.
+- **Recent P21 increment:** P21 now supports plain, brick-groove, rune-mark and
   inset-panel exterior wall themes. The shallow relief is bounded to preserve
   the tray's external dimensions and minimum wall material; result metadata
   reports the selected style, feature count and depth. All three decorated
   meshes passed manifold/bounds checks, and rune relief works with either
   raised or recessed licensed-font labels. P21 remains partial because
   prompt-driven sculpted themes and external slicer/physical acceptance remain.
-  Commit `dcd2b3a` is protected by
-  `refs/codex/recovery-stageb-p21-themed-walls` and awaits synchronization.
+  Commit `dcd2b3a` is published within `2e941da` and protected by
+  `refs/codex/recovery-stageb-p21-themed-walls`.
 - **Recent X12 increment:** bounded one-line SVG text now uses bundled Aileron
   Regular or IBM Plex Sans catalog weights. Raster-derived glyph contours keep
   counters and report font/license provenance. Commit `3e658fa` is published
@@ -76,10 +85,10 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** advance the next feasible P1 item after P21's deterministic
-  exterior-wall theme increment. X12 text uses licensed bundled fonts and
-  remains distinct from native font Bézier outlines; prompt-driven P21 themes
-  and external acceptance remain open.
+- **Current task:** extend the bounded X12 line styling with a validated dash
+  pattern path, then continue through remaining shared-engine and template
+  gaps. X12 native glyph outlines remain distinct from raster-derived licensed
+  text; prompt-driven P21 themes and external acceptance remain open.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
   with the next independent P1 gap; X10 STEP processing
@@ -95,8 +104,8 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** continue with the next feasible P1 partial mesh workflow and
-  shared engine; monitor hosted checks for each source head.
+- **Next tasks:** finish bounded X12 line-stroke behavior; advance the next
+  functional template/engine gap; monitor hosted checks for each source head.
 - **Cargo artifacts:** before P21 Rust validation, `src-tauri/target` measured
   11.22 GiB: debug 8.36 GiB, release 2.85 GiB and temporary output rounded
   below 0.01 GiB. After validation it measured 11.03 GiB: debug 8.18 GiB,
