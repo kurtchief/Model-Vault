@@ -3302,3 +3302,24 @@ to `codex/meshory-development` after the final fetch and review. Hosted Windows
 validation run `52440671074` and Dependency audit run `52440671087` are in
 progress for `b2b6961`. PR #1 remains open, draft and unmerged; its description
 refresh is the next sync action.
+
+## T20/T25 cross-format custom workflow repair — 2026-12-29
+
+Automation Studio now enables a single custom workflow only when the selected
+model format matches its STL/OBJ/PLY source-format control. Built-in templates
+remain STL-only. This restores the UI route to existing bounded OBJ/PLY
+conversion and workflow execution. T25 repair now has end-to-end service
+regressions for open OBJ and PLY tetrahedra: each converts to STL, caps its
+simple planar opening, passes manifold reinspection and preserves the uploaded
+source bytes. T25 remains partial for broad topology repair, other formats and
+representative slicer acceptance.
+
+Validation passed: from `studio-service`,
+`.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k
+conservative_repair_workflow --basetemp ..\.pytest-tmp\t25-format-repair`
+returned 2 passed and 162 deselected in 6.21s. `npm test -- --run
+src/StudioWorkspace.test.tsx` passed 17/17. `npm run build` passed with the
+existing OCCT externalization and large-chunk warnings. `git diff --check`
+passed. The repository venv supplied pytest; the bare `pytest` command was not
+on this shell's PATH. Outgoing inventory, credential scan, fresh fetch and
+publication will be recorded after committing the increment.

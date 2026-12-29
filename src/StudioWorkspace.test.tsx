@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -63,6 +63,13 @@ describe('Studio workspace',()=>{
  it('separates geometric crease regions from semantic segmentation claims',()=>{
   expect(segmentationSummary({parts:3,segmentation_mode:'crease_angle_regions',segmentation_angle_degrees:30})).toContain('no semantic labels');
   expect(segmentationSummary({parts:2,segmentation_mode:'shared_exact_edge'})).toContain('Edge-connected segmentation');
+ });
+ it('allows only the selected workflow source format and preserves STL-only templates',()=>{
+  expect(workflowSourceMatches(true,'OBJ','obj')).toBe(true);
+  expect(workflowSourceMatches(true,'PLY','ply')).toBe(true);
+  expect(workflowSourceMatches(true,'stl','obj')).toBe(false);
+  expect(workflowSourceMatches(false,'stl')).toBe(true);
+  expect(workflowSourceMatches(false,'obj')).toBe(false);
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

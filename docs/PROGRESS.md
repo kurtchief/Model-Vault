@@ -3,14 +3,16 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
-  T22 source commit 698b37f and sync checkpoint b2b6961 are published and
-  synchronized with origin. The current checkpoint is protected by
+  Published head 867f1e4 is synchronized with origin and PR #1 is refreshed,
+  open, draft and unmerged. T22 source commit 698b37f and sync checkpoint
+  b2b6961 are published. The T22 checkpoint is protected by
   refs/codex/recovery-stageb-t22-geometric-segmentation; fresh fetch found no
-  remote-only commits before publication. T49 implementation
-  commit c85be21 is protected by
-  refs/codex/recovery-stageb-t49-silhouette-report. PR #1 remains open, draft
-  and unmerged. Windows validation 52440671074 and dependency audit 52440671087
-  are in progress for T22 head b2b6961.
+  remote-only commits before publication. Windows validation 52440671074 and
+  dependency audit 52440671087 are in progress for source head b2b6961; no
+  additional runs were listed for latest docs-only head 867f1e4. T49
+  implementation commit c85be21 is protected by
+  refs/codex/recovery-stageb-t49-silhouette-report. T20/T25 cross-format
+  workflow improvements are being implemented locally.
   T20/T21 source commit
   e0956b3 is protected by refs/codex/recovery-stageb-t20-t21-mixed-formats;
   the documentation checkpoint is 4cc8fae. Windows validation and dependency
@@ -28,9 +30,12 @@
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
   11 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** T22 exact-edge/crease segmentation service regressions
-  passed 2/2; Rust edit-option validation passed 1/1; focused StudioWorkspace
-  tests passed 16/16. `npm run build` and `npm run check:ipc` passed (existing
+- **Latest validation:** T25 service regressions verified OBJ and PLY repair,
+  capping, manifold recheck and source preservation: 2 passed, 162 deselected
+  in 6.21s. StudioWorkspace tests passed 17/17; `npm run build` passed with
+  existing OCCT externalization and large-chunk warnings. T22 exact-edge/crease
+  segmentation service regressions passed 2/2; Rust edit-option validation
+  passed 1/1; focused StudioWorkspace tests passed 16/16. `npm run build` and `npm run check:ipc` passed (existing
   OCCT externalization and large-chunk warnings remain). Full Studio service
   suite passed 271/271 in 436.72s on a fresh workspace-local pytest temp base.
   After the final progress-pacing refinement, 10 focused simplification,
@@ -45,7 +50,12 @@
   formatting passed after the final Rust edit.
   Focused service tests cover mixed-format batch simplification, OBJ/PLY
   two-level LODs, workflow skip pass-through and the isolated X05 case.
-- **Current task:** T22 now offers exact-edge component segmentation and an
+- **Current task:** T20 custom single-workflow source selection now accepts
+  only the chosen STL/OBJ/PLY format while template workflows remain STL-only.
+  T25's existing bounded OBJ/PLY-to-STL path now has end-to-end repair tests:
+  both inputs cap a simple planar hole, produce manifold STL and preserve the
+  uploaded source. It remains partial for broader topology repair, more formats
+  and slicer acceptance. T22 offers exact-edge component segmentation and an
   opt-in 1–90° winding-corrected crease threshold for deterministic geometric
   regions. The manifest records mode/angle, per-part checksums/bounds and
   reconciled source triangle totals. Exact-edge compatibility and source
@@ -61,8 +71,9 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** refresh PR #1 with T22 evidence, then continue the next
-  feasible P1 partial mesh workflow and shared engine.
+- **Next tasks:** finish and publish the T20/T25 checkpoint, monitor hosted T22
+  checks, then continue the next feasible P1 partial mesh workflow and shared
+  engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is

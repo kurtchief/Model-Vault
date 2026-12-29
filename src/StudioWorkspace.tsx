@@ -21,6 +21,10 @@ export function segmentationSummary(result?:{parts?:number;segmentation_mode?:st
  if(result.segmentation_mode==='crease_angle_regions')return `Geometric crease regions · ${result.parts} region(s) · joined across angles up to ${result.segmentation_angle_degrees?.toFixed(1)??'—'}° · no semantic labels.`;
  return `Edge-connected segmentation · ${result.parts} part(s).`;
 }
+export function workflowSourceMatches(custom:boolean,selectedFormat?:string,expectedFormat:'stl'|'obj'|'ply'='stl'){
+ const format=selectedFormat?.toLowerCase();
+ return custom?format===expectedFormat:format==='stl';
+}
 export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
  const items=jobs as BatchJob[];
  const completed=items.filter(job=>job.status==='completed').length;
@@ -496,7 +500,7 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
  async function runWorkflow(){
-  if(!connected||!selected||!selectedIsStl)return;
+  if(!connected||!selected||!workflowSourceMatches(custom,selectedModel?.format,workflowSourceFormat))return;
   let customSteps:unknown;
   try{if(custom)customSteps=parseWorkflowSteps(steps)}catch(e){setError('Invalid workflow JSON: '+String(e));return}
   const selectedTemplate=templates.find(t=>t.id===templateId);
@@ -1162,7 +1166,7 @@ export function StudioWorkspace(){
     disabled={batchModels.length>=32&&!batchModels.includes(String(m.id))} onChange={e=>setBatchModels(old=>e.target.checked?(old.includes(String(m.id))?old:[...old,String(m.id)]):old.filter(id=>id!==String(m.id)))}/> {m.name} <small>{m.format.toUpperCase()}</small></label>)}</fieldset>
     <button disabled={!connected||!batchModels.length||busy} onClick={()=>void runBatch()}>Run batch</button></>:
    <><label>Source model<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a model</option>{models.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-    <button disabled={!connected||!selected||busy||(!custom&&!templates.length)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
+    <button disabled={!connected||!selected||busy||(!custom&&!templates.length)||!workflowSourceMatches(custom,selectedModel?.format,workflowSourceFormat)} onClick={()=>void runWorkflow()}>Run workflow</button></>}
     {custom&&connected&&<section className="panel"><h3>Saved workflow recipes</h3>
      <label>Recipe<select value={recipeId} onChange={e=>{setRecipeId(e.target.value);
       const selectedRecipe=recipes.find(r=>r.id===e.target.value);if(selectedRecipe){setRecipeName(selectedRecipe.name);setRecipeVersion(selectedRecipe.version)}}}>

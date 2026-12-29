@@ -2723,6 +2723,40 @@ def test_conservative_workflow_repair_orients_and_reports_closed_mesh(tmp_path):
         assert client.get("/v1/artifacts/" + open_source, headers=AUTH).content == open_mesh
 
 
+@pytest.mark.parametrize("source_format", ("obj", "ply"))
+def test_conservative_repair_workflow_accepts_obj_and_ply_sources(tmp_path, source_format):
+    vertices = [(0,0,0),(1,0,0),(0,1,0),(0,0,1)]
+    faces = [(0,1,2),(0,1,3),(0,3,2)]
+    original = b"open tetra".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
+        struct.pack("<12fH", 0,0,0, *(value for index in face for value in vertices[index]), 0)
+        for face in faces)
+    from meshory.mesh_convert import stl_to_obj, stl_to_ply
+    source_stl = tmp_path / "open.stl"
+    source_path = tmp_path / ("open." + source_format)
+    source_stl.write_bytes(original)
+    converter = stl_to_obj if source_format == "obj" else stl_to_ply
+    converter(source_stl, source_path, lambda _value: None, lambda: False)
+    source_bytes = source_path.read_bytes()
+
+    with TestClient(create_app(tmp_path / "service", TOKEN)) as client:
+        source = upload(client, source_bytes)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={
+            "sha256":source, "source_format":source_format,
+            "steps":[{"id":"repair","operation":"repair_stl"}]})
+        assert response.status_code == 201
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job.get("error")
+        assert job["result"]["source_conversion"]["source_format"] == source_format
+        repaired = job["result"]["steps"][0]["result"]
+        assert repaired["repair_report"]["added_triangles"] == 1
+        assert repaired["repair_report"]["unfilled_holes"] == 0
+        check = client.post("/v1/jobs", headers=AUTH, json={
+            "operation":"inspect_print", "sha256":repaired["sha256"]})
+        topology = wait_for(client, check.json()["id"])["result"]
+        assert topology["closed_consistent_edges"] and topology["manifold_valid"]
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
+
+
 def test_workflow_adds_dimensioned_manifold_print_base(tmp_path):
     vertices = [(0,0,0),(10,0,0),(0,10,0),(0,0,10)]
     faces = [(0,2,1),(0,1,3),(0,3,2),(1,2,3)]
