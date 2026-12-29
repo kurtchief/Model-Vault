@@ -5330,7 +5330,8 @@ def test_step_spacer_measures_a_single_circular_bore_across_z_sections(tmp_path)
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, source)
         recipe = {"shape":"spacer", "outer_diameter":80, "nominal_bore":20.76,
-                  "clearance":0.2, "height":100, "profile_step_sha256":digest}
+                  "clearance":0.2, "height":100, "profile_step_sha256":digest,
+                  "profile_step_axis":"z"}
         response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json=recipe)
         assert response.status_code == 201, response.text
         job = wait_for(client, response.json()["id"], timeout_seconds=150)
@@ -5346,6 +5347,7 @@ def test_step_spacer_measures_a_single_circular_bore_across_z_sections(tmp_path)
         assert fit["bore_axis_shift_mm"] < 0.2
         assert fit["radial_wall_mm"] > 0.8
         assert fit["profile_step_sha256"] == digest
+        assert fit["bore_axis_source"] == "z"
         package = client.get("/v1/artifacts/" + result["sha256"], headers=AUTH).content
         assert package.startswith(b"PK")
 
