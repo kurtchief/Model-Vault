@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
 vi.mock('./BackgroundActivity',()=>({BackgroundActivity:()=>null}));
@@ -77,6 +77,12 @@ describe('Studio workspace',()=>{
   expect(segmentationSourceSupported('Ply')).toBe(true);
   expect(segmentationSourceSupported('glb')).toBe(false);
   expect(segmentationSourceSupported(undefined)).toBe(false);
+ });
+ it('reports the actual circular base envelope separately from the model footprint',()=>{
+  expect(baseGeometrySummary({shape:'circular',units:'source coordinates',margin:2,thickness:3,
+   model_footprint:[10,10],footprint:[19.8,19.8],radius:9.9,solid_volume:123.45,boolean_triangles:160}))
+   .toContain('19.80 × 19.80 source coordinates footprint · model 10.00 × 10.00');
+  expect(baseGeometrySummary(undefined)).toBeNull();
  });
  it('bounds transform parameters',()=>{
   expect(validStudioTransform(2,[0,-10,4])).toBe(true);

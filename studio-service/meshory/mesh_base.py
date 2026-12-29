@@ -45,12 +45,13 @@ def add_base_stl(source: Path, destination: Path, shape: str, margin: float,
     depth += margin * 2
     center_x, center_y = (bounds_min[0] + bounds_max[0]) / 2, (bounds_min[1] + bounds_max[1]) / 2
     base_z = bounds_min[2] - thickness
+    base_radius = None
     if shape == "rectangular":
         base = manifold3d.Manifold.cube((width, depth, thickness)).translate(
             (center_x - width / 2, center_y - depth / 2, base_z))
     elif shape == "circular":
-        radius = math.hypot(width / 2, depth / 2)
-        base = manifold3d.Manifold.cylinder(thickness, radius, circular_segments=64).translate(
+        base_radius = math.hypot(width / 2, depth / 2)
+        base = manifold3d.Manifold.cylinder(thickness, base_radius, circular_segments=64).translate(
             (center_x, center_y, base_z))
     else:
         raise ValueError("Unsupported base shape")
@@ -73,6 +74,10 @@ def add_base_stl(source: Path, destination: Path, shape: str, margin: float,
     checked = process_stl(destination, None, 1, (0, 0, 0), progress, cancelled)
     if checked["degenerate_triangles"]:
         raise ValueError("Base output contains degenerate triangles")
+    base_footprint = ([width, depth] if base_radius is None
+                      else [base_radius * 2, base_radius * 2])
     return {**checked, "format": "stl", "base": {"shape": shape, "units": "source coordinates", "margin": margin,
-            "thickness": thickness, "footprint": [width, depth],
+            "thickness": thickness, "model_footprint": [width - margin * 2, depth - margin * 2],
+            "footprint": base_footprint,
+            **({"radius": base_radius} if base_radius is not None else {}),
             "solid_volume": combined.volume(), "boolean_triangles": combined.num_tri()}}

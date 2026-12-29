@@ -86,6 +86,12 @@ bounded converter into a temporary STL before executing the shared workflow;
 conversion provenance is included in the result and the original artifact
 remains unchanged.
 
+The `add_base` workflow step accepts rectangular or circular bases for STL,
+OBJ and PLY sources. Its report separates the original model footprint from
+the base envelope; circular bases report the circumscribed diameter, radius,
+margin, thickness and joined volume in source coordinates. A unit label of
+`source coordinates` does not establish millimeters or physical fit.
+
 The `split_stl` job accepts binary STL with no `source_format`, or supported
 OBJ/PLY when `source_format` is set to `obj` or `ply`. Converted inputs use the
 bounded T24 converter and record the original SHA-256, converted-geometry

@@ -5,8 +5,10 @@
 - **Branch/version/sync:** branch codex/meshory-development, Model-Vault 1.2.0.
   T20/T25 source commit 039c999 is published; Windows/service/frontend/Rust
   and JavaScript hosted checks passed on documentation head 71c88e7. T22
-  cross-format source commit 2de4ff1 is published and synchronized with origin;
-  PR #1 is refreshed at that head, remains open, draft and unmerged. It is
+  cross-format source commit 2de4ff1 and sync checkpoint f2b4fbf are published
+  and synchronized with origin; PR #1 is refreshed at f2b4fbf, remains open,
+  draft and unmerged. Its latest JavaScript, frontend, Studio service, Rust and
+  backend checks are in progress. It is
   protected by refs/codex/recovery-stageb-t25-cross-format-repair. T22 source
   commit 698b37f and sync checkpoint b2b6961 are published. The T22 checkpoint is protected by
   refs/codex/recovery-stageb-t22-geometric-segmentation; fresh fetch found no
@@ -35,7 +37,11 @@
   45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
   11 partial, 1 automated. Functional estimates remain about 26% for Stage B
   and 45% overall; external acceptance and release estimates are separate.
-- **Latest validation:** T22 service tests cover exact-edge and crease modes
+- **Latest validation:** T26 service regressions cover rectangular/circular
+  bases for STL/OBJ/PLY, actual circle envelope, model footprint, closed output
+  and source preservation: 6 passed, 165 deselected. StudioWorkspace passed
+  19/19 and `npm run build` passed with existing OCCT externalization and
+  large-chunk warnings. T22 service tests cover exact-edge and crease modes
   across STL/OBJ/PLY: 4 passed, 162 deselected in 12.53s. The focused Rust
   source-path test passed 1/1; StudioWorkspace tests passed 18/18. Build, IPC
   and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` passed;
@@ -43,10 +49,13 @@
   service tests passed 2/2; StudioWorkspace 17/17 and
   build passed. Earlier integration validation includes 271/271 Studio service
   tests, 230 Cargo library tests plus one integration test, and 166/166 Vitest.
-- **Current task:** T22 accepts supported STL/OBJ/PLY; bounded conversion
-  lineage records original and converted hashes, conversion counts/bytes, mode
-  and part metadata while preserving uploaded sources. Semantic labels, other
-  formats and external acceptance remain open. T20 custom single-workflow
+- **Current task:** T26 reports the true circumscribed circular-base envelope
+  separately from the source model footprint and verifies both base shapes
+  through STL/OBJ/PLY workflows. Representative slicer and physical-fit
+  acceptance remain external. T22 accepts supported STL/OBJ/PLY; bounded
+  conversion lineage records original and converted hashes, conversion
+  counts/bytes, mode and part metadata while preserving uploaded sources.
+  Semantic labels, other formats and external acceptance remain open. T20 custom single-workflow
   source selection matches the selected STL/OBJ/PLY format while built-in
   templates remain STL-only. T25 has end-to-end OBJ/PLY repair tests; broad
   topology repair and slicer acceptance remain open.
@@ -60,8 +69,8 @@
   acceptance and package comparison remain open. X03's shared licensed font
   engine is used by nameplates, text relief and other lettering workflows;
   X14's stand/cable-notch path is automated. Their remaining gates are external.
-- **Next tasks:** monitor T22 hosted checks, then continue
-  with the next feasible P1 partial mesh workflow and shared engine.
+- **Next tasks:** commit and publish T26, monitor T22/T26 hosted checks, then
+  continue with the next feasible P1 partial mesh workflow and shared engine.
 - **Cargo artifacts:** `src-tauri/target` now measures 11.22 GiB: debug
   8.37 GiB, release 2.85 GiB and temporary output rounded below 0.01 GiB.
   Debug/build is 7.18 GiB and debug/incremental 0.95 GiB; release/build is
@@ -197,10 +206,10 @@
   CSS/unit values, broader export and external slicer
   checks remain. B6-T26 adds a durable
   workflow node that sizes
-  a rectangular or circular base from a closed binary STL footprint and uses
-  the shared manifold Boolean engine to attach it at minimum Z. It reports
-  dimensions and volume; source files remain unchanged. T26 remains partial
-  because circular-base and external fit/slicer acceptance remain.
+  rectangular or circumscribed circular bases for STL, OBJ and PLY through the
+  shared conversion and manifold Boolean engines. The current increment
+  corrects circular envelope reporting and adds six shape × format regressions.
+  Representative slicer and physical-fit acceptance remain external.
 - **Latest X11 increment:** preserve the standard 42n−0.5 mm body size and
   nominal 0.5 mm inter-bin gap independently from the exposed foot-clearance
   parameter. Body, mating-foot and overall footprints are reported separately;

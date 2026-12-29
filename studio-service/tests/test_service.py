@@ -2757,29 +2757,55 @@ def test_conservative_repair_workflow_accepts_obj_and_ply_sources(tmp_path, sour
         assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
 
 
-def test_workflow_adds_dimensioned_manifold_print_base(tmp_path):
+@pytest.mark.parametrize("shape", ("rectangular", "circular"))
+@pytest.mark.parametrize("source_format", ("stl", "obj", "ply"))
+def test_workflow_adds_dimensioned_manifold_print_base(tmp_path, shape, source_format):
+    import math
+    from meshory.mesh_convert import stl_to_obj, stl_to_ply
+
     vertices = [(0,0,0),(10,0,0),(0,10,0),(0,0,10)]
     faces = [(0,2,1),(0,1,3),(0,3,2),(1,2,3)]
     original = b"base tetra".ljust(80,b"\0") + struct.pack("<I",len(faces)) + b"".join(
         struct.pack("<12fH", 0,0,0, *(v for i in face for v in vertices[i]), 0) for face in faces)
+    source_bytes = original
+    if source_format != "stl":
+        source_stl = tmp_path / "source.stl"
+        source_path = tmp_path / ("source." + source_format)
+        source_stl.write_bytes(original)
+        converter = stl_to_obj if source_format == "obj" else stl_to_ply
+        converter(source_stl, source_path, lambda _value: None, lambda: False)
+        source_bytes = source_path.read_bytes()
     with TestClient(create_app(tmp_path, TOKEN)) as client:
-        source = upload(client, original)
-        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":source,"steps":[
-            {"id":"base","operation":"add_base","base_shape":"rectangular",
+        source = upload(client, source_bytes)
+        response = client.post("/v1/workflows/run", headers=AUTH, json={"sha256":source,
+          "source_format":source_format,"steps":[
+            {"id":"base","operation":"add_base","base_shape":shape,
              "base_margin":2,"base_thickness":3},
             {"id":"check","operation":"analyze_stl","input":"base"}]})
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         base_result = job["result"]["steps"][0]["result"]
-        assert base_result["base"]["footprint"] == [14,14]
+        expected_footprint = ([14, 14] if shape == "rectangular"
+                              else [2 * math.hypot(7, 7)] * 2)
+        assert base_result["base"]["footprint"] == pytest.approx(expected_footprint)
+        assert base_result["base"]["model_footprint"] == [10, 10]
+        assert base_result["base"]["shape"] == shape
+        if shape == "circular":
+            assert base_result["base"]["radius"] == pytest.approx(math.hypot(7, 7))
         assert base_result["base"]["units"] == "source coordinates"
         assert base_result["bounds_min"][2] == -3
+        if source_format == "stl":
+            assert "source_conversion" not in job["result"]
+        else:
+            assert job["result"]["source_conversion"]["source_format"] == source_format
+        assert base_result["base"]["solid_volume"] > 0
+        assert base_result["base"]["boolean_triangles"] > 0
         check = client.post("/v1/jobs", headers=AUTH,
                             json={"operation":"inspect_print","sha256":base_result["sha256"]})
         topology = wait_for(client, check.json()["id"])["result"]
         assert topology["closed_consistent_edges"] and topology["manifold_valid"]
-        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == original
+        assert client.get("/v1/artifacts/" + source, headers=AUTH).content == source_bytes
 
 
 def test_svg_extrusion_is_a_bounded_workflow_source_and_preserves_input(tmp_path):

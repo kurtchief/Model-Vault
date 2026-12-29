@@ -28,6 +28,14 @@ export function workflowSourceMatches(custom:boolean,selectedFormat?:string,expe
 export function segmentationSourceSupported(format?:string){
  return ['stl','obj','ply'].includes(format?.toLowerCase()??'');
 }
+type BaseGeometryReport={shape:'rectangular'|'circular';units:string;margin:number;thickness:number;model_footprint:number[];footprint:number[];radius?:number;solid_volume:number;boolean_triangles:number};
+export function baseGeometrySummary(base?:BaseGeometryReport){
+ if(!base||!['rectangular','circular'].includes(base.shape)||!Array.isArray(base.footprint)||!Array.isArray(base.model_footprint)||
+  base.footprint.length!==2||base.model_footprint.length!==2||typeof base.units!=='string'||
+  ![...base.footprint,...base.model_footprint,base.margin,base.thickness,base.solid_volume].every(Number.isFinite))return null;
+ const dimensions=(value:number[])=>value.map(item=>item.toFixed(2)).join(' × ');
+ return `${base.shape==='circular'?'Circular':'Rectangular'} base · ${dimensions(base.footprint)} ${base.units} footprint · model ${dimensions(base.model_footprint)} · ${base.margin.toFixed(2)} margin · ${base.thickness.toFixed(2)} thick · joined volume ${base.solid_volume.toFixed(2)} ${base.units}³`;
+}
 export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
  const items=jobs as BatchJob[];
  const completed=items.filter(job=>job.status==='completed').length;
@@ -46,14 +54,16 @@ export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
   </table></div>
  </section>
 }
-type LODJobResult=NonNullable<Job['result']>&{steps?:{operation:string;result?:{silhouette_error?:SilhouetteErrorReport;lods?:{sha256:string;target_triangles:number;triangles:number;silhouette_error?:SilhouetteErrorReport}[]}}[]};
+type LODJobResult=NonNullable<Job['result']>&{steps?:{operation:string;result?:{silhouette_error?:SilhouetteErrorReport;lods?:{sha256:string;target_triangles:number;triangles:number;silhouette_error?:SilhouetteErrorReport}[];base?:BaseGeometryReport}}[]};
 export function LODOutputs({jobId,result,onExport}:{jobId:string;result:Job['result'];onExport:(id:string,importToLibrary:boolean,format:string,intermediate?:boolean,artifactSha256?:string)=>void}){
  const steps=(result as LODJobResult|null)?.steps??[];
  const levels=steps.filter(step=>step.operation==='generate_lods').flatMap(step=>step.result?.lods??[]);
  const simplified=steps.filter(step=>step.operation==='simplify_stl'&&step.result?.silhouette_error);
- if(!levels.length&&!simplified.length)return null;
+ const bases=steps.filter(step=>step.operation==='add_base'&&step.result?.base);
+ if(!levels.length&&!simplified.length&&!bases.length)return null;
  return <section className="panel batch-comparison" aria-label="Mesh quality reports"><h4>Mesh quality reports</h4>
   {simplified.map((step,index)=><p key={index}>Simplification · {silhouetteErrorSummary(step.result?.silhouette_error)}</p>)}
+  {bases.length>0&&<><h5>Print base reports</h5>{bases.map((step,index)=><p key={`base-${index}`}>{baseGeometrySummary(step.result?.base)}</p>)}</>}
   {levels.length>0&&<><h5>Level of detail outputs</h5>
   <table className="batch-comparison-table"><caption>Every level was written as an independent STL artifact</caption><thead><tr><th scope="col">Level</th><th scope="col">Target triangles</th><th scope="col">Output triangles</th><th scope="col">Silhouette mismatch</th><th scope="col">SHA-256</th><th scope="col">Actions</th></tr></thead>
    <tbody>{levels.map((level,index)=><tr key={level.sha256}><th scope="row">{index+1}</th><td>{level.target_triangles.toLocaleString()}</td><td>{level.triangles.toLocaleString()}</td><td>{level.silhouette_error?.status==='sampled'?`${((level.silhouette_error.max_error??0)*100).toFixed(1)}% max`:'unavailable'}</td><td>{level.sha256.slice(0,16)}</td><td><div className="view-angles">
