@@ -3954,3 +3954,39 @@ The outgoing inventory had no known credential markers. PR #1 remains open,
 draft and unmerged with its body refreshed to fb9fdb7. At that head, JavaScript
 passed; Rust, frontend, backend and studio-service checks were still in
 progress when this checkpoint was written. No merge or release was performed.
+
+
+## Stage B X12 dashed open-polyline strokes — 2026-12-29
+
+Open SVG polylines now support the same bounded positive dash arrays and signed
+offsets as line elements. Dash phase follows cumulative path length across
+segments, so a visible dash that crosses a vertex retains the selected miter,
+bevel or round join. Butt, square and round caps remain supported; square and
+round dash gaps must exceed stroke width. Parsing keeps the 1–16 positive
+length, 4000-unit sum, ±10000 offset, 16-contour and 512-step bounds. Direct
+attributes, inline CSS and restricted local classes share the parser.
+Unsupported, excessive or non-advancing patterns fail without partial output.
+
+Validation passed: focused tests/test_service.py -k svg passed 25/25 with
+161 deselected; the complete tests/test_service.py suite passed 186/186 in
+426.90s. Python compileall and git diff --check passed. Regression coverage
+checks a dash that crosses a mitered turn, percentage dash lengths and offsets
+through class and inline CSS, round caps and joins, contour limits, invalid
+patterns, and authenticated STL output with closed-manifold geometry. No
+slicer or physical print was run.
+
+Outgoing tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/MESH-PROCESSING-ENGINES.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/SYNC-REVIEW.md
+    docs/TEMPLATE-CATALOG.md
+    studio-service/meshory/svg_extrude.py
+    studio-service/tests/test_service.py
+
+The current X12 source and documentation changes are not yet committed or
+published. The previous published head is fa0f081, whose five hosted checks
+passed and whose PR #1 body is current. User artifacts/ and .pytest-tmp/ remain
+untouched and unstaged.

@@ -3,11 +3,11 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin are synchronized at fb9fdb7. PR #1 remains open, draft and
-  unmerged; its body reflects this head. On fb9fdb7, JavaScript passed while
-  Rust, frontend, backend and studio-service checks are still in progress. The
-  prior GitHub create_blob denial was not retried. User artifacts/ and
-  .pytest-tmp/ remain untouched.
+  Local and origin were synchronized at fa0f081 before the current X12
+  dashed-polyline increment. PR #1 remains open, draft and unmerged; its body
+  reflected fa0f081. All five hosted checks on fa0f081 passed. The prior
+  GitHub create_blob denial was not retried. User artifacts/ and .pytest-tmp/
+  remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -20,17 +20,17 @@
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
 - **Latest validation:** complete studio-service/tests/test_service.py
-  passed 185/185 in 422.29s; focused SVG selection passed 24/24 with 161
-  deselected. Python compileall and git diff --check passed. The full suite
-  includes miter, bevel and round joins, default miter fallback, class/inline
-  CSS, invalid path rejection and closed-manifold STL export.
-- **Latest increment:** X12/T27 now extrudes a bounded solid open polyline
-  stroke with butt/square/round caps and miter/bevel/round joins. Miter limit
-  is fixed at 4; acute miters fall back to bevel. Dashed polyline strokes and
-  closed-shape strokes remain unsupported. X12 stays automated-validation
-  complete; T27 and E01 remain partial.
-- **Current task:** finish the X12 join register and publication checkpoint,
-  then advance dashed polyline strokes and the next reusable SVG geometry gap.
+  passed 186/186 in 426.90s; focused SVG selection passed 25/25 with 161
+  deselected. Python compileall and git diff --check passed. The tests cover
+  dash phase across vertices, joins within visible runs, CSS/percentage
+  offsets, contour and work limits, cap gaps, and closed-manifold export.
+- **Latest increment:** X12/T27 supports bounded open-polyline stroke dashes
+  with line caps, miter/bevel/round joins, path-wide dash phase and preserved
+  joins inside visible runs. It keeps 16-contour and 512-step limits; dashed
+  gaps with non-butt caps must exceed the stroke width. Closed-shape strokes,
+  other SVG features and external print acceptance remain open.
+- **Current task:** checkpoint and publish this X12 increment, then implement
+  bounded strokes for closed SVG shapes where shared contour geometry applies.
   The reusable licensed font engine and X14 cable-notch phone-stand work are
   already implemented; their external print/device acceptance remains open.
 - **Blockers:** no provisioned TripoSR weights/worker inference or

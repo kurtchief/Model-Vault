@@ -3557,7 +3557,7 @@ def test_svg_polyline_strokes_support_bounded_join_styles(tmp_path):
         ('<svg><polyline points="0,0 1,0" fill="none" stroke="black" '
          'stroke-linejoin="arcs"/></svg>', "line join"),
         ('<svg><polyline points="0,0 1,0" fill="none" stroke="black" '
-         'stroke-dasharray="1 1"/></svg>', "Dashed SVG polyline"),
+         'stroke-dasharray="1 0"/></svg>', "dash lengths must be greater"),
         ('<svg><polyline points="0,0 10,10 0,10 10,0" fill="none" '
          'stroke="black"/></svg>', "Self-intersecting"),
         ('<svg><polyline points="0,0 10,0 10,0" fill="none" stroke="black"/></svg>',
@@ -3572,6 +3572,57 @@ def test_svg_polyline_strokes_support_bounded_join_styles(tmp_path):
     valid_svg = ('<svg viewBox="0 0 30 30"><polyline points="5,5 20,5 20,20" '
                  'fill="none" stroke="black" stroke-width="2" stroke-linejoin="miter"/>'
                  '</svg>')
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        digest = upload(client, valid_svg.encode())
+        response = client.post("/v1/print/svg", headers=AUTH,
+                               json={"sha256":digest,"width_mm":20,"height_mm":3})
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job["error"]
+        assert job["result"]["closed_manifold_output"] is True
+
+
+def test_svg_dashed_polyline_strokes_are_bounded_and_exportable(tmp_path):
+    from meshory.svg_extrude import read_polygons
+
+    source = tmp_path / "dashed-polyline.svg"
+
+    def bounds(polygon):
+        return (min(point[0] for point in polygon), min(point[1] for point in polygon),
+                max(point[0] for point in polygon), max(point[1] for point in polygon))
+
+    source.write_text(
+        '<svg><polyline points="0,0 5,0 5,5" fill="none" stroke="black" '
+        'stroke-width="2" stroke-dasharray="6 3" stroke-linejoin="miter"/></svg>',
+        encoding="utf-8")
+    joined_dashes = read_polygons(source)
+    assert [bounds(polygon) for polygon in joined_dashes] == [
+        pytest.approx((0, -1, 6, 1)), pytest.approx((4, 4, 6, 5))]
+
+    source.write_text(
+        '<svg viewBox="0 0 10 10"><style>.dash { stroke: black; stroke-width: 2; '
+        'stroke-dasharray: 40% 30%; stroke-linecap: round; stroke-linejoin: round; }</style>'
+        '<polyline class="dash" style="stroke-dashoffset: 10%" fill="none" '
+        'points="0,0 5,0 5,5"/></svg>', encoding="utf-8")
+    percentage_dashes = read_polygons(source)
+    assert [bounds(polygon) for polygon in percentage_dashes] == [
+        pytest.approx((-1, -1, 4, 1)), pytest.approx((4, 0, 6, 6))]
+
+    source.write_text(
+        '<svg><polyline points="0,0 100,0 100,1" fill="none" stroke="black" '
+        'stroke-dasharray="1 1"/></svg>', encoding="utf-8")
+    with pytest.raises(ValueError, match="16-contour"):
+        read_polygons(source)
+
+    source.write_text(
+        '<svg><polyline points="0,0 5,0 5,5" fill="none" stroke="black" '
+        'stroke-width="2" stroke-dasharray="4 2" stroke-linecap="round"/></svg>',
+        encoding="utf-8")
+    with pytest.raises(ValueError, match="gaps must exceed stroke width"):
+        read_polygons(source)
+
+    valid_svg = ('<svg viewBox="0 0 30 30"><polyline points="5,5 20,5 20,20" '
+                 'fill="none" stroke="black" stroke-width="2" '
+                 'stroke-dasharray="5 3"/></svg>')
     with TestClient(create_app(tmp_path, TOKEN)) as client:
         digest = upload(client, valid_svg.encode())
         response = client.post("/v1/print/svg", headers=AUTH,

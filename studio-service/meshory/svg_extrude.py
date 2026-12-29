@@ -195,8 +195,7 @@ def _stroke_dash_offset(value, unit_context=None):
     return offset
 
 
-def _stroke_polyline_contours(points, stroke_width, cap, join, miter_limit=4.0):
-    """Create bounded closed stroke contours for one open SVG polyline."""
+def _polyline_geometry(points):
     if not 2 <= len(points) <= 32:
         raise ValueError("SVG polylines require 2 to 32 coordinate pairs")
     for index in range(1, len(points)):
@@ -208,14 +207,90 @@ def _stroke_polyline_contours(points, stroke_width, cap, join, miter_limit=4.0):
                                    points[second], points[second + 1]):
                 raise ValueError("Self-intersecting SVG polylines are unsupported")
 
-    radius = stroke_width / 2
     directions = []
+    lengths = []
     for start, end in zip(points, points[1:]):
         dx, dy = end[0] - start[0], end[1] - start[1]
         segment_length = math.hypot(dx, dy)
         if segment_length == 0:
             raise ValueError("SVG polylines cannot contain zero-length segments")
+        lengths.append(segment_length)
         directions.append((dx / segment_length, dy / segment_length))
+    for previous, following in zip(directions, directions[1:]):
+        turn = previous[0] * following[1] - previous[1] * following[0]
+        dot = previous[0] * following[0] + previous[1] * following[1]
+        if abs(turn) < 1e-12 and dot < 0:
+            raise ValueError("SVG polylines cannot reverse direction at a join")
+    return directions, lengths
+
+
+def _polyline_dash_runs(points, dash_pattern, dash_offset):
+    """Split one bounded open polyline into visible dash runs."""
+    directions, lengths = _polyline_geometry(points)
+    if dash_pattern is None:
+        return [points]
+
+    phase = dash_offset % sum(dash_pattern)
+    pattern_index = 0
+    while phase >= dash_pattern[pattern_index]:
+        phase -= dash_pattern[pattern_index]
+        pattern_index = (pattern_index + 1) % len(dash_pattern)
+    remaining = dash_pattern[pattern_index] - phase
+    runs = []
+    current = None
+    steps = 0
+
+    def finish_run():
+        nonlocal current
+        if current is not None:
+            if len(current) >= 2:
+                runs.append(current)
+                if len(runs) > 16:
+                    raise ValueError("SVG dash pattern exceeds the 16-contour limit")
+            current = None
+
+    for segment_index, (start, end) in enumerate(zip(points, points[1:])):
+        segment_length = lengths[segment_index]
+        unit_x, unit_y = directions[segment_index]
+        travelled = 0.0
+        while travelled < segment_length:
+            span = min(remaining, segment_length - travelled)
+            if span <= 1e-12:
+                raise ValueError("SVG dash pattern cannot advance across this polyline")
+            next_travelled = travelled + span
+            dash_start = (start if travelled <= 1e-12 else
+                          (start[0] + unit_x * travelled,
+                           start[1] + unit_y * travelled))
+            dash_end = (end if next_travelled >= segment_length - 1e-12 else
+                        (start[0] + unit_x * next_travelled,
+                         start[1] + unit_y * next_travelled))
+            if pattern_index % 2 == 0:
+                if current is None:
+                    current = [dash_start]
+                elif current[-1] != dash_start:
+                    current.append(dash_start)
+                if current[-1] != dash_end:
+                    current.append(dash_end)
+            else:
+                finish_run()
+            travelled = next_travelled
+            remaining -= span
+            steps += 1
+            if steps > 512:
+                raise ValueError("SVG dash pattern exceeds the bounded work limit")
+            if remaining <= 1e-12:
+                if pattern_index % 2 == 0:
+                    finish_run()
+                pattern_index = (pattern_index + 1) % len(dash_pattern)
+                remaining = dash_pattern[pattern_index]
+    finish_run()
+    return runs
+
+
+def _stroke_polyline_contours(points, stroke_width, cap, join, miter_limit=4.0):
+    """Create bounded closed stroke contours for one open SVG polyline."""
+    directions, _ = _polyline_geometry(points)
+    radius = stroke_width / 2
 
     sections = []
     for index, (start, end) in enumerate(zip(points, points[1:])):
@@ -583,9 +658,6 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
             raise ValueError("SVG polylines require a visible solid stroke")
         if paint.get("fill", "black").strip().lower() != "none":
             raise ValueError("Stroked SVG polylines require fill=none")
-        if paint.get("stroke-dasharray", "none").strip().lower() != "none":
-            raise ValueError("Dashed SVG polyline strokes are unsupported")
-        _stroke_dash_offset(paint.get("stroke-dashoffset", "0"), unit_context)
         stroke_width = _shape_length(paint.get("stroke-width", "1"),
                                      unit_context, "x")
         if not 0 < stroke_width <= 500:
@@ -600,13 +672,26 @@ def _read_shape(shape, inherited_transform="", inherited_paint=None,
         if len(values) < 4 or len(values) % 2 or len(values) > 64:
             raise ValueError("SVG polylines require 2 to 32 coordinate pairs")
         points = list(zip(values[::2], values[1::2]))
-        contours = _stroke_polyline_contours(points, stroke_width, cap, join)
-        if len(contours) != 1:
-            raise ValueError("SVG polyline stroke must form one connected contour")
+        dash_pattern = _stroke_dash_pattern(paint.get("stroke-dasharray", "none"),
+                                            unit_context)
+        dash_offset = _stroke_dash_offset(paint.get("stroke-dashoffset", "0"),
+                                          unit_context)
+        if (dash_pattern is not None and cap != "butt"
+                and any(gap <= stroke_width for gap in dash_pattern[1::2])):
+            raise ValueError("SVG dash gaps must exceed stroke width for square or round caps")
+        runs = _polyline_dash_runs(points, dash_pattern, dash_offset)
+        contours = []
+        for run in runs:
+            run_contours = _stroke_polyline_contours(run, stroke_width, cap, join)
+            if len(run_contours) != 1:
+                raise ValueError("SVG polyline dash must form one connected contour")
+            contours.extend(run_contours)
+        if len(contours) > 16 or sum(map(len, contours)) > 512:
+            raise ValueError("SVG polyline stroke exceeds the bounded contour limit")
         transform = " ".join(value for value in
                              (inherited_transform, shape.attrib.get("transform", ""))
                              if value)
-        return _transform_points(contours[0], transform)
+        return [_transform_points(contour, transform) for contour in contours]
     elif shape.tag in ("circle", NS + "circle", "ellipse", NS + "ellipse"):
         center_x = _shape_length(shape.attrib.get("cx", "0"), unit_context, "x", True)
         center_y = _shape_length(shape.attrib.get("cy", "0"), unit_context, "y", True)
@@ -800,7 +885,13 @@ def _read_svg(source, cancelled=lambda: False):
         else:
             shape_polygons = _read_shape(element, inherited_transform, inherited_paint,
                                          class_styles, unit_context)
-            if element.tag in ("line", NS + "line"):
+            stroke_paint = _paint_properties(element, inherited_paint, class_styles)
+            stroked_polyline = (
+                element.tag in ("polyline", NS + "polyline")
+                and any(name in stroke_paint for name in
+                        ("stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+                         "stroke-dasharray", "stroke-dashoffset")))
+            if element.tag in ("line", NS + "line") or stroked_polyline:
                 polygons.extend(shape_polygons)
             else:
                 polygons.append(shape_polygons)
