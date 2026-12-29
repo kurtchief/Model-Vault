@@ -4940,3 +4940,13 @@ No generated pytest output, `artifacts/`, or other user artifacts were staged.
 Section analysis now matches opening contours at both near-end sections to the
 interior set and rejects opening-type changes. Focused X10 tests passed 18/18
 (193 deselected, 31.34s). No circular or physical fit claim is added.
+
+## B2 deployment documentation and sync — 2026-12-29
+
+Updated `docs/meshory-linux-deployment.md` to point at the synchronized
+`codex/meshory-development` branch and require exact-commit verification on
+the deployment host. The Linux service, Proxmox, TLS proxy, GPU, model setup,
+and real inference remain untested. Commit `a35bdbb` was fast-forwarded after
+fresh fetch and outgoing marker review. PR #1 remains open/draft/unmerged with
+its body refreshed. GitHub returned no push workflow runs and zero status
+checks for the head; hosted validation is unverified.
