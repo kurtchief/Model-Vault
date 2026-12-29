@@ -1,6 +1,7 @@
 """Dimension-driven, closed binary STL primitives in millimeters."""
 
 import math
+import re
 import struct
 from pathlib import Path
 from typing import Annotated, Literal
@@ -200,7 +201,10 @@ class DiceTray(BaseModel):
     wall_mm: Annotated[float, Field(ge=1.2, le=6)] = 2
     compartments_x: Annotated[int, Field(ge=1, le=4)] = 2
     compartments_y: Annotated[int, Field(ge=1, le=4)] = 2
-    theme: Literal["plain", "brick", "rune", "panel", "chevron"] = "plain"
+    theme: Literal["plain", "brick", "rune", "panel", "chevron",
+                   "scales", "wave", "rivets"] = "plain"
+    theme_prompt: Annotated[str, Field(max_length=160,
+        pattern=r"^[^\r\n\x00-\x1f\x7f]*$")] | None = None
     text: Annotated[str, Field(min_length=1, max_length=MULTILINE_TEXT_MAX_LENGTH,
                                pattern=MULTILINE_TEXT_PATTERN)] | None = None
     font: FontId = "aileron_regular"
@@ -209,6 +213,7 @@ class DiceTray(BaseModel):
 
     @model_validator(mode="after")
     def dimensions_and_label(self):
+        resolve_dice_tray_theme(self.theme, self.theme_prompt)
         inner_width = self.width - 2 * self.wall_mm
         inner_depth = self.depth - 2 * self.wall_mm
         cell_width = (inner_width - (self.compartments_x - 1) * self.wall_mm) / self.compartments_x
@@ -237,14 +242,51 @@ def dice_tray_cell_dimensions(recipe: dict) -> tuple[float, float]:
             (depth - 2 * wall - (rows - 1) * wall) / rows)
 
 
+_DICE_TRAY_PROMPT_TERMS = {
+    "plain": ("plain", "smooth", "unadorned"),
+    "brick": ("brick", "masonry", "castle", "stonework"),
+    "rune": ("rune", "runic", "glyph", "sigil"),
+    "panel": ("panel", "sci-fi", "science fiction", "starship"),
+    "chevron": ("chevron", "arrow", "zigzag", "v-shaped"),
+    "scales": ("scale", "scales", "dragon", "reptile", "fish"),
+    "wave": ("wave", "waves", "ocean", "water", "current"),
+    "rivets": ("rivet", "rivets", "bolt", "bolts", "industrial", "mechanical"),
+}
+
+
+def resolve_dice_tray_theme(theme: str, prompt: str | None):
+    """Resolve a bounded natural-language motif request without external inference."""
+    if prompt is None:
+        return theme, None
+    source_prompt = prompt.strip()
+    normalized = source_prompt.casefold()
+    if not source_prompt:
+        raise ValueError("Dice-tray theme prompt must not be blank")
+    if theme != "plain":
+        raise ValueError("Choose a theme prompt or a wall theme, not both")
+    matches = set()
+    for style, terms in _DICE_TRAY_PROMPT_TERMS.items():
+        if any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", normalized)
+               for term in terms):
+            matches.add(style)
+    if len(matches) != 1:
+        raise ValueError("Theme prompt must identify one supported motif: brick, rune, panel, chevron, scales, wave or rivets")
+    return matches.pop(), source_prompt
+
+
 def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
-    """Build shallow outer-wall details for the finite P21 theme catalog."""
-    theme = recipe.get("theme", "plain")
-    if theme not in ("plain", "brick", "rune", "panel", "chevron"):
+    """Build shallow outer-wall motifs from a choice or bounded prompt vocabulary."""
+    theme, prompt = resolve_dice_tray_theme(recipe.get("theme", "plain"),
+                                           recipe.get("theme_prompt"))
+    if theme not in ("plain", "brick", "rune", "panel", "chevron",
+                     "scales", "wave", "rivets"):
         raise ValueError("Choose a supported dice-tray wall theme")
     if theme == "plain":
-        return [], {"style": theme, "surface": "outer_walls", "feature_count": 0,
-                    "relief_depth_mm": 0.0}
+        report = {"style": theme, "surface": "outer_walls", "feature_count": 0,
+                  "relief_depth_mm": 0.0}
+        if prompt is not None:
+            report["theme_prompt"] = prompt
+        return [], report
 
     width, depth, height, wall = (recipe["width"], recipe["depth"],
                                   recipe["height"], recipe["wall_mm"])
@@ -299,6 +341,29 @@ def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
                 (center_u - span_u / 2, depth / 2 - relief, center_z - span_z / 2))
         cutters.append(cutter)
 
+    def cut_round(side, center_u, center_z, radius):
+        if cancelled():
+            raise Cancelled()
+        side_length = width if side in ("front", "back") else depth
+        if (radius <= 0 or abs(center_u) + radius > side_length / 2 - 1.5
+                or center_z - radius < 1.5 or center_z + radius > height - 1.5):
+            return
+        cutter = manifold3d.Manifold.cylinder(relief + 0.02, radius,
+                                               circular_segments=24)
+        if side == "front":
+            cutter = cutter.rotate((-90, 0, 0)).translate(
+                (center_u, -depth / 2 - 0.01, center_z))
+        elif side == "back":
+            cutter = cutter.rotate((90, 0, 0)).translate(
+                (center_u, depth / 2 + relief + 0.01, center_z))
+        elif side == "left":
+            cutter = cutter.rotate((0, 90, 0)).translate(
+                (-width / 2 - 0.01, center_u, center_z))
+        else:
+            cutter = cutter.rotate((0, -90, 0)).translate(
+                (width / 2 + relief + 0.01, center_u, center_z))
+        cutters.append(cutter)
+
     for side in ("left", "right", "front", "back"):
         side_length = width if side in ("front", "back") else depth
         if theme == "brick":
@@ -332,7 +397,7 @@ def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
             for index in range(panels):
                 center_u = -side_length / 2 + side_length * (index + 1) / (panels + 1)
                 cut(side, center_u, height / 2, panel_width, panel_height)
-        else:
+        elif theme == "chevron":
             motifs = max(1, min(8, int(side_length // 28)))
             rows = max(1, min(3, int(height // 10)))
             span_u = min(7.0, side_length / (motifs + 1) * 0.55,
@@ -345,9 +410,48 @@ def dice_tray_theme_cutters(recipe: dict, cancelled=lambda: False):
                         span_u, 0.8, 45)
                     cut(side, center_u + span_u / 4, center_z + span_u / 4,
                         span_u, 0.8, -45)
+        elif theme == "scales":
+            motifs = max(2, min(12, int(side_length // 13)))
+            rows = max(1, min(3, int(height // 8)))
+            span = min(6.0, side_length / (motifs + 1) * 0.85)
+            for row in range(rows):
+                center_z = height * (row + 1) / (rows + 1)
+                offset = 0.5 if row % 2 else 0.0
+                for index in range(motifs):
+                    center_u = -side_length / 2 + side_length * (index + 1 + offset) / (motifs + 1 + offset)
+                    cut(side, center_u - span / 4, center_z + span / 4,
+                        span / 2, 0.7, 45)
+                    cut(side, center_u + span / 4, center_z + span / 4,
+                        span / 2, 0.7, -45)
+        elif theme == "wave":
+            wave_count = max(4, min(16, int(side_length // 8)))
+            rows = max(1, min(3, int(height // 10)))
+            amplitude = min(1.2, (height - 4) / 6)
+            step = side_length / wave_count
+            for row in range(rows):
+                center_z = height * (row + 1) / (rows + 1)
+                phase = row % 2
+                for index in range(wave_count):
+                    left = -side_length / 2 + index * step
+                    right = left + step
+                    z1 = center_z + amplitude * (1 if (index + phase) % 2 else -1)
+                    z2 = center_z + amplitude * (1 if (index + phase + 1) % 2 else -1)
+                    angle = math.degrees(math.atan2(z2 - z1, right - left))
+                    cut(side, (left + right) / 2, (z1 + z2) / 2,
+                        math.dist((left, z1), (right, z2)), 0.7, angle)
+        else:
+            count = max(3, min(12, int(side_length // 14)))
+            row_heights = (height / 2,) if height < 12 else (height / 3, 2 * height / 3)
+            for center_z in row_heights:
+                for index in range(count):
+                    center_u = -side_length / 2 + side_length * (index + 1) / (count + 1)
+                    cut_round(side, center_u, center_z, min(1.25, relief + 0.65))
 
-    return cutters, {"style": theme, "surface": "outer_walls",
-                     "feature_count": len(cutters), "relief_depth_mm": relief}
+    report = {"style": theme, "surface": "outer_walls",
+              "feature_count": len(cutters), "relief_depth_mm": relief}
+    if prompt is not None:
+        report["theme_prompt"] = prompt
+    return cutters, report
 
 
 def dice_tray_triangles(recipe: dict, cancelled=lambda: False, progress=lambda _: None):
@@ -668,6 +772,7 @@ def create_primitive(recipe: dict, destination: Path, progress, cancelled,
                        "cell_width_mm":cell_width, "cell_depth_mm":cell_depth,
                        "theme_label":recipe.get("text"),
                        "theme_style":dice_tray_theme["style"],
+                       "theme_prompt":dice_tray_theme.get("theme_prompt"),
                        "theme_geometry":dice_tray_theme,
                        "font_id":text_report.get("font_id") if text_report else None,
                        "font_license":text_report.get("font_license") if text_report else None,

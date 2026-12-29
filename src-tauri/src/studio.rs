@@ -638,6 +638,8 @@ pub enum PrintRecipe {
         #[serde(default = "default_dice_tray_theme")]
         theme: String,
         #[serde(default)]
+        theme_prompt: Option<String>,
+        #[serde(default)]
         text: Option<String>,
         #[serde(default = "default_font_id")]
         font: String,
@@ -797,6 +799,66 @@ fn valid_text_characters(text: &str, maximum: usize) -> bool {
 fn valid_multiline_text_characters(text: &str) -> bool {
     let lines: Vec<_> = text.split('\n').collect();
     (1..=4).contains(&lines.len()) && lines.iter().all(|line| valid_text_characters(line, 24))
+}
+
+fn valid_dice_tray_theme_prompt(theme: &str, prompt: Option<&str>) -> bool {
+    let Some(prompt) = prompt else {
+        return matches!(
+            theme,
+            "plain" | "brick" | "rune" | "panel" | "chevron" | "scales" | "wave" | "rivets"
+        );
+    };
+    if theme != "plain"
+        || prompt.trim().is_empty()
+        || prompt.chars().count() > 160
+        || prompt.chars().any(char::is_control)
+    {
+        return false;
+    }
+    let words: Vec<String> = prompt
+        .to_lowercase()
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let groups: [(&str, &[&str]); 8] = [
+        ("plain", &["plain", "smooth", "unadorned"]),
+        ("brick", &["brick", "masonry", "castle", "stonework"]),
+        ("rune", &["rune", "runic", "glyph", "sigil"]),
+        ("panel", &["panel", "sci-fi", "science fiction", "starship"]),
+        ("chevron", &["chevron", "arrow", "zigzag", "v-shaped"]),
+        ("scales", &["scale", "scales", "dragon", "reptile", "fish"]),
+        ("wave", &["wave", "waves", "ocean", "water", "current"]),
+        (
+            "rivets",
+            &[
+                "rivet",
+                "rivets",
+                "bolt",
+                "bolts",
+                "industrial",
+                "mechanical",
+            ],
+        ),
+    ];
+    let matches = groups
+        .iter()
+        .filter(|(_, terms)| {
+            terms.iter().any(|term| {
+                let term_words: Vec<_> = term
+                    .split(|character: char| !character.is_alphanumeric())
+                    .filter(|word| !word.is_empty())
+                    .collect();
+                words.windows(term_words.len()).any(|window| {
+                    window
+                        .iter()
+                        .map(String::as_str)
+                        .eq(term_words.iter().copied())
+                })
+            })
+        })
+        .count();
+    matches == 1
 }
 
 fn valid_color(color: &str) -> bool {
@@ -1136,6 +1198,7 @@ impl PrintRecipe {
                 compartments_x,
                 compartments_y,
                 theme,
+                theme_prompt,
                 text,
                 font,
                 text_height,
@@ -1168,10 +1231,7 @@ impl PrintRecipe {
                     && range(wall_mm, 1.2, 6.0)
                     && (1..=4).contains(&compartments_x)
                     && (1..=4).contains(&compartments_y)
-                    && matches!(
-                        theme.as_str(),
-                        "plain" | "brick" | "rune" | "panel" | "chevron"
-                    )
+                    && valid_dice_tray_theme_prompt(&theme, theme_prompt.as_deref())
                     && tray_height - floor_mm >= 4.0
                     && cell_width >= 20.0
                     && cell_depth >= 20.0
@@ -3822,6 +3882,18 @@ mod tests {
         .unwrap();
         assert!(chevron.valid());
 
+        let prompted: PrintRecipe = serde_json::from_value(json!({
+            "shape":"dice_tray", "theme_prompt":"Dragon scale armor on the outside",
+            "width":100, "depth":80, "height":16, "wall_mm":2,
+            "compartments_x":1, "compartments_y":1
+        }))
+        .unwrap();
+        assert!(prompted.clone().valid());
+        assert_eq!(
+            serde_json::to_value(prompted).unwrap()["theme_prompt"],
+            "Dragon scale armor on the outside"
+        );
+
         for invalid in [
             json!({"shape":"dice_tray", "compartments_x":5}),
             json!({"shape":"dice_tray", "width":60, "compartments_x":4,
@@ -3831,6 +3903,12 @@ mod tests {
             json!({"shape":"dice_tray", "text":"A7", "compartments_x":1,
                    "compartments_y":1, "floor_mm":1.2, "text_height":0.8,
                    "text_style":"recessed"}),
+            json!({"shape":"dice_tray", "theme_prompt":""}),
+            json!({"shape":"dice_tray", "theme_prompt":"a mysterious fantasy design"}),
+            json!({"shape":"dice_tray", "theme_prompt":"wave with dragon scales"}),
+            json!({"shape":"dice_tray", "theme":"panel", "theme_prompt":"dragon scales"}),
+            json!({"shape":"dice_tray", "theme_prompt":"dragon\nscales"}),
+            json!({"shape":"dice_tray", "theme_prompt":"a".repeat(161)}),
         ] {
             let recipe: PrintRecipe = serde_json::from_value(invalid).unwrap();
             assert!(!recipe.valid());

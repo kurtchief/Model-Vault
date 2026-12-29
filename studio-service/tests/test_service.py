@@ -5389,6 +5389,12 @@ def test_dice_tray_theme_label_uses_licensed_font_and_bounds_reject(tmp_path):
             {"shape":"dice_tray", "text":"ONE\nTWO\nTHREE\nFOUR\nFIVE",
              "compartments_x":1, "compartments_y":1},
             {"shape":"dice_tray", "theme":"unsupported"},
+            {"shape":"dice_tray", "theme_prompt":""},
+            {"shape":"dice_tray", "theme_prompt":"a mysterious fantasy design"},
+            {"shape":"dice_tray", "theme_prompt":"wave with dragon scales"},
+            {"shape":"dice_tray", "theme":"panel", "theme_prompt":"dragon scales"},
+            {"shape":"dice_tray", "theme_prompt":"dragon\nscales"},
+            {"shape":"dice_tray", "theme_prompt":"a" * 161},
         ]
         for recipe in invalid:
             assert client.post("/v1/print/primitives", headers=AUTH,
@@ -5406,7 +5412,7 @@ def test_dice_tray_wall_themes_make_bounded_closed_geometry():
     assert plain_report == {"style":"plain", "surface":"outer_walls",
                             "feature_count":0, "relief_depth_mm":0.0}
     expected_bounds = plain_solid.bounding_box()
-    for theme in ("brick", "rune", "panel", "chevron"):
+    for theme in ("brick", "rune", "panel", "chevron", "scales", "wave", "rivets"):
         themed = {**recipe, "theme":theme}
         triangles, solid, report = dice_tray_triangles(themed)
         assert solid.status() == Error.NoError
@@ -5427,6 +5433,30 @@ def test_dice_tray_wall_themes_make_bounded_closed_geometry():
         assert minimum_solid.bounding_box() == pytest.approx((-30, -30, 0, 30, 30, 8))
         assert minimum_report["relief_depth_mm"] == pytest.approx(0.2)
         assert minimum_solid.volume() > 0
+
+
+def test_dice_tray_prompt_resolves_bounded_wall_motif_and_preserves_description(tmp_path):
+    from meshory.print_primitives import DiceTray, dice_tray_triangles
+
+    with TestClient(create_app(tmp_path, TOKEN)) as client:
+        response = client.post("/v1/print/primitives?format=3mf", headers=AUTH, json={
+            "shape":"dice_tray", "theme_prompt":"Dragon scale armor on the outside",
+            "width":100, "depth":80, "height":16, "wall_mm":2,
+            "compartments_x":1, "compartments_y":1,
+        })
+        job = wait_for(client, response.json()["id"])
+        assert job["status"] == "completed", job.get("error")
+        report = job["result"]["fit_report"]["theme_geometry"]
+        assert report["style"] == "scales"
+        assert report["theme_prompt"] == "Dragon scale armor on the outside"
+        assert report["feature_count"] > 0
+        assert client.get("/v1/artifacts/" + job["result"]["sha256"],
+                          headers=AUTH).content.startswith(b"PK")
+
+    recipe = DiceTray(shape="dice_tray", theme_prompt="wavy ocean current")
+    _, solid, report = dice_tray_triangles(recipe.model_dump(mode="json"))
+    assert solid.volume() > 0
+    assert report["style"] == "wave" and report["theme_prompt"] == "wavy ocean current"
 
 
 def test_dice_tray_cancel_before_geometry_leaves_no_partial_output(tmp_path):

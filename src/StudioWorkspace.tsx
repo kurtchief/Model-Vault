@@ -46,11 +46,12 @@ export function glbGeometrySimplificationSummary(result?:{simplify_geometry?:boo
 }
 export function diceTraySummary(input?:unknown){
  if(!input||typeof input!=='object')return null;
- const report=input as {compartments_x?:number;compartments_y?:number;cell_width_mm?:number;cell_depth_mm?:number;floor_thickness_mm?:number;wall_thickness_mm?:number;volume_mm3?:number;theme_style?:string;theme_label?:string|null;font_id?:string|null;font_license?:string|null};
+ const report=input as {compartments_x?:number;compartments_y?:number;cell_width_mm?:number;cell_depth_mm?:number;floor_thickness_mm?:number;wall_thickness_mm?:number;volume_mm3?:number;theme_style?:string;theme_prompt?:string|null;theme_label?:string|null;font_id?:string|null;font_license?:string|null};
  if(report.compartments_x===undefined||report.compartments_y===undefined)return null;
  const theme=report.theme_style&&report.theme_style!=='plain'?` · ${report.theme_style} exterior`:'';
+ const prompt=report.theme_prompt?` · prompt “${report.theme_prompt}”`:'';
  const label=report.theme_label?` · label “${report.theme_label}”${report.font_id?` · ${report.font_id} (${report.font_license??'license not reported'})`:''}`:'';
- return `Dice tray · ${report.compartments_x} × ${report.compartments_y} wells · ${report.cell_width_mm?.toFixed(1)} × ${report.cell_depth_mm?.toFixed(1)} mm each · ${report.wall_thickness_mm?.toFixed(1)} mm walls · ${report.floor_thickness_mm?.toFixed(1)} mm floor · ${report.volume_mm3?.toFixed(1)} mm³${theme}${label}.`;
+ return `Dice tray · ${report.compartments_x} × ${report.compartments_y} wells · ${report.cell_width_mm?.toFixed(1)} × ${report.cell_depth_mm?.toFixed(1)} mm each · ${report.wall_thickness_mm?.toFixed(1)} mm walls · ${report.floor_thickness_mm?.toFixed(1)} mm floor · ${report.volume_mm3?.toFixed(1)} mm³${theme}${prompt}${label}.`;
 }
 export function BatchComparison({batchId,jobs}:{batchId:string;jobs:Job[]}){
  const items=jobs as BatchJob[];
@@ -351,7 +352,8 @@ export function StudioWorkspace(){
  const [gridScrewHoles,setGridScrewHoles]=useState(false);
  const [diceTrayColumns,setDiceTrayColumns]=useState(2);
  const [diceTrayRows,setDiceTrayRows]=useState(2);
- const [diceTrayTheme,setDiceTrayTheme]=useState<'plain'|'brick'|'rune'|'panel'|'chevron'>('plain');
+ const [diceTrayTheme,setDiceTrayTheme]=useState<'plain'|'brick'|'rune'|'panel'|'chevron'|'scales'|'wave'|'rivets'|'prompt'>('plain');
+ const [diceTrayThemePrompt,setDiceTrayThemePrompt]=useState('');
  const [diceTrayWall,setDiceTrayWall]=useState(2);
  const [diceTrayFloor,setDiceTrayFloor]=useState(2);
  const [diceTrayText,setDiceTrayText]=useState('');
@@ -635,7 +637,9 @@ export function StudioWorkspace(){
      wall_mm:gridWallMm,floor_mm:gridFloorMm,include_stacking_lip:gridStackingLip,
      include_screw_holes:gridScrewHoles}:
     shape==='dice_tray'?{shape,width,depth,height,floor_mm:diceTrayFloor,wall_mm:diceTrayWall,
-     compartments_x:diceTrayColumns,compartments_y:diceTrayRows,theme:diceTrayTheme,
+     compartments_x:diceTrayColumns,compartments_y:diceTrayRows,
+     theme:diceTrayTheme==='prompt'?'plain':diceTrayTheme,
+     ...(diceTrayTheme==='prompt'?{theme_prompt:diceTrayThemePrompt}:{ }),
      ...(diceTrayText.trim()?{text:diceTrayText,font:printFont,text_height:diceTrayTextHeight,
       text_style:diceTrayTextStyle}:{})}:
     shape==='trophy'?{shape,handles:trophyHandles,handle_projection:trophyHandleProjection,
@@ -1067,7 +1071,8 @@ export function StudioWorkspace(){
      <label>Compartments deep<input type="number" min="1" max="4" step="1" value={diceTrayRows} onChange={e=>setDiceTrayRows(Number(e.target.value))}/></label>
      <label>Wall thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayWall} onChange={e=>setDiceTrayWall(Number(e.target.value))}/></label>
      <label>Floor thickness (mm)<input type="number" min="1.2" max="6" step="0.1" value={diceTrayFloor} onChange={e=>setDiceTrayFloor(Number(e.target.value))}/></label>
-     <label>Outer wall theme<select value={diceTrayTheme} onChange={e=>setDiceTrayTheme(e.target.value as typeof diceTrayTheme)}><option value="plain">Plain</option><option value="brick">Brick grooves</option><option value="rune">Rune marks</option><option value="panel">Inset panels</option><option value="chevron">Chevron carvings</option></select></label>
+     <label>Outer wall theme<select value={diceTrayTheme} onChange={e=>setDiceTrayTheme(e.target.value as typeof diceTrayTheme)}><option value="plain">Plain</option><option value="brick">Brick grooves</option><option value="rune">Rune marks</option><option value="panel">Inset panels</option><option value="chevron">Chevron carvings</option><option value="scales">Dragon or fish scales</option><option value="wave">Waves</option><option value="rivets">Industrial rivets</option><option value="prompt">Describe a theme</option></select></label>
+     {diceTrayTheme==='prompt'&&<><label>Theme description<textarea rows={2} maxLength={160} value={diceTrayThemePrompt} onChange={e=>setDiceTrayThemePrompt(e.target.value)}/></label><p>Local bounded vocabulary recognizes brick/masonry, rune/glyph, sci-fi/panel, chevron/arrow, dragon/reptile/scales, wave/ocean, rivet/bolt or plain. It builds a deterministic shallow motif and does not call an AI provider.</p></>}
      <label>Theme label (optional text)<textarea rows={4} maxLength={99} value={diceTrayText} onChange={e=>setDiceTrayText(e.target.value)}/></label>
      {diceTrayText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/>
       <label>Label style<select value={diceTrayTextStyle} onChange={e=>setDiceTrayTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised</option><option value="recessed">Recessed</option></select></label>
@@ -1142,7 +1147,7 @@ export function StudioWorkspace(){
      <label>Top color<input type="color" value={topColor} onChange={e=>setTopColor(e.target.value)}/></label>
      <label>Top layer height (mm)<input type="number" min="0.01" max={height} step="any" value={topHeight} onChange={e=>setTopHeight(Number(e.target.value))}/></label></>}
     {!((shape==='plate'||shape==='disc')&&layered)&&shape!=='multicolor_sign'&&<PrintFormatChoice value={printFormat} onChange={setPrintFormat}/>}
-    <button disabled={!connected||busy||(shape==='phone_stand'&&standCableChannel&&(standCableWidth<6||standCableWidth>Math.min(24,width-10)||lip-standBase<3))||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
+    <button disabled={!connected||busy||(shape==='dice_tray'&&diceTrayTheme==='prompt'&&!diceTrayThemePrompt.trim())||(shape==='phone_stand'&&standCableChannel&&(standCableWidth<6||standCableWidth>Math.min(24,width-10)||lip-standBase<3))||((shape==='plate'||shape==='disc')&&layered&&(topHeight<=0||topHeight>=height||baseColor===topColor))||(shape==='multicolor_sign'&&(!signText.trim()||signBaseColor.toLowerCase()===signTextColor.toLowerCase()))} onClick={()=>void createPrint()}>Create {shape==='multicolor_sign'?'multicolor 3MF geometry':(shape==='plate'||shape==='disc')&&layered?'3MF assembly':printFormat.toUpperCase()+' shape'}</button>
   </section><section className="panel"><h3>SVG extrusion</h3>
    <p>Supports up to 16 closed polygon/path contours, bounded curves and transforms, percentages against the SVG viewBox or viewport, and em/ex/rem shape lengths. Inline styles and local CSS classes may set fill and fill-rule only. Nested contours form through-holes and islands; optional bridges connect islands to surrounding material. Unsupported SVG elements, CSS properties, external resources and unit-bearing path coordinates are rejected.</p>
    <label><input type="checkbox" checked={cutter} onChange={e=>{setCutter(e.target.checked);setSvgHeight(e.target.checked?15:3)}}/> Use tapered cookie-cutter wall · P31</label>

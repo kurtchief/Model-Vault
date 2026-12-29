@@ -1,5 +1,35 @@
 # GitHub synchronization review
 
+## Stage B P21 bounded theme descriptions and wall motifs — 2026-12-29
+
+P21 now offers scale, wave and rivet wall relief in addition to the prior
+brick, rune, panel and chevron motifs. A description up to 160 characters can
+select exactly one recognized motif family through a local bounded vocabulary;
+conflicting, blank, unsupported and overlong prompts reject. Geometry stays
+inside the wall thickness/edge/height limits and reports the selected motif
+and original trimmed description. This is deterministic local processing and
+does not call an AI provider. P21 remains partial because unrestricted
+prompt-to-sculpted geometry and slicer/physical acceptance remain open.
+
+Validation: `studio-service/tests/test_service.py -k dice_tray` passed 5/5,
+including all seven detailed themes at minimum dimensions, prompt selection,
+prompt provenance, closed geometry, and STL/3MF output. The focused native
+recipe test passed 1/1 (242 filtered); the focused workspace file passed
+23/23; the production build passed with existing OCCT externalization and
+chunk-size warnings; Cargo fmt and diff checks passed. The first focused run
+exposed an ambiguous `armor` synonym; it was removed from both service and
+native vocabularies before the passing rerun.
+
+Outgoing tracked inventory: `studio-service/meshory/print_primitives.py`,
+`studio-service/meshory/print_gallery.py`,
+`studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+`src/StudioWorkspace.test.tsx`, `src-tauri/src/studio.rs`,
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`,
+`docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`, and this review.
+This increment is locally tested and uncommitted on top of `83b75ec`; the last
+confirmed remote and PR head remain `83b75ec`. Untracked artifact and pytest
+directories remain untouched.
+
 ## Stage B X09 multiline licensed-font plaques — 2026-12-29
 
 X09 trophy plaques now accept up to four centered lines in the selected
@@ -24,10 +54,10 @@ warnings; Cargo fmt check and `git diff --check` passed. The complete Studio
 suite remains recorded at 299/299 from the P21 multiline-label checkpoint.
 No font assets or dependencies were added.
 
-This change follows synchronized commit `4a9b2e6`, protected by
-`refs/codex/recovery-stageb-p21-x10-synced`. It is currently local and
-uncommitted; the last confirmed remote and PR head remain `4a9b2e6`. No
-publication or PR update is claimed for the X09 increment.
+This change is commit `83b75ec948df7532f9a7bb186d84c08a24b47701`, protected by
+`refs/codex/recovery-stageb-x09-multiline-plaque`, published to the authorized
+development branch, and reflected in open draft PR #1. It follows synchronized
+checkpoint `4a9b2e6`. No production release or merge was made.
 
 ## Stage B P21 multiline licensed-font labels — 2026-12-29
 
