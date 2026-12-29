@@ -3,11 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. Committed HEAD `e646b3c` is the T23 documentation checkpoint after
-  source commit `358d60d`; the local P21 increment is currently uncommitted.
-  PR #1 remains open, draft and unmerged at the published checkpoint. Hosted
-  checks for that head are queued/in progress in runs 52450468888 and
-  52450468939. The earlier GitHub `create_blob` denial remains in force and
+  1.2.0. P21 source commit `c5dcd3c` is pushed and local/remote match at that
+  head. PR #1 was updated and remains open, draft and unmerged. Hosted Windows
+  validation and dependency audit are in progress in runs 52453125507 and
+  52453125600. The earlier GitHub `create_blob` denial remains in force and
   will not be retried. Untracked user `artifacts/` and `.pytest-tmp/` remain
   untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
@@ -33,12 +32,13 @@
   provenance, invalid bounds, closed geometry and cancellation cleanup have
   focused coverage. The browser editor and typed native recipe carry the same
   bounded options. This remains partial because the reference theme-to-geometry
-  workflow and physical/slicer acceptance are not implemented. Source and docs
-  are not yet committed or synchronized.
-- **Current task:** finish the P21 documentation/sync checkpoint, then continue
-  with the remaining licensed-font capability gaps and X14 phone-stand behavior
-  before choosing further partial templates. External slicer, physical-fit and
-  real-inference evidence remain distinct and open.
+  workflow and physical/slicer acceptance are not implemented. Commit
+  `c5dcd3c` is protected by
+  `refs/codex/recovery-stageb-p21-dice-tray` and is published to the draft PR.
+- **Current task:** audit remaining licensed-font capability gaps against X03
+  and other named consumers, then advance X14 phone-stand behavior where a
+  functional gap remains. External slicer, physical-fit and real-inference
+  evidence remain distinct and open.
 - **Recent work:** T49 is published at c85be21: built-in simplification and
   every LOD report a bounded 96×96 orthographic raster IoU mismatch for valid
   principal-axis projections, with per-view and max/mean error. UI summaries

@@ -3474,10 +3474,13 @@ or slicer acceptance are not claimed.
 
 Validation completed before this review entry:
 
-- Focused service selection `pytest -q tests/test_service.py -k dice_tray`:
+- From `studio-service/`: `.\.venv\Scripts\python.exe -m pytest -q
+  tests/test_service.py -k dice_tray --basetemp ..\.pytest-tmp\p21-dice-tray-final`:
   3 passed, 172 deselected.
 - `npm test -- --run src/StudioWorkspace.test.tsx`: 21/21 passed.
-- Targeted native recipe test: 1 passed, 241 filtered.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml
+  dice_tray_recipe_matches_service_bounds_and_preserves_font_selection`:
+  1 passed, 241 filtered.
 - `cargo fmt --check`, `npm run check:ipc`, and `npm run build` passed. The
   frontend build retains the existing OCCT externalization and large-chunk
   warnings.
@@ -3501,6 +3504,11 @@ studio-service/meshory/print_primitives.py
 studio-service/tests/test_service.py
 ```
 
-This local increment still needs a fresh remote reconciliation, outgoing
-content scan, commit, and command-specific publication review before it can be
-reported as synchronized. No production release or merge is requested.
+Before publication, a fresh fetch found no remote-only commits and one outgoing
+commit over `e646b3c`. The staged file set matched the inventory above. The
+outgoing credential, private-key, private-path, private-IP and email scan found
+zero matches. Commit `c5dcd3c` was pushed as a fast-forward to
+`codex/meshory-development`; PR #1 was updated at that head and remains open,
+draft and unmerged. Hosted Windows validation and dependency audit runs
+`52453125507` and `52453125600` are in progress. No production release or merge
+is requested.
