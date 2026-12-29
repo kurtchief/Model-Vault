@@ -26,9 +26,11 @@ Outgoing tracked inventory: `studio-service/meshory/print_primitives.py`,
 `src/StudioWorkspace.test.tsx`, `src-tauri/src/studio.rs`,
 `docs/AI-STUDIO-REQUIREMENTS.md`, `docs/MESH-PROCESSING-ENGINES.md`,
 `docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`, and this review.
-This increment is locally tested and uncommitted on top of `83b75ec`; the last
-confirmed remote and PR head remain `83b75ec`. Untracked artifact and pytest
-directories remain untouched.
+The tested source increment is committed as
+`7a8075d39512e6263df6cd24c734f4526e877fee` and protected by
+`refs/codex/recovery-stageb-p21-theme-prompts`. It is one commit ahead of the
+last confirmed remote and PR head `83b75ec`; publication review is pending.
+Untracked artifact and pytest directories remain untouched.
 
 ## Stage B X09 multiline licensed-font plaques — 2026-12-29
 

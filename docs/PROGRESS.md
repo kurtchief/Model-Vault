@@ -3,17 +3,15 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Latest commit 4a9b2e6 (P21/X10 sync checkpoint) is protected by
-  `refs/codex/recovery-stageb-p21-x10-synced`; P21 chevron and multiline-label
-  increments plus X10 guidance have separate recovery refs. The current X09
-  multiline plaque increment is locally validated and uncommitted. Local and
-  cached origin/codex/meshory-development are synchronized at 4a9b2e6. PR #1
-  was updated and remains open, draft and unmerged at that head. Its checks
-  were queued. At 6591444, the Studio service check had failed on the stale X04
-  schema assertion expecting the pre-multiline 24-character total; it was
-  corrected and the complete local suite passed. The earlier GitHub create_blob
-  denial was not retried. User artifacts/ and all existing pytest directories
-  are preserved; generated test output remains unstaged.
+  Latest commit 7a8075d (P21 bounded theme prompts and wall motifs) is protected
+  by `refs/codex/recovery-stageb-p21-theme-prompts`; X09 multiline plaques and
+  prior P21/X10 increments have separate recovery refs. Local is one commit
+  ahead of cached origin/codex/meshory-development at 83b75ec; publication and
+  PR update are pending. PR #1 remains open, draft and unmerged at 83b75ec.
+  Its latest known checks at that head were dependency audit queued and Windows
+  validation in progress. The earlier GitHub create_blob denial was not
+  retried. User artifacts/ and all existing pytest directories are preserved;
+  generated test output remains unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
   acceptance remains separately open.
@@ -25,23 +23,22 @@
   45 not started, 14 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest validation:** X09 focused trophy tests passed 5/5 in 15.90s;
-  focused native licensed-font recipes passed 1/1 (242 filtered); workspace
-  regression file passed 23/23; production build passed with existing OCCT
-  externalization and chunk-size warnings; Cargo fmt check and `git diff --check`
-  passed. The P21 dice-tray selection passed 4/4. The complete Studio service
-  suite passed 299/299 in 467.80s at the P21 multiline-label checkpoint, and full JavaScript
-  passed 174/174 there.
-- **Latest increment:** X09 trophy plaques accept up to four centered lines
-  through the shared licensed-font mask in raised or recessed style. The API
-  reports line count, font identifier and license; blank lines, five lines,
-  overlong lines and unsupported glyphs reject. The UI, Rust typed recipe and
-  service share the same four-line bounds. No font assets or dependencies were
-  added.
-- **Current task:** continue the highest-priority Stage B shared-engine work,
-  with P21 prompt-driven detail integration and X10 STEP fit processing still
-  open. X14 phone-stand software is automated-validation
-  complete; physical fit and stability remain external.
+- **Latest validation:** P21 dice-tray service selection passed 5/5 in 21.23s,
+  including closed theme meshes, STL/3MF prompt output and rejection bounds;
+  focused native recipe test passed 1/1 (242 filtered); workspace tests passed
+  23/23; production build passed with existing OCCT externalization and
+  chunk-size warnings; Cargo fmt and `git diff --check` passed. The complete
+  Studio service suite passed 299/299 in 467.80s at the P21 multiline-label
+  checkpoint, and full JavaScript passed 174/174 there.
+- **Latest increment:** P21 adds bounded scale, wave and rivet wall motifs and
+  a 160-character description that resolves exactly one recognized theme
+  family locally. The selected motif and trimmed prompt are reported. This is
+  deterministic geometry, not AI inference; unrestricted sculpted prompts and
+  external print acceptance remain open.
+- **Current task:** advance X10 STEP-derived fit processing by checking whether
+  the existing OCCT tessellation path can safely feed the local print service
+  with testable geometry and provenance. X14 phone-stand software is
+  automated-validation complete; physical fit and stability remain external.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, X10 STEP
   conversion and physical fit remain open. Windows installer,
