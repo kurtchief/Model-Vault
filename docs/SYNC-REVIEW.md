@@ -4997,3 +4997,12 @@ with shared licensed family/weight selection, bounded per-line size/anchor,
 and inherited style/transform. It rejects nested spans, missing x/y, and more
 than four lines. The full SVG-focused selection passed 29/29 (184 deselected,
 54.43s), including closed mesh output and font provenance.
+
+## X12 multiline text publication — 2026-12-29
+
+The bounded tspan support and updated SVG engine description were published at
+`17e7a9a` by normal fast-forward. Outgoing marker review found no common
+private-key or token patterns. PR #1 remains open, draft, and unmerged with the
+four-line feature and 29/29 SVG result recorded. GitHub returned no push
+workflow runs and zero reported status checks for this head. Automatic text
+flow and filled dashed strokes remain unsupported.
