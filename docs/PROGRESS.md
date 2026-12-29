@@ -3,15 +3,14 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, Model-Vault 1.2.0.
-  Source commit `994bbe9` and checkpoint `7778523` were two commits ahead of
-  origin at the fresh-fetch review; no remote-only commits were found. The
-  outgoing review found zero known credential markers. PR #1 remains
-  open/draft/unmerged; push review is pending. The old `create_blob` denial
-  will not be retried. User untracked `artifacts/` and `.pytest-tmp/` remain
-  untouched.
+  T23 is published through `dfe2b84`; X12 percentage support is committed at
+  `7a9e773` and awaits the required sync checkpoint and publication review.
+  PR #1 is open, draft and unmerged; its body is being refreshed. The previous
+  GitHub `create_blob` denial remains in force and will not be retried.
+  Untracked user `artifacts/` and `.pytest-tmp/` remain untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
   implementation); provisional baseline remains protected. Production
-  acceptance is separately open.
+  acceptance remains separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
   classifications are 74 Not started, 3 Partially implemented, 15 Automated
   validation complete, 0 Functionally complete without automated validation,
@@ -21,28 +20,23 @@
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
 - **Latest validation:** complete `studio-service/tests/test_service.py`
-  passed 184/184 in 412.11s using a repository-local pytest temp root.
-  `npm test -- --run src/StudioWorkspace.test.tsx` passed 22/22;
-  `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings. The new Rust option validator passed its focused test and
-  `cargo fmt --check --manifest-path src-tauri/Cargo.toml` passed. Python
-  compileall and `git diff --check` passed. The default sandbox-managed pytest
-  temp path reproduced Windows artifact-upload replace failures; the complete
-  local-temp rerun passed.
-- **Latest increment:** T23 now offers separate exact vertex deduplication and
-  tolerance-bounded GLB simplification. The new path uses locked Manifold3D
-  for bounded static, closed, untextured POSITION-only solids, reports triangle
-  and geometry-byte reduction plus the backend movement bound, isolates bad
-  ZIP members, and preserves source artifacts. Unsupported materials,
-  textures, animations, matrix-transformed or non-unit-scaled nodes and
-  non-manifold meshes are reported as unsupported. T23 remains partially implemented; broader format
-  interoperability and external viewer checks remain. Source commit `994bbe9`
-  is protected by `refs/codex/recovery-stageb-t23-glb-simplification`.
-- **Current task:** publish the reviewed T23 commits after the command-specific
-  push review; then implement X12 percentage dash lengths and offsets against
-  its normalized viewport diagonal. Continue the highest-priority unblocked
-  shared engine/template gap. X03 font processing and X14 phone-stand
-  functionality are already present; do not duplicate them.
+  passed 184/184 in 415.03s using a repository-local pytest temp root. The
+  focused SVG set passed 23/23 (161 deselected), including percentage
+  conversion, class/inline phases, limit rejection and closed-manifold export.
+  Python compileall and `git diff --check` passed. No frontend or Rust source
+  changed in this X12 increment.
+- **Latest increment:** X12 dash lengths and signed offsets now accept
+  percentages resolved from `sqrt((viewBox width² + height²) / 2)`. Values keep
+  the existing per-length, aggregate, offset, contour-count and work limits.
+  Direct attributes, local classes and inline CSS use the same conversion.
+  Commit `7a9e773` is protected by
+  `refs/codex/recovery-stageb-x12-percent-dashes`. X12/T27 remains partial for
+  other restricted SVG features and external print acceptance.
+- **Current task:** record the outgoing review, fetch and publish the X12
+  increment if permitted, update draft PR #1 and inspect hosted checks. Then
+  continue the highest-priority independent Stage B requirement. X03 font
+  processing and X14 phone-stand functionality are already implemented; their
+  external checks remain separate.
 - **Blockers:** no provisioned TripoSR weights/worker inference or
   representative slicer/physical acceptance evidence is available here. X10
   STEP conversion and physical fit remain open. Windows installer,

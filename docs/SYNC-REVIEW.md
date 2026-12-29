@@ -3872,3 +3872,34 @@ key, GitHub-token or AWS-key markers. Command-specific push review and draft
 PR #1 update remain pending. The previous
 GitHub `create_blob` denial was not retried. No merge or production release
 was performed.
+## Stage B X12 percentage dash lengths and offsets — 2026-12-29
+
+SVG stroke dash lengths and signed offsets now accept bounded percentages.
+Each percentage resolves against the normalized viewport diagonal
+`sqrt((width² + height²) / 2)` from the viewBox or effective viewport. Resolved
+values pass the same 1e-6–1000 per-length, 4000 pattern-sum and ±10000 offset
+limits as user-unit values. Existing 16-visible-contour and 512-loop-work
+bounds remain. Direct attributes, inline CSS and local class rules share the
+same parser. This increment closes the percentage dash gap; joins, non-line
+strokes, unit-bearing path data and broader SVG support remain open.
+
+Outgoing tracked files: `docs/AI-STUDIO-REQUIREMENTS.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/TEMPLATE-CATALOG.md`, `studio-service/meshory/svg_extrude.py`, and
+`studio-service/tests/test_service.py`. The outgoing review found zero known
+private-key, GitHub-token or AWS-key markers. Untracked user `artifacts/` and
+`.pytest-tmp/` remain unchanged and unstaged.
+
+Validation passed: focused SVG selection `23 passed, 161 deselected in
+44.21s`; complete `tests/test_service.py` suite `184 passed in 415.03s`; Python
+compileall and `git diff --check` passed. Percentage tests verify normalized
+diagonal math, class CSS and inline phases, over-limit rejection and a
+percentage-dashed closed-manifold export. No real slicer or physical print was
+performed.
+
+Source commit `7a9e773` (`feat(svg): support percentage dash lengths and
+offsets`) is protected by
+`refs/codex/recovery-stageb-x12-percent-dashes`. The published base was
+`dfe2b84`; fresh fetch, command-specific push review, remote synchronization,
+draft PR #1 update and hosted checks are pending. The prior GitHub
+`create_blob` denial was not retried.
