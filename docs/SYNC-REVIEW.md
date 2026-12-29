@@ -4796,3 +4796,32 @@ The workflow-run connector returned no push runs or combined statuses for
 `7052e0d`, so hosted validation is unverified. The focused pytest output and
 all older user artifacts remain preserved and unstaged. The earlier GitHub
 `create_blob` denial was not retried.
+
+
+## X10 STEP cardinal-axis bore inspection — 2026-12-29
+
+X10 now detects stable circular through-bores aligned with source X, Y or Z.
+When the bore is measured on X or Y, the inspected solid is reoriented to print
+Z before the output triangles are scaled and exported. A regression exposed
+that measuring the rotated Manifold solid while exporting the original
+triangles produced incorrect envelopes; export now uses the inspected solid.
+Ambiguous, arbitrary angled and non-circular bore cases remain unverified.
+
+Validation from `studio-service/`:
+
+- `.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py -k "step_spacer" --basetemp=.pytest-x10-cardinal-bore-axis-final` passed 7/7 (198 deselected, 15.16s).
+- `.\.venv\Scripts\python.exe -m pytest -q tests/test_service.py --basetemp=.pytest-x10-cardinal-full` passed 205/205 in 590.97s.
+- Both source X/Y/Z synthetic Manifold bore fixtures verify source axis, the
+  detected diameter and the closed output envelope. The converter is mocked;
+  no external OpenCascade conversion or real STEP file was exercised.
+
+The reviewed source and test files are `studio-service/meshory/step_spacer.py`
+and `studio-service/tests/test_service.py`. Register/progress updates are in
+`docs/AI-STUDIO-REQUIREMENTS.md`, `docs/TEMPLATE-CATALOG.md`,
+`docs/MESH-PROCESSING-ENGINES.md`, `docs/STAGE-B-COMPLETION.md`,
+`docs/IMPLEMENTATION-AUDIT.md`, and `docs/PROGRESS.md`. Generated pytest
+directories and existing user artifacts remain unstaged and preserved. Source/test commit `2839179` is protected by
+`refs/codex/recovery-stageb-x10-cardinal-bore-axis`. Fetch confirmed remote
+head `3587e90` with no remote-only commits. The nine tracked outgoing files
+were reviewed for private-key and credential-token markers; none matched.
+Publication and the PR #1 body refresh are pending.

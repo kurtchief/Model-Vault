@@ -2,80 +2,43 @@
 
 ## Live checkpoint — 2026-12-29
 
-- **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Published head `7052e0d` was pushed by normal fast-forward from `7ee4db6`;
-  local and remote match. The P22 full-character increment is protected by
-  `refs/codex/recovery-stageb-p22-full-character-token`. The B13
-  style-profile checkpoint is protected by
-  `refs/codex/recovery-stageb-b13-style-profiles`. PR #1 remains open, draft
-  and unmerged, with its body refreshed for `7052e0d`. No hosted run or
-  combined status was returned. The B4/B13 rerun checkpoint is protected by
-  `refs/codex/recovery-stageb-b4-step-reruns`. PR #1 remains open, draft and
-  unmerged. X10 source `7a842a0` and its
-  docs checkpoint are published. P22 source
-  `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
-  `add6988`, are published. P22 source is protected by
-  `refs/codex/recovery-stageb-p22-token-maker` and
-  `refs/codex/recovery-stageb-x10-step-checkpoint` and X10 source is protected
-  by `refs/codex/recovery-stageb-x10-multibore`. P21 source commit
-  `2ef02a9` is protected by `refs/codex/recovery-stageb-p21-motif-composition`;
-  docs checkpoint `add6988` is published. X12 closed-dash source `fbc354e` is
-  protected by `refs/codex/recovery-stageb-x12-closed-dashes`; workflow
-  artifact source `5d3faf7` is protected by
-  `refs/codex/recovery-stageb-workflow-step-artifacts`.
-  Windows validation run `52532097858` and
-  Dependency audit run `52532097933` passed for P22 head `533b5bc`.
-  The workflow-run connector returned no X10 hosted runs; hosted validation is
-  unverified here.
-  The GitHub workflow-run connector returned no runs for P21 source or docs
-  commits, so P21 hosted CI is unverified here.
-  The workflow-run connector returned no push runs or combined statuses for
-  `7052e0d`; hosted validation is unverified.
-  The earlier GitHub
-  `create_blob` denial was not retried. User artifacts and all existing
-  pytest directories are preserved and unstaged.
-- **Stage A:** 19/19 original functional packages complete (100% functional
-  implementation); the provisional baseline remains protected. Production
-  acceptance remains separately open.
-- **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications are 71 Not started, 4 Partially implemented, 17 Automated
-  validation complete, 0 Functionally complete without automated validation,
-  and 0 External acceptance complete. Subtotals: reference 71/2/4 and
-  additional 0/2/13 (not started/partial/automated). The 60-tool register is
-  44 not started, 15 partial and 1 automated. Shared engines are 2 not
-  started, 12 partial and 1 automated. Functional estimates remain about 26%
-  for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest increment:** P22 now has an optional local TripoSR path that
-  generates a full 3D character mesh and fuses it to a bounded round base in
-  STL or 3MF. It records source, device, seed and template provenance and marks
-  color/texture as not retained. Synthetic-provider coverage passed; real
-  inference remains unverified, so P22 stays partial. B13 reusable local style
-  profiles and B4/B13 selected-step reruns remain implemented.
-  Earlier checked workflow STL export/import and X12 class CSS, relative units
-  and seam-aware closed-shape dashes remain validated. X03's licensed
-  multilingual font path and X14's dimensional stand/cable channel are already
-  implemented and automated-tested; physical fit remains open.
-- **Latest validation:** `src/StudioWorkspace.test.tsx` passed 29/29;
-  `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings. `cargo fmt --check` passed; the focused P22 template-selector Rust
-  test passed 1/1 (247 filtered). IPC/CSP checks passed with 181 registered
-  commands, 154 literal frontend commands, and 218 literal plus 26 typed-helper
-  payloads. The focused P22 service selection passed 6/6 (196 deselected),
-  including synthetic-provider STL/3MF and unavailable-provider checks. The
-  full Cargo and Studio service suites were not rerun. The full
-  SVG-focused selection passed 27/27 in 49.52s. X10's final focused selection
-  passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** improve X10 STEP interpretation for geometry outside the
-  currently measured aligned circular bores. P22 and X08 real inference remain
-  environment-dependent.
-- **Next major tasks:** X10 STEP bore/axis interpretation and fixture coverage;
-  continue shared-engine gaps and the remaining template catalog; slicer and
-  physical acceptance remain separate.
-- **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
-  worker are provisioned. Representative slicer/physical acceptance, real
-  model inference, Windows installer, network-share, reparse-point, signing and
-  low-space checks remain external gates. No user decision blocks local
-  software work.
+- **Branch/version/sync:** `codex/meshory-development`, version 1.2.0.
+  Remote is `3587e90`; fetch found no remote-only commits. Tested X10 source
+  commit `2839179` is protected by
+  `refs/codex/recovery-stageb-x10-cardinal-bore-axis`. Register updates are
+  uncommitted. PR #1 remains open, draft and unmerged; update its body after
+  publication. Hosted checks for `7052e0d` were not returned.
+- **Stage A:** 19/19 original functional packages complete; provisional
+  baseline remains protected. Production acceptance is separately open.
+- **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:
+  71 Not started, 4 Partially implemented, 17 Automated validation complete,
+  0 Functionally complete without automated validation, and 0 External
+  acceptance complete. Subtotals: reference 71/2/4; additional 0/2/13
+  (not started/partial/automated). The 60-tool register is 44 not started,
+  15 partial and 1 automated. Shared engines are 2 not started, 12 partial
+  and 1 automated. Functional estimates: Stage B 26%, overall 45%; acceptance
+  estimates remain separate.
+- **Latest increment:** X10 detects cardinal X/Y/Z circular through-bores,
+  reorients unique X/Y detections to print Z and exports the inspected solid.
+  X10 remains partial for arbitrary angled/non-circular geometry and external
+  fit acceptance. P22 has an optional TripoSR generation path with synthetic
+  provider validation; real inference is unverified. X12 relative units and
+  restricted fill CSS, the reusable licensed font path for X03 and peers, and
+  X14 stand/cable-channel geometry are implemented and automated-tested.
+- **Latest validation:** X10 focused service tests passed 7/7; the full Studio
+  service suite passed 205/205 in 590.97s. The tests use synthetic Manifold
+  geometry and a mocked STEP converter. The full Cargo suite was not rerun for
+  this increment. Existing frontend, IPC/CSP and Rust validations are recorded
+  in their prior checkpoints.
+- **Current task:** commit and publish the reviewed X10 register updates and
+  refresh PR #1, then resume remaining Stage B functional gaps.
+- **Next major tasks:** broader X10 STEP interpretation; continue shared-engine
+  consumers and remaining templates; keep real inference, slicer and physical
+  acceptance separate.
+- **Blockers:** TripoSR weights and a real generation worker are unavailable.
+  Representative slicer/physical, installer, network-share, reparse-point,
+  signing and low-space checks remain external gates. No user decision blocks
+  local implementation.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
 ## Current status — 2026-12-24

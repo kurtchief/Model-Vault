@@ -937,3 +937,22 @@ Tests cover all supported format bounds and AMF replacement during unavailable-s
 ## A2 OFF format follow-up, 2026-12-18
 
 The OFF parser uses Three.js polygon triangulation, but prior validation covered only triangular faces. A concave six-vertex L-shaped face regression now verifies the triangulated area matches the input polygon and does not fill the concavity. The parser also rejects coordinates whose JavaScript number is finite but whose Float32 representation is infinite. Focused tests passed 2/2, full Vitest passed 146 tests across 42 files, and the production build passed with existing externalization/chunk warnings. Broader OFF corpus and runtime validation remain open.
+
+## X10 STEP cardinal-axis bore inspection, 2026-12-29
+
+X10 now tests STEP tessellations with circular through-bores aligned to source
+X, Y or Z. When exactly one axis yields a stable circular section profile,
+source X/Y solids are reoriented to print Z, and the same oriented solid is
+used for scaling and export. This keeps the inspected bore axis consistent
+with the output geometry. The source and oriented dimensions and source bore
+axis are reported. Ambiguous axes and arbitrary angled or non-circular bores
+remain unverified.
+
+Synthetic Manifold fixtures cover all three source axes and closed output at
+the requested dimensions. Focused STEP spacer tests passed 7/7; the full
+Studio service suite passed 205/205 in 590.97s. The converter was monkeypatched
+for these generated fixtures; no real STEP file or external OpenCascade
+conversion was exercised. Real-part, slicer and physical fit validation remain
+open. Source and regression tests are in commit `2839179`, protected by
+`refs/codex/recovery-stageb-x10-cardinal-bore-axis`. The commit is tested;
+publication is pending the documented outgoing review.
