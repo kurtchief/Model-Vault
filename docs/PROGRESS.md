@@ -3,10 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** `codex/meshory-development`, version 1.2.0. X12 automatic-tspan-flow code commit `da0fec1` and sync checkpoint `f01818e`
-  are published and protected by `refs/codex/recovery-x12-auto-tspan-flow`. Local
-  and remote branches match at `f01818e`; PR #1 remains open, draft and
-  unmerged. Windows validation and Dependency audit are in progress for this
-  head.
+  are published and protected by `refs/codex/recovery-x12-auto-tspan-flow`. The local branch has one tested P21 commit ahead of remote head `f01818e`;
+  PR #1 remains open, draft and unmerged. Windows validation and Dependency
+  audit are in progress for the published X12 head.
 - **Stage A:** 19/19 original functional packages complete; the provisional
   baseline remains protected. Production acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. Template classifications:

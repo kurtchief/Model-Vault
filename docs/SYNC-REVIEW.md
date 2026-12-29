@@ -7,7 +7,10 @@ The bounded P21 description resolver now rejects negative prompt wording
 `instead of`) before motif classification. This prevents a description from
 activating details the user asked to omit. Existing positive one-to-three-family
 resolution is unchanged. The focused selection passed 3/3 (214 deselected,
-10.95s).
+10.95s). The outgoing increment touches the six P21/engine/progress/sync
+register documents and `studio-service/meshory/print_primitives.py` plus
+`studio-service/tests/test_service.py`. Existing untracked output remains
+untouched.
 
 ## Stage B X12 automatic tspan flow — 2026-12-29
 
