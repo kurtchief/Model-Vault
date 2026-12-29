@@ -230,6 +230,11 @@ export function validPhotoOrnamentSettings(widthMm:number,baseMm:number,reliefMm
  return Number.isFinite(widthMm)&&widthMm>=30&&widthMm<=200&&Number.isFinite(baseMm)&&baseMm>=1&&baseMm<=10&&
   Number.isFinite(reliefMm)&&reliefMm>=0.4&&reliefMm<=20&&Number.isInteger(resolution)&&resolution>=32&&resolution<=96;
 }
+export function validPhotoGenerationSettings(widthMm:number,baseWidthMm:number,baseHeightMm:number,seed:number,maxBaseWidthMm=130):boolean{
+ return Number.isFinite(widthMm)&&widthMm>=30&&widthMm<=100&&Number.isFinite(baseWidthMm)&&baseWidthMm>=40&&
+  baseWidthMm<=maxBaseWidthMm&&baseWidthMm>=widthMm*1.05&&Number.isFinite(baseHeightMm)&&baseHeightMm>=2&&
+  baseHeightMm<=10&&Number.isInteger(seed)&&seed>=0&&seed<=2147483647;
+}
 export function validTokenSettings(diameter:number,height:number,rimHeight:number,rimWidth:number,hasImage:boolean,text:string):boolean{
  const label=text.trim();
  return Number.isFinite(diameter)&&diameter>=20&&diameter<=100&&Number.isFinite(height)&&height>=2&&height<=6&&
@@ -948,15 +953,14 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- async function processPhotoBust(){
-  if(!connected||!health?.generation_available||!imagePath||!Number.isInteger(seed)||seed<0||seed>2147483647||
-   !Number.isFinite(photoBustWidth)||photoBustWidth<30||photoBustWidth>100||
-   !Number.isFinite(photoBustBaseWidth)||photoBustBaseWidth<40||photoBustBaseWidth>130||photoBustBaseWidth<photoBustWidth*1.05||
-   !Number.isFinite(photoBustBaseHeight)||photoBustBaseHeight<2||photoBustBaseHeight>10)return;
-  if(!confirm('Send a copy of the selected portrait to the configured local TripoSR worker to create a dimensioned photo bust?'))return;
+ async function processPhotoBust(templateId:'X08'|'P22'='X08',sourcePath=imagePath){
+  if(!connected||!health?.generation_available||!sourcePath||
+   !validPhotoGenerationSettings(photoBustWidth,photoBustBaseWidth,photoBustBaseHeight,seed,templateId==='P22'?100:130))return;
+  const outputName=templateId==='P22'?'full 3D character token':'dimensioned photo bust';
+  if(!confirm(`Send a copy of the selected image to the configured local TripoSR worker to create a ${outputName}?`))return;
   setBusy(true);setError('');try{
-   await invoke('studio_generate_photo_bust',{token,imagePath,device,seed,widthMm:photoBustWidth,
-    baseWidthMm:photoBustBaseWidth,baseHeightMm:photoBustBaseHeight,outputFormat:printFormat});
+   await invoke('studio_generate_photo_bust',{token,imagePath:sourcePath,device,seed,widthMm:photoBustWidth,
+    baseWidthMm:photoBustBaseWidth,baseHeightMm:photoBustBaseHeight,outputFormat:printFormat,templateId});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
@@ -1328,6 +1332,15 @@ export function StudioWorkspace(){
      <button className="secondary" onClick={()=>void open({multiple:false,filters:[{name:'Token artwork',extensions:['png','jpg','jpeg']}]}).then(value=>{if(typeof value==='string'){setTokenArtPath(value);setPrimitiveText('')}}).catch(e=>setError(String(e)))}>Choose character image</button>
      <p>{tokenArtPath?tokenArtPath.split(/[\\/]/).pop():'No character image selected'}</p>
      {tokenArtPath&&<label>Image relief height (mm)<input type="number" min="0.4" max="2" step="any" value={tokenArtRelief} onChange={e=>setTokenArtRelief(Number(e.target.value))}/></label>}
+     {tokenArtPath&&<section className="panel" aria-label="Optional full 3D character generation">
+      <h4>Optional full 3D character</h4>
+      <p>Use the configured local TripoSR worker to infer a full character mesh and fuse it to a round token base. The source image stays unchanged; generated color and texture are not retained. Real generation requires the optional model and worker.</p>
+      {([['Character width (mm)',photoBustWidth,setPhotoBustWidth,30,100],['Token base diameter (mm)',photoBustBaseWidth,setPhotoBustBaseWidth,40,100],['Token base thickness (mm)',photoBustBaseHeight,setPhotoBustBaseHeight,2,10]] as const).map(([label,value,change,min,max])=><label key={label}>{label}<input type="number" min={min} max={max} step="any" value={value} onChange={e=>change(Number(e.target.value))}/></label>)}
+      <label>Generation device<select value={device} onChange={e=>setDevice(e.target.value)}>{health?.generation_devices?.map(d=><option key={d.id} value={d.id}>{d.name||d.id}</option>)}</select></label>
+      <label>Generation seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
+      {!health?.generation_available&&<p>The local TripoSR provider is unavailable. Image-relief and licensed-font token modes remain available.</p>}
+      <button className="secondary" disabled={!connected||!health?.generation_available||busy||!validPhotoGenerationSettings(photoBustWidth,photoBustBaseWidth,photoBustBaseHeight,seed,100)} onClick={()=>void processPhotoBust('P22',tokenArtPath)}>Generate full 3D character token</button>
+     </section>}
      {!tokenArtPath&&<><label>Short inscription<input maxLength={24} value={primitiveText} onChange={e=>{setPrimitiveText(e.target.value);setTokenArtPath('')}}/></label>
       {primitiveText.trim()&&<><FontChoiceSelect value={printFont} onChange={setPrintFont} fonts={fontChoices}/><label>Lettering style<select value={primitiveTextStyle} onChange={e=>setPrimitiveTextStyle(e.target.value as 'raised'|'recessed')}><option value="raised">Raised lettering</option><option value="recessed">Recessed engraving</option></select></label>
        <label>{primitiveTextStyle==='recessed'?'Engraving depth':'Text height'} (mm)<input type="number" min="0.4" max="2" step="any" value={primitiveTextHeight} onChange={e=>setPrimitiveTextHeight(Number(e.target.value))}/></label></>}</>}</>}
@@ -1495,6 +1508,7 @@ export function StudioWorkspace(){
     {j.result?.keychain_attachment&&<p>T54 fused keychain loop · {j.result.keychain_attachment.hole_diameter_mm.toFixed(1)} mm clear hole · {j.result.keychain_attachment.outer_diameter_mm.toFixed(1)} mm outer diameter · {j.result.keychain_attachment.minimum_ring_wall_mm.toFixed(1)} mm ring wall and connector. Verify the opening and print strength for the selected material.</p>}
     {j.result?.plaque_report&&<p>T54 raised plaque · {j.result.plaque_report.base_footprint_mm.map(value=>value.toFixed(1)).join(' × ')} mm backing · {j.result.plaque_report.base_thickness_mm.toFixed(1)} mm base · {j.result.plaque_report.relief_height_mm.toFixed(1)} mm raised line art · {j.result.plaque_report.border_margin_mm.toFixed(1)} mm border · {j.result.plaque_report.total_height_mm.toFixed(1)} mm total height. Check thin features and slicer settings.</p>}
     {j.result?.template==='X08'&&<p>X08 photo bust · {j.result.engine||'local engine'} · body {j.result.body_width_mm?.toFixed(1)} × {j.result.body_depth_mm?.toFixed(1)} × {j.result.body_height_mm?.toFixed(1)} mm · round base {j.result.base_width_mm?.toFixed(1)} × {j.result.base_height_mm?.toFixed(1)} mm · {j.result.generation_triangles?.toLocaleString()} generated triangles · {j.result.color_texture_preserved?'texture retained':'color and texture not retained'}. Review inferred portrait depth before printing.</p>}\n    {j.result?.stamp_report&&<p>T54 mirrored hand stamp · {j.result.stamp_report.face_footprint_mm.map(value=>value.toFixed(1)).join(' × ')} mm face · {j.result.stamp_report.relief_height_mm.toFixed(1)} mm raised art · {j.result.stamp_report.head_thickness_mm.toFixed(1)} mm head · {j.result.stamp_report.handle_diameter_mm.toFixed(1)} × {j.result.stamp_report.handle_height_mm.toFixed(1)} mm handle · {j.result.stamp_report.total_height_mm.toFixed(1)} mm total. Verify mirror orientation and inspect the print before use.</p>}
+    {j.result?.template==='P22'&&<p>P22 full 3D character token · {j.result.engine||'local engine'} · character width {j.result.body_width_mm?.toFixed(1)} mm · round base {j.result.base_width_mm?.toFixed(1)} × {j.result.base_height_mm?.toFixed(1)} mm · {j.result.generation_triangles?.toLocaleString()} generated triangles. Color and texture are not retained; inspect the inferred mesh and slicer result before printing.</p>}
     {j.result?.relief_report&&<p>{j.result.template==='P15'?'P15 grayscale relief plaque':j.result.template==='P16'?'P16 photo ornament':'T55 grayscale 2.5D relief'} · {j.result.relief_report.width_mm.toFixed(1)} × {j.result.relief_report.depth_mm.toFixed(1)} mm · {j.result.relief_report.base_thickness_mm.toFixed(1)} mm base + {j.result.relief_report.relief_amplitude_mm.toFixed(1)} mm relief · surface height {j.result.relief_report.minimum_surface_height_mm.toFixed(2)}–{j.result.relief_report.maximum_height_mm.toFixed(2)} mm (configured ceiling {j.result.relief_report.configured_maximum_height_mm.toFixed(1)} mm) · {j.result.relief_report.grid_cells.join(' × ')} samples · {j.result.relief_report.method}</p>}
     {j.result?.ornament_report&&<p>Integrated ornament loop · {j.result.ornament_report.loop_outer_diameter_mm.toFixed(1)} mm outer × {j.result.ornament_report.loop_hole_diameter_mm.toFixed(1)} mm through-hole · {j.result.ornament_report.connector_width_mm.toFixed(1)} mm connector · {j.result.ornament_report.closed_manifold?'closed fused mesh':'mesh validation failed'}. Verify slicer orientation and print strength before hanging.</p>}
     {j.result?.lossless&&<p>Lossless archive · {j.result.input_bytes?.toLocaleString()} source bytes · {j.result.archive_bytes?.toLocaleString()} archive bytes · {j.result.archive_bytes_saved?.toLocaleString()} bytes saved (negative means larger) · {((j.result.archive_ratio??1)*100).toFixed(1)}% of source size · SHA-256 {j.result.source_sha256}</p>}

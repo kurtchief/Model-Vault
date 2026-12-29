@@ -1324,7 +1324,9 @@ def test_triposr_photo_bust_adapter_accepts_bounded_binary_stl(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("output_format", ["stl", "3mf"])
-def test_x08_photo_bust_fuses_base_and_preserves_source(tmp_path, monkeypatch, output_format):
+@pytest.mark.parametrize("template_id", ["X08", "P22"])
+def test_photo_generation_fuses_base_and_preserves_source(
+        tmp_path, monkeypatch, output_format, template_id):
     from types import SimpleNamespace
     from meshory.generation import TripoAdapter
 
@@ -1342,18 +1344,35 @@ def test_x08_photo_bust_fuses_base_and_preserves_source(tmp_path, monkeypatch, o
         source = b"synthetic portrait; no model inference performed"
         digest = upload(client, source)
         invalid = client.post("/v1/print/photo-bust", headers=AUTH, json={
-            "sha256": digest, "width_mm": 60, "base_width_mm": 62,
+            "sha256": digest, "template_id": template_id,
+            "width_mm": 60, "base_width_mm": 62,
         })
         assert invalid.status_code == 422
-        response = client.post("/v1/print/photo-bust", headers=AUTH, json={
-            "sha256": digest, "width_mm": 60, "base_width_mm": 72,
-            "base_height_mm": 4, "output_format": output_format,
+        if template_id == "P22":
+            too_wide = client.post("/v1/print/photo-bust", headers=AUTH, json={
+                "sha256": digest, "template_id": template_id,
+                "width_mm": 60, "base_width_mm": 101,
+            })
+            assert too_wide.status_code == 422
+        unsupported = client.post("/v1/print/photo-bust", headers=AUTH, json={
+            "sha256": digest, "template_id": "X03",
         })
+        assert unsupported.status_code == 422
+        request = {
+            "sha256": digest,
+            "width_mm": 60, "base_width_mm": 72,
+            "base_height_mm": 4, "output_format": output_format,
+        }
+        if template_id == "P22":
+            request["template_id"] = template_id
+        response = client.post("/v1/print/photo-bust", headers=AUTH, json=request)
         assert response.status_code == 201
         job = wait_for(client, response.json()["id"])
         assert job["status"] == "completed", job["error"]
         result = job["result"]
-        assert result["template"] == "X08" and result["engine"] == "triposr"
+        assert result["template"] == template_id and result["engine"] == "triposr"
+        assert (result.get("design_kind") == "generated_3d_character_token") == (template_id == "P22")
+        assert result["source_sha256"] == digest and result["color_texture_preserved"] is False
         assert result["components"] == 1 and result["closed_manifold_output"]
         assert result["body_width_mm"] == pytest.approx(60)
         assert result["base_width_mm"] == 72 and result["base_height_mm"] == 4

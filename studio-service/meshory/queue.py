@@ -670,9 +670,13 @@ class Queue:
                 result = add_print_base(
                     generated_mesh, temp, request["width_mm"], request["base_width_mm"],
                     request["base_height_mm"], progress, cancelled)
-                result.update({"template": "X08", "engine": generated["engine"],
+                template_id = request.get("template_id", "X08")
+                result.update({"template": template_id, "engine": generated["engine"],
                                "source_sha256": request["sha256"],
-                               "generation_triangles": generated["triangles"]})
+                               "generation_triangles": generated["triangles"],
+                               "color_texture_preserved": False})
+                if template_id == "P22":
+                    result["design_kind"] = "generated_3d_character_token"
             elif request["operation"] == "quad_remesh":
                 engine_id = request.get("remesher", "autoremesher")
                 engine = next((item for item in self.mesh_engines

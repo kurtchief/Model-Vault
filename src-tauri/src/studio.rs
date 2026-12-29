@@ -2227,6 +2227,14 @@ pub async fn studio_generate(
     Ok(result)
 }
 
+fn photo_bust_template_id(requested: Option<&str>) -> Result<&'static str, String> {
+    match requested.unwrap_or("X08") {
+        "X08" => Ok("X08"),
+        "P22" => Ok("P22"),
+        _ => Err("Unsupported photo-generation template".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn studio_generate_photo_bust(
     token: String,
@@ -2237,14 +2245,17 @@ pub async fn studio_generate_photo_bust(
     base_width_mm: f64,
     base_height_mm: f64,
     output_format: String,
+    template_id: Option<String>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
+    let template_id = photo_bust_template_id(template_id.as_deref())?;
+    let max_base_width_mm = if template_id == "P22" { 100.0 } else { 130.0 };
     if !matches!(device.as_str(), "cpu" | "cuda:0" | "cuda:1")
         || seed > i32::MAX as u32
         || !width_mm.is_finite()
         || !(30.0..=100.0).contains(&width_mm)
         || !base_width_mm.is_finite()
-        || !(40.0..=130.0).contains(&base_width_mm)
+        || !(40.0..=max_base_width_mm).contains(&base_width_mm)
         || base_width_mm < width_mm * 1.05
         || !base_height_mm.is_finite()
         || !(2.0..=10.0).contains(&base_height_mm)
@@ -2269,7 +2280,7 @@ pub async fn studio_generate_photo_bust(
         .and_then(|value| value.to_str())
         .ok_or("Invalid image filename")?
         .to_string();
-    let parameters = json!({"template":"X08","engine":"triposr","device":device,"seed":seed,
+    let parameters = json!({"template":template_id,"engine":"triposr","device":device,"seed":seed,
         "width_mm":width_mm,"base_width_mm":base_width_mm,"base_height_mm":base_height_mm,
         "output_format":output_format,"input_name":name})
     .to_string();
@@ -2302,7 +2313,7 @@ pub async fn studio_generate_photo_bust(
                 .json(
                     &json!({"sha256":hash,"device":device,"seed":seed,"width_mm":width_mm,
                 "base_width_mm":base_width_mm,"base_height_mm":base_height_mm,
-                "output_format":output_format}),
+                "output_format":output_format,"template_id":template_id}),
                 )
                 .send()
                 .map_err(send_error)?,
@@ -3814,6 +3825,14 @@ fn studio_operation_forbids_transform(operation: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn photo_generation_defaults_to_x08_and_allows_p22_only() {
+        assert_eq!(photo_bust_template_id(None).unwrap(), "X08");
+        assert_eq!(photo_bust_template_id(Some("X08")).unwrap(), "X08");
+        assert_eq!(photo_bust_template_id(Some("P22")).unwrap(), "P22");
+        assert!(photo_bust_template_id(Some("X03")).is_err());
+    }
 
     #[test]
     fn segmentation_options_allow_exact_edges_or_a_bounded_crease_angle() {

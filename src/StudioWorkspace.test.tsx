@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, WorkflowStepReruns, workflowRerunnableSteps, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp, validGenerationStyleProfile, composeTextStyleProfile, styleProfileIdentifier} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, WorkflowStepReruns, workflowRerunnableSteps, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validPhotoGenerationSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp, validGenerationStyleProfile, composeTextStyleProfile, styleProfileIdentifier} from './StudioWorkspace';
 import {tokenSummary, validTokenSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
@@ -222,6 +222,16 @@ describe('Studio workspace',()=>{
   expect(validPhotoOrnamentSettings(80,10.1,3,64)).toBe(false);
   expect(validPhotoOrnamentSettings(80,2,20.1,64)).toBe(false);
   expect(validPhotoOrnamentSettings(80,2,3,31)).toBe(false);
+ });
+ it('bounds optional X08 and P22 TripoSR print generation',()=>{
+  expect(validPhotoGenerationSettings(60,72,4,0)).toBe(true);
+  expect(validPhotoGenerationSettings(100,105,10,2147483647)).toBe(true);
+  expect(validPhotoGenerationSettings(60,72,4,0,100)).toBe(true);
+  expect(validPhotoGenerationSettings(60,101,4,0,100)).toBe(false);
+  expect(validPhotoGenerationSettings(100,104.9,4,0,100)).toBe(false);
+  expect(validPhotoGenerationSettings(29.9,40,4,0)).toBe(false);
+  expect(validPhotoGenerationSettings(60,72,4,-1)).toBe(false);
+  expect(validPhotoGenerationSettings(60,72,4,2147483648)).toBe(false);
  });
  it('bounds P22 round token geometry and requires exactly one design input',()=>{
   expect(validTokenSettings(50,3,0.6,1.5,true,'')).toBe(true);

@@ -126,6 +126,7 @@ class GenerationRequest(BaseModel):
 class PhotoBustRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    template_id: Literal["X08", "P22"] = "X08"
     device: Literal["cpu", "cuda:0", "cuda:1"] = "cpu"
     seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
     width_mm: Annotated[float, Field(ge=30, le=100)] = 60
@@ -137,6 +138,8 @@ class PhotoBustRequest(BaseModel):
     def validate_base(self):
         if self.base_width_mm < self.width_mm * 1.05:
             raise ValueError("Photo-bust base must be at least 5% wider than the bust")
+        if self.template_id == "P22" and self.base_width_mm > 100:
+            raise ValueError("P22 token base diameter cannot exceed 100 mm")
         return self
 
 

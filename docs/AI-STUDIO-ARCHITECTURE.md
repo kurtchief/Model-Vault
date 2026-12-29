@@ -3,7 +3,7 @@
 ## Implementation state
 
 The optional [Studio service](studio-service.md) provides a persistent CPU queue,
-versioned STL workflows, print topology checks and an opt-in TripoSR adapter.
+versioned STL workflows, print topology checks and an opt-in TripoSR adapter used by X08 photo busts and optional P22 full character tokens.
 The desktop uses a fixed loopback bridge and stores imported model provenance
 in catalog schema 25. Its authenticated model inventory reports the probed
 PyTorch and CUDA runtime versions and lists CPU plus up to two CUDA devices as
