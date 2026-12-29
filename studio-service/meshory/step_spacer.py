@@ -17,7 +17,7 @@ from .mesh_boolean import from_triangles, to_triangles
 MAX_STEP_BYTES = 64 * 1024 * 1024
 MAX_STEP_TRIANGLES = 250_000
 STEP_TIMEOUT_SECONDS = 120
-MAX_SECTION_POINTS = 2_048
+MAX_SECTION_POINTS = 512
 
 
 def _engine_paths():
@@ -171,12 +171,13 @@ def _measure_step_bore(solid, bounds, center_x, center_y, radial_scale,
         if len(outer) > MAX_SECTION_POINTS:
             return None
         wall = math.inf
-        for point_index, point in enumerate(holes[0]):
-            if point_index % 64 == 0 and cancelled():
-                raise Cancelled()
-            for index in range(len(outer)):
-                wall = min(wall, _point_segment_distance(
-                    point, outer[index], outer[(index + 1) % len(outer)]))
+        for points, boundary in ((holes[0], outer), (outer, holes[0])):
+            for point_index, point in enumerate(points):
+                if point_index % 64 == 0 and cancelled():
+                    raise Cancelled()
+                for index in range(len(boundary)):
+                    wall = min(wall, _point_segment_distance(
+                        point, boundary[index], boundary[(index + 1) % len(boundary)]))
         samples.append((circle[0], circle[1], circle[2], circle[3], wall))
 
     centers = [(sample[0], sample[1]) for sample in samples]
