@@ -3,11 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Implementation head `fa71d78` was published by normal fast-forward from
-  `49491bd`; local and remote matched after push. The source checkpoint is
-  protected by `refs/codex/recovery-stageb-b4-step-reruns`. PR #1's body was
-  refreshed for `fa71d78` and remains open, draft and unmerged. No hosted push
-  run or combined status was returned. X10
+  Published head `e5a19fc` was pushed by normal fast-forward from `fa71d78`;
+  local and remote matched before the current style-profile work. The B4/B13
+  rerun checkpoint is protected by
+  `refs/codex/recovery-stageb-b4-step-reruns`. PR #1 remains open, draft and
+  unmerged, with its body refreshed for `e5a19fc`. No hosted run or combined
+  status was returned. X10
   source `7a842a0` and its
   docs checkpoint are published. P22 source
   `d4eac79` and P21 source `2ef02a9`, with docs checkpoints `83640ce` and
@@ -26,7 +27,7 @@
   unverified here.
   The GitHub workflow-run connector returned no runs for P21 source or docs
   commits, so P21 hosted CI is unverified here.
-  The workflow-run connector returned no push runs for `fa71d78`; current
+  The workflow-run connector returned no push runs for `e5a19fc`; current
   hosted validation is unverified.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
@@ -42,25 +43,31 @@
   44 not started, 15 partial and 1 automated. Shared engines are 2 not
   started, 12 partial and 1 automated. Functional estimates remain about 26%
   for Stage B and 45% overall; acceptance estimates are separate.
-- **Latest increment:** B4/B13 selected-step workflow reruns now start a new
-  durable job from the completed step's recorded input artifact and saved
-  settings. The Processing Center filters skipped/unsupported steps and tells
-  the user that conditional gates are bypassed. Boolean reruns remain open.
+- **Latest increment:** B13 reusable style profiles are stored in the local
+  catalog and applied to local ComfyUI text-to-image and text-to-3D prompts.
+  Saved profiles and resolved prompt recipes are retained in job provenance.
+  B4/B13 selected-step reruns start from recorded input artifacts and saved
+  settings; the UI discloses conditional gate bypass. Boolean reruns remain open.
   Earlier checked workflow STL export/import and X12 class CSS, relative units
   and seam-aware closed-shape dashes remain validated. X03's licensed
   multilingual font path and X14's dimensional stand/cable channel are already
   implemented and automated-tested; physical fit remains open.
-- **Latest validation:** `src/StudioWorkspace.test.tsx` passed 27/27;
+- **Latest validation:** `src/StudioWorkspace.test.tsx` passed 28/28;
   `npm run build` passed with existing OCCT externalization and large-chunk
-  warnings. The focused Rust step-ID test passed 1/1 and `cargo fmt --check`
-  passed. Service rerun tests passed 2/2 before UI integration. The full
+  warnings. The focused Rust style-profile tests passed 3/3 (244 filtered),
+  `cargo fmt --check` passed, and IPC/CSP checks passed with 181 registered
+  commands and 218 literal plus 26 typed-helper payloads. Service rerun tests
+  passed 2/2 before this UI/profile increment. The full
   SVG-focused selection passed 27/27 in 49.52s. X10's final focused selection
   passed 4/4 and the preceding complete Studio service suite passed 198/198.
-- **Current task:** implement reusable style profiles for B13. X08 real
-  inference remains environment-dependent.
-- **Next major tasks:** style profiles; continue verified shared-engine gaps
-  and remaining templates; STEP interpretation beyond aligned circular bores
-  remains open.
+- **Current task:** commit the validated B13 profile increment, review its
+  public-safe outgoing inventory, and synchronize through the approved branch
+  workflow; then continue with the remaining P1 template and shared-engine
+  gaps. X08 real inference remains environment-dependent.
+- **Next major tasks:** advance the partially implemented P22 image-to-token
+  workflow where the existing relief engine provides a real functional path;
+  continue shared-engine gaps and remaining templates; STEP interpretation
+  beyond aligned circular bores remains open.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and

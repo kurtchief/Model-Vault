@@ -1,6 +1,6 @@
 use super::{db_err, preview, Database};
 use reqwest::blocking::Client;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -12,6 +12,158 @@ use std::{
 use tauri::State;
 
 const BASE: &str = "http://127.0.0.1:8765/v1";
+const STYLE_PROFILES_SETTING: &str = "studio_style_profiles_v1";
+const MAX_STYLE_PROFILES: usize = 16;
+const MAX_STYLE_PROFILE_STORE_BYTES: usize = 64 * 1024;
+
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GenerationStyleProfile {
+    id: String,
+    name: String,
+    prompt_suffix: String,
+    negative_suffix: String,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GenerationStyleProfileStore {
+    schema_version: u8,
+    profiles: Vec<GenerationStyleProfile>,
+}
+
+impl GenerationStyleProfile {
+    fn valid_id(value: &str) -> bool {
+        let mut bytes = value.bytes();
+        bytes.next().is_some_and(|first| first.is_ascii_lowercase())
+            && value.len() <= 32
+            && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+    }
+
+    fn valid(&self) -> bool {
+        let safe_text = |value: &str, max: usize| {
+            value.chars().count() <= max
+                && value
+                    .chars()
+                    .all(|c| !c.is_control() || c == '\n' || c == '\t')
+        };
+        Self::valid_id(&self.id)
+            && !self.name.trim().is_empty()
+            && self.name.chars().count() <= 48
+            && safe_text(&self.name, 48)
+            && safe_text(&self.prompt_suffix, 512)
+            && safe_text(&self.negative_suffix, 512)
+            && (!self.prompt_suffix.trim().is_empty() || !self.negative_suffix.trim().is_empty())
+    }
+}
+
+fn style_profile_store(connection: &Connection) -> Result<GenerationStyleProfileStore, String> {
+    let value: Option<String> = connection
+        .query_row(
+            "SELECT value FROM app_settings WHERE key=?1",
+            [STYLE_PROFILES_SETTING],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(db_err)?;
+    let Some(value) = value else {
+        return Ok(GenerationStyleProfileStore {
+            schema_version: 1,
+            profiles: Vec::new(),
+        });
+    };
+    if value.len() > MAX_STYLE_PROFILE_STORE_BYTES {
+        return Err("Saved style profiles exceed the storage limit".into());
+    }
+    let store: GenerationStyleProfileStore = serde_json::from_str(&value).map_err(db_err)?;
+    if store.schema_version != 1
+        || store.profiles.len() > MAX_STYLE_PROFILES
+        || store.profiles.iter().any(|profile| !profile.valid())
+        || store.profiles.iter().enumerate().any(|(index, profile)| {
+            store.profiles[..index].iter().any(|previous| {
+                previous.id == profile.id || previous.name.eq_ignore_ascii_case(&profile.name)
+            })
+        })
+    {
+        return Err("Saved style profile data is invalid".into());
+    }
+    Ok(store)
+}
+
+fn write_style_profile_store(
+    connection: &Connection,
+    profiles: Vec<GenerationStyleProfile>,
+) -> Result<Vec<GenerationStyleProfile>, String> {
+    let store = GenerationStyleProfileStore {
+        schema_version: 1,
+        profiles,
+    };
+    let encoded = serde_json::to_string(&store).map_err(db_err)?;
+    if encoded.len() > MAX_STYLE_PROFILE_STORE_BYTES {
+        return Err("Saved style profiles exceed the storage limit".into());
+    }
+    connection
+        .execute(
+            "INSERT INTO app_settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            params![STYLE_PROFILES_SETTING, encoded],
+        )
+        .map_err(db_err)?;
+    Ok(store.profiles)
+}
+
+fn edit_style_profiles(
+    connection: &Connection,
+    action: &str,
+    profile: Option<GenerationStyleProfile>,
+) -> Result<Vec<GenerationStyleProfile>, String> {
+    let mut store = style_profile_store(connection)?;
+    match action {
+        "list" if profile.is_none() => Ok(store.profiles),
+        "save" => {
+            let profile = profile.ok_or("A style profile is required")?;
+            if !profile.valid() {
+                return Err("Style profile name or prompt text is outside supported bounds".into());
+            }
+            let existing = store.profiles.iter().position(|item| item.id == profile.id);
+            if store.profiles.iter().enumerate().any(|(index, item)| {
+                Some(index) != existing && item.name.eq_ignore_ascii_case(&profile.name)
+            }) {
+                return Err("A style profile already uses that name".into());
+            }
+            if existing.is_none() && store.profiles.len() >= MAX_STYLE_PROFILES {
+                return Err("At most 16 style profiles can be saved".into());
+            }
+            if let Some(index) = existing {
+                store.profiles[index] = profile;
+            } else {
+                store.profiles.push(profile);
+            }
+            store.profiles.sort_by_key(|item| item.name.to_lowercase());
+            write_style_profile_store(connection, store.profiles)
+        }
+        "delete" => {
+            let profile = profile.ok_or("A style profile is required")?;
+            if !GenerationStyleProfile::valid_id(&profile.id) {
+                return Err("Invalid style profile ID".into());
+            }
+            let before = store.profiles.len();
+            store.profiles.retain(|item| item.id != profile.id);
+            if store.profiles.len() == before {
+                return Err("Style profile was not found".into());
+            }
+            write_style_profile_store(connection, store.profiles)
+        }
+        _ => Err("Unsupported style profile action".into()),
+    }
+}
+
+fn append_style_text(base: &str, suffix: &str) -> String {
+    match (base.trim(), suffix.trim()) {
+        (base, "") => base.to_string(),
+        ("", suffix) => suffix.to_string(),
+        (base, suffix) => format!("{base}, {suffix}"),
+    }
+}
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -38,6 +190,25 @@ impl TextImageRecipe {
                 .all(|v| (256..=1024).contains(v) && v % 64 == 0)
             && (1..=40).contains(&self.steps)
     }
+}
+
+fn apply_style_profile(recipe: &mut TextImageRecipe, profile: &GenerationStyleProfile) -> bool {
+    if !profile.valid() {
+        return false;
+    }
+    recipe.prompt = append_style_text(&recipe.prompt, &profile.prompt_suffix);
+    recipe.negative = append_style_text(&recipe.negative, &profile.negative_suffix);
+    recipe.valid()
+}
+
+#[tauri::command]
+pub fn studio_style_profiles(
+    action: String,
+    profile: Option<GenerationStyleProfile>,
+    db: State<'_, Database>,
+) -> Result<Vec<GenerationStyleProfile>, String> {
+    let connection = db.0.lock().map_err(db_err)?;
+    edit_style_profiles(&connection, &action, profile)
 }
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
@@ -1908,17 +2079,29 @@ pub async fn studio_export(
 #[tauri::command]
 pub async fn studio_generate_text(
     token: String,
-    recipe: TextImageRecipe,
+    mut recipe: TextImageRecipe,
     checkpoint: String,
+    style_profile: Option<GenerationStyleProfile>,
     mesh: Option<TextMeshSettings>,
     db: State<'_, Database>,
 ) -> Result<Value, String> {
     if !recipe.valid()
         || !valid_checkpoint(&checkpoint)
+        || style_profile
+            .as_ref()
+            .is_some_and(|profile| !profile.valid())
         || mesh.as_ref().is_some_and(|m| !m.valid())
     {
         return Err("Invalid text generation settings".into());
     }
+    if let Some(profile) = &style_profile {
+        if !apply_style_profile(&mut recipe, profile) {
+            return Err(
+                "The style profile makes the combined prompt exceed supported bounds".into(),
+            );
+        }
+    }
+    let style_profile_provenance = style_profile.clone();
     let operation = if mesh.is_some() {
         "text_to_3d"
     } else {
@@ -1957,10 +2140,11 @@ pub async fn studio_generate_text(
         .as_str()
         .filter(|s| valid_digest(s))
         .ok_or("Invalid Studio recipe checksum")?;
-    let recipe = result["request"]["recipe"]
+    let job_recipe = result["request"]["recipe"]
         .as_object()
         .ok_or("Invalid Studio recipe")?;
-    let parameters = serde_json::to_string(recipe).map_err(db_err)?;
+    let parameters =
+        json!({"recipe":job_recipe,"styleProfile":style_profile_provenance}).to_string();
     db.0.lock().map_err(db_err)?.execute(
         "INSERT INTO studio_runs(job_id,source_sha256,operation,parameters) VALUES(?1,?2,?3,?4)",
         params![job_id,hash,operation,parameters]).map_err(db_err)?;
@@ -4274,6 +4458,94 @@ mod tests {
         assert!(!valid_workflow_step_id("1step"));
         assert!(!valid_workflow_step_id("step-name"));
         assert!(!valid_workflow_step_id(&format!("a{}", "b".repeat(32))));
+    }
+
+    #[test]
+    fn style_profiles_save_update_list_and_delete_through_catalog_settings() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);")
+            .unwrap();
+        let profile = GenerationStyleProfile {
+            id: "style_product_photo".into(),
+            name: "Product photo".into(),
+            prompt_suffix: "isolated product, softbox light".into(),
+            negative_suffix: "text, watermark".into(),
+        };
+        assert_eq!(
+            edit_style_profiles(&connection, "save", Some(profile.clone()))
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            edit_style_profiles(&connection, "list", None).unwrap(),
+            vec![profile.clone()]
+        );
+        let updated = GenerationStyleProfile {
+            prompt_suffix: "isolated product, neutral studio light".into(),
+            ..profile.clone()
+        };
+        assert_eq!(
+            edit_style_profiles(&connection, "save", Some(updated.clone())).unwrap(),
+            vec![updated]
+        );
+        assert!(edit_style_profiles(&connection, "delete", Some(profile))
+            .unwrap()
+            .is_empty());
+        assert!(edit_style_profiles(&connection, "list", None)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn style_profiles_reject_duplicates_and_out_of_bounds_prompt_text() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);")
+            .unwrap();
+        let profile = GenerationStyleProfile {
+            id: "style_game_prop".into(),
+            name: "Game prop".into(),
+            prompt_suffix: "three-quarter game asset".into(),
+            negative_suffix: String::new(),
+        };
+        edit_style_profiles(&connection, "save", Some(profile.clone())).unwrap();
+        let duplicate = GenerationStyleProfile {
+            id: "style_game_prop_alt".into(),
+            name: "GAME PROP".into(),
+            ..profile.clone()
+        };
+        assert!(edit_style_profiles(&connection, "save", Some(duplicate)).is_err());
+        let oversized = GenerationStyleProfile {
+            prompt_suffix: "x".repeat(513),
+            ..profile
+        };
+        assert!(!oversized.valid());
+        assert_eq!(
+            append_style_text("a small bowl", "neutral studio view"),
+            "a small bowl, neutral studio view"
+        );
+        assert_eq!(append_style_text("a small bowl", "  "), "a small bowl");
+    }
+
+    #[test]
+    fn style_profile_application_checks_the_combined_prompt_limit() {
+        let profile = GenerationStyleProfile {
+            id: "style_studio".into(),
+            name: "Studio".into(),
+            prompt_suffix: "neutral studio view".into(),
+            negative_suffix: "watermark".into(),
+        };
+        let mut recipe = TextImageRecipe {
+            prompt: "x".repeat(2040),
+            negative: "y".repeat(1010),
+            seed: 0,
+            width: 512,
+            height: 512,
+            steps: 20,
+        };
+        assert!(!apply_style_profile(&mut recipe, &profile));
     }
 
     #[test]

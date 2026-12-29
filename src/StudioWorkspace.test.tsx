@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, WorkflowStepReruns, workflowRerunnableSteps, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp} from './StudioWorkspace';
+import {BatchComparison, LODOutputs, WorkflowStepArtifacts, workflowIntermediateArtifacts, WorkflowStepReruns, workflowRerunnableSteps, StudioWorkspace, validStudioTransform, validPhotoReliefSettings, validPhotoOrnamentSettings, validLineArtSettings, validPlaqueSettings, validStampSettings, validEditableSvgSource, lineArtCompositionSupportsBridges, moveSvgContour, moveSvgContourPoint, editableSvgSourceFromContours, filterPrintTemplates, blenderEngineParameters, svgTemplateSettings, silhouetteErrorSummary, segmentationSummary, workflowSourceMatches, segmentationSourceSupported, baseGeometrySummary, glbGeometryOptimizationSummary, glbGeometrySimplificationSummary, diceTraySummary, spacerFitSummary, spacerProfileHelp, validGenerationStyleProfile, composeTextStyleProfile, styleProfileIdentifier} from './StudioWorkspace';
 import {tokenSummary, validTokenSettings} from './StudioWorkspace';
 
 vi.mock('./Printing',()=>({Printing:()=>null}));
@@ -145,6 +145,20 @@ describe('Studio workspace',()=>{
   expect(markup).not.toContain('boolean_stl');
   const disabled=renderToStaticMarkup(WorkflowStepReruns({jobId:'workflow-1',result:result as never,onRerun:()=>{},disabled:true}));
   expect(disabled).toContain('disabled=""');
+ });
+ it('composes and bounds reusable local generation style profiles',()=>{
+  const profile={id:'style_product_photo',name:'Product photo',
+   promptSuffix:'isolated product, softbox light',negativeSuffix:'text, watermark'};
+  expect(validGenerationStyleProfile(profile)).toBe(true);
+  expect(composeTextStyleProfile('small blue cup','blurry',{promptSuffix:profile.promptSuffix,negativeSuffix:profile.negativeSuffix}))
+   .toEqual({prompt:'small blue cup, isolated product, softbox light',negative:'blurry, text, watermark'});
+  expect(composeTextStyleProfile('small blue cup','',null)).toEqual({prompt:'small blue cup',negative:''});
+  expect(validGenerationStyleProfile({...profile,promptSuffix:'x'.repeat(513)})).toBe(false);
+  expect(validGenerationStyleProfile({...profile,name:'  '})).toBe(false);
+  expect(validGenerationStyleProfile({...profile,promptSuffix:'safe\runsafe'})).toBe(false);
+  expect(styleProfileIdentifier('Product photo',[profile])).toBe(profile.id);
+  expect(styleProfileIdentifier('Product photo 2',[profile])).toBe('style_product_photo_2');
+  expect(styleProfileIdentifier('Product-photo',[profile])).toBe('style_product_photo_2');
  });
  it('reports P21 tray wells, measured dimensions and optional font provenance',()=>{
   expect(diceTraySummary({compartments_x:2,compartments_y:2,cell_width_mm:57,cell_depth_mm:42,

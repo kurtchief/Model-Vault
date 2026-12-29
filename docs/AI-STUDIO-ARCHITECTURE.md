@@ -14,6 +14,12 @@ but TripoSR inference and hardware compatibility remain unverified. Other
 providers, remote transport and the remaining studios are planned in the
 sections below.
 
+Local ComfyUI text-to-image and text-to-3D requests can use reusable style
+profiles saved in catalog settings. The Rust boundary validates and appends
+profile suffixes to the positive and negative prompts, then stores the applied
+profile with the resolved request recipe. This is prompt composition; generated
+style quality and real inference remain unverified.
+
 The print-template service includes the partial X11 organizer. It uses 42 mm
 pitch and 7 mm height units, constructs per-cell feet and an optional stacking
 lip, and uses the pinned Apache-2.0 `manifold3d==3.5.4` backend to union the
@@ -152,6 +158,24 @@ The API should expose capability discovery before submission. A queued job can b
 Use additive SQLite migrations for job references, template versions and derived asset provenance only after schema design. Existing catalog backups and restores must retain the new tables. Keep large binary data out of the main catalog by default; store output files in a managed artifact directory and catalog their paths/checksums with safe deletion/retention rules. On service loss, the library remains fully operational and Processing Center displays “unavailable” with a diagnostic path rather than blocking app startup.
 
 Feature availability should distinguish installed, reachable, compatible, licensed/configured, resource-available and disabled states. Do not label an adapter as available based only on a configured URL. Feature flags can hide unfinished workflows but must not change existing catalog semantics. The UI should expose resource use, provider and cost before a job begins, and retain complete provenance after import.
+
+## Local text-generation style profiles
+
+The desktop persists up to 16 named profiles as a versioned JSON value in the
+existing `app_settings` table. A profile has a bounded identifier/name and
+positive and negative prompt suffixes; controls, duplicate names and oversized
+values are rejected. Existing catalog backup handling includes this setting,
+so it does not introduce a separate profile database or binary artifact.
+
+The user can create, select, edit or delete profiles while offline. Applying a
+profile appends its suffixes to the current prompt and negative prompt for the
+local ComfyUI text-to-image or text-to-3D chain. Rust validates the final
+combined prompt against the generation limits before sending it. `studio_runs`
+stores the applied profile and resolved recipe, and the worker's durable job
+retains the actual prompt, checkpoint, dimensions, steps and seed. This does
+not claim a style outcome or provider compatibility. Profiles do not yet cover
+image inpainting, transformation, remote/cloud providers or per-model style
+controls.
 
 ## Deployment and GPU validation
 

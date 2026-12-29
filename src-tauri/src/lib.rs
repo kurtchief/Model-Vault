@@ -576,6 +576,7 @@ pub fn run() {
         .on_window_event(background::window_event)
         .invoke_handler(tauri::generate_handler![
             studio::studio_status,
+            studio::studio_style_profiles,
             studio::studio_templates,
             studio::studio_recipes,
             studio::studio_schedules,

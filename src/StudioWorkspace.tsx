@@ -26,6 +26,33 @@ export function workflowSourceMatches(custom:boolean,selectedFormat?:string,expe
  const format=selectedFormat?.toLowerCase();
  return custom?format===expectedFormat:format==='stl';
 }
+export type GenerationStyleProfile={id:string;name:string;promptSuffix:string;negativeSuffix:string};
+export function validGenerationStyleProfile(value:unknown):value is GenerationStyleProfile{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const profile=value as Record<string,unknown>;
+ const text=(item:unknown,max:number)=>typeof item==='string'&&Array.from(item).length<=max&&![...item].some(c=>/[\u0000-\u0008\u000B\u000C\u000D\u000E-\u001F\u007F]/.test(c));
+ return typeof profile.id==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(profile.id)&&
+  text(profile.name,48)&&typeof profile.name==='string'&&!!profile.name.trim()&&
+  text(profile.promptSuffix,512)&&text(profile.negativeSuffix,512)&&
+  (!!String(profile.promptSuffix).trim()||!!String(profile.negativeSuffix).trim());
+}
+export function composeTextStyleProfile(prompt:string,negative:string,profile?:Pick<GenerationStyleProfile,'promptSuffix'|'negativeSuffix'>|null){
+ const append=(base:string,suffix:string)=>[base.trim(),suffix.trim()].filter(Boolean).join(', ');
+ return {prompt:append(prompt,profile?.promptSuffix??''),negative:append(negative,profile?.negativeSuffix??'')};
+}
+export function styleProfileIdentifier(name:string,profiles:GenerationStyleProfile[]=[]){
+ const normalized=name.trim().toLowerCase();
+ const existing=profiles.find(profile=>profile.name.trim().toLowerCase()===normalized);
+ if(existing)return existing.id;
+ const slug=name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'custom';
+ const stem=`style_${slug}`.slice(0,32);
+ if(!profiles.some(profile=>profile.id===stem))return stem;
+ for(let suffix=2;suffix<1000;suffix++){
+  const candidate=`${stem.slice(0,31-String(suffix).length)}_${suffix}`;
+  if(!profiles.some(profile=>profile.id===candidate))return candidate;
+ }
+ throw Error('Too many similarly named style profiles');
+}
 export function segmentationSourceSupported(format?:string){
  return ['stl','obj','ply'].includes(format?.toLowerCase()??'');
 }
@@ -405,6 +432,12 @@ export function StudioWorkspace(){
  const [seed,setSeed]=useState(0);
  const [prompt,setPrompt]=useState('');
  const [negative,setNegative]=useState('');
+ const [styleProfiles,setStyleProfiles]=useState<GenerationStyleProfile[]>([]);
+ const [styleProfileId,setStyleProfileId]=useState('');
+ const [styleProfileName,setStyleProfileName]=useState('');
+ const [stylePromptSuffix,setStylePromptSuffix]=useState('');
+ const [styleNegativeSuffix,setStyleNegativeSuffix]=useState('');
+ const [styleProfileBusy,setStyleProfileBusy]=useState(false);
  const [textSeed,setTextSeed]=useState(0);
  const [textWidth,setTextWidth]=useState(512);
  const [textHeight,setTextHeight]=useState(512);
@@ -606,6 +639,13 @@ export function StudioWorkspace(){
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
 
+ useEffect(()=>{
+  let live=true;
+  void invoke<GenerationStyleProfile[]>('studio_style_profiles',{action:'list',profile:null})
+   .then(profiles=>{if(live)setStyleProfiles(profiles)})
+   .catch(e=>{if(live)setError(String(e))});
+  return()=>{live=false};
+ },[]);
  async function refreshJobs(){
   const result=await invoke<{jobs:Job[]}>('studio_status',{token,listJobs:true});
   setJobs(result.jobs);setMoreJobs(result.jobs.length===25);
@@ -920,7 +960,41 @@ export function StudioWorkspace(){
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- const validText=!!prompt.trim()&&prompt.length<=2048&&negative.length<=1024&&
+ function selectStyleProfile(id:string){
+  setStyleProfileId(id);
+  const profile=styleProfiles.find(item=>item.id===id);
+  setStyleProfileName(profile?.name??'');
+  setStylePromptSuffix(profile?.promptSuffix??'');
+  setStyleNegativeSuffix(profile?.negativeSuffix??'');
+ }
+ async function saveStyleProfile(){
+  const name=styleProfileName.trim();
+  const profile:GenerationStyleProfile={id:styleProfileId||styleProfileIdentifier(name,styleProfiles),name,
+   promptSuffix:stylePromptSuffix.trim(),negativeSuffix:styleNegativeSuffix.trim()};
+  if(!validGenerationStyleProfile(profile))return;
+  setStyleProfileBusy(true);setError('');try{
+   const profiles=await invoke<GenerationStyleProfile[]>('studio_style_profiles',{action:'save',profile});
+   setStyleProfiles(profiles);setStyleProfileId(profile.id);setStyleProfileName(profile.name);
+   setStylePromptSuffix(profile.promptSuffix);setStyleNegativeSuffix(profile.negativeSuffix);
+   setNotice(`Saved style profile “${profile.name}” in the local catalog.`);
+  }catch(e){setError(String(e))}finally{setStyleProfileBusy(false)}
+ }
+ async function deleteStyleProfile(){
+  const profile=styleProfiles.find(item=>item.id===styleProfileId);
+  if(!profile||!confirm(`Delete saved style profile “${profile.name}”? Existing job recipes will keep their saved settings.`))return;
+  setStyleProfileBusy(true);setError('');try{
+   const profiles=await invoke<GenerationStyleProfile[]>('studio_style_profiles',{action:'delete',profile});
+   setStyleProfiles(profiles);selectStyleProfile('');
+   setNotice(`Deleted style profile “${profile.name}”.`);
+  }catch(e){setError(String(e))}finally{setStyleProfileBusy(false)}
+ }
+ const styleProfileDraft:GenerationStyleProfile={id:styleProfileId||'style_draft',name:styleProfileName.trim(),
+  promptSuffix:stylePromptSuffix.trim(),negativeSuffix:styleNegativeSuffix.trim()};
+ const styleDraftHasText=!!(styleProfileDraft.promptSuffix||styleProfileDraft.negativeSuffix);
+ const validStyleDraft=!styleDraftHasText||validGenerationStyleProfile(styleProfileDraft);
+ const activeStyleProfile=styleDraftHasText&&validStyleDraft?styleProfileDraft:null;
+ const styledText=composeTextStyleProfile(prompt,negative,activeStyleProfile);
+ const validText=!!prompt.trim()&&styledText.prompt.length<=2048&&styledText.negative.length<=1024&&validStyleDraft&&
   Number.isInteger(textSeed)&&textSeed>=0&&textSeed<=2147483647&&
   [textWidth,textHeight].every(v=>Number.isInteger(v)&&v>=256&&v<=1024&&v%64===0)&&
   Number.isInteger(textSteps)&&textSteps>=1&&textSteps<=40;
@@ -930,6 +1004,7 @@ export function StudioWorkspace(){
   if(!confirm(mesh?'Generate a local ComfyUI image and pass it to TripoSR to create a mesh?':'Send this prompt to the configured local ComfyUI server to generate an image?'))return;
   setBusy(true);setError('');try{
    await invoke('studio_generate_text',{token,checkpoint,recipe:{prompt,negative,seed:textSeed,width:textWidth,height:textHeight,steps:textSteps},
+    styleProfile:activeStyleProfile,
     mesh:mesh?{device,resolution,seed}:null});
    await refreshJobs();setSection('Processing Center');
   }catch(e){setError(String(e))}finally{setBusy(false)}
@@ -1032,7 +1107,21 @@ export function StudioWorkspace(){
    <label>Seed<input type="number" min="0" max="2147483647" value={seed} onChange={e=>setSeed(Number(e.target.value))}/></label>
    <button disabled={!imagePath||busy} onClick={()=>void generate()}>Generate GLB</button>
   </>:<p>No generation provider is connected. Configure the optional TripoSR worker to enable image generation.</p>}
-    <h3>Text to image</h3>{health?.text_image_available?<>
+    <h3>Text to image</h3>
+    <section className="panel" aria-label="Reusable generation style profiles">
+     <h4>Reusable style profiles</h4>
+     <label>Saved profile<select value={styleProfileId} onChange={e=>selectStyleProfile(e.target.value)}>
+      <option value="">New profile or no profile</option>{styleProfiles.map(profile=><option key={profile.id} value={profile.id}>{profile.name}</option>)}
+     </select></label>
+     <label>Profile name<input type="text" maxLength={48} value={styleProfileName} onChange={e=>setStyleProfileName(e.target.value)}/></label>
+     <label>Prompt style suffix<textarea maxLength={512} value={stylePromptSuffix} onChange={e=>setStylePromptSuffix(e.target.value)}/></label>
+     <label>Negative style suffix<textarea maxLength={512} value={styleNegativeSuffix} onChange={e=>setStyleNegativeSuffix(e.target.value)}/></label>
+     <p>Style suffixes are appended to the prompt and negative prompt for local text-to-image and text-to-3D jobs. Draft settings apply immediately; save a profile to reuse it. Saved profiles stay in the local catalog and are included in its backups. Each job records the applied profile and full generation recipe.</p>
+     {styleDraftHasText&&!validStyleDraft&&<p role="alert">Give the profile a name and keep each style suffix within 512 characters before generating.</p>}
+     <div className="view-angles"><button className="secondary" disabled={styleProfileBusy||!validGenerationStyleProfile(styleProfileDraft)} onClick={()=>void saveStyleProfile()}>{styleProfileId?'Save profile changes':'Save style profile'}</button>
+      {styleProfileId&&<button className="secondary" disabled={styleProfileBusy} onClick={()=>void deleteStyleProfile()}>Delete profile</button>}</div>
+    </section>
+    {health?.text_image_available?<>
      <label>Local checkpoint<select value={checkpoint} onChange={e=>setCheckpoint(e.target.value)}>{(health.text_image_checkpoints||[]).map(name=><option key={name} value={name}>{name}</option>)}</select></label>
      <p>Generate a PNG with the configured local ComfyUI checkpoint. Save the result in Processing Center to use it as an image-to-3D input.</p>
      <label>Prompt<textarea maxLength={2048} value={prompt} onChange={e=>setPrompt(e.target.value)}/></label>
