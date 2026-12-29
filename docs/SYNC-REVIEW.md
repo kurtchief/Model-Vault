@@ -3562,7 +3562,12 @@ studio-service/meshory/svg_extrude.py
 studio-service/tests/test_service.py
 ```
 
-Fresh remote reconciliation, outgoing sensitive-content scan, commit and
-publication are pending. P21 remains published at the prior checkpoint; this
-increment does not change the open external slicer, printer, GPU or X10 STEP
-acceptance gates.
+The source and test passed the focused SVG selection (18/18) and Python
+compileall. The outgoing scan found no credential-shaped values, private keys,
+private email addresses or private-network addresses in the listed files; the
+untracked user `artifacts/` and `.pytest-tmp/` directories were excluded. A
+fresh pre-commit fetch found no remote-only commits. Commit `4f70180` is
+protected by `refs/codex/recovery-stageb-x12-relative-paths` and awaits the
+final pre-publication fetch and reviewed push. P21 remains published at the
+prior checkpoint; this increment does not change the open external slicer,
+printer, GPU or X10 STEP acceptance gates.

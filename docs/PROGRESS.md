@@ -4,8 +4,9 @@
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
   1.2.0. P21 source commit `c5dcd3c` and documentation checkpoint `fa6e1f5`
-  are pushed; local and remote match at `fa6e1f5` before the current X12
-  relative-path worktree increment. PR #1 reflects the published head and
+  are pushed. Tested X12 commit `4f70180` is local and one commit ahead of the
+  remote; the pre-commit fetch showed no remote-only commits. PR #1 still
+  reflects `fa6e1f5` and remains
   remains open, draft and unmerged. Hosted Windows validation and
   dependency audit are in progress for the P21 source in runs 52453125507 and
   52453125600. The earlier GitHub `create_blob` denial remains in force and
@@ -29,14 +30,17 @@
   P11 lithophanes, X07 layered relief and X13 multicolor logos passed 23 tests
   (163 deselected). The build retains existing OCCT externalization and
   large-chunk warnings. Recovered X12 relative-unit, restricted CSS and
-  extrusion regressions previously passed 3/3. The X12 SVG-focused selection
-  now passes 18/18 after adding absolute/relative path-command equivalence;
-  the direct relative-path test passes 1/1 and Python compileall passes.
-- **Latest local increment:** X12 closed paths now accept lowercase relative
+  extrusion regressions previously passed 3/3. After adding absolute/relative
+  path-command equivalence, the X12 SVG-focused selection passed 18/18
+  (158 deselected) and Python compileall passed. The direct new test compares
+  line, quadratic, cubic and arc geometry and rejects cumulative coordinates
+  beyond parser bounds.
+- **Latest increment:** X12 closed paths now accept lowercase relative
   move, line, horizontal, vertical, quadratic, cubic and arc commands, alongside
   the prior uppercase absolute forms. The test compares equivalent absolute
   and relative shapes and curve/arc paths and rejects cumulative coordinates
-  outside parser bounds. Changes are validated but uncommitted.
+  outside parser bounds. Commit `4f70180` is protected by
+  `refs/codex/recovery-stageb-x12-relative-paths`; publication is pending.
 - **Recent P21 work:** P21 builds bounded 1–4 by 1–4 compartment trays through
   the shared Manifold engine, with optional raised/recessed text using the
   explicitly licensed font engine. STL/3MF dimensions, label/font provenance,
@@ -52,7 +56,9 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** finish and checkpoint X12 relative path-command support.
+- **Current task:** publish the X12 checkpoint, then advance P21 theme-driven
+  geometry or another independent P1 gap. X12 relative path-command support
+  is complete locally.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
   with P21 theme geometry or another independent P1 gap; X10 STEP processing
