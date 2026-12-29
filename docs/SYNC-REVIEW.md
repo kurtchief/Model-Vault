@@ -4069,5 +4069,10 @@ Outgoing tracked files:
     studio-service/meshory/svg_extrude.py
     studio-service/tests/test_service.py
 
-The current path-unit source and register changes are not yet committed or
-published. User artifacts/ and .pytest-tmp/ remain unstaged and unchanged.
+The path-unit source and register changes are committed as
+40a043fe6fe2e2c9b9e224ffc37494e9e304f5a7 and protected by
+refs/codex/recovery-stageb-x12-path-units. This implementation commit is one
+commit ahead of published 787bbc5; the checkpoint update is pending. No push
+attempt has been made for this increment. User artifacts/, .pytest-tmp/ and the
+pytest artifact directories remain unstaged and unchanged. The earlier GitHub
+create_blob denial was not retried.

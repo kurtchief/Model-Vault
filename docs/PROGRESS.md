@@ -3,9 +3,10 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  Local and origin were synchronized at 787bbc5 before the current X12
-  unit-bearing path-coordinate increment. PR #1 remains open, draft and
-  unmerged; its body reflected 787bbc5. Rust, frontend, JavaScript and
+  Local implementation commit 40a043f (recovery ref
+  `refs/codex/recovery-stageb-x12-path-units`) is one commit ahead of the
+  published 787bbc5; the documentation checkpoint is pending. PR #1 remains
+  open, draft and unmerged at 787bbc5. Rust, frontend, JavaScript and
   studio-service hosted checks passed there; backend was still running. The
   previous GitHub create_blob denial was not retried. User artifacts/ and
   .pytest-tmp/ remain untouched.
