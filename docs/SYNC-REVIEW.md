@@ -1,5 +1,38 @@
 # GitHub synchronization review
 
+## Stage B P15 relief wall art — 2026-12-29
+
+The P15 grayscale relief plaque workflow is recorded in commit
+`1dbe46070bcf6caf23195d8b89e4d0e3b71aeecd`, protected by
+`refs/codex/recovery-stageb-p15-relief-wall-art`. It was pushed after fetching
+`origin/codex/meshory-development` and confirming the remote was an ancestor.
+The local and remote development branch heads now match. PR #1 was updated and
+remains open, draft and unmerged. Its Windows validation and Dependency audit
+were running for this head at checkpoint time.
+
+The public outgoing inventory was reviewed and contains only these ten
+tracked files:
+
+    docs/AI-STUDIO-REQUIREMENTS.md
+    docs/PROGRESS.md
+    docs/STAGE-B-COMPLETION.md
+    docs/TEMPLATE-CATALOG.md
+    src-tauri/src/studio.rs
+    src/StudioWorkspace.test.tsx
+    src/StudioWorkspace.tsx
+    studio-service/meshory/image_tools.py
+    studio-service/meshory/print_gallery.py
+    studio-service/tests/test_service.py
+
+No credential-like key or private-key marker was found in the outgoing diff.
+P15, T55 and print-gallery service selection passed 3/3 (190 deselected,
+17.47s); the focused Rust recipe test passed 1/1 (242 filtered), the workspace
+file passed 23/23, the production frontend build passed with the existing OCCT
+externalization and chunk-size warnings, Rust formatting passed, and Python
+compileall passed. Existing `artifacts/`, `.pytest-tmp/`, and pytest basetemp
+directories were preserved and not staged. The earlier GitHub `create_blob`
+denial was not retried.
+
 ## Stage B X10 sampled STEP bore checks — 2026-12-29
 
 The X10 STEP path now uses the shared Manifold sectioner to check a unique

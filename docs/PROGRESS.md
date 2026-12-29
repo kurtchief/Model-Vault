@@ -4,10 +4,10 @@
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
   X10 bore implementation and safety commits are protected by
-  `refs/codex/recovery-stageb-x10-step-bore`; published head is `81b24a4`.
-  The P15 implementation and documentation are being prepared locally from
-  that synchronized base. PR #1 remains open, draft and unmerged at `81b24a4`;
-  its Windows validation and Dependency audit were in progress at that head.
+  `refs/codex/recovery-stageb-x10-step-bore`. P15 commit `1dbe460` is
+  published and protected by `refs/codex/recovery-stageb-p15-relief-wall-art`;
+  local and cached remote are synchronized at that commit. PR #1 remains open,
+  draft and unmerged at `1dbe460`.
   The earlier GitHub `create_blob` denial was not retried. User artifacts and
   all existing pytest directories are preserved and unstaged.
 - **Stage A:** 19/19 original functional packages complete (100% functional
@@ -32,21 +32,18 @@
   workspace explanation/summary test passed 1/1 (22 skipped); `npm run build`
   passed with existing OCCT externalization and large-chunk warnings. Cargo
   formatting and `git diff --check` passed at the earlier X10 increment.
-- **Latest increment:** X10 measures one unique circular STEP bore at five
-  interior Z sections, checks openings near both ends and bounded axis/diameter
-  consistency, estimates minimum wall and rejects a detected diameter mismatch.
-  Section contours are capped at 512 points and wall distance checks are
-  bounded. Multiple, ambiguous, non-circular or larger sections stay explicitly
-  unverified. Measurements come from tessellation, not analytic CAD or physical
-  fit evidence. X10 remains partial.
-- **Current task:** finish the P15 checkpoint: review, commit and publish the
-  implemented grayscale relief plaque workflow through the existing E05 engine.
-  X14 phone stand and X03 shared-font workflows already have automated
-  validation; X08 real inference remains environment-dependent.
-- **Next major tasks:** select the next feasible reference template (starting
-  with P16 ornament if its needed geometry is supported), then advance other
-  partial workflows and shared-engine consumers. Physical slicer/print checks
-  remain external acceptance, not automated validation.
+- **Latest increment:** P15 now routes a bounded grayscale relief plaque
+  workflow through shared E05 into closed STL or 3MF, preserves the source and
+  reports scale, sample grid and height range without inferring hidden photo
+  depth. Automated recipe, gallery, output, topology and frontend checks pass;
+  slicer and physical print acceptance remain open.
+- **Current task:** inspect P16 Holiday Ornament requirements and nearby
+  existing geometry and image engines for a concrete reusable implementation.
+  X14 and X03 already have automated validation; X08 real inference remains
+  environment-dependent.
+- **Next major tasks:** implement and validate the highest-value supported P16
+  ornament workflow, then advance remaining partial workflows and shared-engine
+  consumers. Physical slicer/print checks remain external acceptance.
 - **Blockers:** no ComfyUI checkpoint, TripoSR weights or real generation
   worker are provisioned. Representative slicer/physical acceptance, real
   model inference, Windows installer, network-share, reparse-point, signing and
