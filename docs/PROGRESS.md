@@ -2,83 +2,66 @@
 
 ## Live checkpoint — 2026-12-28
 
-- **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`;
-  latest tested implementation `ffd7249` (T54 mirrored hand stamp). The local
-  branch was pushed fast-forward from `6511440` through `8bad14a` to `90b8a08`;
-  draft PR #1 now points to `90b8a08` and remains open/draft/unmerged. Windows validation and
-  Dependency audit are in progress on that PR head. The GitHub `create_blob`
-  denial remains in force. User-owned untracked `artifacts/` and task-local
-  `.pytest-tmp/` are excluded and untouched by commits.
+- **Branch/version/sync:** `codex/meshory-development`, Model-Vault `1.2.0`,
+  local HEAD `1f60158` (X10 multi-bore SVG profiles). The last verified
+  `origin/codex/meshory-development` is `9a25180`; three local commits
+  (`c034ac7`, `d2794ca`, `1f60158`) are ahead. A fresh fetch and publication
+  review are pending. PR #1 was last verified open, draft and unmerged at
+  `9a25180`. The earlier GitHub `create_blob` denial remains in force; that
+  route will not be retried. Untracked user `artifacts/` and task `.pytest-tmp/`
+  remain excluded and untouched.
 - **Stage A:** 19/19 original functional packages complete (100% functional
-  implementation); provisional baseline and production acceptance remain
-  separate.
+  implementation); provisional baseline remains protected. Production
+  acceptance is separately open.
 - **Stage B:** 0/17 milestone scopes fully accepted. The 92 template
-  classifications remain mutually exclusive: 76 not started, 1 partial, 15
-  automated-validation complete, 0 functionally complete without automated
-  validation and 0 externally accepted. Subtotals: reference 75 not started,
-  2 automated; additional 1 not started, 1 partial, 13 automated. The separate
-  60-tool register is 45 not started, 14 partial and 1 automated-validation
-  complete (T54); T55 remains partial. Shared engines: 2 not started, 11
-  partial, 1 automated-validation complete. Stage B functional estimate stays
-  about 26%; overall functional estimate about 45%. External acceptance and
-  release estimates are tracked separately.
-- **Latest validation:** full Studio service suite `262 passed in 511.69s`
-  before the final bridge guard; post-guard stamp/raster and plaque service
-  regressions passed `2/2` and `1/1`, and recovered X12 relative-unit/CSS-class
-  tests passed `3/3`. Full Vitest `164/164`; `npm run build` passed with the
-  existing OCCT browser externalization and large-chunk warnings;
-  `npm run check:ipc` passed (178 registered commands, 151 literal frontend
-  commands, 213 literal payloads, 26 typed-helper payloads, no unresolved
-  dynamic calls). Full Cargo validation passed 229 Rust tests plus one
-  event-bus integration test; 8 environment/benchmark-gated tests were
-  ignored. `npm run cargo:fmt` and `git diff --check` passed.
-- **Current task:** T54 now produces closed STL/3MF stencil, keychain, plaque
-  and horizontally mirrored stamp meshes from SVG or PNG/JPEG; the stamp head,
-  raised face and centered handle form one fused component. Backed plaque and
-  stamp requests reject island bridges. Bounded SVG source/contour editing,
-  feature-width checks and source preservation are covered by local tests.
-  T54's automated validation is complete; slicer, physical impression and
-  printer acceptance remain open. X12's existing relative units and restricted
-  class CSS were recovered and focused tests passed `3/3`. X03's licensed font
-  selection and X14's automated phone-stand checks are already implemented;
-  their external checks remain separate. Next P1 work: assess a licensed,
-  executable path for the unimplemented X08 photo-bust workflow and continue
-  the remaining partial template work.
-- **Cargo artifacts:** `src-tauri` totals `11.02 GiB`; it contains the only
-  Cargo target directory, also `11.02 GiB` before and after validation: debug
-  `8.16 GiB`, release `2.85 GiB`, debug incremental `0.94 GiB`, debug deps
-  `0.00 GiB`, debug build `7.17 GiB`, release build `2.58 GiB`, and release
-  bundle `0.02 GiB`; other reported generated directories rounded to `0.00
-  GiB`. Largest `debug/build` outputs are `modelvault` `2.90 GiB`, `windows`
-  `0.48 GiB`, and `windows-sys` `0.27 GiB`. Usage remains above the
-  configurable `10 GiB` target and below the `15 GiB` cleanup-review threshold.
-  Routine Cargo validation used reduced debug symbols and disabled
-  incremental compilation. No cleanup was run.
-- **Recovery:** the stamp implementation commit is protected at
-  `refs/codex/recovery-stageb-t54-stamp` (`ffd7249`). The contour editor commit
-  is protected at `refs/codex/recovery-stageb-t54-contour-editor` (`03361a4`). The plaque
-  checkpoint remains protected at `refs/codex/recovery-stageb-t54-plaque`
-  (`856cd52`). The earlier T54 editor is protected
-  at `refs/codex/recovery-stageb-t54-svg-editor` (`0e18fc9`), keychain at
-  `refs/codex/recovery-stageb-t54-keychain` (`f7be99c`), and base T54 at
-  `refs/codex/recovery-stageb-t54` (`58908b5`). X12 CSS/relative units and
-  prior X14/font checkpoints remain in their existing recovery refs.
-- **Next tasks:** evaluate public, license-compatible engines for X08 photo
-  busts; implement the next executable gap with reusable image-to-geometry
-  capability. Continue the reference and additional template registers after
-  each tested increment.
-- **Blockers:** GPU inference, remote-worker transport, slicers, physical fit,
-  signing and installer acceptance remain unvalidated. Windows validation run
-  `52412195267` and Dependency audit run `52412195338` completed successfully
-  for previous head `6511440`. Current Windows validation run `52418462327`
-  and Dependency audit run `52418462316` are in progress for `90b8a08`. Local
-  Cargo audit remains unavailable and
-  crates.io DNS blocks full metadata validation. Ruff is not installed in the
-  local service environment. The prior denied `create_blob` action remains
-  unapproved and will not be retried. No user action is currently needed.
+  classifications are 75 Not started, 2 Partially implemented, 15 Automated
+  validation complete, 0 Functionally complete without automated validation,
+  and 0 External acceptance complete. Subtotals: reference 75 not started,
+  2 automated; additional 2 partial, 13 automated. The 60-tool register is
+  45 not started, 14 partial, 1 automated. Shared engines: 2 not started,
+  11 partial, 1 automated. Functional estimates remain about 26% for Stage B
+  and 45% overall; external acceptance and release estimates are separate.
+- **Latest validation:** full Studio service suite passed 266/266 in 431.56s.
+  After its run began, final X10 multi-bore focused service tests passed 2/2;
+  X08 photo-bust adapter/API tests passed 4/4. Vitest passed 164/164;
+  `npm run build` passed with existing OCCT browser externalization and
+  large-chunk warnings; `npm run check:ipc` passed (179 registered commands,
+  152 literal frontend commands, 214 literal payloads, 26 typed-helper
+  payloads, no unresolved dynamic calls). Cargo validation passed 229 Rust
+  tests plus one event-bus integration test; 8 environment/benchmark-gated
+  tests were ignored. `npm run cargo:fmt` and `git diff --check` passed.
+- **Current task:** X08 has an optional bounded local TripoSR route that
+  validates and fuses the generated bust with its dimensioned base, then
+  exports STL/3MF. Synthetic adapter and API tests pass; model-weight
+  provisioning, actual inference, slicer and physical acceptance are not
+  verified, so X08 remains partial. X10 accepts one outer SVG contour with
+  one to four matched circular bores, enforces wall/web limits and reports
+  centers and measured clearances. It remains partial pending STEP input and
+  physical fit. X03 licensed fonts and X14 phone-stand geometry remain at
+  their existing automated-validation status.
+- **Next tasks:** continue the P1 template register with a reusable software
+  capability that advances named consumers; then close remaining functional
+  gaps in partial templates and the shared processing/provider/workflow
+  engines. Keep real inference and target-device/slicer evidence separate.
+- **Cargo artifacts:** `src-tauri` and its only Cargo target directory total
+  11.02 GiB before and after validation: debug 8.16 GiB, release 2.85 GiB,
+  debug/incremental 0.94 GiB, debug/build 7.17 GiB, release/build 2.58 GiB,
+  and release/bundle 0.02 GiB; other reported generated directories rounded
+  to 0.00 GiB. Largest debug/build outputs are modelvault 2.90 GiB, windows
+  0.48 GiB and windows-sys 0.27 GiB. Usage is above the configurable 10 GiB
+  target and below the 15 GiB review threshold. Routine validation used
+  reduced debug symbols and disabled incremental compilation. No cleanup ran.
+- **Recovery:** X08 pipeline commits c034ac7 and d2794ca are covered by
+  refs/codex/recovery-stageb-x08-photo-bust (pointing to d2794ca); X10
+  multi-bore profile 1f60158 is protected at
+  refs/codex/recovery-stageb-x10-multibore. Existing X12, X14 and font
+  recovery refs remain intact.- **Blockers:** no provisioned TripoSR weights/worker inference or representative
+  slicer/physical acceptance evidence is available here. X10 STEP conversion
+  and physical fit are also open. Windows installer, network-share,
+  reparse-point, signing and low-space acceptance remain external gates.
+  No user decision blocks local software work.
 
 ## Historical checkpoint detail (superseded by the live checkpoint above)
-
 ## Current status — 2026-12-24
 
 ### Live checkpoint

@@ -3051,3 +3051,47 @@ at `d0b7a5a` with 0 remote-only and 2 local commits ahead. The outgoing files
 were reviewed and contain no generated artifacts or credentials. Publish only
 through the ordinary fast-forward Git workflow; do not use the previously
 denied `create_blob` action. Draft PR #1 remains open and unmerged.
+
+## B6 X08 photo bust and X10 multi-bore profile — 2026-12-28
+
+The X08 implementation is committed as `c034ac7` and its measured-output
+report as `d2794ca`; X10's one-to-four-bore SVG profile is committed as
+`1f60158`. Recovery refs protect X08 at
+`refs/codex/recovery-stageb-x08-photo-bust` and X10 at
+`refs/codex/recovery-stageb-x10-multibore`. The local branch is three commits
+ahead of the last verified remote `9a25180`; fetch and outgoing-history review
+must precede publication. PR #1 was last verified open, draft and unmerged at
+that cached head.
+
+Reviewed outgoing source/document inventory:
+
+- X08: `studio-service/meshory/photo_bust.py`,
+  `studio-service/meshory/generation.py`,
+  `studio-service/meshory/triposr_runner.py`,
+  `studio-service/meshory/api.py`, `studio-service/meshory/queue.py`,
+  `studio-service/tests/test_service.py`, `src-tauri/src/studio.rs`,
+  `src/StudioWorkspace.tsx`, `src/StudioWorkspace.test.tsx`,
+  `docs/AI-STUDIO-ARCHITECTURE.md`, `docs/AI-STUDIO-REQUIREMENTS.md`,
+  `docs/STAGE-B-COMPLETION.md`, `docs/TEMPLATE-CATALOG.md`.
+- X10: `studio-service/meshory/svg_spacer.py`,
+  `studio-service/meshory/print_gallery.py`,
+  `studio-service/tests/test_service.py`, `src/StudioWorkspace.tsx`,
+  `docs/AI-STUDIO-REQUIREMENTS.md`, `docs/STAGE-B-COMPLETION.md`,
+  `docs/TEMPLATE-CATALOG.md`.
+
+Validation: full Studio service suite passed 266/266 in 431.56s. Final X10
+multi-bore tests passed 2/2 after that suite had started; X08 adapter/API
+tests passed 4/4. Vitest passed 164/164; frontend build passed with existing
+OCCT/chunk warnings; IPC checks passed with 179 registered commands, 152
+literal frontend commands, 214 literal payloads, 26 typed-helper payloads and
+no unresolved dynamic calls. Cargo tests passed 229 plus one event-bus
+integration test, with eight environment/benchmark tests ignored; formatting
+and diff checks passed.
+
+X08 uses an opt-in TripoSR adapter; the repository and model card identify
+MIT licensing. The tested synthetic service path does not establish actual
+model inference. X08 remains partial pending real inference and external print
+acceptance. X10 remains partial pending STEP input and physical-fit evidence.
+No slicer or physical acceptance is claimed. User-owned `artifacts/` and
+task-local `.pytest-tmp/` are untracked and excluded from this inventory and
+from commits. The previously denied GitHub `create_blob` action is not used.
