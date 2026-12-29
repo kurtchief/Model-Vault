@@ -3,12 +3,12 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** codex/meshory-development, Model-Vault 1.2.0.
-  P16 is published at `34489bb`. P22 source commit `d4eac79` is protected by
+  P16 is published at `34489bb`; P22 source commit `d4eac79` and docs
+  checkpoint `533b5bc` are published. P22 source is protected by
   `refs/codex/recovery-stageb-p22-token-maker` and
-  `refs/codex/recovery-stageb-x10-step-checkpoint`; it is based directly on
-  the published P16 head. The P22 sync checkpoint and publication are pending.
-  PR #1 remains open, draft and unmerged. Windows validation run
-  `52526949638` and Dependency audit run `52526949624` passed for `34489bb`.
+  `refs/codex/recovery-stageb-x10-step-checkpoint`. PR #1 remains open, draft
+  and unmerged at `533b5bc`; its Windows validation and Dependency audit are
+  pending for that head. Checks for P16 at `34489bb` passed.
   The earlier GitHub
   `create_blob` denial was not retried. User artifacts and all existing
   pytest directories are preserved and unstaged.
@@ -37,8 +37,8 @@
   Cargo passed 235 unit tests (8 ignored) plus 1 event-bus integration test;
   the final P22 native recipe check passed 1/1 (242 filtered). Rust formatting
   and Python compileall passed.
-- **Current task:** publish the reviewed P22 partial workflow and keep PR #1
-  current, then move to the next unblocked shared-engine improvement. X14 and X03 already have
+- **Current task:** advance P21's bounded local motif workflow. X14 and X03
+  already have
   automated validation; X08 real inference remains environment-dependent.
 - **Next major tasks:** expand P21's bounded local theme geometry while keeping
   unrestricted prompt sculpting accurately marked incomplete, then continue

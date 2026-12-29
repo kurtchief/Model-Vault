@@ -3649,10 +3649,13 @@ tracked files:
     studio-service/meshory/print_primitives.py
     studio-service/tests/test_service.py
 
-The P22 source commit is based directly on published `34489bb`. A fresh fetch
-and outgoing review are required before publication. User-owned `artifacts/`,
-`.pytest-tmp/`, and all pytest artifact directories remain unchanged and
-unstaged. The earlier GitHub `create_blob` denial was not retried.
+The P22 source commit was based directly on published `34489bb`. A fresh fetch
+found no remote-only commits; the 11-file source increment and this review
+checkpoint were published by a normal fast-forward to `533b5bc`. Windows
+validation and Dependency audit are running for that head. User-owned
+`artifacts/`, `.pytest-tmp/`, and all pytest artifact directories remain
+unchanged and unstaged. The earlier GitHub `create_blob` denial was not
+retried.
 
 Source commit `698b37f` and sync checkpoint `b2b6961` were pushed fast-forward
 to `codex/meshory-development` after the final fetch and review. Hosted Windows
