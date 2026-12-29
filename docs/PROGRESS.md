@@ -3,8 +3,9 @@
 ## Live checkpoint — 2026-12-29
 
 - **Branch/version/sync:** branch `codex/meshory-development`, Model-Vault
-  1.2.0. X12 line support is published through `19d91b4`; local and remote
-  match. PR #1 reflects `19d91b4` and remains open, draft and unmerged. The
+  1.2.0. Local HEAD `3e658fa` contains the X12 licensed-text increment;
+  cached remote remains `19d91b4` pending final fetch and publication. PR #1
+  currently reflects `19d91b4` and remains open, draft and unmerged. The
   P21 gallery correction at `d2fb295` passed Windows validation run
   `52458106586` and dependency audit run `52458106464`. Current Windows
   validation `52459877064` and dependency audit `52459877066` both passed. The
@@ -43,8 +44,10 @@
   glyph contours through the licensed Aileron/IBM Plex Sans catalog. Bounded
   size, family weights and start/middle/end anchors are supported; font/license
   provenance is returned with the mesh. The “O” integration verifies a hole
-  and a closed manifold. Text bounds, 21/21 SVG tests, compileall and the full
-  289-test suite passed; current source/docs are uncommitted.
+  and a closed manifold. The 21-test SVG selection and compileall passed after
+  the final bounds checks; the full service suite passed 289/289 after initial
+  text integration. Commit `3e658fa` is protected by
+  `refs/codex/recovery-stageb-x12-licensed-text` and awaits synchronization.
 - **Recent X12 increment:** direct visible-stroke `<line>` elements convert to
   closed rectangular contours with bounded width and butt caps. Commit
   `4dd2b42` is protected by `refs/codex/recovery-stageb-x12-line-strokes` and
@@ -67,10 +70,9 @@
   labels, the exclusive states are 74 not started, 3 partial, 15
   automated-validation complete and 0 in the other three classes. Reference
   split: 74/1/2; additional split: 0/2/13. Partial rows are P21, X08 and X10.
-- **Current task:** finish and checkpoint bounded SVG text support, then
-  advance P21 theme-driven geometry or another unblocked P1 item. X12 text
-  uses licensed bundled fonts and remains distinct from native font Bézier
-  outlines; P21 and external acceptance work remain open.
+- **Current task:** advance P21 theme-driven geometry or another unblocked P1
+  item. X12 text uses licensed bundled fonts and remains distinct from native
+  font Bézier outlines; P21 and external acceptance work remain open.
   X03's shared licensed font path and X14's angle, optional fit report and
   cable notch are already functionally covered and locally tested. Continue
   with P21 theme geometry or another independent P1 gap; X10 STEP processing

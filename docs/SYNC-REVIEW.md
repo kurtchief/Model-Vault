@@ -3649,3 +3649,22 @@ nested tspan cases reject. The complete SVG-focused selection passed 21/21
 (158 deselected) and Python compileall passed after those bounds checks. The
 full Studio service suite passed 289/289 after initial text integration.
 No external font download or model inference is involved.
+
+Commit `3e658fa` contains this reviewed increment and is protected by
+`refs/codex/recovery-stageb-x12-licensed-text`. Candidate outgoing files are:
+
+```text
+docs/AI-STUDIO-REQUIREMENTS.md
+docs/MESH-PROCESSING-ENGINES.md
+docs/PROGRESS.md
+docs/STAGE-B-COMPLETION.md
+docs/SYNC-REVIEW.md
+docs/TEMPLATE-CATALOG.md
+studio-service/meshory/font_vectors.py
+studio-service/meshory/svg_extrude.py
+studio-service/tests/test_service.py
+```
+
+The source uses only bundled Aileron and IBM Plex Sans assets. The test checks
+closed manifold output and font provenance. The diff contains no credentials,
+private data, user library assets or generated output.
