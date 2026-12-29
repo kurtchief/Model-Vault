@@ -4823,6 +4823,11 @@ and `studio-service/tests/test_service.py`. Register/progress updates are in
 directories and existing user artifacts remain unstaged and preserved. Source/test commit `2839179` is protected by
 `refs/codex/recovery-stageb-x10-cardinal-bore-axis`. Documentation checkpoint
 `26061da` is protected by `refs/codex/recovery-stageb-x10-cardinal-bore-docs`.
-Fetch confirmed remote head `3587e90` with no remote-only commits. The nine
-tracked outgoing files were reviewed for private-key and credential-token
-markers; none matched. Publication and the PR #1 body refresh are pending.
+The final progress/sync docs checkpoint `ac91b2a` is protected by
+`refs/codex/recovery-stageb-x10-cardinal-sync-review`. Fetch found remote head
+`3587e90` with no remote-only commits. The nine tracked outgoing files were
+reviewed for private-key and credential-token markers; none matched. A normal
+fast-forward published the three commits through `ac91b2a`, and PR #1's body
+was refreshed; it remains open, draft and unmerged. GitHub returned no push
+workflow runs and a pending combined status with zero reported statuses for
+`ac91b2a`, so hosted validation is unverified.
