@@ -24,8 +24,9 @@
 - **Latest validation:** P21 motif-prompt selection passed 3/3 (214 deselected,
   10.95s). X12 SVG selection passed 29/29 (187 deselected, 57.39s). No full
   Studio suite ran.
-- **Current task:** complete the focused P21 checkpoint, publish its reviewed
-  increment and continue the next unblocked shared-engine/template requirement.
+- **Current task:** advance another unblocked partial requirement; durable Boolean step rerun is a
+  concrete E12 gap with the current two-input editor limitation documented in
+  the service/UI.
 - **Next major tasks:** address remaining feasible P21/X10/shared-engine gaps;
   keep real inference, slicer, physical and production acceptance separate.
 - **Blockers:** TripoSR weights and a real generation worker are unavailable.
